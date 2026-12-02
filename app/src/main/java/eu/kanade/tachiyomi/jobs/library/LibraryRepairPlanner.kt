@@ -243,10 +243,10 @@ class LibraryRepairPlanner(
 
     /**
      * One track per service, built the way restore's `combineTracking` does: the details donor's
-     * track, or the first one, with the furthest chapter of any track. Unlike restore, a completed
-     * or reading status on any track of the service wins over the donor's. The track is written
-     * into the keeper's track for that service, or moves over when the keeper has none. The other
-     * tracks of the service map to that track id in [TrackFold.moves].
+     * track, or the first one, with the furthest chapter of any track. A completed or reading
+     * status on any track of the service wins over the donor's. The track is written into the
+     * keeper's track for that service, or moves over when the keeper has none. The other tracks of
+     * the service map to that track id in [TrackFold.moves].
      */
     private fun foldTracks(keeperId: Long, donorId: Long, tracks: List<TrackEntity>): TrackFold {
         val upserts = mutableListOf<TrackEntity>()
@@ -275,15 +275,8 @@ class LibraryRepairPlanner(
      */
     private fun TrackEntity.combinedWith(tracks: List<TrackEntity>): TrackEntity {
         val statuses = tracks.map { it.status }
-        val known = trackStatuses(trackServiceId)
         return copy(
-            status =
-                when {
-                    known == null -> status
-                    known.completed in statuses -> known.completed
-                    known.reading in statuses -> known.reading
-                    else -> status
-                },
+            status = trackStatuses(trackServiceId)?.combinedStatus(statuses, status) ?: status,
             lastChapterRead = tracks.maxOf { it.lastChapterRead },
             score =
                 score.takeIf { it > 0f } ?: tracks.map { it.score }.firstOrNull { it > 0f } ?: 0f,

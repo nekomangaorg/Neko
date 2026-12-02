@@ -18,6 +18,7 @@ import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.TrackManager
 import eu.kanade.tachiyomi.data.track.TrackService
 import eu.kanade.tachiyomi.source.SourceManager
+import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import eu.kanade.tachiyomi.util.system.notificationManager
 import io.mockk.coEvery
 import io.mockk.every
@@ -64,6 +65,7 @@ class BackupRestorerTest {
     private val mergeMangaRepository = mockk<MergeMangaRepository>(relaxed = true)
     private val trackRepository = mockk<TrackRepository>(relaxed = true)
     private val trackManager = mockk<TrackManager>()
+    private val trackService = mockk<TrackService>(relaxed = true)
     private val sourceManager = mockk<SourceManager>()
 
     private val insertedManga = mutableListOf<Manga>()
@@ -135,7 +137,7 @@ class BackupRestorerTest {
         coEvery { mergeMangaRepository.insertMergeManga(capture(insertedMerges)) } returns 1L
         coEvery { trackRepository.insertTracks(capture(insertedTracks)) } just runs
         coEvery { historyRepository.upsertHistoryList(capture(upsertedHistory)) } just runs
-        every { trackManager.getService(any()) } returns mockk<TrackService>(relaxed = true)
+        every { trackManager.getService(any()) } returns trackService
 
         Injekt.addSingleton(appDatabase)
         Injekt.addSingleton(categoryRepository)
@@ -191,6 +193,28 @@ class BackupRestorerTest {
         assertEquals(
             listOf(Triple(TrackManager.MDLIST, "new", 12f)),
             insertedTracks.flatten().map { Triple(it.sync_id, it.title, it.last_chapter_read) },
+        )
+    }
+
+    @Test
+    fun `row with source -1 and its copy restore a completed tracker when either row has it completed`() {
+        every { trackService.completedStatus() } returns FollowStatus.COMPLETED.int
+        every { trackService.readingStatus() } returns FollowStatus.READING.int
+
+        restore(
+            backupRow(
+                source = -1L,
+                tracking = listOf(track(title = "old", status = FollowStatus.COMPLETED.int)),
+            ),
+            backupRow(
+                source = MANGADEX_SOURCE,
+                tracking = listOf(track(title = "new", status = FollowStatus.READING.int)),
+            ),
+        )
+
+        assertEquals(
+            listOf(Triple(TrackManager.MDLIST, "new", FollowStatus.COMPLETED.int)),
+            insertedTracks.flatten().map { Triple(it.sync_id, it.title, it.status) },
         )
     }
 
@@ -386,12 +410,13 @@ class BackupRestorerTest {
 
     private fun chapter(url: String) = BackupChapter(url = url, name = url)
 
-    private fun track(title: String, lastChapterRead: Float = 0f) =
+    private fun track(title: String, lastChapterRead: Float = 0f, status: Int = 0) =
         BackupTracking(
             syncId = TrackManager.MDLIST,
             libraryId = -1L,
             title = title,
             lastChapterRead = lastChapterRead,
+            status = status,
         )
 
     private fun storedRow(id: Long, source: Long) =
