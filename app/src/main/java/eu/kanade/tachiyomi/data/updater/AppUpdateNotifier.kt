@@ -274,12 +274,14 @@ internal class AppUpdateNotifier(private val context: Context) {
                 context.getString(R.string.cancel),
                 NotificationReceiver.dismissNotificationPendingBroadcast(
                     context,
-                    Notifications.ID_UPDATER,
+                    Notifications.ID_INSTALL,
                 ),
             )
             addReleasePageAction()
         }
-        notificationBuilder.show(Notifications.ID_UPDATER)
+        // AppUpdateBroadcast can post this while the download job still runs, and WorkManager
+        // cancels ID_UPDATER, the job's foreground notification, when the job ends
+        notificationBuilder.show(Notifications.ID_INSTALL)
     }
 
     fun cancel() {
