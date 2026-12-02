@@ -1,11 +1,13 @@
 package eu.kanade.tachiyomi.jobs.tracking
 
+import android.app.NotificationManager
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.ListenableWorker.Result
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkManager
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
+import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.jobs.library.LibraryRepairGate
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notificationManager
@@ -18,11 +20,13 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.runs
+import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Test
 import uy.kohesive.injekt.Injekt
@@ -67,6 +71,25 @@ class TrackingSyncJobTest {
 
         assertEquals(Result.retry(), result.getOrNull())
         coVerify(exactly = 0) { trackSyncProcessor.process(any(), any()) }
+    }
+
+    @Test
+    fun `progress updates go to the job's own foreground notification`() = runTest {
+        val notificationManager = mockk<NotificationManager>(relaxed = true)
+        every { any<Context>().notificationManager } returns notificationManager
+        coEvery { trackSyncProcessor.process(any(), any()) } coAnswers
+            {
+                firstArg<(String, Int, Int) -> Unit>().invoke("title", 0, 1)
+            }
+        val job = TrackingSyncJob(context, mockk(relaxed = true))
+
+        job.doWork()
+
+        val progressId = slot<Int>()
+        verify { notificationManager.notify(capture(progressId), any()) }
+        assertEquals(progressId.captured, job.getForegroundInfo().notificationId)
+        // The restore job's foreground notification
+        assertNotEquals(Notifications.ID_RESTORE_PROGRESS, progressId.captured)
     }
 
     @Test
