@@ -1,6 +1,5 @@
 package org.nekomanga.presentation.components.theme
 
-import android.app.Activity
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.horizontalScroll
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -16,11 +14,47 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import com.google.android.material.color.DynamicColors
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
+import eu.kanade.tachiyomi.util.system.getActivity
 import jp.wasabeef.gap.Gap
 import org.nekomanga.R
-import org.nekomanga.presentation.extensions.collectAsState
+import org.nekomanga.presentation.extensions.collectAsStateWithLifecycle
 import org.nekomanga.presentation.theme.Size
 import org.nekomanga.presentation.theme.Themes
+
+@Composable
+fun ThemeSelector(
+    currentTheme: Themes?,
+    darkThemeSelector: Boolean,
+    onThemeChange: (Themes) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val supportsDynamic = remember { DynamicColors.isDynamicColorAvailable() }
+
+    val themes =
+        remember(darkThemeSelector, supportsDynamic) {
+            availableThemes(
+                darkThemeSelector = darkThemeSelector,
+                supportsDynamic = supportsDynamic,
+            )
+        }
+
+    Row(
+        modifier = modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(Size.medium),
+    ) {
+        Gap(Size.small)
+
+        themes.forEach { theme ->
+            ThemeItem(
+                theme = theme,
+                isDarkTheme = darkThemeSelector,
+                selected = theme == currentTheme,
+                onClick = { onThemeChange(theme) },
+            )
+        }
+        Gap(Size.small)
+    }
+}
 
 @Composable
 fun ThemeSelector(
@@ -28,100 +62,50 @@ fun ThemeSelector(
     preferences: PreferencesHelper,
     darkThemeSelector: Boolean,
 ) {
-    val nightMode by preferences.nightMode().collectAsState()
-
-    val followingSystemTheme by
-        remember(nightMode) {
-            derivedStateOf { nightMode == AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM }
-        }
-
-    val darkAppTheme by preferences.darkTheme().collectAsState()
-    val lightAppTheme by preferences.lightTheme().collectAsState()
+    val nightMode by preferences.nightMode().collectAsStateWithLifecycle()
+    val darkAppTheme by preferences.darkTheme().collectAsStateWithLifecycle()
+    val lightAppTheme by preferences.lightTheme().collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val followingSystemTheme = nightMode == AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
 
-    val supportsDynamic = DynamicColors.isDynamicColorAvailable()
-
-    val lightThemes by remember {
-        derivedStateOf {
-            Themes.entries
-                .filter {
-                    (!it.isDarkTheme() || it.followsSystem()) &&
-                        (it.styleRes() != R.style.Theme_Neko_Monet || supportsDynamic)
-                }
-                .toSet()
+    val selectedTheme =
+        when {
+            darkThemeSelector && nightMode == AppCompatDelegate.MODE_NIGHT_NO -> null
+            !darkThemeSelector && nightMode == AppCompatDelegate.MODE_NIGHT_YES -> null
+            darkThemeSelector -> darkAppTheme
+            else -> lightAppTheme
         }
-    }
 
-    val darkThemes by remember {
-        derivedStateOf {
-            Themes.entries
-                .filter {
-                    (it.isDarkTheme() || it.followsSystem()) &&
-                        (it.styleRes() != R.style.Theme_Neko_Monet || supportsDynamic)
-                }
-                .toSet()
-        }
-    }
-
-    ThemeContent(
+    ThemeSelector(
+        currentTheme = selectedTheme,
+        darkThemeSelector = darkThemeSelector,
+        onThemeChange = { theme ->
+            val alreadySelected =
+                isSelected(
+                    theme = theme,
+                    isDarkTheme = darkThemeSelector,
+                    darkAppTheme = darkAppTheme,
+                    lightAppTheme = lightAppTheme,
+                    nightMode = nightMode,
+                )
+            themeClicked(
+                theme = theme,
+                context = context,
+                isSelected = alreadySelected,
+                followingSystemTheme = followingSystemTheme,
+                preferences = preferences,
+                isDarkTheme = darkThemeSelector,
+            )
+        },
         modifier = modifier,
-        context = context,
-        themeSet = if (darkThemeSelector) darkThemes else lightThemes,
-        preferences = preferences,
-        darkAppTheme = darkAppTheme,
-        lightAppTheme = lightAppTheme,
-        nightMode = nightMode,
-        followingSystemTheme = followingSystemTheme,
-        isDarkThemeContent = darkThemeSelector,
     )
 }
 
-@Composable
-private fun ThemeContent(
-    modifier: Modifier = Modifier,
-    context: Context,
-    themeSet: Set<Themes>,
-    preferences: PreferencesHelper,
-    darkAppTheme: Themes,
-    lightAppTheme: Themes,
-    nightMode: Int,
-    followingSystemTheme: Boolean,
-    isDarkThemeContent: Boolean,
-) {
-    Row(
-        modifier = modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(Size.medium),
-    ) {
-        Gap(Size.small)
-
-        themeSet.forEach { theme ->
-            val isSelected =
-                remember(darkAppTheme, lightAppTheme, nightMode) {
-                    isSelected(
-                        theme = theme,
-                        isDarkTheme = isDarkThemeContent,
-                        darkAppTheme = darkAppTheme,
-                        lightAppTheme = lightAppTheme,
-                        nightMode = nightMode,
-                    )
-                }
-            ThemeItem(
-                theme = theme,
-                isDarkTheme = isDarkThemeContent,
-                selected = isSelected,
-                onClick = {
-                    themeClicked(
-                        theme = theme,
-                        context = context,
-                        isSelected = isSelected,
-                        followingSystemTheme = followingSystemTheme,
-                        isDarkTheme = isDarkThemeContent,
-                        preferences = preferences,
-                    )
-                },
-            )
-        }
-        Gap(Size.small)
+internal fun availableThemes(darkThemeSelector: Boolean, supportsDynamic: Boolean): List<Themes> {
+    return Themes.entries.filter {
+        (if (darkThemeSelector) (it.isDarkTheme() || it.followsSystem())
+        else (!it.isDarkTheme() || it.followsSystem())) &&
+            (it.styleRes() != R.style.Theme_Neko_Monet || supportsDynamic)
     }
 }
 
@@ -147,7 +131,6 @@ private fun themeClicked(
     preferences: PreferencesHelper,
     isDarkTheme: Boolean,
 ) {
-
     val nightMode =
         when (isDarkTheme) {
             true -> {
@@ -166,5 +149,5 @@ private fun themeClicked(
         preferences.nightMode().set(nightMode)
     }
 
-    (context as? Activity)?.let { activity -> ActivityCompat.recreate(activity) }
+    context.getActivity()?.let { activity -> ActivityCompat.recreate(activity) }
 }

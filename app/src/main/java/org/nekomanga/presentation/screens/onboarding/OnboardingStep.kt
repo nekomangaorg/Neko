@@ -1,10 +1,18 @@
 package org.nekomanga.presentation.screens.onboarding
 
-import androidx.compose.runtime.Composable
+enum class OnboardingStep {
+    Welcome,
+    Theme,
+    Storage,
+    Permissions;
 
-internal interface OnboardingStep {
+    val isFirst: Boolean
+        get() = ordinal == 0
 
-    val isComplete: Boolean
+    val isLast: Boolean
+        get() = ordinal == entries.lastIndex
 
-    @Composable fun Content()
+    fun next(): OnboardingStep = entries.getOrElse(ordinal + 1) { this }
+
+    fun previous(): OnboardingStep = entries.getOrElse(ordinal - 1) { this }
 }
