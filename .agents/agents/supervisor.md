@@ -70,9 +70,14 @@ Route tasks to the narrowest subagent `TypeName` and the **smallest capable mode
 
 4. **Launch Herdr Subagents with Unique Names, Models & Reasoning**: Start the agent in `.result.pane.pane_id` with a concise, scannable unique agent name (`[a-z][a-z0-9_-]{0,31}`, e.g., `research-reader`, `builder-filter`, `critic-filter`, `test-pilot-filter`) and pass the tier-appropriate `--model` and `--effort` flags after `--`:
    ```bash
+   # Read-only custom agents (critic, bug-investigator, migration-guardian):
    herdr agent start <unique-agent-name> --kind agy --pane <returned-pane-id> -- --agent <agent-type> --model <model-id> --effort <low|medium|high>
+
+   # Write-capable workers (self builders, test-pilot, build-foreman, pr-reviewer) & research:
+   herdr agent start <unique-agent-name> --kind agy --pane <returned-pane-id> -- --model <model-id> --effort <low|medium|high>
    ```
-   - For built-in roles (`research` or `self` builders without a custom `--agent` profile), omit `--agent` and pass `--model <model-id> --effort <low|medium|high>`.
+   - **Never pass `--agent` for write-capable roles (`test-pilot`, `build-foreman`, `pr-reviewer`, `self`)**: Custom `--agent` profiles in `agy` launch with a read-only toolset. Omit `--agent` so the session gets full file-edit and shell tools, and instruct the worker in its prompt to follow `.agents/agents/<role>.md` (and `.agents/journals/<role>.md` if present).
+   - Keep `--agent <agent-type>` for strictly read-only roles (`critic`, `bug-investigator`, `migration-guardian`).
    - Pick smaller models (e.g., `gemini-4-carbon-low` / `gemini-4-carbon-medium` or `gemini-4-neon-low` / `gemini-4-neon-medium` from `agy models`) for `flash`-tier roles (`research`, `build-foreman`, `test-pilot`, `pr-reviewer`, `migration-guardian`, routine builders) and reserve heavier models / `high` effort for `critic`, `bug-investigator`, and complex architecture builders.
 
 5. **Dispatch Briefs, Wait & Read Results**:
