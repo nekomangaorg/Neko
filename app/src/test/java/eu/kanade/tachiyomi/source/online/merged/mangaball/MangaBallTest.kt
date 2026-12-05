@@ -19,7 +19,7 @@ class MangaBallTest {
     fun `search url asks for every enabled language in one parameter`() {
         val url = MangaBall.searchUrl("  one piece ", listOf("en", "vi"))
 
-        url.host shouldBe "mangaball.com"
+        url.host shouldBe "mangaball.net"
         url.encodedPath shouldBe "/api/v1/title/search-advanced"
         url.queryParameter("keyword") shouldBe "one piece"
         url.queryParameterValues("translated_language") shouldBe listOf("en,vi")

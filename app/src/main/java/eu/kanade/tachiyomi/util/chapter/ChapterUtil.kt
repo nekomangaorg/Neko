@@ -146,7 +146,7 @@ class ChapterUtil {
                 }
             }
 
-            if (nonMergeCount == 0 && uploader.isEmpty()) return false
+            if (nonMergeCount == 0) return false
 
             var hasNoGroup = false
             if (nonMergeCount > 0) {
