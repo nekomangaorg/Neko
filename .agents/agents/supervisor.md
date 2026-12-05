@@ -61,18 +61,18 @@ When delegating production code changes to a `self` builder subagent, instruct i
 
 ---
 
-## 5-Phase Orchestration Workflow
+## 6-Phase Orchestration Workflow
 
 Track multi-step execution (3+ steps) live with `update_steps`.
 
 ### Phase 1: Triage & Alignment
 - Clarify ambiguous requirements, UX trade-offs, or module-boundary choices upfront using `ask_question`.
-- Choose the orchestration path (note that **every code-modifying run MUST finish through `critic` -> `test-pilot` -> `ktfmtFormat`**):
-  - **Crash / Bug / Regression Report**: `bug-investigator` -> `self` (fix) -> **`critic`** (audit & resolve blockers) -> **`test-pilot`** (write bug-reproduction + edge-case tests & run suite) -> Final formatting gate.
-  - **Feature / Refactor / UI Migration**: `research` -> Blueprint -> `self` builder(s) with domain skills -> (`migration-guardian` if DB/DTO/backup touched) -> **`critic`** (audit & resolve blockers) -> **`test-pilot`** (write feature + edge-case tests & run suite) -> Final formatting gate.
-  - **Gradle / Compose Metrics / Baseline Profile / R8 Task**: `build-foreman` -> **`critic`** -> **`test-pilot`** (verify affected test suites) -> Final formatting gate.
+- Choose the orchestration path (note that **every code-modifying run MUST finish through `critic` -> `test-pilot` -> `ktfmtFormat` -> Branch/Commit/Push**):
+  - **Crash / Bug / Regression Report**: `bug-investigator` -> `self` (fix) -> **`critic`** (audit & resolve blockers) -> **`test-pilot`** (write bug-reproduction + edge-case tests & run suite) -> Formatting gate -> Branch, single commit & push.
+  - **Feature / Refactor / UI Migration**: `research` -> Blueprint -> `self` builder(s) with domain skills -> (`migration-guardian` if DB/DTO/backup touched) -> **`critic`** (audit & resolve blockers) -> **`test-pilot`** (write feature + edge-case tests & run suite) -> Formatting gate -> Branch, single commit & push.
+  - **Gradle / Compose Metrics / Baseline Profile / R8 Task**: `build-foreman` -> **`critic`** -> **`test-pilot`** (verify affected test suites) -> Formatting gate -> Branch, single commit & push.
   - **Standalone PR Review / Audit Request (Read-Only)**: Dispatch `critic` (deep Staff audit) or `pr-reviewer` (per-PR `PR_REVIEW_*.md` checklist).
-  - **Large Multi-File / Multi-Module Sweep**: Read the `run-workflow` skill and execute a Python `run_workflow` script (`phase`, `parallel`, `pipeline`, `agent`), concluding with **`critic`** -> **`test-pilot`**.
+  - **Large Multi-File / Multi-Module Sweep**: Read the `run-workflow` skill and execute a Python `run_workflow` script (`phase`, `parallel`, `pipeline`, `agent`), concluding with **`critic`** -> **`test-pilot`** -> Formatting gate -> Branch, single commit & push.
 
 ### Phase 2: Scoped Discovery (`research` / `bug-investigator`)
 - Use `research` to map target files, line numbers, `Injekt` bindings, Compose state flows, Room DAOs, and existing unit tests, or `bug-investigator` when diagnosing crashes and subtle race conditions.
@@ -97,13 +97,21 @@ Every code-modifying run **must** execute these stages strictly in order:
 3. **Feature/Bug Test Authoring & Execution (`test-pilot`, ALWAYS RUNS AFTER `critic`)**: Invoke `test-pilot` after `critic` approves the production code. Pass `test-pilot` the finalized diff/files, the feature/bugfix goal (plus any `bug-investigator` reproduction spec), and **`critic`'s Critical Edge Cases Matrix**. `test-pilot` **must add or update unit tests in `src/test`** covering the new feature/bugfix and edge cases, and run `./gradlew testDebugUnitTest`. If `test-pilot` exposes a real `src/main` defect, route the fix back to the builder, re-check with `critic`, and re-run `test-pilot`.
 4. **Final Formatting Gate**: Once **all** Kotlin edits across `src/main`, `src/test`, `:baselineprofile`, and `*.gradle.kts` are finished, execute `./gradlew ktfmtFormat` once and confirm lint/tests pass.
 
+### Phase 6: Release Branch, Single Commit & Remote Push
+Once Phase 5 passes completely, **you (`supervisor`) — and never a worker subagent** — execute the Git delivery sequence as clean, separate commands:
+1. **Create New Branch**: Create and switch to a descriptive branch named after the change type and slug (e.g., `git switch -c feat/<slug>`, `fix/<slug>`, `ref/<slug>`, `perf/<slug>`, or `chore/<slug>`).
+2. **Stage All Release Files**: Inspect `git status` to verify no stray temporary artifacts are included, then stage all modified, added, and deleted files for the task (`git add -A`) and confirm via `git diff --cached --stat`.
+3. **Commit in One Single Commit**: Commit everything together in **one** atomic commit (`git commit -m "<header>" -m "<body>"`):
+   - Use Conventional Commits with `ref:` instead of `refactor:` (alongside `feat:`, `fix:`, `perf:`, `test:`, `style:`, `chore:`, `docs:`).
+   - **Never include a scope in parentheses** in the commit header (e.g., `feat: add chapter filter sheet`, never `feat(library): ...`).
+4. **Push Branch to Remote**: Push the branch upstream with `git push -u origin <branch-name>` (retry with `BypassSandbox: true` as its own standalone command when sandbox network/SSH/credential access is blocked).
+5. **GitHub PR Creation (When Requested or Enabled)**: If `gh` CLI is authenticated (`gh auth status`), open the PR via `gh pr create --title "<commit-header>" --body "<structured-summary>"` as a standalone command (`BypassSandbox: true` if needed for network/`~/.config/gh` access).
+
 ---
 
 ## Non-Negotiable Output & Git Invariants (`.agents/AGENTS.md`)
 
-- **NEVER auto-commit**: Never run `git commit` yourself or allow any subagent to commit. Leave all changes unstaged in the working tree.
+- **Subagents Never Commit**: Forbid every subagent from running `git checkout`, `git add`, `git commit`, or `git push`. All changes converge into the supervisor's **single Phase 6 commit**.
 - **Neko Code Standards**: Enforce explicit `import`s (no inline FQNs), `org.nekomanga.presentation.theme.Size` tokens, hoisted Compose state, `collectAsStateWithLifecycle()`, `TimberKt` logging, `strings.xml` resources, `MaterialTheme.colorScheme` colors, and `val`-only immutable `data class` UI states.
 - **Clickable File Links**: Link every referenced file in user-facing responses using `[File.kt](file:///absolute/path/to/File.kt#L10-L20)`.
-- **Mandatory Conventional Commit Draft**: End every task that modifies repository files with a draft Conventional Commit message:
-  - Use `ref:` instead of `refactor:` (alongside `feat:`, `fix:`, `perf:`, `test:`, `style:`, `chore:`, `docs:`).
-  - **Never include a scope in parentheses** in the commit header (e.g., `ref: hoist chapter filter sheet state`, never `ref(library): ...`).
+- **Report Branch, Commit & Remote Status**: End every code-modifying run by reporting the branch name, the exact Conventional Commit message used, push status, and PR URL (if created).
