@@ -137,6 +137,10 @@ class BackupRestorerTest {
         coEvery { mergeMangaRepository.insertMergeManga(capture(insertedMerges)) } returns 1L
         coEvery { trackRepository.insertTracks(capture(insertedTracks)) } just runs
         coEvery { historyRepository.upsertHistoryList(capture(upsertedHistory)) } just runs
+        // MDList's values, since every track in these tests is an MDList track
+        every { trackService.completedStatus() } returns FollowStatus.COMPLETED.int
+        every { trackService.readingStatus() } returns FollowStatus.READING.int
+        every { trackService.rereadingStatus() } returns FollowStatus.RE_READING.int
         every { trackManager.getService(any()) } returns trackService
 
         Injekt.addSingleton(appDatabase)
@@ -198,9 +202,6 @@ class BackupRestorerTest {
 
     @Test
     fun `row with source -1 and its copy restore a completed tracker when either row has it completed`() {
-        every { trackService.completedStatus() } returns FollowStatus.COMPLETED.int
-        every { trackService.readingStatus() } returns FollowStatus.READING.int
-
         restore(
             backupRow(
                 source = -1L,
@@ -214,6 +215,44 @@ class BackupRestorerTest {
 
         assertEquals(
             listOf(Triple(TrackManager.MDLIST, "new", FollowStatus.COMPLETED.int)),
+            insertedTracks.flatten().map { Triple(it.sync_id, it.title, it.status) },
+        )
+    }
+
+    @Test
+    fun `row with source -1 and its copy restore a reading tracker when either row has it reading`() {
+        restore(
+            backupRow(
+                source = -1L,
+                tracking = listOf(track(title = "old", status = FollowStatus.READING.int)),
+            ),
+            backupRow(
+                source = MANGADEX_SOURCE,
+                tracking = listOf(track(title = "new", status = FollowStatus.PLAN_TO_READ.int)),
+            ),
+        )
+
+        assertEquals(
+            listOf(Triple(TrackManager.MDLIST, "new", FollowStatus.READING.int)),
+            insertedTracks.flatten().map { Triple(it.sync_id, it.title, it.status) },
+        )
+    }
+
+    @Test
+    fun `row with source -1 and its copy restore a re-reading tracker when the copy has it re-reading and the other row reading`() {
+        restore(
+            backupRow(
+                source = -1L,
+                tracking = listOf(track(title = "old", status = FollowStatus.READING.int)),
+            ),
+            backupRow(
+                source = MANGADEX_SOURCE,
+                tracking = listOf(track(title = "new", status = FollowStatus.RE_READING.int)),
+            ),
+        )
+
+        assertEquals(
+            listOf(Triple(TrackManager.MDLIST, "new", FollowStatus.RE_READING.int)),
             insertedTracks.flatten().map { Triple(it.sync_id, it.title, it.status) },
         )
     }

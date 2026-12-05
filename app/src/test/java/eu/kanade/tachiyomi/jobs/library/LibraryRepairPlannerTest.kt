@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.jobs.library
 
 import eu.kanade.tachiyomi.data.database.models.MergeType
 import eu.kanade.tachiyomi.data.track.TrackManager
+import eu.kanade.tachiyomi.data.track.TrackStatuses
 import eu.kanade.tachiyomi.data.track.mangaupdates.MangaUpdates
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import io.kotest.matchers.shouldBe
@@ -306,6 +307,15 @@ class LibraryRepairPlannerTest {
 
         changes(tracks = listOf(t7, t8)).trackUpserts shouldBe
             listOf(t8.copy(id = 7L, mangaId = 1L, lastChapterRead = 5f, status = reading))
+    }
+
+    @Test
+    fun `given a reading MDList track on the keeper and a re-reading one on the copy when planGroup then the combined track is re-reading`() {
+        val t7 = mdListTrack(7L, mangaId = 1L, lastChapterRead = 5f, FollowStatus.READING.int)
+        val t8 = mdListTrack(8L, mangaId = 2L, lastChapterRead = 0f, FollowStatus.RE_READING.int)
+
+        changes(tracks = listOf(t7, t8)).trackUpserts shouldBe
+            listOf(t8.copy(id = 7L, mangaId = 1L, lastChapterRead = 5f))
     }
 
     @Test
@@ -617,11 +627,15 @@ class LibraryRepairPlannerTest {
         const val U = "f9c33607-9180-4ba6-b85c-e4b5faee7192"
         const val U2 = "a1b2c3d4-0000-4abc-8def-1234567890ab"
 
-        /** The completed and reading values of MDList and MangaUpdates, as their services give. */
+        /** The status values of MDList and MangaUpdates, as their services give them. */
         fun trackStatuses(service: Int): TrackStatuses? =
             when (service) {
                 TrackManager.MDLIST ->
-                    TrackStatuses(FollowStatus.COMPLETED.int, FollowStatus.READING.int)
+                    TrackStatuses(
+                        FollowStatus.COMPLETED.int,
+                        FollowStatus.READING.int,
+                        FollowStatus.RE_READING.int,
+                    )
                 TrackManager.MANGA_UPDATES ->
                     TrackStatuses(MangaUpdates.COMPLETE_LIST, MangaUpdates.READING_LIST)
                 else -> null

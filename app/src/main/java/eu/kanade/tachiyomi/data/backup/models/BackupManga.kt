@@ -6,7 +6,7 @@ import eu.kanade.tachiyomi.data.database.models.MangaImpl
 import eu.kanade.tachiyomi.data.database.models.MergeMangaImpl
 import eu.kanade.tachiyomi.data.database.models.MergeType
 import eu.kanade.tachiyomi.data.database.models.TrackImpl
-import eu.kanade.tachiyomi.jobs.library.TrackStatuses
+import eu.kanade.tachiyomi.data.track.TrackStatuses
 import eu.kanade.tachiyomi.source.SourceManager
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
@@ -119,8 +119,8 @@ data class BackupManga(
  * A backup can list one title on several rows, and restore writes them as one manga. The first row
  * with a source gives the details, since a row that lost its source can have lost them too. Each
  * user setting comes from the first row that has it, and the lists come from every row. The title
- * stays in the library if any row is a favorite. [trackStatuses] gives a tracker's completed and
- * reading values by service id, since each tracker numbers its statuses its own way.
+ * stays in the library if any row is a favorite. [trackStatuses] gives a tracker's status values by
+ * service id, since each tracker numbers its statuses its own way.
  */
 internal fun List<BackupManga>.combineRows(
     trackStatuses: (Int) -> TrackStatuses? = { null },
@@ -192,9 +192,9 @@ private fun List<BackupHistory>.combineReads(): BackupHistory =
  * A manga holds one track per service, so the tracks of one service become one: the track of the
  * row that gives the details, or the first one when that row has none, with the furthest chapter
  * any row reached. A score or reading date left unset (0) on that track comes from the first track
- * that has one. The status is completed when any track is, else reading when any is, else that
- * track's own, as Repair library folds tracks. [trackStatuses] gives those values per service, and
- * a service it has none for keeps that track's status.
+ * that has one. The status comes from [TrackStatuses.combinedStatus] with the values
+ * [trackStatuses] gives for the service, as Repair library folds tracks. A service it gives none
+ * for keeps that track's status.
  */
 private fun List<BackupTracking>.combineTracking(
     base: BackupManga,

@@ -163,6 +163,8 @@ class MdList(private val context: Context, id: Int) : TrackService(id) {
 
     override fun planningStatus() = FollowStatus.PLAN_TO_READ.int
 
+    override fun rereadingStatus() = FollowStatus.RE_READING.int
+
     override suspend fun bind(track: Track): Track {
         if (isV3Id(track)) {
             TimberKt.i { "v3 tracking ${track.tracking_url} skipping bind" }

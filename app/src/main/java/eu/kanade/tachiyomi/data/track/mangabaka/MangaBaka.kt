@@ -44,6 +44,8 @@ class MangaBaka(private val context: Context, id: Int) : TrackService(id) {
 
     override fun planningStatus() = PLAN_TO_READ
 
+    override fun rereadingStatus() = REREADING
+
     override fun getStatus(status: Int): String =
         with(context) {
             when (status) {
