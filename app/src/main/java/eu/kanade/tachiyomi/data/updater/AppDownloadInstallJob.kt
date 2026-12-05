@@ -3,8 +3,10 @@ package eu.kanade.tachiyomi.data.updater
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.content.pm.PackageInstaller
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
@@ -243,22 +245,10 @@ class AppDownloadInstallJob(private val context: Context, workerParams: WorkerPa
             val statusReceiver = pendingIntent.intentSender
             val startVersion =
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName
-            session.commit(statusReceiver)
-            notifier.onInstalling()
+            commitSession(session, statusReceiver)
 
             withContext(Dispatchers.IO) { data.close() }
-            withUIContext {
-                delay(5000)
-                val currentVersion =
-                    context.packageManager.getPackageInfo(context.packageName, 0).versionName
-                if (startVersion == currentVersion) {
-                    notifier.cancelInstallNotification()
-                    notifier.onDownloadFinished(file.getUriCompat(context))
-                    PreferenceManager.getDefaultSharedPreferences(context).edit {
-                        remove(NOTIFY_ON_INSTALL_KEY)
-                    }
-                }
-            }
+            waitForInstall(sessionId, startVersion, file.getUriCompat(context))
         } catch (error: Exception) {
             if (error is CancellationException) throw error
             // Either install package can't be found (probably bots) or there's a security exception
@@ -268,6 +258,37 @@ class AppDownloadInstallJob(private val context: Context, workerParams: WorkerPa
             notifier.onDownloadFinished(file.getUriCompat(context))
             PreferenceManager.getDefaultSharedPreferences(context).edit {
                 remove(NOTIFY_ON_INSTALL_KEY)
+            }
+        }
+    }
+
+    /**
+     * Posts "Installing" before the commit. A fast failure can reach [AppUpdateBroadcast] before
+     * the line after the commit runs, and its error has to replace "Installing" on the same id.
+     */
+    internal fun commitSession(session: PackageInstaller.Session, statusReceiver: IntentSender) {
+        notifier.onInstalling()
+        session.commit(statusReceiver)
+    }
+
+    /**
+     * Gives the install five seconds, then offers the APK with "Download complete" if the app is
+     * still on [startVersion], for example because Android blocked the confirm screen. Shows
+     * nothing when [AppUpdateBroadcast] already showed the install error for [sessionId].
+     */
+    internal suspend fun waitForInstall(sessionId: Int, startVersion: String?, uri: Uri) {
+        withUIContext {
+            delay(5000)
+            val currentVersion =
+                context.packageManager.getPackageInfo(context.packageName, 0).versionName
+            if (startVersion == currentVersion) {
+                if (sessionId != failedSessionId) {
+                    notifier.cancelInstallNotification()
+                    notifier.onDownloadFinished(uri)
+                }
+                PreferenceManager.getDefaultSharedPreferences(context).edit {
+                    remove(NOTIFY_ON_INSTALL_KEY)
+                }
             }
         }
     }
@@ -289,6 +310,17 @@ class AppDownloadInstallJob(private val context: Context, workerParams: WorkerPa
         const val NEVER = 2
 
         private var instance: WeakReference<AppDownloadInstallJob>? = null
+
+        /** Set and read on the main thread, by [AppUpdateBroadcast] and [waitForInstall]. */
+        @Volatile private var failedSessionId = -1
+
+        /** Called by [AppUpdateBroadcast] once it shows the install error for [sessionId]. */
+        fun onInstallFailed(sessionId: Int) {
+            // -1 is what the receiver reads from a result without EXTRA_SESSION_ID
+            if (sessionId >= 0) {
+                failedSessionId = sessionId
+            }
+        }
 
         suspend fun start(
             context: Context,

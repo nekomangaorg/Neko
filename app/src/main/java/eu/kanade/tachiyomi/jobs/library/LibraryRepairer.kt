@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.jobs.library
 import androidx.room.withTransaction
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackManager
+import eu.kanade.tachiyomi.data.track.trackStatuses
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.util.system.withIOContext
 import kotlinx.coroutines.CancellationException
@@ -193,11 +194,7 @@ class LibraryRepairer(
                     LibraryRepairPlanner(
                         mangaDexSourceId = sourceManager.mangaDex.id,
                         isMangadex = sourceManager::isMangadex,
-                        trackStatuses = { id ->
-                            trackManager.getService(id)?.let {
-                                TrackStatuses(it.completedStatus(), it.readingStatus())
-                            }
-                        },
+                        trackStatuses = { trackManager.getService(it)?.trackStatuses() },
                         folderName = { DiskUtil.buildValidFilename(it.displayTitle()) },
                     ),
                 folderNames = { downloadManager.getMangaFolders().mapNotNull { it.name }.toSet() },

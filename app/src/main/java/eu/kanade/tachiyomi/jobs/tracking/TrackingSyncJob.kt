@@ -37,7 +37,9 @@ class TrackingSyncJob(val context: Context, params: WorkerParameters) :
         with(applicationContext.notificationBuilder(Notifications.Channel.Tracking)) {
             setContentTitle(context.getString(R.string.refresh_tracking_metadata))
             setSmallIcon(R.drawable.ic_neko_notification)
-            setAutoCancel(true)
+            setOngoing(true)
+            setAutoCancel(false)
+            setOnlyAlertOnce(true)
             addAction(
                 R.drawable.ic_close_24dp,
                 context.getString(R.string.cancel),
@@ -53,7 +55,8 @@ class TrackingSyncJob(val context: Context, params: WorkerParameters) :
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
         val notification = progressNotification.build()
-        val id = Notifications.ID_RESTORE_PROGRESS
+        // Progress updates post on this id too, so the sync shows one notification
+        val id = Notifications.Id.Tracking.Progress
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
@@ -74,7 +77,7 @@ class TrackingSyncJob(val context: Context, params: WorkerParameters) :
             return@coroutineScope Result.failure()
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
-                context.notificationManager.cancel(Notifications.Id.Tracking.Progress)
+                applicationContext.notificationManager.cancel(Notifications.Id.Tracking.Progress)
             }
         }
     }
@@ -90,7 +93,7 @@ class TrackingSyncJob(val context: Context, params: WorkerParameters) :
 
     private fun completeNotification() {
         val notification = completeNotification.build()
-        context.applicationContext.notificationManager.notify(
+        applicationContext.notificationManager.notify(
             Notifications.Id.Tracking.Complete,
             notification,
         )

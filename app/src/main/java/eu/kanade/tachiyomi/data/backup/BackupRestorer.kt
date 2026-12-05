@@ -16,6 +16,7 @@ import eu.kanade.tachiyomi.data.database.models.MergeMangaImpl
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.track.TrackManager
+import eu.kanade.tachiyomi.data.track.trackStatuses
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.online.utils.MdLang
 import eu.kanade.tachiyomi.source.online.utils.MdUtil
@@ -289,7 +290,9 @@ class BackupRestorer(val context: Context, val notifier: BackupNotifier) {
     ): RestorableItem? {
         val title = backupMangaList.firstOrNull()?.title ?: return null
         try {
-            val backupManga = backupMangaList.combineRows()
+            val backupManga = backupMangaList.combineRows {
+                trackManager.getService(it)?.trackStatuses()
+            }
 
             backupManga.source = SourceManager.getId(MdLang.ENGLISH.lang)
             val manga = backupManga.getMangaImpl()

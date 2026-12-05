@@ -2,6 +2,9 @@ package eu.kanade.tachiyomi.data.backup.models
 
 import eu.kanade.tachiyomi.data.database.models.MergeType
 import eu.kanade.tachiyomi.data.track.TrackManager
+import eu.kanade.tachiyomi.data.track.TrackStatuses
+import eu.kanade.tachiyomi.data.track.mangaupdates.MangaUpdates
+import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -256,6 +259,7 @@ class BackupMangaTest {
         score: Float = 0f,
         startedReadingDate: Long = 0L,
         finishedReadingDate: Long = 0L,
+        status: Int = 0,
     ) =
         BackupTracking(
             syncId = syncId,
@@ -265,7 +269,12 @@ class BackupMangaTest {
             score = score,
             startedReadingDate = startedReadingDate,
             finishedReadingDate = finishedReadingDate,
+            status = status,
         )
+
+    /** One title on two rows: [old] on the row that lost its source, [new] on its copy. */
+    private fun trackedRows(old: BackupTracking, new: BackupTracking) =
+        listOf(row().copy(source = -1L, tracking = listOf(old)), row().copy(tracking = listOf(new)))
 
     @Test
     fun `tracker on both rows takes the furthest chapter and the details of the row with a source`() {
@@ -451,6 +460,148 @@ class BackupMangaTest {
     }
 
     @Test
+    fun `tracker is completed when the row without a source has it completed and its copy reading`() {
+        val rows =
+            trackedRows(
+                old = track(title = "old", status = FollowStatus.COMPLETED.int),
+                new = track(title = "new", status = FollowStatus.READING.int),
+            )
+
+        assertEquals(
+            listOf(track(title = "new", status = FollowStatus.COMPLETED.int)),
+            rows.combineRows(::trackStatuses).tracking,
+        )
+    }
+
+    @Test
+    fun `tracker is reading when a row has it reading and none has it completed`() {
+        val rows =
+            trackedRows(
+                old = track(title = "old", status = FollowStatus.READING.int),
+                new = track(title = "new", status = FollowStatus.PLAN_TO_READ.int),
+            )
+
+        assertEquals(
+            listOf(track(title = "new", status = FollowStatus.READING.int)),
+            rows.combineRows(::trackStatuses).tracking,
+        )
+    }
+
+    @Test
+    fun `tracker stays re-reading when the row with a source has it re-reading and the other row reading`() {
+        val rows =
+            trackedRows(
+                old = track(title = "old", status = FollowStatus.READING.int),
+                new = track(title = "new", status = FollowStatus.RE_READING.int),
+            )
+
+        assertEquals(
+            listOf(track(title = "new", status = FollowStatus.RE_READING.int)),
+            rows.combineRows(::trackStatuses).tracking,
+        )
+    }
+
+    @Test
+    fun `tracker is re-reading when the row without a source has it re-reading and its copy planned`() {
+        val rows =
+            trackedRows(
+                old = track(title = "old", status = FollowStatus.RE_READING.int),
+                new = track(title = "new", status = FollowStatus.PLAN_TO_READ.int),
+            )
+
+        assertEquals(
+            listOf(track(title = "new", status = FollowStatus.RE_READING.int)),
+            rows.combineRows(::trackStatuses).tracking,
+        )
+    }
+
+    @Test
+    fun `tracker stays re-reading when the row with a source has it re-reading and the other row completed`() {
+        val rows =
+            trackedRows(
+                old = track(title = "old", status = FollowStatus.COMPLETED.int),
+                new = track(title = "new", status = FollowStatus.RE_READING.int),
+            )
+
+        assertEquals(
+            listOf(track(title = "new", status = FollowStatus.RE_READING.int)),
+            rows.combineRows(::trackStatuses).tracking,
+        )
+    }
+
+    @Test
+    fun `tracker stays completed when the row with a source has it completed and the other row re-reading`() {
+        val rows =
+            trackedRows(
+                old = track(title = "old", status = FollowStatus.RE_READING.int),
+                new = track(title = "new", status = FollowStatus.COMPLETED.int),
+            )
+
+        assertEquals(
+            listOf(track(title = "new", status = FollowStatus.COMPLETED.int)),
+            rows.combineRows(::trackStatuses).tracking,
+        )
+    }
+
+    @Test
+    fun `MangaUpdates tracker takes the reading list over the wish list`() {
+        val rows =
+            trackedRows(
+                old =
+                    track(
+                        syncId = TrackManager.MANGA_UPDATES,
+                        title = "old",
+                        status = MangaUpdates.READING_LIST,
+                    ),
+                new =
+                    track(
+                        syncId = TrackManager.MANGA_UPDATES,
+                        title = "new",
+                        status = MangaUpdates.WISH_LIST,
+                    ),
+            )
+
+        assertEquals(
+            listOf(
+                track(
+                    syncId = TrackManager.MANGA_UPDATES,
+                    title = "new",
+                    status = MangaUpdates.READING_LIST,
+                ),
+            ),
+            rows.combineRows(::trackStatuses).tracking,
+        )
+    }
+
+    @Test
+    fun `tracker keeps the status of the row with a source when no row has it completed or reading`() {
+        val rows =
+            trackedRows(
+                old = track(title = "old", status = FollowStatus.ON_HOLD.int),
+                new = track(title = "new", status = FollowStatus.PLAN_TO_READ.int),
+            )
+
+        assertEquals(
+            listOf(track(title = "new", status = FollowStatus.PLAN_TO_READ.int)),
+            rows.combineRows(::trackStatuses).tracking,
+        )
+    }
+
+    @Test
+    fun `tracker of a service without known statuses keeps the status of the row with a source`() {
+        val rows =
+            trackedRows(
+                old = track(syncId = TrackManager.MYANIMELIST, title = "old", status = 2),
+                new = track(syncId = TrackManager.MYANIMELIST, title = "new", status = 1),
+            )
+
+        assertEquals(
+            listOf(track(syncId = TrackManager.MYANIMELIST, title = "new", status = 1)),
+            rows.combineRows(::trackStatuses).tracking,
+        )
+    }
+
+    @Test
     fun `chapter read on both rows keeps the latest read and the longest reading time`() {
         val rows =
             listOf(
@@ -480,5 +631,21 @@ class BackupMangaTest {
             ),
             rows.combineRows().history,
         )
+    }
+
+    private companion object {
+        /** The status values of MDList and MangaUpdates, as their services give them. */
+        fun trackStatuses(service: Int): TrackStatuses? =
+            when (service) {
+                TrackManager.MDLIST ->
+                    TrackStatuses(
+                        FollowStatus.COMPLETED.int,
+                        FollowStatus.READING.int,
+                        FollowStatus.RE_READING.int,
+                    )
+                TrackManager.MANGA_UPDATES ->
+                    TrackStatuses(MangaUpdates.COMPLETE_LIST, MangaUpdates.READING_LIST)
+                else -> null
+            }
     }
 }

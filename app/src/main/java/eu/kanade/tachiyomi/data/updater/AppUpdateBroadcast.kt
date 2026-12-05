@@ -46,6 +46,9 @@ class AppUpdateBroadcast : BroadcastReceiver() {
                         val appUpdateNotifier = AppUpdateNotifier(context)
                         appUpdateNotifier.cancelInstallNotification()
                         appUpdateNotifier.onInstallError(uri.toUri())
+                        AppDownloadInstallJob.onInstallFailed(
+                            extras.getInt(PackageInstaller.EXTRA_SESSION_ID, -1),
+                        )
                     }
                 }
             }
