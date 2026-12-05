@@ -10,3 +10,4 @@
 *.nix
 */build
 /.gitconfig
+PR_REVIEW_*.md
