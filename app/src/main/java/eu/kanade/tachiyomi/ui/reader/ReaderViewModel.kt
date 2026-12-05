@@ -1153,10 +1153,8 @@ constructor(
             val updatedMangaItem = dbManga.toMangaItem()
             val currChapters = state.value.viewerChapters
             if (currChapters != null) {
-                // Save current page
-                val currChapter = currChapters.currChapter
-                currChapter.requestedPage = currChapter.chapter.last_page_read
-
+                // Don't copy last_page_read into requestedPage here. onPageSelected keeps
+                // requestedPage current, while incognito mode leaves last_page_read stale.
                 mutableState.update {
                     it.copy(manga = updatedMangaItem, viewerChapters = currChapters)
                 }

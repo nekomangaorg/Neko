@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.ui.reader.loader.ChapterLoader
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
+import eu.kanade.tachiyomi.ui.reader.settings.ReadingModeType
 import eu.kanade.tachiyomi.util.chapter.ChapterItemFilter
 import eu.kanade.tachiyomi.util.manga.MangaMappings
 import io.mockk.coEvery
@@ -26,10 +27,12 @@ import io.mockk.runs
 import io.mockk.slot
 import io.mockk.unmockkAll
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -218,6 +221,31 @@ class ReaderViewModelSaveProgressTest {
         assertEquals(SELECTED_PAGE, chapter.requestedPage)
     }
 
+    @Test
+    fun `changing the reading mode in incognito keeps the page the reader is on`() = runTest {
+        val chapter = openChapter()
+        selectPage(chapter, SELECTED_PAGE)
+
+        val events = changeReadingMode()
+
+        // The reader builds a new viewer on this event, and that viewer opens at requestedPage
+        assertEquals(listOf(ReaderViewModel.Event.ReloadMangaAndChapters), events)
+        assertEquals(SELECTED_PAGE, chapter.requestedPage)
+    }
+
+    @Test
+    fun `changing the reading mode after incognito is turned off keeps the page`() = runTest {
+        val chapter = openChapter()
+        selectPage(chapter, SELECTED_PAGE)
+        // The incognito notification turns it off while the reader stays open
+        incognito = false
+
+        val events = changeReadingMode()
+
+        assertEquals(listOf(ReaderViewModel.Event.ReloadMangaAndChapters), events)
+        assertEquals(SELECTED_PAGE, chapter.requestedPage)
+    }
+
     /** Opens Ch.3. It is unread, so the reader starts at its stored page. */
     private suspend fun TestScope.openChapter(): ReaderChapter {
         assertTrue(viewModel.init(MANGA_ID, 3L).getOrThrow())
@@ -230,6 +258,22 @@ class ReaderViewModelSaveProgressTest {
     private suspend fun selectPage(readerChapter: ReaderChapter, index: Int) = awaitWork {
         val page = ReaderPage(index).apply { chapter = readerChapter }
         viewModel.onPageSelected(page, hasExtraPage = false)
+    }
+
+    /** Switches the manga to webtoon mode and returns the events the view model sent. */
+    private suspend fun changeReadingMode(): List<ReaderViewModel.Event> {
+        val events = CopyOnWriteArrayList<ReaderViewModel.Event>()
+        // The event channel has no buffer, so setMangaReadingMode's send waits for a collector
+        val collector =
+            CoroutineScope(Dispatchers.Unconfined).launch {
+                viewModel.eventFlow.collect { events += it }
+            }
+        try {
+            awaitWork { viewModel.setMangaReadingMode(ReadingModeType.WEBTOON.flagValue) }
+        } finally {
+            collector.cancel()
+        }
+        return events.toList()
     }
 
     /** Runs [action], then waits until the jobs it started on the view model scope finish. */
