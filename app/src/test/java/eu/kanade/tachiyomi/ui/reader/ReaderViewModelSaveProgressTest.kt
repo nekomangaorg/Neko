@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.ui.reader.loader.ChapterLoader
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
+import eu.kanade.tachiyomi.ui.reader.settings.OrientationType
 import eu.kanade.tachiyomi.ui.reader.settings.ReadingModeType
 import eu.kanade.tachiyomi.util.chapter.ChapterItemFilter
 import eu.kanade.tachiyomi.util.manga.MangaMappings
@@ -27,7 +28,6 @@ import io.mockk.runs
 import io.mockk.slot
 import io.mockk.unmockkAll
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -35,6 +35,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -139,6 +140,7 @@ class ReaderViewModelSaveProgressTest {
 
         val readerPreferences: ReaderPreferences = mockk(relaxed = true)
         every { readerPreferences.defaultReadingMode() } returns preference(0)
+        every { readerPreferences.defaultOrientationType() } returns preference(0)
         val incognitoMode: Preference<Boolean> = mockk { every { get() } answers { incognito } }
         val securityPreferences: SecurityPreferences = mockk(relaxed = true)
         every { securityPreferences.incognitoMode() } returns incognitoMode
@@ -231,6 +233,19 @@ class ReaderViewModelSaveProgressTest {
         // The reader builds a new viewer on this event, and that viewer opens at requestedPage
         assertEquals(listOf(ReaderViewModel.Event.ReloadMangaAndChapters), events)
         assertEquals(SELECTED_PAGE, chapter.requestedPage)
+        assertTrue(savedProgress.isEmpty())
+    }
+
+    @Test
+    fun `changing the reading mode outside incognito keeps the page the reader is on`() = runTest {
+        incognito = false
+        val chapter = openChapter()
+        selectPage(chapter, SELECTED_PAGE)
+
+        val events = changeReadingMode()
+
+        assertEquals(listOf(ReaderViewModel.Event.ReloadMangaAndChapters), events)
+        assertEquals(SELECTED_PAGE, chapter.requestedPage)
     }
 
     @Test
@@ -243,6 +258,24 @@ class ReaderViewModelSaveProgressTest {
         val events = changeReadingMode()
 
         assertEquals(listOf(ReaderViewModel.Event.ReloadMangaAndChapters), events)
+        assertEquals(SELECTED_PAGE, chapter.requestedPage)
+    }
+
+    @Test
+    fun `changing the orientation reloads the viewer on the page the reader is on`() = runTest {
+        val chapter = openChapter()
+        selectPage(chapter, SELECTED_PAGE)
+
+        val portrait = OrientationType.PORTRAIT.flagValue
+        val events = collectEvents { viewModel.setMangaOrientationType(portrait) }
+
+        assertEquals(
+            listOf(
+                ReaderViewModel.Event.SetOrientation(portrait),
+                ReaderViewModel.Event.ReloadViewerChapters,
+            ),
+            events,
+        )
         assertEquals(SELECTED_PAGE, chapter.requestedPage)
     }
 
@@ -261,15 +294,21 @@ class ReaderViewModelSaveProgressTest {
     }
 
     /** Switches the manga to webtoon mode and returns the events the view model sent. */
-    private suspend fun changeReadingMode(): List<ReaderViewModel.Event> {
+    private suspend fun TestScope.changeReadingMode() = collectEvents {
+        viewModel.setMangaReadingMode(ReadingModeType.WEBTOON.flagValue)
+    }
+
+    /** Runs [action] and returns the events the view model sent until its work finished. */
+    private suspend fun TestScope.collectEvents(action: () -> Unit): List<ReaderViewModel.Event> {
         val events = CopyOnWriteArrayList<ReaderViewModel.Event>()
-        // The event channel has no buffer, so setMangaReadingMode's send waits for a collector
+        // The event channel has no buffer, so the view model's send waits for a collector. The
+        // send comes from Dispatchers.IO, and an unconfined dispatcher takes it on that thread.
         val collector =
-            CoroutineScope(Dispatchers.Unconfined).launch {
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
                 viewModel.eventFlow.collect { events += it }
             }
         try {
-            awaitWork { viewModel.setMangaReadingMode(ReadingModeType.WEBTOON.flagValue) }
+            awaitWork(action)
         } finally {
             collector.cancel()
         }

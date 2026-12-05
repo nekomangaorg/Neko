@@ -87,6 +87,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
@@ -1151,16 +1152,11 @@ constructor(
             val dbManga = manga.toManga().apply { this.readingModeType = readingModeType }
             mangaRepository.updateViewerFlags(dbManga)
             val updatedMangaItem = dbManga.toMangaItem()
-            val currChapters = state.value.viewerChapters
-            if (currChapters != null) {
+            val newState = mutableState.updateAndGet { it.copy(manga = updatedMangaItem) }
+            if (newState.viewerChapters != null) {
                 // Don't copy last_page_read into requestedPage here. onPageSelected keeps
                 // requestedPage current, while incognito mode leaves last_page_read stale.
-                mutableState.update {
-                    it.copy(manga = updatedMangaItem, viewerChapters = currChapters)
-                }
                 eventChannel.send(Event.ReloadMangaAndChapters)
-            } else {
-                mutableState.update { it.copy(manga = updatedMangaItem) }
             }
         }
     }
@@ -1185,19 +1181,10 @@ constructor(
             val dbManga = manga.toManga().apply { orientationType = rotationType }
             mangaRepository.updateViewerFlags(dbManga)
             val updatedMangaItem = dbManga.toMangaItem()
-            val currChapters = state.value.viewerChapters
-            if (currChapters != null) {
-                mutableState.update {
-                    it.copy(
-                        manga = updatedMangaItem,
-                        viewerChapters = currChapters,
-                    )
-                }
-                eventChannel.send(Event.SetOrientation(getMangaOrientationType()))
+            val newState = mutableState.updateAndGet { it.copy(manga = updatedMangaItem) }
+            eventChannel.send(Event.SetOrientation(getMangaOrientationType()))
+            if (newState.viewerChapters != null) {
                 eventChannel.send(Event.ReloadViewerChapters)
-            } else {
-                mutableState.update { it.copy(manga = updatedMangaItem) }
-                eventChannel.send(Event.SetOrientation(getMangaOrientationType()))
             }
         }
     }
