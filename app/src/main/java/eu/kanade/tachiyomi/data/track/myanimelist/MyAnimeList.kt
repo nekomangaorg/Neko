@@ -65,6 +65,8 @@ class MyAnimeList(private val context: Context, id: Int) : TrackService(id) {
 
     override fun planningStatus() = PLAN_TO_READ
 
+    override fun rereadingStatus() = REREADING
+
     override fun getScoreList(): List<String> {
         return IntRange(0, 10).map(Int::toString)
     }

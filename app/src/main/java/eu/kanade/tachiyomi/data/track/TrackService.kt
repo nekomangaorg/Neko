@@ -59,6 +59,9 @@ abstract class TrackService(val id: Int) {
 
     abstract fun planningStatus(): Int
 
+    /** The status this tracker stores while a title is read again, or null when it has none. */
+    open fun rereadingStatus(): Int? = null
+
     abstract fun getStatus(status: Int): String
 
     abstract fun getGlobalStatus(status: Int): String
