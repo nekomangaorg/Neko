@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.updater
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.content.pm.PackageInstaller
 import android.content.pm.ServiceInfo
 import android.net.Uri
@@ -244,8 +245,7 @@ class AppDownloadInstallJob(private val context: Context, workerParams: WorkerPa
             val statusReceiver = pendingIntent.intentSender
             val startVersion =
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName
-            session.commit(statusReceiver)
-            notifier.onInstalling()
+            commitSession(session, statusReceiver)
 
             withContext(Dispatchers.IO) { data.close() }
             waitForInstall(sessionId, startVersion, file.getUriCompat(context))
@@ -260,6 +260,15 @@ class AppDownloadInstallJob(private val context: Context, workerParams: WorkerPa
                 remove(NOTIFY_ON_INSTALL_KEY)
             }
         }
+    }
+
+    /**
+     * Posts "Installing" before the commit. A fast failure can reach [AppUpdateBroadcast] before
+     * the line after the commit runs, and its error has to replace "Installing" on the same id.
+     */
+    internal fun commitSession(session: PackageInstaller.Session, statusReceiver: IntentSender) {
+        notifier.onInstalling()
+        session.commit(statusReceiver)
     }
 
     /**
@@ -303,11 +312,14 @@ class AppDownloadInstallJob(private val context: Context, workerParams: WorkerPa
         private var instance: WeakReference<AppDownloadInstallJob>? = null
 
         /** Set and read on the main thread, by [AppUpdateBroadcast] and [waitForInstall]. */
-        private var failedSessionId = -1
+        @Volatile private var failedSessionId = -1
 
         /** Called by [AppUpdateBroadcast] once it shows the install error for [sessionId]. */
         fun onInstallFailed(sessionId: Int) {
-            failedSessionId = sessionId
+            // -1 is what the receiver reads from a result without EXTRA_SESSION_ID
+            if (sessionId >= 0) {
+                failedSessionId = sessionId
+            }
         }
 
         suspend fun start(

@@ -259,6 +259,8 @@ internal class AppUpdateNotifier(private val context: Context) {
             setSmallIcon(android.R.drawable.stat_sys_warning)
             setOnlyAlertOnce(false)
             setAutoCancel(false)
+            // onDownloadStarted set this shared builder ongoing
+            setOngoing(false)
             setProgress(0, 0, false)
             color = ContextCompat.getColor(context, R.color.colorSecondary)
             clearActions()

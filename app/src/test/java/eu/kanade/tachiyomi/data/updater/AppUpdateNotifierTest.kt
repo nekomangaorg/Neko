@@ -96,6 +96,17 @@ class AppUpdateNotifierTest {
     }
 
     @Test
+    fun `onInstallError after onDownloadStarted posts a notification the user can dismiss`() {
+        val notifier = AppUpdateNotifier(context)
+        notifier.onDownloadStarted()
+
+        notifier.onInstallError(mockk())
+
+        assertEquals(true, ongoingWhenPosted[Notifications.ID_UPDATER])
+        assertEquals(false, ongoingWhenPosted[Notifications.ID_INSTALL])
+    }
+
+    @Test
     fun `onInstallError posts on an id the download job does not own`() {
         // AppUpdateBroadcast can post this while the download job still holds ID_UPDATER
         AppUpdateNotifier(context).onInstallError(mockk())

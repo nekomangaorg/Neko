@@ -20,6 +20,7 @@ import io.mockk.mockkStatic
 import io.mockk.runs
 import io.mockk.unmockkAll
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -35,7 +36,7 @@ import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
- * The wait after the install commit in [AppDownloadInstallJob], against the result that
+ * The install commit in [AppDownloadInstallJob] and the wait after it, against the result that
  * [AppUpdateBroadcast] receives for a PackageInstaller session. A failed session is kept in the
  * job's companion, so each test uses session ids of its own.
  */
@@ -70,6 +71,7 @@ class AppDownloadInstallJobInstallTest {
         every { anyConstructed<AppUpdateNotifier>().cancelInstallNotification() } just runs
         every { anyConstructed<AppUpdateNotifier>().onDownloadFinished(any()) } just runs
         every { anyConstructed<AppUpdateNotifier>().onInstallError(any()) } just runs
+        every { anyConstructed<AppUpdateNotifier>().onInstalling() } just runs
     }
 
     @After
@@ -89,6 +91,8 @@ class AppDownloadInstallJobInstallTest {
 
             verify(exactly = 1) { anyConstructed<AppUpdateNotifier>().onInstallError(any()) }
             verify(exactly = 0) { anyConstructed<AppUpdateNotifier>().onDownloadFinished(any()) }
+            // Only the receiver's cancel, before it posts the error on the same id
+            verify(exactly = 1) { anyConstructed<AppUpdateNotifier>().cancelInstallNotification() }
         }
 
     @Test
@@ -120,6 +124,43 @@ class AppDownloadInstallJobInstallTest {
             verify(exactly = 0) { anyConstructed<AppUpdateNotifier>().onInstallError(any()) }
             verify(exactly = 1) { anyConstructed<AppUpdateNotifier>().onDownloadFinished(any()) }
         }
+
+    @Test
+    fun `given a result without a session id when the wait ends then the install error stays`() =
+        runTest {
+            AppUpdateBroadcast()
+                .onReceive(context, statusIntent(PackageInstaller.STATUS_FAILURE_CONFLICT, 107))
+            // The receiver reads -1 when a result carries no EXTRA_SESSION_ID
+            AppUpdateBroadcast()
+                .onReceive(context, statusIntent(PackageInstaller.STATUS_FAILURE_CONFLICT, -1))
+
+            job().waitForInstall(107, VERSION, mockk())
+
+            verify(exactly = 0) { anyConstructed<AppUpdateNotifier>().onDownloadFinished(any()) }
+        }
+
+    @Test
+    fun `given the install fails during the commit then the install error replaces installing`() {
+        val session =
+            mockk<PackageInstaller.Session> {
+                // A fast failure can reach AppUpdateBroadcast before the line after the commit runs
+                every { commit(any()) } answers
+                    {
+                        AppUpdateBroadcast()
+                            .onReceive(
+                                context,
+                                statusIntent(PackageInstaller.STATUS_FAILURE_INVALID, 108),
+                            )
+                    }
+            }
+
+        job().commitSession(session, mockk())
+
+        verifyOrder {
+            anyConstructed<AppUpdateNotifier>().onInstalling()
+            anyConstructed<AppUpdateNotifier>().onInstallError(any())
+        }
+    }
 
     private fun job() = AppDownloadInstallJob(context, mockk<WorkerParameters>(relaxed = true))
 
