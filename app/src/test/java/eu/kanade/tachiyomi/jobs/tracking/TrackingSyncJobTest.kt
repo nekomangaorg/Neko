@@ -1,7 +1,10 @@
 package eu.kanade.tachiyomi.jobs.tracking
 
+import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ListenableWorker.Result
 import androidx.work.OneTimeWorkRequest
@@ -23,6 +26,7 @@ import io.mockk.runs
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
+import java.util.IdentityHashMap
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -80,16 +84,47 @@ class TrackingSyncJobTest {
         coEvery { trackSyncProcessor.process(any(), any()) } coAnswers
             {
                 firstArg<(String, Int, Int) -> Unit>().invoke("title", 0, 1)
+                secondArg<() -> Unit>().invoke()
             }
         val job = TrackingSyncJob(context, mockk(relaxed = true))
 
         job.doWork()
 
-        val progressId = slot<Int>()
-        verify { notificationManager.notify(capture(progressId), any()) }
-        assertEquals(progressId.captured, job.getForegroundInfo().notificationId)
+        val foregroundId = job.getForegroundInfo().notificationId
+        assertEquals(Notifications.Id.Tracking.Progress, foregroundId)
         // The restore job's foreground notification
-        assertNotEquals(Notifications.ID_RESTORE_PROGRESS, progressId.captured)
+        assertNotEquals(Notifications.ID_RESTORE_PROGRESS, foregroundId)
+        verify(exactly = 1) {
+            notificationManager.notify(Notifications.Id.Tracking.Progress, any())
+        }
+        verify(exactly = 1) {
+            notificationManager.notify(Notifications.Id.Tracking.Complete, any())
+        }
+        verify(exactly = 1) { notificationManager.cancel(Notifications.Id.Tracking.Progress) }
+    }
+
+    @Test
+    fun `the progress notification is ongoing and alerts only once`() = runTest {
+        val notificationManager = mockk<NotificationManager>(relaxed = true)
+        every { any<Context>().notificationManager } returns notificationManager
+        val builtWith = IdentityHashMap<Notification, BuilderFlags>()
+        every { any<Context>().notificationBuilder(any(), any()) } answers
+            {
+                recordingBuilder(builtWith)
+            }
+        coEvery { trackSyncProcessor.process(any(), any()) } coAnswers
+            {
+                firstArg<(String, Int, Int) -> Unit>().invoke("title", 0, 1)
+            }
+        val job = TrackingSyncJob(context, mockk(relaxed = true))
+
+        job.doWork()
+
+        val expected = BuilderFlags(ongoing = true, onlyAlertOnce = true, autoCancel = false)
+        val update = slot<Notification>()
+        verify { notificationManager.notify(Notifications.Id.Tracking.Progress, capture(update)) }
+        assertEquals(expected, builtWith[update.captured])
+        assertEquals(expected, builtWith[job.getForegroundInfo().notification])
     }
 
     @Test
@@ -101,5 +136,46 @@ class TrackingSyncJobTest {
         verify(exactly = 0) {
             workManager.enqueueUniqueWork(any<String>(), any(), any<OneTimeWorkRequest>())
         }
+    }
+
+    /** The flags a builder had when it built a notification. */
+    private data class BuilderFlags(
+        val ongoing: Boolean,
+        val onlyAlertOnce: Boolean,
+        val autoCancel: Boolean,
+    )
+
+    /**
+     * `NotificationCompat.Builder.build()` needs the Android framework, so this builder returns
+     * itself from the setters the job calls and records its flags in [builtWith] at each build.
+     */
+    private fun recordingBuilder(
+        builtWith: MutableMap<Notification, BuilderFlags>,
+    ): NotificationCompat.Builder {
+        var flags = BuilderFlags(ongoing = false, onlyAlertOnce = false, autoCancel = false)
+        val builder = mockk<NotificationCompat.Builder>()
+        every { builder.setContentTitle(any()) } returns builder
+        every { builder.setSmallIcon(any<Int>()) } returns builder
+        every { builder.setContentText(any()) } returns builder
+        every { builder.setProgress(any(), any(), any()) } returns builder
+        every { builder.addAction(any<Int>(), any<CharSequence>(), any<PendingIntent>()) } returns
+            builder
+        every { builder.setOngoing(any()) } answers
+            {
+                flags = flags.copy(ongoing = firstArg())
+                builder
+            }
+        every { builder.setOnlyAlertOnce(any()) } answers
+            {
+                flags = flags.copy(onlyAlertOnce = firstArg())
+                builder
+            }
+        every { builder.setAutoCancel(any()) } answers
+            {
+                flags = flags.copy(autoCancel = firstArg())
+                builder
+            }
+        every { builder.build() } answers { mockk<Notification>().also { builtWith[it] = flags } }
+        return builder
     }
 }
