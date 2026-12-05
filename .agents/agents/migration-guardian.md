@@ -1,7 +1,8 @@
 ---
 name: migration-guardian
 description: Data-integrity, Room schema migration, backup/restore compatibility, Preference key, and R8/ProGuard serialization safety verifier for Neko. Delegate to this subagent whenever database entities, schemas, backups, preferences, or @Serializable DTOs change.
-model: inherit
+model: flash
+effort: medium
 mainAgent: true
 subagent: true
 ---

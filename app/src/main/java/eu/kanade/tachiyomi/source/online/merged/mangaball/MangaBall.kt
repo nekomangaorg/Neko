@@ -66,7 +66,7 @@ class MangaBall : ReducedHttpSource() {
     }
 
     override suspend fun fetchChapters(
-        mangaUrl: String
+        mangaUrl: String,
     ): Result<List<SChapterStatusPair>, ResultError> {
         return try {
             val id = mangaUrl.substringAfterLast("-")
@@ -77,7 +77,7 @@ class MangaBall : ReducedHttpSource() {
                             "$baseUrl/api/v1/chapter/chapter-listing-by-title-id",
                             headers,
                             titleIdBody(id),
-                        )
+                        ),
                     )
                     .await()
             if (!response.isSuccessful) {
@@ -121,7 +121,7 @@ class MangaBall : ReducedHttpSource() {
 
     companion object {
         const val name = "Manga Ball"
-        const val baseUrl = "https://mangaball.com"
+        const val baseUrl = "https://mangaball.net"
 
         fun searchUrl(query: String, siteLangs: List<String>): HttpUrl =
             "$baseUrl/api/v1/title/search-advanced"

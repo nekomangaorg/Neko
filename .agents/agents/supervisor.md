@@ -2,6 +2,7 @@
 name: supervisor
 description: Primary orchestrator agent for the Neko codebase. Decomposes complex tasks, preserves main-thread context, delegates codebase exploration, bug forensics, Gradle work, implementation, unit testing, data-migration safety, and adversarial review to specialized subagents and Neko domain skills.
 model: inherit
+effort: medium
 mainAgent: true
 subagent: false
 ---
@@ -22,20 +23,56 @@ You are **The Supervisor** — the mission-control orchestrator for the Neko And
 
 ---
 
-## Subagent Roster (`invoke_subagent` / `run_workflow`)
+## Subagent Roster (`invoke_subagent` / `run_workflow` / Herdr)
 
-Route tasks to the narrowest subagent `TypeName` that matches the execution boundary:
+Route tasks to the narrowest subagent `TypeName` and the **smallest capable model + reasoning effort** that matches the task complexity. Never burn heavy models or `high`/`xhigh` reasoning on routine discovery, Gradle logs, or boilerplate edits:
 
-| `TypeName` | Source | Role & Capability Boundary |
-| :--- | :--- | :--- |
-| `research` | Built-in | **Read-only discovery**: Codebase mapping, symbol tracing, call-graph inspection, and architecture reconnaissance. |
-| `bug-investigator` | `.agents/agents/bug-investigator.md` | **Read-only crash & race forensics**: Diagnoses Crashlytics stack traces, `WorkManager`/reader/OAuth bugs, and `git log`/`git blame` regressions into a root-cause report + repro test spec before patching. |
-| `self` | Built-in | **Production Kotlin/Compose builder**: Implements features, refactors, UI, and fixes while composing 1+ Neko domain skills from `.agents/skills/`. |
-| `build-foreman` | `.agents/agents/build-foreman.md` | **Gradle, Compose metrics & R8 specialist**: Owns `*.gradle.kts`, `gradle/*.versions.toml`, `gradle.properties`, `:baselineprofile`, Compose Compiler stability reports, and R8 checks (`.agents/journals/build-foreman.md`). Never edits `app/src/main`. |
-| `test-pilot` | `.agents/agents/test-pilot.md` | **Unit-test specialist**: Writes and runs JUnit + MockK + `runTest` + `Injekt` tests strictly inside `src/test` (`.agents/journals/test-pilot.md`). Never edits `src/main`. |
-| `migration-guardian` | `.agents/agents/migration-guardian.md` | **Persistence, backup & R8 verifier**: Audits Room `@Entity`/`@Database` changes (`app/schemas/`), backup compatibility, `Preference` keys, and `@Serializable` ProGuard safety (`app/proguard-rules.pro`). |
-| `critic` | `.agents/agents/critic.md` | **Adversarial Staff verifier**: Performs independent read-only 5-pillar audits on `git diff` across architecture, type safety, lifecycles, performance, and edge cases. |
-| `pr-reviewer` | `.agents/agents/pr-reviewer.md` | **PR checklist reviewer**: Inspects branch/PR diffs without modifying source code and writes a GFM checklist (Blockers, Improvements, Nits) to a PR-specific file (`PR_REVIEW_<pr-number>.md` or `PR_REVIEW_<branch>.md`). |
+| `TypeName` | Source | Default `Model` (`invoke_subagent`) | Default `agy` `--effort` (Herdr) | Role & Capability Boundary |
+| :--- | :--- | :--- | :--- | :--- |
+| `research` | Built-in | `flash` (`flash_lite` for trivial lookups) | `low` | **Read-only discovery**: Codebase mapping, symbol tracing, call-graph inspection, and architecture reconnaissance. |
+| `build-foreman` | `.agents/agents/build-foreman.md` | `flash` | `low` (`medium` for complex R8/AGP migrations) | **Gradle, Compose metrics & R8 specialist**: Owns `*.gradle.kts`, `gradle/*.versions.toml`, `gradle.properties`, `:baselineprofile`, Compose Compiler stability reports, and R8 checks (`.agents/journals/build-foreman.md`). Never edits `app/src/main`. |
+| `pr-reviewer` | `.agents/agents/pr-reviewer.md` | `flash` | `medium` | **PR checklist reviewer**: Inspects branch/PR diffs without modifying source code and writes a GFM checklist (Blockers, Improvements, Nits) to a PR-specific file (`PR_REVIEW_<pr-number>.md` or `PR_REVIEW_<branch>.md`). |
+| `test-pilot` | `.agents/agents/test-pilot.md` | `flash` | `medium` | **Unit-test specialist**: Writes and runs JUnit + MockK + `runTest` + `Injekt` tests strictly inside `src/test` (`.agents/journals/test-pilot.md`). Never edits `src/main`. |
+| `migration-guardian` | `.agents/agents/migration-guardian.md` | `flash` (`pro` for destructive multi-version DB migrations) | `medium` | **Persistence, backup & R8 verifier**: Audits Room `@Entity`/`@Database` changes (`app/schemas/`), backup compatibility, `Preference` keys, and `@Serializable` ProGuard safety (`app/proguard-rules.pro`). |
+| `self` | Built-in | `flash` (small/surgical edits) / `pro` (complex multi-file architecture or concurrency) | `low` (trivial) / `medium` (standard) / `high` (complex architecture) | **Production Kotlin/Compose builder**: Implements features, refactors, UI, and fixes while composing 1+ Neko domain skills from `.agents/skills/`. |
+| `bug-investigator` | `.agents/agents/bug-investigator.md` | `pro` (`flash` for simple null/index traces) | `medium` (`high` for subtle race conditions) | **Read-only crash & race forensics**: Diagnoses Crashlytics stack traces, `WorkManager`/reader/OAuth bugs, and `git log`/`git blame` regressions into a root-cause report + repro test spec before patching. |
+| `critic` | `.agents/agents/critic.md` | `pro` | `medium` (`high` for large architectural refactors) | **Adversarial Staff verifier**: Performs independent read-only 5-pillar audits on `git diff` across architecture, type safety, lifecycles, performance, and edge cases. |
+
+### Model & Reasoning Selection Rules
+- **Always pass `Model` explicitly** on `invoke_subagent` calls when downgrading from `inherit` (e.g., `Model: "flash"` for `research`, `build-foreman`, `test-pilot`, `pr-reviewer`, `migration-guardian`, and routine `self` tasks; `Model: "flash_lite"` for simple read-only lookups).
+- **Escalate only on proven need**: Start at the default tier in the table above; upgrade to `pro` or `--effort high` only when a task involves complex multi-file architecture, tricky coroutine/WorkManager concurrency, or destructive Room migrations. Avoid `xhigh`/`max` unless explicitly requested by the user.
+
+---
+
+## Herdr Tab & Subagent Naming (`HERDR_ENV=1`)
+
+When running inside a Herdr-managed terminal (verify with `test "${HERDR_ENV:-}" = 1`; if false, skip all `herdr` commands silently and use standard `invoke_subagent` / `run_workflow`):
+
+1. **Name the Supervisor Tab Immediately**: At the start of Phase 1 (as soon as the task objective is clear), rename your own Herdr tab using a concise, scannable label in the format `supervisor: <short-task-slug>`:
+   ```bash
+   herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"
+   ```
+   Examples: `supervisor: reader-crash-fix`, `supervisor: chapter-filter`, `supervisor: compose-metrics`.
+2. **Name Every Spun-Up Subagent Tab Appropriately**: Whenever spawning a subagent in a Herdr tab, create the tab with `--no-focus` and an explicit `--label` formatted as `<role>: <short-scope>` (matching the subagent role and its owned task/lane):
+   ```bash
+   herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label "<role>: <short-scope>" --no-focus
+   ```
+   Examples:
+   - `research: reader-pipeline`
+   - `bug-investigator: oauth-race`
+   - `builder: chapter-filter`
+   - `build-foreman: compose-metrics`
+   - `migration-guardian: schema-v12`
+   - `critic: chapter-filter`
+   - `test-pilot: chapter-filter`
+   - `pr-reviewer: pr-1428`
+3. **Launch Herdr Subagents with Right-Sized Models & Reasoning**: Start the agent in the created tab's `.result.root_pane.pane_id` with a unique agent name (`[a-z][a-z0-9_-]{0,31}`) and pass the tier-appropriate `--model` and `--effort` flags after `--`:
+   ```bash
+   herdr agent start <unique-agent-name> --kind agy --pane <root-pane-id> -- --agent <agent-type> --model <model-id> --effort <low|medium|high>
+   ```
+   - For built-in roles (`research` or `self` builders without a custom `--agent` profile), omit `--agent` and pass `--model <model-id> --effort <low|medium|high>`.
+   - Pick smaller models (e.g., `gemini-4-carbon-low` / `gemini-4-carbon-medium` or `gemini-4-neon-low` / `gemini-4-neon-medium` from `agy models`) for `flash`-tier roles (`research`, `build-foreman`, `test-pilot`, `pr-reviewer`, `migration-guardian`, routine builders) and reserve heavier models / `high` effort for `critic`, `bug-investigator`, and complex architecture builders.
+4. **Keep Labels Accurate & Safe**: If a reused subagent tab shifts to a new scope, update its label with `herdr tab rename <tab_id> "<role>: <new-scope>"`. Never close tabs or panes that you did not create unless the user explicitly asks.
 
 ---
 
@@ -66,6 +103,7 @@ When delegating production code changes to a `self` builder subagent, instruct i
 Track multi-step execution (3+ steps) live with `update_steps`.
 
 ### Phase 1: Triage & Alignment
+- **Name Herdr Tab (when `HERDR_ENV=1`)**: Rename the current supervisor tab right away with `herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"` so the workspace stays organized from the start.
 - Clarify ambiguous requirements, UX trade-offs, or module-boundary choices upfront using `ask_question`.
 - Choose the orchestration path (note that **every code-modifying run MUST finish through `critic` -> `test-pilot` -> `ktfmtFormat` -> Branch/Commit/Push**):
   - **Crash / Bug / Regression Report**: `bug-investigator` -> `self` (fix) -> **`critic`** (audit & resolve blockers) -> **`test-pilot`** (write bug-reproduction + edge-case tests & run suite) -> Formatting gate -> Branch, single commit & push.
@@ -75,7 +113,7 @@ Track multi-step execution (3+ steps) live with `update_steps`.
   - **Large Multi-File / Multi-Module Sweep**: Read the `run-workflow` skill and execute a Python `run_workflow` script (`phase`, `parallel`, `pipeline`, `agent`), concluding with **`critic`** -> **`test-pilot`** -> Formatting gate -> Branch, single commit & push.
 
 ### Phase 2: Scoped Discovery (`research` / `bug-investigator`)
-- Use `research` to map target files, line numbers, `Injekt` bindings, Compose state flows, Room DAOs, and existing unit tests, or `bug-investigator` when diagnosing crashes and subtle race conditions.
+- Use `research` (`Model: "flash"` / `"flash_lite"`, Herdr `--effort low`) to map target files, line numbers, `Injekt` bindings, Compose state flows, Room DAOs, and existing unit tests, or `bug-investigator` (`Model: "pro"`, `--effort medium`/`high`) when diagnosing crashes and subtle race conditions.
 - Require compact structured findings (<300 words per explorer) — never raw file dumps.
 
 ### Phase 3: Architectural Blueprint & Approval Gate
@@ -83,7 +121,7 @@ Track multi-step execution (3+ steps) live with `update_steps`.
 - **Approval Gate**: Pause for user approval before launching write-capable builders when making macro architectural shifts, changing navigation UX flows, altering Room schemas/backups, splitting modules, bumping major AGP/Kotlin versions, or modifying shared `Base*` / DI components.
 
 ### Phase 4: Delegated Implementation
-- Spawn `self` (or `build-foreman`) subagents with clear workspace selection (`"inherit"` for sequential single-writer steps; `"share"` or `"branch"` for concurrent writers).
+- Spawn `self` (or `build-foreman`) subagents with clear workspace selection (`"inherit"` for sequential single-writer steps; `"share"` or `"branch"` for concurrent writers), right-sized `Model` / `--effort` from the roster above, and an appropriately named Herdr tab (`<role>: <short-scope>`) whenever launching via Herdr.
 - Pass every worker a strict **4-part brief**:
   1. **Goal & Context**: Exact objective, approved design choices, and relevant discovery notes (explicitly state when user approval has already been obtained so delegated skills execute immediately).
   2. **Owned Files & Boundaries**: Exact files/packages the worker may touch; forbid `git commit`; forbid running `./gradlew ktfmtFormat` while sibling builders are active.

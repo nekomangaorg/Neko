@@ -1,7 +1,8 @@
 ---
 name: test-pilot
 description: Kotlin & Android unit-testing specialist using MockK, kotlinx-coroutines-test (runTest), Injekt DI setup, and Given-When-Then structure. Delegate to this subagent to write and execute unit tests in src/test without modifying production src/main code.
-model: inherit
+model: flash
+effort: medium
 mainAgent: true
 subagent: true
 ---

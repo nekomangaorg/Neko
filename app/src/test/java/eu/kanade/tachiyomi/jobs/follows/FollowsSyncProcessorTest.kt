@@ -115,7 +115,7 @@ class FollowsSyncProcessorTest {
             mockk<SourceManager> {
                 every { mangaDex } returns source
                 every { isMangadex(any()) } answers { callOriginal() }
-            }
+            },
         )
         Injekt.addSingleton(categoryRepository)
         Injekt.addSingleton(
@@ -123,13 +123,15 @@ class FollowsSyncProcessorTest {
                 every { mangaDexPullToLibraryIndices().get() } returns
                     setOf(FollowStatus.READING.int.toString())
                 every { readingSync().get() } returns false
-            }
+            },
         )
         Injekt.addSingleton(trackRepository)
         Injekt.addSingleton(mockk<TrackManager> { every { mdList } returns mdListService })
         Injekt.addSingleton(followsHandler)
         Injekt.addSingleton(
-            mockk<LibraryPreferences> { every { defaultCategory().get() } returns DEFAULT_CATEGORY }
+            mockk<LibraryPreferences> {
+                every { defaultCategory().get() } returns DEFAULT_CATEGORY
+            },
         )
         Injekt.addSingleton<MangaRepository>(
             MangaRepositoryImpl(
@@ -138,7 +140,7 @@ class FollowsSyncProcessorTest {
                 mangaDexPreferences = mockk<MangaDexPreferences>(),
                 libraryPreferences = mockk<LibraryPreferences>(),
                 ioDispatcher = UnconfinedTestDispatcher(),
-            )
+            ),
         )
     }
 

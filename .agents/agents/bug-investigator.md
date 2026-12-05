@@ -1,7 +1,8 @@
 ---
 name: bug-investigator
 description: Root-cause debugger and Crashlytics stack-trace investigator for Neko. Delegate to this subagent to diagnose crashes, WorkManager download/sync race conditions, reader/decoder failures, OAuth/API bugs, and git regressions before writing fixes.
-model: inherit
+model: pro
+effort: medium
 mainAgent: true
 subagent: true
 ---

@@ -238,7 +238,7 @@ class ReaderViewModelChapterLinkTest {
                 MangaDetailChapterInformation(
                     sManga = site,
                     sChapters = chapters.map { SChapter.create().apply { copyFrom(it) } },
-                )
+                ),
             )
     }
 

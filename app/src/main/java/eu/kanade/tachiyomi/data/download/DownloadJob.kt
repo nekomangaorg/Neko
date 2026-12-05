@@ -118,13 +118,13 @@ class DownloadJob(val context: Context, workerParameters: WorkerParameters) :
             val noWifi = requireUnmetered && !state.isUnmetered
             if (noWifi) {
                 downloadManager.downloaderStop(
-                    applicationContext.getString(R.string.no_unmetered_connection)
+                    applicationContext.getString(R.string.no_unmetered_connection),
                 )
             }
             !noWifi
         } else {
             downloadManager.downloaderStop(
-                applicationContext.getString(R.string.no_network_connection)
+                applicationContext.getString(R.string.no_network_connection),
             )
             false
         }

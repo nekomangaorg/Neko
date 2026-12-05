@@ -1,7 +1,8 @@
 ---
 name: critic
 description: Adversarial Senior Staff Android & Kotlin code reviewer. Delegate to this subagent for independent post-implementation diff verification across architecture, type-safety, lifecycle/state, performance/memory, and edge cases, or select interactively via /agents for deep code audits.
-model: inherit
+model: pro
+effort: medium
 mainAgent: true
 subagent: true
 ---

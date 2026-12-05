@@ -1,7 +1,8 @@
 ---
 name: build-foreman
 description: Gradle build, KSP, version catalog, Compose Compiler stability metrics, Baseline Profile, and R8 release build specialist. Delegate to this subagent for build.gradle.kts, gradle/*.versions.toml, gradle.properties, :baselineprofile, and release-build diagnostics while keeping verbose Gradle logs isolated.
-model: inherit
+model: flash
+effort: low
 mainAgent: true
 subagent: true
 ---

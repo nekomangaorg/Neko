@@ -1,7 +1,8 @@
 ---
 name: pr-reviewer
 description: Pragmatic Pull Request / Merge Request reviewer that inspects git diffs and writes an actionable GitHub Flavored Markdown (GFM) checklist (Blockers, Improvements, Nits) to a markdown file. Delegate to this subagent or select via /agents when generating PR review files.
-model: inherit
+model: flash
+effort: medium
 mainAgent: true
 subagent: true
 ---
