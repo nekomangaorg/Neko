@@ -16,6 +16,7 @@ import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.runs
 import io.mockk.unmockkAll
+import io.mockk.verify
 import java.util.IdentityHashMap
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -92,5 +93,30 @@ class AppUpdateNotifierTest {
 
         assertEquals(true, ongoingWhenPosted[Notifications.ID_UPDATER])
         assertEquals(false, ongoingWhenPosted[Notifications.ID_INSTALL])
+    }
+
+    @Test
+    fun `onInstallError after onDownloadStarted posts a notification the user can dismiss`() {
+        val notifier = AppUpdateNotifier(context)
+        notifier.onDownloadStarted()
+
+        notifier.onInstallError(mockk())
+
+        assertEquals(true, ongoingWhenPosted[Notifications.ID_UPDATER])
+        assertEquals(false, ongoingWhenPosted[Notifications.ID_INSTALL])
+    }
+
+    @Test
+    fun `onInstallError posts on an id the download job does not own`() {
+        // AppUpdateBroadcast can post this while the download job still holds ID_UPDATER
+        AppUpdateNotifier(context).onInstallError(mockk())
+
+        assertEquals(setOf(Notifications.ID_INSTALL), ongoingWhenPosted.keys)
+        verify {
+            NotificationReceiver.dismissNotificationPendingBroadcast(
+                context,
+                Notifications.ID_INSTALL,
+            )
+        }
     }
 }
