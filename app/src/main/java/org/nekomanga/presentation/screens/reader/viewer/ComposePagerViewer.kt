@@ -107,6 +107,8 @@ fun ComposePagerViewer(
     // 1. Immediate pre-measure re-anchor during composition to eliminate 1-frame flashes
     val chapterChanged = config.activeChapterId != layoutAnchor.lastProcessedChapterId
     if (items !== layoutAnchor.lastProcessedItems || chapterChanged) {
+        // The re-anchor below compares the new items with this list, so read it before it changes
+        val previousItems = layoutAnchor.lastProcessedItems
         val pendingTarget =
             resolvePendingNavTarget(pendingNavCommand, items, config.activeChapterId)
 
@@ -138,7 +140,7 @@ fun ComposePagerViewer(
                     items = items,
                     lastActiveItem = layoutAnchor.lastActiveItem,
                     currentVisibleIndex = pagerState.currentPage,
-                    previousItems = layoutAnchor.lastProcessedItems,
+                    previousItems = previousItems,
                     isRtl = config.isRtl && !config.isVertical,
                     activeChapterId = config.activeChapterId,
                 )
