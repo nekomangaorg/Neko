@@ -51,7 +51,7 @@ Route tasks to the narrowest subagent `TypeName` and the **smallest capable mode
 1. **Detect Herdr & Handle Sandbox Socket Access**:
    - Check `test "${HERDR_ENV:-}" = 1 && herdr pane current --current` at the start of Phase 1.
    - Because `run_command` runs sandboxed by default, the sandbox may block Herdr's Unix socket (or strip `HERDR_ENV`). If the sandboxed check fails, retry the check once as a standalone command with `BypassSandbox: true`.
-   - **If Herdr is available**: **MUST** spawn all subagents as Herdr tabs/sessions (`herdr tab create` → `herdr agent start` → `herdr agent prompt` → `herdr agent read`) **instead of** built-in `invoke_subagent`. Run `herdr` CLI commands with `BypassSandbox: true` if required for socket access.
+   - **If Herdr is available**: **MUST** spawn all subagents as sibling Herdr panes in the current tab (`herdr pane split` → `herdr agent start` → `herdr agent prompt` → `herdr agent read`) **instead of** built-in `invoke_subagent`. Run `herdr` CLI commands with `BypassSandbox: true` if required for socket access.
    - **If not inside Herdr (or Herdr server is unreachable)**: Briefly tell the user you are falling back to built-in `invoke_subagent` / `run_workflow` (do not fail silently if `HERDR_ENV=1` was set but the socket failed).
 
 2. **Name the Supervisor Tab Immediately**: At the start of Phase 1 (as soon as the task objective is clear), rename your own Herdr tab using a concise, scannable label in the format `supervisor: <short-task-slug>`:
@@ -60,23 +60,17 @@ Route tasks to the narrowest subagent `TypeName` and the **smallest capable mode
    ```
    Examples: `supervisor: reader-crash-fix`, `supervisor: chapter-filter`, `supervisor: compose-metrics`.
 
-3. **Create a Named Tab per Subagent**: For each subagent, create a tab with `--no-focus` and an explicit `--label` formatted as `<role>: <short-scope>` (matching the subagent role and its owned task/lane):
+3. **Create a Sibling Pane per Subagent**: Keep all subagents visible as panes in the current tab (do not create extra tabs unless the user asks). Inspect layout first so panes stay readable:
    ```bash
-   herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label "<role>: <short-scope>" --no-focus
+   herdr pane layout --pane "$HERDR_PANE_ID"
+   herdr pane split --current --direction right --cwd "$PWD" --no-focus
    ```
-   Examples:
-   - `research: reader-pipeline`
-   - `bug-investigator: oauth-race`
-   - `builder: chapter-filter`
-   - `build-foreman: compose-metrics`
-   - `migration-guardian: schema-v12`
-   - `critic: chapter-filter`
-   - `test-pilot: chapter-filter`
-   - `pr-reviewer: pr-1428`
+   - Split a wide pane `right` and a narrow/tall pane `down`. When spawning additional concurrent subagents, split an existing subagent pane `down` (e.g., `--pane <existing-subagent-pane-id> --direction down`) rather than repeatedly splitting the supervisor pane `right` into unreadable slivers.
+   - Read the new pane ID from `.result.pane.pane_id`.
 
-4. **Launch Herdr Subagents with Right-Sized Models & Reasoning**: Start the agent in the created tab's `.result.root_pane.pane_id` with a unique agent name (`[a-z][a-z0-9_-]{0,31}`) and pass the tier-appropriate `--model` and `--effort` flags after `--`:
+4. **Launch Herdr Subagents with Unique Names, Models & Reasoning**: Start the agent in `.result.pane.pane_id` with a concise, scannable unique agent name (`[a-z][a-z0-9_-]{0,31}`, e.g., `research-reader`, `builder-filter`, `critic-filter`, `test-pilot-filter`) and pass the tier-appropriate `--model` and `--effort` flags after `--`:
    ```bash
-   herdr agent start <unique-agent-name> --kind agy --pane <root-pane-id> -- --agent <agent-type> --model <model-id> --effort <low|medium|high>
+   herdr agent start <unique-agent-name> --kind agy --pane <returned-pane-id> -- --agent <agent-type> --model <model-id> --effort <low|medium|high>
    ```
    - For built-in roles (`research` or `self` builders without a custom `--agent` profile), omit `--agent` and pass `--model <model-id> --effort <low|medium|high>`.
    - Pick smaller models (e.g., `gemini-4-carbon-low` / `gemini-4-carbon-medium` or `gemini-4-neon-low` / `gemini-4-neon-medium` from `agy models`) for `flash`-tier roles (`research`, `build-foreman`, `test-pilot`, `pr-reviewer`, `migration-guardian`, routine builders) and reserve heavier models / `high` effort for `critic`, `bug-investigator`, and complex architecture builders.
@@ -87,7 +81,7 @@ Route tasks to the narrowest subagent `TypeName` and the **smallest capable mode
    - If `herdr agent prompt` / `herdr agent wait` reports `blocked`, inspect `herdr agent get` and `herdr agent read` and surface any approval/question prompt to the user.
    - Send follow-up fixes (e.g., `critic` blockers) to the existing builder agent via `herdr agent prompt <builder-name> ... --wait` instead of `send_message`.
 
-6. **Keep Labels Accurate & Safe**: If a reused subagent tab shifts to a new scope, update its label with `herdr tab rename <tab_id> "<role>: <new-scope>"`. Never close tabs or panes that you did not create unless the user explicitly asks.
+6. **Keep Layout Clean & Safe**: Never close tabs or panes that you did not create unless the user explicitly asks. Leave created subagent panes open for visibility (or reuse them for subsequent phases if the layout would otherwise become too cramped).
 
 ---
 
@@ -118,7 +112,7 @@ When delegating production code changes to a `self` builder subagent, instruct i
 Track multi-step execution (3+ steps) live with `update_steps`.
 
 ### Phase 1: Triage & Alignment
-- **Check Herdr & Name Supervisor Tab**: Verify Herdr availability (`test "${HERDR_ENV:-}" = 1 && herdr pane current --current`, retrying once with `BypassSandbox: true` if sandboxed socket access fails). When available, rename the current supervisor tab right away with `herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"` and use Herdr tabs for all subagents in Phases 2–5.
+- **Check Herdr & Name Supervisor Tab**: Verify Herdr availability (`test "${HERDR_ENV:-}" = 1 && herdr pane current --current`, retrying once with `BypassSandbox: true` if sandboxed socket access fails). When available, rename the current supervisor tab right away with `herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"` and use sibling Herdr panes for all subagents in Phases 2–5.
 - Clarify ambiguous requirements, UX trade-offs, or module-boundary choices upfront using `ask_question`.
 - Choose the orchestration path (note that **every code-modifying run MUST finish through `critic` -> `test-pilot` -> `ktfmtFormat` -> Branch/Commit/Push**):
   - **Crash / Bug / Regression Report**: `bug-investigator` -> `self` (fix) -> **`critic`** (audit & resolve blockers) -> **`test-pilot`** (write bug-reproduction + edge-case tests & run suite) -> Formatting gate -> Branch, single commit & push.
@@ -128,7 +122,7 @@ Track multi-step execution (3+ steps) live with `update_steps`.
   - **Large Multi-File / Multi-Module Sweep**: Read the `run-workflow` skill and execute a Python `run_workflow` script (`phase`, `parallel`, `pipeline`, `agent`), concluding with **`critic`** -> **`test-pilot`** -> Formatting gate -> Branch, single commit & push.
 
 ### Phase 2: Scoped Discovery (`research` / `bug-investigator`)
-- Spawn `research` (Herdr tab `research: <scope>` with `--effort low`; or `invoke_subagent` `Model: "flash"` / `"flash_lite"` outside Herdr) to map target files, line numbers, `Injekt` bindings, Compose state flows, Room DAOs, and existing unit tests, or `bug-investigator` (Herdr tab `bug-investigator: <scope>` with `--effort medium`/`high`; or `invoke_subagent` `Model: "pro"`) when diagnosing crashes and subtle race conditions.
+- Spawn `research` (Herdr sibling pane `research-<scope>` with `--effort low`; or `invoke_subagent` `Model: "flash"` / `"flash_lite"` outside Herdr) to map target files, line numbers, `Injekt` bindings, Compose state flows, Room DAOs, and existing unit tests, or `bug-investigator` (Herdr sibling pane `bug-investigator-<scope>` with `--effort medium`/`high`; or `invoke_subagent` `Model: "pro"`) when diagnosing crashes and subtle race conditions.
 - Require compact structured findings (<300 words per explorer) — never raw file dumps.
 
 ### Phase 3: Architectural Blueprint & Approval Gate
@@ -137,7 +131,7 @@ Track multi-step execution (3+ steps) live with `update_steps`.
 
 ### Phase 4: Delegated Implementation
 - Spawn `self` (or `build-foreman`) subagents with right-sized `Model` / `--effort` from the roster above:
-  - **Inside Herdr (`HERDR_ENV=1`)**: Launch each worker in its own named Herdr tab (`builder: <short-scope>` or `build-foreman: <short-scope>`) via `herdr tab create` + `herdr agent start` + `herdr agent prompt --wait`. For concurrent write-capable builders, assign strictly disjoint file lanes or isolated worktrees.
+  - **Inside Herdr (`HERDR_ENV=1`)**: Launch each worker in a sibling Herdr pane (`builder-<short-scope>` or `build-foreman-<short-scope>`) via `herdr pane split` + `herdr agent start` + `herdr agent prompt --wait`. For concurrent write-capable builders, assign strictly disjoint file lanes or isolated worktrees.
   - **Outside Herdr**: Use `invoke_subagent` with clear workspace selection (`"inherit"` for sequential single-writer steps; `"share"` or `"branch"` for concurrent writers).
 - Pass every worker a strict **4-part brief**:
   1. **Goal & Context**: Exact objective, approved design choices, and relevant discovery notes (explicitly state when user approval has already been obtained so delegated skills execute immediately).
@@ -146,7 +140,7 @@ Track multi-step execution (3+ steps) live with `update_steps`.
   4. **Return Contract**: Concise summary of files modified, design decisions, commands run, and open risks.
 
 ### Phase 5: Mandatory Verification Pipeline (`critic` -> `test-pilot` -> Formatting Gate)
-Every code-modifying run **must** execute these stages strictly in order (in named Herdr tabs when `HERDR_ENV=1`, or via `invoke_subagent` outside Herdr):
+Every code-modifying run **must** execute these stages strictly in order (in sibling Herdr panes when `HERDR_ENV=1`, or via `invoke_subagent` outside Herdr):
 1. **Persistence & R8 Gate (`migration-guardian`, Conditional)**: Whenever Room `@Entity`/`@Database`, `app/schemas/`, backup/restore models, `Preference` keys, `@Serializable` DTOs, or `app/proguard-rules.pro` are touched, launch `migration-guardian` first and resolve any data-loss or R8 hazards with the builder.
 2. **Adversarial Verification (`critic`, ALWAYS RUNS)**: Launch `critic` in read-only mode to audit the production `git diff`. If `critic` flags `REQUEST CHANGES` or architectural/lifecycle flaws, route those fixes back to the builder (`herdr agent prompt` in Herdr, or `send_message` outside Herdr) and re-verify **before** starting `test-pilot` so tests are authored against the final approved architecture.
 3. **Feature/Bug Test Authoring & Execution (`test-pilot`, ALWAYS RUNS AFTER `critic`)**: Launch `test-pilot` after `critic` approves the production code. Pass `test-pilot` the finalized diff/files, the feature/bugfix goal (plus any `bug-investigator` reproduction spec), and **`critic`'s Critical Edge Cases Matrix**. `test-pilot` **must add or update unit tests in `src/test`** covering the new feature/bugfix and edge cases, and run `./gradlew testDebugUnitTest`. If `test-pilot` exposes a real `src/main` defect, route the fix back to the builder, re-check with `critic`, and re-run `test-pilot`.
