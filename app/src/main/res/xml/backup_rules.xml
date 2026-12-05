@@ -2,5 +2,5 @@
 <full-backup-content>
     <include
         domain="database"
-        path="neko.db" />
+        path="tachiyomi.db" />
 </full-backup-content>
