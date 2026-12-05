@@ -362,6 +362,166 @@ class AdvancedSettingsViewModelTest {
             assertEquals(true, cancelled)
         }
 
+    @Test
+    fun `when setCrashlyticsCollectionEnabled then delegates boolean to setCrashlyticsEnabled`() {
+        // Given
+        val recorded = mutableListOf<Boolean>()
+        val viewModel =
+            AdvancedSettingsViewModel(
+                application = application,
+                setCrashlyticsEnabled = { enabled -> recorded += enabled },
+            )
+
+        // When
+        viewModel.setCrashlyticsCollectionEnabled(true)
+        viewModel.setCrashlyticsCollectionEnabled(false)
+
+        // Then
+        assertEquals(listOf(true, false), recorded)
+    }
+
+    @Test
+    fun `when dumpCrashLogs then executes dumpCrashLogsAction on ioDispatcher`() =
+        runTest(testDispatcher) {
+            // Given
+            val ioDispatcher = StandardTestDispatcher(testScheduler)
+            var capturedApp: Application? = null
+            val viewModel =
+                AdvancedSettingsViewModel(
+                    application = application,
+                    ioDispatcher = ioDispatcher,
+                    dumpCrashLogsAction = { app -> capturedApp = app },
+                )
+
+            // When
+            val job = viewModel.dumpCrashLogs()
+
+            // Then — has not run until ioDispatcher advances
+            assertEquals(null, capturedApp)
+
+            job.join()
+
+            assertEquals(application, capturedApp)
+            assertEquals(false, job.isCancelled)
+        }
+
+    @Test
+    fun `given dumpCrashLogsAction throws exception when dumpCrashLogs then catches gracefully without crashing`() =
+        runTest(testDispatcher) {
+            // Given
+            val ioDispatcher = StandardTestDispatcher(testScheduler)
+            val errorLogs = mutableListOf<String>()
+            val tree =
+                object : Timber.Tree() {
+                    override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                        if (priority == Log.ERROR) errorLogs += message
+                    }
+                }
+            val viewModel =
+                AdvancedSettingsViewModel(
+                    application = application,
+                    ioDispatcher = ioDispatcher,
+                    dumpCrashLogsAction = { throw IllegalStateException("disk full") },
+                )
+
+            // When
+            Timber.plant(tree)
+            val job =
+                try {
+                    val dumpJob = viewModel.dumpCrashLogs()
+                    dumpJob.join()
+                    dumpJob
+                } finally {
+                    Timber.uproot(tree)
+                }
+
+            // Then
+            assertEquals(false, job.isCancelled)
+            assertEquals(true, errorLogs.any { it.contains("Error dumping crash logs") })
+        }
+
+    @Test
+    fun `given dumpCrashLogsAction throws CancellationException when dumpCrashLogs then job ends cancelled`() =
+        runTest(testDispatcher) {
+            // Given
+            val ioDispatcher = StandardTestDispatcher(testScheduler)
+            val viewModel =
+                AdvancedSettingsViewModel(
+                    application = application,
+                    ioDispatcher = ioDispatcher,
+                    dumpCrashLogsAction = { throw CancellationException("cancelled") },
+                )
+
+            // When
+            val job = viewModel.dumpCrashLogs()
+            job.join()
+
+            // Then
+            assertEquals(true, job.isCancelled)
+        }
+
+    @Test
+    fun `given deleteWebViewDataDir returns true when clearWebViewData then emits success toast`() =
+        runTest(testDispatcher) {
+            // Given
+            val ioDispatcher = StandardTestDispatcher(testScheduler)
+            var capturedApp: Application? = null
+            val viewModel =
+                AdvancedSettingsViewModel(
+                    application = application,
+                    ioDispatcher = ioDispatcher,
+                    deleteWebViewDataDir = { app ->
+                        capturedApp = app
+                        true
+                    },
+                )
+
+            // When
+            val toasts = toastsDuring(viewModel) { viewModel.clearWebViewData().join() }
+
+            // Then
+            assertEquals(application, capturedApp)
+            assertEquals(listOf(UiText.StringResource(R.string.webview_data_deleted)), toasts)
+        }
+
+    @Test
+    fun `given deleteWebViewDataDir returns false when clearWebViewData then emits error toast`() =
+        runTest(testDispatcher) {
+            // Given
+            val ioDispatcher = StandardTestDispatcher(testScheduler)
+            val viewModel =
+                AdvancedSettingsViewModel(
+                    application = application,
+                    ioDispatcher = ioDispatcher,
+                    deleteWebViewDataDir = { false },
+                )
+
+            // When
+            val toasts = toastsDuring(viewModel) { viewModel.clearWebViewData().join() }
+
+            // Then
+            assertEquals(listOf(UiText.StringResource(R.string.cache_delete_error)), toasts)
+        }
+
+    @Test
+    fun `given deleteWebViewDataDir throws exception when clearWebViewData then catches and emits error toast`() =
+        runTest(testDispatcher) {
+            // Given
+            val ioDispatcher = StandardTestDispatcher(testScheduler)
+            val viewModel =
+                AdvancedSettingsViewModel(
+                    application = application,
+                    ioDispatcher = ioDispatcher,
+                    deleteWebViewDataDir = { throw SecurityException("permission denied") },
+                )
+
+            // When
+            val toasts = toastsDuring(viewModel) { viewModel.clearWebViewData().join() }
+
+            // Then
+            assertEquals(listOf(UiText.StringResource(R.string.cache_delete_error)), toasts)
+        }
+
     /** The toasts [viewModel] sends while [action] runs. */
     private suspend fun TestScope.toastsDuring(
         viewModel: AdvancedSettingsViewModel,
