@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.pager
 
 import eu.kanade.tachiyomi.data.database.models.Chapter
+import eu.kanade.tachiyomi.ui.reader.domain.BuildPagerItemsUseCase
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
@@ -30,6 +31,21 @@ class PagerScrollAnchorResolverTest {
         readerChapter.state = ReaderChapter.State.Loaded(pages)
         return readerChapter
     }
+
+    /** The pager items for [pages], left to right, as a page layout change builds them. */
+    private fun buildItems(
+        pages: List<ReaderPage>,
+        doublePages: Boolean = false,
+        splitPages: Boolean = false,
+    ): List<ReaderUiItem> =
+        BuildPagerItemsUseCase()
+            .joinItems(
+                items = pages.map { ReaderUiItem.Page(it) },
+                doublePages = doublePages,
+                splitPages = splitPages,
+                shiftDoublePage = false,
+                isRtl = false,
+            )
 
     @Test
     fun `resolveReanchorTarget returns null when native key tracking already maintained equivalent item`() {
@@ -153,6 +169,117 @@ class PagerScrollAnchorResolverTest {
 
         assertNotNull(target)
         assertEquals(4, target!!.index) // First item matching p4 or p5
+    }
+
+    @Test
+    fun `resolveReanchorTarget keeps the page when leaving split pages on its second half`() {
+        val ch1 = createChapter(1L, pageCount = 10)
+        val pages = ch1.pages!!
+        pages[4].fullPage = true // A wide page, which split pages shows as two halves
+
+        // The halves of page 4 sit at index 4 and 5
+        val splitItems = buildItems(pages, splitPages = true)
+        assertEquals(11, splitItems.size)
+        val singleItems = buildItems(pages)
+
+        val target =
+            PagerScrollAnchorResolver.resolveReanchorTarget(
+                items = singleItems,
+                lastActiveItem = splitItems[5],
+                currentVisibleIndex = 5,
+                previousItems = splitItems,
+                activeChapterId = 1L,
+            )
+
+        assertEquals(4, target?.index)
+    }
+
+    @Test
+    fun `resolveReanchorTarget keeps the page when leaving split pages on its first half`() {
+        val ch1 = createChapter(1L, pageCount = 10)
+        val pages = ch1.pages!!
+        pages[4].fullPage = true
+
+        val splitItems = buildItems(pages, splitPages = true)
+        assertEquals(11, splitItems.size)
+        val singleItems = buildItems(pages)
+
+        val target =
+            PagerScrollAnchorResolver.resolveReanchorTarget(
+                items = singleItems,
+                lastActiveItem = splitItems[4],
+                currentVisibleIndex = 4,
+                previousItems = splitItems,
+                activeChapterId = 1L,
+            )
+
+        // Index 4 of the single pages is page 4, so the pager stays
+        assertNull(target)
+    }
+
+    @Test
+    fun `resolveReanchorTarget moves to the page when leaving split pages for double pages`() {
+        val ch1 = createChapter(1L, pageCount = 10)
+        val pages = ch1.pages!!
+        pages[4].fullPage = true
+
+        val splitItems = buildItems(pages, splitPages = true)
+        assertEquals(11, splitItems.size)
+        // Double pages show the wide page alone: [p0, p1], [p2, p3], [p4], [p5, p6], ...
+        val doubleItems = buildItems(pages, doublePages = true)
+
+        val target =
+            PagerScrollAnchorResolver.resolveReanchorTarget(
+                items = doubleItems,
+                lastActiveItem = splitItems[5],
+                currentVisibleIndex = 5,
+                previousItems = splitItems,
+                activeChapterId = 1L,
+            )
+
+        assertEquals(2, target?.index)
+    }
+
+    @Test
+    fun `resolveReanchorTarget moves to the spread's first page when double pages become single pages`() {
+        val ch1 = createChapter(1L, pageCount = 20)
+        val pages = ch1.pages!!
+
+        // The spread at index 6 shows pages 12 and 13, and index 6 of the single pages is page 6
+        val doubleItems = buildItems(pages, doublePages = true)
+        val singleItems = buildItems(pages)
+
+        val target =
+            PagerScrollAnchorResolver.resolveReanchorTarget(
+                items = singleItems,
+                lastActiveItem = doubleItems[6],
+                currentVisibleIndex = 6,
+                previousItems = doubleItems,
+                activeChapterId = 1L,
+            )
+
+        assertEquals(12, target?.index)
+    }
+
+    @Test
+    fun `resolveReanchorTarget moves to the page's spread when single pages become double pages`() {
+        val ch1 = createChapter(1L, pageCount = 20)
+        val pages = ch1.pages!!
+
+        // Page 7 is in the spread at index 3, and index 7 of the double pages is pages 14 and 15
+        val singleItems = buildItems(pages)
+        val doubleItems = buildItems(pages, doublePages = true)
+
+        val target =
+            PagerScrollAnchorResolver.resolveReanchorTarget(
+                items = doubleItems,
+                lastActiveItem = singleItems[7],
+                currentVisibleIndex = 7,
+                previousItems = singleItems,
+                activeChapterId = 1L,
+            )
+
+        assertEquals(3, target?.index)
     }
 
     @Test

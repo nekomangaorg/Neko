@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.reader.viewer.pager
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.ReaderUiItem
 import eu.kanade.tachiyomi.ui.reader.model.isEquivalentTo
+import eu.kanade.tachiyomi.ui.reader.model.isSameChapter
 
 /**
  * Pure domain resolver that computes the target scroll index needed to preserve the user's reading
@@ -96,7 +97,11 @@ object PagerScrollAnchorResolver {
         }
 
         val targetItem = activeItem ?: currentItem ?: return null
-        val newIndex = items.indexOfFirst { it.isEquivalentTo(targetItem) }
+        // A half of a split wide page has no equivalent once the layout stops splitting pages, so
+        // fall back to the item that shows the whole page
+        val newIndex =
+            items.indexOfFirst { it.isEquivalentTo(targetItem) }.takeIf { it != -1 }
+                ?: items.indexOfFirst { it.showsPageOf(targetItem) }
 
         if (newIndex != -1 && newIndex != currentVisibleIndex) {
             return AnchorTarget(newIndex, items[newIndex])
@@ -144,5 +149,16 @@ object PagerScrollAnchorResolver {
         }
 
         return null
+    }
+
+    /**
+     * True when this item shows a page that [target] shows, counting either half of a split page.
+     */
+    private fun ReaderUiItem.showsPageOf(target: ReaderUiItem): Boolean {
+        if (this !is ReaderUiItem.Page || target !is ReaderUiItem.Page) return false
+        val targetPages = listOfNotNull(target.page, target.extraPage)
+        return listOfNotNull(page, extraPage).any { shown ->
+            targetPages.any { it.index == shown.index && isSameChapter(it.chapter, shown.chapter) }
+        }
     }
 }
