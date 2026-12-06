@@ -71,7 +71,6 @@ android {
     }
 
     buildFeatures {
-        viewBinding = true
         compose = true
         // Disable some unused things
         aidl = false

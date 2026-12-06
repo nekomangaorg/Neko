@@ -2,11 +2,11 @@
 
 This document tracks all Android Vector Drawables (`res/drawable*/*.xml`) that are currently referenced and active in the Neko codebase.
 
-Total referenced vector icons: **142**
+Total referenced vector icons: **132**
 
 ---
 
-## UI & App Icons (63)
+## UI & App Icons (53)
 
 Vector icons used in UI screens, reader controls, notifications, and menus:
 
@@ -16,9 +16,6 @@ Vector icons used in UI screens, reader controls, notifications, and menus:
 - `ic_book_open_variant_24dp`
 - `ic_bookmark_24dp`
 - `ic_bookmark_border_24dp`
-- `ic_browse_24dp`
-- `ic_browse_outline_24dp`
-- `ic_browse_selector_24dp`
 - `ic_bug_report_24dp`
 - `ic_calendar_text_outline_24dp`
 - `ic_check_24dp`
@@ -26,7 +23,6 @@ Vector icons used in UI screens, reader controls, notifications, and menus:
 - `ic_cloud_24dp`
 - `ic_delete_24dp`
 - `ic_error_24dp`
-- `ic_expand_more_24dp`
 - `ic_eye_24dp`
 - `ic_file_download_24dp`
 - `ic_format_list_numbered_24dp`
@@ -36,9 +32,6 @@ Vector icons used in UI screens, reader controls, notifications, and menus:
 - `ic_label_outline_24dp`
 - `ic_launcher_foreground`
 - `ic_launcher_monochrome`
-- `ic_libary_filled_24dp`
-- `ic_library_outline_24dp`
-- `ic_library_selector_24dp`
 - `ic_neko_yokai`
 - `ic_new_releases_24dp`
 - `ic_open_in_webview_24dp`
@@ -56,9 +49,6 @@ Vector icons used in UI screens, reader controls, notifications, and menus:
 - `ic_reader_vertical_24dp`
 - `ic_reader_webtoon_24dp`
 - `ic_recent_read_outline_24dp`
-- `ic_recents_filled_24dp`
-- `ic_recents_outline_24dp`
-- `ic_recents_selector_24dp`
 - `ic_refresh_24dp`
 - `ic_screen_lock_landscape_24dp`
 - `ic_screen_lock_portrait_24dp`
