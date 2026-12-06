@@ -38,12 +38,44 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.nekomanga.presentation.theme.Size
 
-private class PagerLayoutSyncAnchor(
-    var lastProcessedItems: List<ReaderUiItem>,
+internal class PagerLayoutSyncAnchor(
+    lastProcessedItems: List<ReaderUiItem>,
     var lastProcessedChapterId: Long?,
     var lastActiveItem: ReaderUiItem?,
     var preMeasureHandled: Boolean = false,
-)
+) {
+    var lastProcessedItems: List<ReaderUiItem> = lastProcessedItems
+        private set
+
+    /** The list that [lastProcessedItems] replaced. The re-anchor compares the two. */
+    var previousItems: List<ReaderUiItem>? = null
+        private set
+
+    /** Records [items] of [chapterId] as processed and keeps the list they replace. */
+    fun markProcessed(items: List<ReaderUiItem>, chapterId: Long?) {
+        previousItems = lastProcessedItems
+        lastProcessedItems = items
+        lastProcessedChapterId = chapterId
+    }
+
+    /**
+     * Where the pager moves to keep showing [lastActiveItem] in [lastProcessedItems], or null to
+     * stay on [currentPage].
+     */
+    fun reanchorTarget(
+        currentPage: Int,
+        isRtl: Boolean,
+        activeChapterId: Long?,
+    ): PagerScrollAnchorResolver.AnchorTarget? =
+        PagerScrollAnchorResolver.resolveReanchorTarget(
+            items = lastProcessedItems,
+            lastActiveItem = lastActiveItem,
+            currentVisibleIndex = currentPage,
+            previousItems = previousItems,
+            isRtl = isRtl,
+            activeChapterId = activeChapterId,
+        )
+}
 
 /**
  * Pure stateless Jetpack Compose viewer for paginated reading (horizontal LTR/RTL or vertical).
@@ -107,13 +139,10 @@ fun ComposePagerViewer(
     // 1. Immediate pre-measure re-anchor during composition to eliminate 1-frame flashes
     val chapterChanged = config.activeChapterId != layoutAnchor.lastProcessedChapterId
     if (items !== layoutAnchor.lastProcessedItems || chapterChanged) {
-        // The re-anchor below compares the new items with this list, so read it before it changes
-        val previousItems = layoutAnchor.lastProcessedItems
         val pendingTarget =
             resolvePendingNavTarget(pendingNavCommand, items, config.activeChapterId)
 
-        layoutAnchor.lastProcessedItems = items
-        layoutAnchor.lastProcessedChapterId = config.activeChapterId
+        layoutAnchor.markProcessed(items, config.activeChapterId)
 
         if (pendingTarget != null) {
             pendingNavCommand = null
@@ -136,11 +165,8 @@ fun ComposePagerViewer(
             items.getOrNull(chapterInitialIndex)?.let { layoutAnchor.lastActiveItem = it }
         } else {
             val target =
-                PagerScrollAnchorResolver.resolveReanchorTarget(
-                    items = items,
-                    lastActiveItem = layoutAnchor.lastActiveItem,
-                    currentVisibleIndex = pagerState.currentPage,
-                    previousItems = previousItems,
+                layoutAnchor.reanchorTarget(
+                    currentPage = pagerState.currentPage,
                     isRtl = config.isRtl && !config.isVertical,
                     activeChapterId = config.activeChapterId,
                 )
@@ -173,11 +199,8 @@ fun ComposePagerViewer(
                         !currentItem.isEquivalentTo(activeItem)
                 ) {
                     val target =
-                        PagerScrollAnchorResolver.resolveReanchorTarget(
-                            items = items,
-                            lastActiveItem = activeItem,
-                            currentVisibleIndex = pagerState.currentPage,
-                            previousItems = layoutAnchor.lastProcessedItems,
+                        layoutAnchor.reanchorTarget(
+                            currentPage = pagerState.currentPage,
                             isRtl = config.isRtl && !config.isVertical,
                             activeChapterId = config.activeChapterId,
                         )
