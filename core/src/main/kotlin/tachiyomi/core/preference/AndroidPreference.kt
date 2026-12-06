@@ -1,7 +1,9 @@
 package tachiyomi.core.preference
 
+import android.annotation.SuppressLint
 import android.content.SharedPreferences
 import android.content.SharedPreferences.Editor
+import androidx.annotation.WorkerThread
 import androidx.core.content.edit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +36,12 @@ sealed class AndroidPreference<T>(
 
     override fun set(value: T) {
         preferences.edit(action = write(key, value))
+    }
+
+    @SuppressLint("ApplySharedPref")
+    @WorkerThread
+    override fun setAndCommit(value: T): Boolean {
+        return preferences.edit().apply(write(key, value)).commit()
     }
 
     override fun isSet(): Boolean {

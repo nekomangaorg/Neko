@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -14,6 +16,7 @@ import eu.kanade.tachiyomi.ui.setting.MangaDexSettingsViewModel
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.openInFirefox
 import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.launch
 import org.nekomanga.BuildConfig
 import org.nekomanga.R
 import org.nekomanga.constants.MdConstants
@@ -30,6 +33,7 @@ internal class MangaDexSettingsScreen(
     onNavigationIconClick: (() -> Unit)?,
     val mangaDexPreferences: MangaDexPreferences,
     val mangaDexSettingsState: MangaDexSettingsViewModel.MangaDexSettingsState,
+    val createLoginUrl: suspend () -> String?,
     val deleteSavedFilters: () -> Unit,
     val logout: () -> Unit,
 ) : SearchableSettings(onNavigationIconClick, incognitoMode) {
@@ -85,6 +89,9 @@ internal class MangaDexSettingsScreen(
             )
         }
 
+        val scope = rememberCoroutineScope()
+        var isLaunchingLogin by remember { mutableStateOf(false) }
+
         val loginText =
             when (mangaDexSettingsState.isLoggedIn) {
                 true -> stringResource(R.string.sign_out)
@@ -99,9 +106,19 @@ internal class MangaDexSettingsScreen(
                         title = loginText,
                         isLoggedIn = mangaDexSettingsState.isLoggedIn,
                         login = {
-                            when (BuildConfig.DEBUG) {
-                                true -> context.openInFirefox(mangaDexSettingsState.loginUrl)
-                                false -> context.openInBrowser(mangaDexSettingsState.loginUrl)
+                            if (!isLaunchingLogin) {
+                                isLaunchingLogin = true
+                                scope.launch {
+                                    try {
+                                        val loginUrl = createLoginUrl() ?: return@launch
+                                        when (BuildConfig.DEBUG) {
+                                            true -> context.openInFirefox(loginUrl)
+                                            false -> context.openInBrowser(loginUrl)
+                                        }
+                                    } finally {
+                                        isLaunchingLogin = false
+                                    }
+                                }
                             }
                         },
                         logout = { showLogoutDialog = true },
