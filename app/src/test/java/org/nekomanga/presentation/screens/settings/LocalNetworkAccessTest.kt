@@ -239,7 +239,10 @@ class LocalNetworkAccessTest {
             DocumentBuilderFactory.newInstance()
                 .apply { isNamespaceAware = true }
                 .newDocumentBuilder()
-                .parse(File("src/main/AndroidManifest.xml"))
+                .parse(
+                    File("src/main/AndroidManifest.xml").takeIf(File::exists)
+                        ?: File("app/src/main/AndroidManifest.xml"),
+                )
         val usesPermission = manifest.getElementsByTagName("uses-permission")
         val permissions =
             (0 until usesPermission.length).map {
