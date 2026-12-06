@@ -172,21 +172,20 @@ class AppDownloadInstallJob(private val context: Context, workerParams: WorkerPa
                         .build()
                         .newCachelessCallWithProgress(GET(url), progressListener)
                 runningCall = call
-                val response = call.await()
-                if (isStopped) {
-                    response.close()
-                    cancel()
-                    return@coroutineScope
-                }
 
                 // File where the apk will be saved.
                 val apkFile = File(context.externalCacheDir, "update.apk")
 
-                if (response.isSuccessful) {
-                    response.body.source().saveTo(apkFile)
-                } else {
-                    response.close()
-                    throw Exception("Unsuccessful response")
+                call.await().use { response ->
+                    if (isStopped) {
+                        cancel()
+                        return@coroutineScope
+                    }
+                    if (response.isSuccessful) {
+                        response.body.source().saveTo(apkFile)
+                    } else {
+                        throw Exception("Unsuccessful response")
+                    }
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     startInstalling(apkFile, notifyOnInstall)
