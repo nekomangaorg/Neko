@@ -2,7 +2,6 @@ package org.nekomanga.presentation.screens.settings.screens
 
 import android.content.Context
 import android.net.Uri
-import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -28,13 +26,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import eu.kanade.tachiyomi.data.backup.BackupCreatorJob
-import eu.kanade.tachiyomi.data.backup.BackupRestoreJob
-import eu.kanade.tachiyomi.data.backup.models.Backup
-import eu.kanade.tachiyomi.ui.setting.CacheData
 import eu.kanade.tachiyomi.ui.setting.CacheType
 import eu.kanade.tachiyomi.util.system.MiuiUtil
-import eu.kanade.tachiyomi.util.system.toTimestampString
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.flow.SharedFlow
 import org.nekomanga.R
@@ -45,21 +38,23 @@ import org.nekomanga.presentation.components.dialog.CreateBackupDialog
 import org.nekomanga.presentation.components.dialog.RestoreDialog
 import org.nekomanga.presentation.components.storage.storageLocationPicker
 import org.nekomanga.presentation.components.storage.storageLocationText
-import org.nekomanga.presentation.extensions.collectAsState
+import org.nekomanga.presentation.screens.settings.CacheData
 import org.nekomanga.presentation.screens.settings.Preference
+import org.nekomanga.presentation.screens.settings.StorageUsageUiModel
 import org.nekomanga.presentation.screens.settings.widgets.SearchTerm
 import org.nekomanga.presentation.theme.Size
-import org.nekomanga.usecases.preferences.GetDateFormatUseCase
-import tachiyomi.core.util.storage.DiskUtil
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 
 internal class DataStorageSettingsScreen(
     incognitoMode: Boolean,
     val storagePreferences: StoragePreferences,
     val cacheData: CacheData,
+    val storageUsage: List<StorageUsageUiModel>,
+    val lastAutoBackupText: String?,
     val isBackupRunning: Boolean,
     val isRestoreRunning: Boolean,
+    val getBackupFilename: () -> String,
+    val createBackup: (Uri, Int) -> Unit,
+    val restoreBackup: (Uri) -> Unit,
     val clearCache: (CacheType) -> Unit,
     val toastEvent: SharedFlow<UiText.StringResource>,
     onNavigationIconClick: (() -> Unit)?,
@@ -71,7 +66,9 @@ internal class DataStorageSettingsScreen(
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
 
-        LaunchedEffect(Unit) { toastEvent.collect { event -> context.toast(event.resourceId) } }
+        LaunchedEffect(toastEvent) {
+            toastEvent.collect { event -> context.toast(event.resourceId) }
+        }
 
         val pickStorageLocation = storageLocationPicker(storagePreferences.baseStorageDirectory())
 
@@ -82,22 +79,25 @@ internal class DataStorageSettingsScreen(
                 onClick = { pickStorageLocation.launch(null) },
             ),
             backupAndRestoreGroup(context),
-            storageGroup(context),
-            cacheGroup(context, cacheData, clearCache),
+            storageGroup(storageUsage),
+            cacheGroup(cacheData, clearCache),
         )
     }
 
     @Composable
-    private fun storageGroup(context: Context): Preference.PreferenceGroup {
-        val storages = remember { DiskUtil.getExternalStorages(context) }
-
-        return Preference.PreferenceGroup(
-            title = stringResource(R.string.storage_usage),
-            preferenceItems =
+    private fun storageGroup(
+        storages: List<StorageUsageUiModel>,
+    ): Preference.PreferenceGroup {
+        val infoPreference =
+            Preference.PreferenceItem.InfoPreference(
+                stringResource(R.string.storage_usage_info),
+            )
+        val preferenceItems =
+            if (storages.isEmpty()) {
+                listOf(infoPreference)
+            } else {
                 listOf(
-                    Preference.PreferenceItem.InfoPreference(
-                        stringResource(R.string.storage_usage_info),
-                    ),
+                    infoPreference,
                     Preference.PreferenceItem.CustomPreference(
                         title = "",
                         content = {
@@ -107,30 +107,17 @@ internal class DataStorageSettingsScreen(
                                         .padding(horizontal = Size.medium, vertical = Size.small),
                                 verticalArrangement = Arrangement.spacedBy(Size.small),
                             ) {
-                                storages.forEach { file ->
-                                    val available =
-                                        remember(file) { DiskUtil.getAvailableStorageSpace(file) }
-                                    val availableText =
-                                        remember(available) {
-                                            Formatter.formatFileSize(context, available)
-                                        }
-                                    val total =
-                                        remember(file) { DiskUtil.getTotalStorageSpace(file) }
-                                    val totalText =
-                                        remember(total) { Formatter.formatFileSize(context, total) }
-                                    val progress =
-                                        if (total > 0L) (1 - (available / total.toFloat())) else 0f
-
+                                storages.forEach { storage ->
                                     Column(verticalArrangement = Arrangement.spacedBy(Size.tiny)) {
                                         Text(
-                                            text = file.absolutePath,
+                                            text = storage.path,
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Medium,
                                             color = MaterialTheme.colorScheme.onSurface,
                                         )
 
                                         LinearProgressIndicator(
-                                            progress = { progress },
+                                            progress = { storage.usedRatio },
                                             modifier =
                                                 Modifier.fillMaxWidth()
                                                     .height(Size.small)
@@ -143,8 +130,8 @@ internal class DataStorageSettingsScreen(
                                             text =
                                                 stringResource(
                                                     R.string.available_disk_space_info,
-                                                    availableText,
-                                                    totalText,
+                                                    storage.availableSpaceText,
+                                                    storage.totalSpaceText,
                                                 ),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -154,22 +141,18 @@ internal class DataStorageSettingsScreen(
                             }
                         },
                     ),
-                ),
+                )
+            }
+
+        return Preference.PreferenceGroup(
+            title = stringResource(R.string.storage_usage),
+            preferenceItems = preferenceItems,
         )
     }
 
     @Composable
     private fun backupAndRestoreGroup(context: Context): Preference.PreferenceGroup {
-        val lastAutoBackup by storagePreferences.lastAutoBackupTimestamp().collectAsState()
-        val getDateFormatUseCase = remember { Injekt.get<GetDateFormatUseCase>() }
-        val formattedTime =
-            remember(lastAutoBackup) {
-                if (lastAutoBackup == 0L) {
-                    context.getString(R.string.never)
-                } else {
-                    java.util.Date(lastAutoBackup).toTimestampString(getDateFormatUseCase())
-                }
-            }
+        val formattedTime = lastAutoBackupText ?: stringResource(R.string.never)
         val backupInfoText =
             stringResource(R.string.backup_info) +
                 "\n\n" +
@@ -179,15 +162,16 @@ internal class DataStorageSettingsScreen(
         var showRestoreDialog by rememberSaveable { mutableStateOf(false) }
         var restoreUri by rememberSaveable { mutableStateOf<Uri?>(null) }
 
-        var pendingBackupFlags: Int? by remember { mutableStateOf(null) }
+        var pendingBackupFlags by rememberSaveable { mutableStateOf<Int?>(null) }
 
         val chooseBackupDir =
             rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.CreateDocument("application/*"),
                 onResult = { uri: Uri? ->
-                    if (uri != null && pendingBackupFlags != null) {
-                        BackupCreatorJob.startNow(context, uri, pendingBackupFlags!!)
-                        pendingBackupFlags = null
+                    val flags = pendingBackupFlags
+                    pendingBackupFlags = null
+                    if (uri != null && flags != null) {
+                        createBackup(uri, flags)
                     }
                 },
             )
@@ -208,19 +192,24 @@ internal class DataStorageSettingsScreen(
                 onDismiss = { showCreateBackupDialog = false },
                 onConfirm = { backupFlags ->
                     pendingBackupFlags = backupFlags
-                    chooseBackupDir.launch(Backup.getBackupFilename())
+                    chooseBackupDir.launch(getBackupFilename())
                 },
             )
         }
         if (showRestoreDialog) {
-            RestoreDialog(
-                uri = restoreUri!!,
-                onDismiss = { showRestoreDialog = false },
-                onConfirm = {
-                    BackupRestoreJob.start(context, restoreUri!!)
-                    restoreUri == null
-                },
-            )
+            restoreUri?.let { uri ->
+                RestoreDialog(
+                    uri = uri,
+                    onDismiss = {
+                        showRestoreDialog = false
+                        restoreUri = null
+                    },
+                    onConfirm = {
+                        restoreBackup(uri)
+                        restoreUri = null
+                    },
+                )
+            }
         }
 
         return Preference.PreferenceGroup(
@@ -308,7 +297,6 @@ internal class DataStorageSettingsScreen(
 
     @Composable
     private fun cacheGroup(
-        context: Context,
         cacheData: CacheData,
         clearCache: (CacheType) -> Unit,
     ): Preference.PreferenceGroup {

@@ -1,13 +1,13 @@
 # Technical Proposal: Decoupling Settings Screens from CoroutineScopes, Background Jobs & Disk I/O
 
-**Status:** Proposed / Under Review  
+**Status:** Implemented / Landed  
 **Author:** Neko Development Team  
 **Date:** September 2026  
 **Target Milestone:** Neko 3.x Compose & Domain Decoupling  
 **Execution Order:** Phase 2 (Screen Jobs & Workflow Decoupling) — Step 5 (Priority: High / Background I/O Decoupling)  
 **Prerequisites:** None (Establishes ViewModel WorkManager Delegation Pattern)  
 **Downstream Dependents:** [`decouple_library_screen_job_dispatching_proposal.md`](decouple_library_screen_job_dispatching_proposal.md)  
-**Implementation State:** 🟡 Coupled Baseline (Passing ViewModel CoroutineScopes, Injekt calls, and Disk I/O inside Settings UI)  
+**Implementation State:** 🟢 Implemented (Settings screens decoupled from `viewModelScope`, `Injekt.get()`, WorkManager jobs, Crashlytics/CrashLogUtil, and main-thread disk I/O)  
 
 ---
 
@@ -165,8 +165,8 @@ The Composable simply renders `storageState.storages`.
 >
 > Eliminating `viewModelScope`, disk metric queries, and direct `LibraryUpdateJob.setupTask` / `BackupCreatorJob` invocations from Settings composables establishes the standard architecture for encapsulating WorkManager tasks within ViewModels, paving the way for LibraryScreen job decoupling.
 
-- [ ] **Step 1**: Remove `viewModelScope` parameter from `LibrarySettingsScreen` and route job setup to `LibrarySettingsViewModel`.
-- [ ] **Step 2**: Add background disk metric calculations to `DataStorageSettingsViewModel`.
-- [ ] **Step 3**: Remove `Injekt.get<GetDateFormatUseCase>()` from `DataStorageSettingsScreen.kt`.
-- [ ] **Step 4**: Encapsulate `BackupCreatorJob` and `BackupRestoreJob` calls in `DataStorageSettingsViewModel`.
-- [ ] **Step 5**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
+- [x] **Step 1**: Remove `viewModelScope` parameter from `LibrarySettingsScreen` and route job setup to `LibrarySettingsViewModel`.
+- [x] **Step 2**: Add background disk metric calculations to `DataStorageSettingsViewModel`.
+- [x] **Step 3**: Remove `Injekt.get<GetDateFormatUseCase>()` from `DataStorageSettingsScreen.kt`.
+- [x] **Step 4**: Encapsulate `BackupCreatorJob` and `BackupRestoreJob` calls in `DataStorageSettingsViewModel`.
+- [x] **Step 5**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.

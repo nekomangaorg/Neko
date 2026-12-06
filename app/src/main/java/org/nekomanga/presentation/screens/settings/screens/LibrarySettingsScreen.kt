@@ -10,12 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
 import eu.kanade.tachiyomi.util.system.isBackgroundDataRestricted
-import eu.kanade.tachiyomi.util.system.launchNonCancellable
-import eu.kanade.tachiyomi.util.system.launchUI
 import eu.kanade.tachiyomi.util.system.openDataSaverSettings
-import kotlinx.coroutines.CoroutineScope
 import org.nekomanga.R
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.library.LibraryPreferences
@@ -30,7 +26,7 @@ import org.nekomanga.domain.library.LibraryPreferences.Companion.MANGA_TRACKING_
 import org.nekomanga.domain.library.LibraryPreferences.Companion.MANGA_TRACKING_PLAN_TO_READ
 import org.nekomanga.domain.library.ScanlatorFilterOption
 import org.nekomanga.presentation.components.dialog.DataSaverDialog
-import org.nekomanga.presentation.extensions.collectAsState
+import org.nekomanga.presentation.extensions.collectAsStateWithLifecycle
 import org.nekomanga.presentation.screens.settings.Preference
 import org.nekomanga.presentation.screens.settings.widgets.SearchTerm
 import org.nekomanga.presentation.screens.settings.widgets.TriStateListDialog
@@ -40,7 +36,8 @@ internal class LibrarySettingsScreen(
     val libraryPreferences: LibraryPreferences,
     onNavigationIconClick: (() -> Unit)?,
     val categories: List<CategoryItem>,
-    val viewModelScope: CoroutineScope,
+    val onUpdateIntervalChanged: (Int) -> Unit,
+    val onUpdateRestrictionsChanged: (Set<String>) -> Unit,
     val onAddEditCategoryClick: () -> Unit,
 ) : SearchableSettings(onNavigationIconClick, incognitoMode) {
 
@@ -51,14 +48,14 @@ internal class LibrarySettingsScreen(
         val context = LocalContext.current
 
         return listOf(
-            generalGroup(context),
+            generalGroup(),
             categoriesGroup(categories),
             globalUpdateGroup(context, categories),
         )
     }
 
     @Composable
-    private fun generalGroup(context: Context): Preference.PreferenceGroup {
+    private fun generalGroup(): Preference.PreferenceGroup {
         return Preference.PreferenceGroup(
             title = stringResource(R.string.general),
             preferenceItems =
@@ -144,13 +141,16 @@ internal class LibrarySettingsScreen(
         allCategoryList: List<CategoryItem>,
     ): Preference.PreferenceGroup {
 
-        val libraryUpdateInterval by libraryPreferences.updateInterval().collectAsState()
+        val libraryUpdateInterval by
+            libraryPreferences.updateInterval().collectAsStateWithLifecycle()
 
         val showLibraryUpdateRestrictions by
             remember(libraryUpdateInterval) { mutableStateOf(libraryUpdateInterval > 0) }
 
-        val includedCategories by libraryPreferences.whichCategoriesToUpdate().collectAsState()
-        val excludedCategories by libraryPreferences.whichCategoriesToExclude().collectAsState()
+        val includedCategories by
+            libraryPreferences.whichCategoriesToUpdate().collectAsStateWithLifecycle()
+        val excludedCategories by
+            libraryPreferences.whichCategoriesToExclude().collectAsStateWithLifecycle()
 
         var showCategoriesDialog by rememberSaveable { mutableStateOf(false) }
         var showDatasaverDialog by rememberSaveable { mutableStateOf(false) }
@@ -185,7 +185,7 @@ internal class LibrarySettingsScreen(
                 onDismissRequest = { showDatasaverDialog = false },
                 onConfirm = {
                     context.openDataSaverSettings()
-                    showCategoriesDialog = false
+                    showDatasaverDialog = false
                 },
             )
         }
@@ -206,12 +206,9 @@ internal class LibrarySettingsScreen(
                                 72 to stringResource(R.string.every_3_days),
                                 168 to stringResource(R.string.weekly),
                             ),
-                        onValueChanged = {
-                            viewModelScope.launchNonCancellable {
-                                val interval = libraryPreferences.updateInterval().get()
-                                LibraryUpdateJob.setupTask(context, interval)
-                            }
-                            true
+                        onValueChanged = { interval ->
+                            onUpdateIntervalChanged(interval)
+                            false
                         },
                     ),
                     Preference.PreferenceItem.MultiSelectListPreference(
@@ -225,20 +222,15 @@ internal class LibrarySettingsScreen(
                                     stringResource(R.string.network_not_metered),
                                 DEVICE_CHARGING to stringResource(R.string.charging),
                             ),
-                        onValueChanged = {
-                            viewModelScope.launchNonCancellable {
-                                LibraryUpdateJob.setupTask(context)
+                        onValueChanged = { restrictions ->
+                            onUpdateRestrictionsChanged(restrictions)
+                            if (
+                                restrictions.contains(DEVICE_NETWORK_NOT_METERED) &&
+                                    context.isBackgroundDataRestricted()
+                            ) {
+                                showDatasaverDialog = true
                             }
-                            viewModelScope.launchUI {
-                                if (
-                                    it.contains(DEVICE_NETWORK_NOT_METERED) &&
-                                        context.isBackgroundDataRestricted()
-                                ) {
-                                    showDatasaverDialog = true
-                                }
-                            }
-
-                            true
+                            false
                         },
                     ),
                     Preference.PreferenceItem.MultiSelectListPreference(

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.webkit.WebStorage
@@ -20,16 +21,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.jobs.library.RepairInventory
-import eu.kanade.tachiyomi.util.CrashLogUtil
-import eu.kanade.tachiyomi.util.system.getActivity
-import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toast
-import java.io.File
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.nekomanga.R
@@ -63,6 +58,9 @@ internal class AdvancedSettingsScreen(
     val networkPreferences: NetworkPreferences,
     val readerPreferences: ReaderPreferences,
     val toastEvent: SharedFlow<UiText>,
+    val setCrashlyticsCollectionEnabled: (Boolean) -> Unit,
+    val dumpCrashLogs: () -> Unit,
+    val clearWebViewData: () -> Unit,
     val clearNetworkCookies: () -> Unit,
     val cleanupDownloads: (Boolean, Boolean) -> Unit,
     val reindexDownloads: () -> Unit,
@@ -90,18 +88,14 @@ internal class AdvancedSettingsScreen(
                 title = stringResource(R.string.send_crash_report),
                 subtitle = stringResource(R.string.helps_fix_bugs),
                 onValueChanged = { enabled ->
-                    FirebaseCrashlytics.getInstance().isCrashlyticsCollectionEnabled = enabled
+                    setCrashlyticsCollectionEnabled(enabled)
                     true
                 },
             ),
             Preference.PreferenceItem.TextPreference(
                 title = stringResource(R.string.dump_crash_logs),
                 subtitle = stringResource(R.string.saves_error_logs),
-                onClick = {
-                    context.getActivity()?.lifecycleScope?.launchIO {
-                        CrashLogUtil(context).dumpLogs()
-                    }
-                },
+                onClick = dumpCrashLogs,
             ),
             Preference.PreferenceItem.SwitchPreference(
                 pref = networkPreferences.verboseLogging(),
@@ -175,7 +169,7 @@ internal class AdvancedSettingsScreen(
                         subtitle = stringResource(R.string.supported_links_summary),
                         onClick = {
                             val intent =
-                                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                                if (Build.VERSION.SDK_INT >= 31) {
                                     Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS).apply {
                                         data = Uri.parse("package:${context.packageName}")
                                     }
@@ -207,21 +201,21 @@ internal class AdvancedSettingsScreen(
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(R.string.pref_clear_webview_data),
                         onClick = {
+                            var webview: WebView? = null
                             try {
-                                val webview = WebView(context)
+                                webview = WebView(context.applicationContext)
                                 webview.setDefaultSettings()
                                 webview.clearCache(true)
                                 webview.clearFormData()
                                 webview.clearHistory()
                                 webview.clearSslPreferences()
                                 WebStorage.getInstance().deleteAllData()
-                                context.applicationInfo.dataDir?.let {
-                                    File("$it/app_webview/").deleteRecursively()
-                                }
-                                context.toast(R.string.webview_data_deleted)
+                                clearWebViewData()
                             } catch (e: Throwable) {
                                 TimberKt.e(e) { "Error clearing webview data" }
                                 context.toast(R.string.cache_delete_error)
+                            } finally {
+                                webview?.destroy()
                             }
                         },
                     ),

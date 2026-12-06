@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.setting
 import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.jobs.library.LibraryRepairGate
@@ -12,10 +13,14 @@ import eu.kanade.tachiyomi.jobs.library.RepairCheck
 import eu.kanade.tachiyomi.jobs.library.RepairInventory
 import eu.kanade.tachiyomi.jobs.library.names
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.util.CrashLogUtil
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchNonCancellable
 import eu.kanade.tachiyomi.util.system.launchUI
+import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -23,6 +28,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.nekomanga.R
 import org.nekomanga.core.network.NetworkPreferences
 import org.nekomanga.data.database.repository.CategoryRepository
@@ -33,10 +39,30 @@ import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.UiText
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 
 // This class just holds some injects.  If a settings screen requires
-class AdvancedSettingsViewModel : ViewModel() {
+class AdvancedSettingsViewModel(
+    private val application: Application = Injekt.get(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val setCrashlyticsEnabled: (Boolean) -> Unit = { enabled ->
+        FirebaseCrashlytics.getInstance().isCrashlyticsCollectionEnabled = enabled
+    },
+    private val dumpCrashLogsAction: suspend (Application) -> Unit = { app ->
+        CrashLogUtil(app).dumpLogs()
+    },
+    private val deleteWebViewDataDir: (Application) -> Boolean = { app ->
+        val dataDir = app.applicationInfo.dataDir
+        if (dataDir == null) {
+            false
+        } else {
+            val dir = File("$dataDir/app_webview/")
+            !dir.exists() || dir.deleteRecursively()
+        }
+    },
+) : ViewModel() {
     val preferences: PreferencesHelper by injectLazy()
 
     val readerPreferences: ReaderPreferences by injectLazy()
@@ -54,8 +80,6 @@ class AdvancedSettingsViewModel : ViewModel() {
     val chapterRepository: ChapterRepository by injectLazy()
 
     val mangaRepository: MangaRepository by injectLazy()
-
-    private val application: Application by injectLazy()
 
     private val libraryRepairer: LibraryRepairer by injectLazy()
 
@@ -239,4 +263,36 @@ class AdvancedSettingsViewModel : ViewModel() {
     fun dismissLibraryRepair() {
         _libraryRepairConfirm.value = null
     }
+
+    fun setCrashlyticsCollectionEnabled(enabled: Boolean) {
+        setCrashlyticsEnabled(enabled)
+    }
+
+    fun dumpCrashLogs(): Job =
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                dumpCrashLogsAction(application)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                TimberKt.e(e) { "Error dumping crash logs" }
+            }
+        }
+
+    fun clearWebViewData(): Job =
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                if (deleteWebViewDataDir(application)) {
+                    _toastEvent.emit(UiText.StringResource(R.string.webview_data_deleted))
+                } else {
+                    TimberKt.e { "Failed to delete webview data directory" }
+                    _toastEvent.emit(UiText.StringResource(R.string.cache_delete_error))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                TimberKt.e(e) { "Error clearing webview data" }
+                _toastEvent.emit(UiText.StringResource(R.string.cache_delete_error))
+            }
+        }
 }

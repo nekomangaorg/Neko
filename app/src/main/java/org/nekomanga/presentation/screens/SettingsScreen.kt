@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
@@ -176,8 +175,9 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                         },
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
                     libraryPreferences = vm.libraryPreferences,
-                    categories = vm.allCategories.collectAsState().value,
-                    viewModelScope = vm.viewModelScope,
+                    categories = vm.allCategories.collectAsStateWithLifecycle().value,
+                    onUpdateIntervalChanged = vm::onUpdateIntervalChanged,
+                    onUpdateRestrictionsChanged = vm::onUpdateRestrictionsChanged,
                     onAddEditCategoryClick = {
                         if (isTablet) {
                             detailBackStack.add(Screens.Settings.Categories)
@@ -228,9 +228,14 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                     storagePreferences = vm.storagePreferences,
                     clearCache = vm::clearParentCache,
                     toastEvent = vm.toastEvent,
-                    cacheData = vm.cacheData.collectAsState().value,
+                    cacheData = vm.cacheData.collectAsStateWithLifecycle().value,
+                    storageUsage = vm.storageUsage.collectAsStateWithLifecycle().value,
+                    lastAutoBackupText = vm.lastAutoBackupText.collectAsStateWithLifecycle().value,
                     isBackupRunning = vm.isBackupRunning.collectAsStateWithLifecycle().value,
                     isRestoreRunning = vm.isRestoreRunning.collectAsStateWithLifecycle().value,
+                    getBackupFilename = vm::getBackupFilename,
+                    createBackup = vm::createBackup,
+                    restoreBackup = vm::restoreBackup,
                 )
                 .Content()
         }
@@ -375,6 +380,9 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                     networkPreferences = vm.networkPreference,
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
                     toastEvent = vm.toastEvent,
+                    setCrashlyticsCollectionEnabled = vm::setCrashlyticsCollectionEnabled,
+                    dumpCrashLogs = vm::dumpCrashLogs,
+                    clearWebViewData = vm::clearWebViewData,
                     clearNetworkCookies = vm::clearNetworkCookies,
                     clearDatabase = vm::clearDatabase,
                     cleanupDownloads = vm::cleanupDownloads,
