@@ -148,4 +148,170 @@ class ChapterUtilTest {
             filteredUploaders = setOf("Uploader X"),
         ) shouldBe true
     }
+
+    @Test
+    fun `filterByScanlator returns false for merge-only scanlators with non-empty uploader under match all and match any`() {
+        // Given
+        val mergeSources = listOf("Weeb Central", "Komga", "Toonily")
+        val uploaders = listOf("N/A", "SomeUser")
+        val filteredGroups = setOf("MangaDex", "N/A", "SomeUser")
+        val filteredUploaders = setOf("N/A", "SomeUser")
+
+        // When / Then
+        for (mergeSource in mergeSources) {
+            for (uploader in uploaders) {
+                ChapterUtil.filterByScanlator(
+                    scanlators = listOf(mergeSource),
+                    uploader = uploader,
+                    all = true,
+                    filteredGroups = filteredGroups,
+                    filteredUploaders = filteredUploaders,
+                ) shouldBe false
+
+                ChapterUtil.filterByScanlator(
+                    scanlators = listOf(mergeSource),
+                    uploader = uploader,
+                    all = false,
+                    filteredGroups = filteredGroups,
+                    filteredUploaders = filteredUploaders,
+                ) shouldBe false
+            }
+        }
+    }
+
+    @Test
+    fun `filterByScanlator evaluates non-merge scanlator group on merged chapter`() {
+        // Given
+        val scanlators = ChapterUtil.getScanlators("Project Suki & Group A")
+
+        // When filteredGroups only contains MangaDex, Then chapter is not filtered
+        ChapterUtil.filterByScanlator(
+            scanlators = scanlators,
+            uploader = "N/A",
+            all = true,
+            filteredGroups = setOf("MangaDex"),
+        ) shouldBe false
+
+        ChapterUtil.filterByScanlator(
+            scanlators = scanlators,
+            uploader = "N/A",
+            all = false,
+            filteredGroups = setOf("MangaDex"),
+        ) shouldBe false
+
+        // When filteredGroups contains Group A, Then chapter is filtered
+        ChapterUtil.filterByScanlator(
+            scanlators = scanlators,
+            uploader = "N/A",
+            all = true,
+            filteredGroups = setOf("Group A"),
+        ) shouldBe true
+
+        ChapterUtil.filterByScanlator(
+            scanlators = scanlators,
+            uploader = "N/A",
+            all = false,
+            filteredGroups = setOf("Group A"),
+        ) shouldBe true
+    }
+
+    @Test
+    fun `filterByScanlator returns false for empty scanlators list with non-empty uploader under match all`() {
+        // Given
+        val scanlators = emptyList<String>()
+
+        // When / Then
+        ChapterUtil.filterByScanlator(
+            scanlators = scanlators,
+            uploader = "N/A",
+            all = true,
+            filteredGroups = setOf("MangaDex", "N/A"),
+            filteredUploaders = setOf("N/A"),
+        ) shouldBe false
+
+        ChapterUtil.filterByScanlator(
+            scanlators = scanlators,
+            uploader = "SomeUser",
+            all = true,
+            filteredGroups = setOf("SomeUser"),
+            filteredUploaders = setOf("SomeUser"),
+        ) shouldBe false
+    }
+
+    @Test
+    fun `filterByScanlator handles NO_GROUP and uploader across filteredGroups and filteredUploaders for match all and match any`() {
+        // Given
+        val noGroupScanlators = listOf(Constants.NO_GROUP)
+
+        // When uploader is in filteredGroups (e.g. per-manga filtered_scanlators), Then filtered
+        // for both all = true and all = false
+        ChapterUtil.filterByScanlator(
+            scanlators = noGroupScanlators,
+            uploader = "Uploader X",
+            all = true,
+            filteredGroups = setOf("Uploader X"),
+            filteredUploaders = emptySet(),
+        ) shouldBe true
+
+        ChapterUtil.filterByScanlator(
+            scanlators = noGroupScanlators,
+            uploader = "Uploader X",
+            all = false,
+            filteredGroups = setOf("Uploader X"),
+            filteredUploaders = emptySet(),
+        ) shouldBe true
+
+        // When uploader is in filteredUploaders, Then filtered for both all = true and all = false
+        ChapterUtil.filterByScanlator(
+            scanlators = noGroupScanlators,
+            uploader = "Uploader X",
+            all = true,
+            filteredGroups = emptySet(),
+            filteredUploaders = setOf("Uploader X"),
+        ) shouldBe true
+
+        ChapterUtil.filterByScanlator(
+            scanlators = noGroupScanlators,
+            uploader = "Uploader X",
+            all = false,
+            filteredGroups = emptySet(),
+            filteredUploaders = setOf("Uploader X"),
+        ) shouldBe true
+
+        // When neither NO_GROUP nor uploader matches filtered sets, Then not filtered for both all
+        // = true and all = false
+        ChapterUtil.filterByScanlator(
+            scanlators = noGroupScanlators,
+            uploader = "Uploader X",
+            all = true,
+            filteredGroups = setOf("MangaDex"),
+            filteredUploaders = setOf("Uploader Y"),
+        ) shouldBe false
+
+        ChapterUtil.filterByScanlator(
+            scanlators = noGroupScanlators,
+            uploader = "Uploader X",
+            all = false,
+            filteredGroups = setOf("MangaDex"),
+            filteredUploaders = setOf("Uploader Y"),
+        ) shouldBe false
+
+        // When NO_GROUP is in filteredGroups but uploader is not filtered, match all requires
+        // uploader match while match any matches NO_GROUP
+        ChapterUtil.filterByScanlator(
+            scanlators = noGroupScanlators,
+            uploader = "Uploader X",
+            all = true,
+            filteredGroups = setOf(Constants.NO_GROUP),
+            filteredUploaders = emptySet(),
+        ) shouldBe false
+
+        ChapterUtil.filterByScanlator(
+            scanlators = noGroupScanlators,
+            uploader = "Uploader X",
+            all = false,
+            filteredGroups = setOf(Constants.NO_GROUP),
+            filteredUploaders = emptySet(),
+        ) shouldBe true
+    }
 }

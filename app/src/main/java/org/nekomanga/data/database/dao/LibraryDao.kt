@@ -49,7 +49,7 @@ abstract class LibraryDao(private val database: RoomDatabase) {
                 FROM (
                     SELECT manga_id,
                            IFNULL(chapters.scanlator, 'N/A') AS agg_scanlator,
-                           IFNULL(chapters.uploader, 'N/A') AS agg_uploader,
+                           IFNULL(chapters.uploader, '') AS agg_uploader,
                            COUNT(*) AS agg_count
                     FROM chapters
                     WHERE read = 0
@@ -67,7 +67,7 @@ abstract class LibraryDao(private val database: RoomDatabase) {
                 FROM (
                     SELECT manga_id,
                            IFNULL(chapters.scanlator, 'N/A') AS agg_scanlator,
-                           IFNULL(chapters.uploader, 'N/A') AS agg_uploader,
+                           IFNULL(chapters.uploader, '') AS agg_uploader,
                            COUNT(*) AS agg_count
                     FROM chapters
                     WHERE read = 1
