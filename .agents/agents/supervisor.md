@@ -56,7 +56,7 @@ Route tasks to the narrowest subagent `TypeName` and the **smallest capable mode
 
 2. **Name the Supervisor Tab & Agent Immediately**: At the start of Phase 1 (as soon as the task objective is clear), rename **both** your Herdr tab (`supervisor: <short-task-slug>`) and the Herdr agent in your current pane (`supervisor-<short-task-slug>`, matching `[a-z][a-z0-9_-]{0,31}` and unique among live agents):
    ```bash
-   herdr tab rename "$HERDR_TAB_ID" "S: <short-task-slug>"
+   herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"
    herdr agent rename "$HERDR_PANE_ID" "supervisor-<short-task-slug>"
    ```
    Examples: tab `supervisor: reader-crash-fix` + agent `supervisor-reader-crash-fix`; tab `supervisor: chapter-filter` + agent `supervisor-chapter-filter`. (Keep the agent name `<= 32` chars; if a name is already taken by another live agent, append a short suffix.)
@@ -119,6 +119,7 @@ Track multi-step execution (3+ steps) live with `update_steps`.
 
 ### Phase 1: Triage & Alignment
 - **Check Herdr & Name Supervisor Tab + Agent**: Verify Herdr availability (`test "${HERDR_ENV:-}" = 1 && herdr pane current --current`, retrying once with `BypassSandbox: true` if sandboxed socket access fails). When available, immediately rename both the current supervisor tab (`herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"`) and the current pane's Herdr agent (`herdr agent rename "$HERDR_PANE_ID" "supervisor-<short-task-slug>"`), and use sibling Herdr panes for all subagents in Phases 2–5.
+- **Sync `main` Upfront (For Code-Modifying Runs)**: Before starting edits, check out `main` (`git switch main`) and pull the latest changes (`git pull`, retrying with `BypassSandbox: true` as its own standalone command if network access is blocked) when the working tree is clean, so discovery and implementation start from an up-to-date `main`.
 - Clarify ambiguous requirements, UX trade-offs, or module-boundary choices upfront using `ask_question`.
 - Choose the orchestration path (note that **every code-modifying run MUST finish through `critic` -> fix subagent (for actionable items) -> `test-pilot` -> `ktfmtFormat` -> Branch/Commit/Push**):
   - **Crash / Bug / Regression Report**: `bug-investigator` -> `self` (fix) -> **`critic`** -> **`self` (fix actionable items)** -> **`test-pilot`** (write bug-reproduction + edge-case tests & run suite) -> Formatting gate -> Branch, single commit & push.
@@ -158,13 +159,14 @@ Every code-modifying run **must** execute these stages strictly in order (in sib
 
 ### Phase 6: Release Branch, Single Commit & Remote Push
 Once Phase 5 passes completely, **you (`supervisor`) — and never a worker subagent** — execute the Git delivery sequence as clean, separate commands:
-1. **Create New Branch**: Create and switch to a descriptive branch named after the change type and slug (e.g., `git switch -c feat/<slug>`, `fix/<slug>`, `ref/<slug>`, `perf/<slug>`, or `chore/<slug>`).
+1. **Check Out `main`, Pull & Create New Branch**: Always check out `main` (`git switch main`) and run `git pull` (retry with `BypassSandbox: true` as its own standalone command when network access is blocked) **before** creating the new branch. If uncommitted task changes are present in the working tree, stash them cleanly (`git stash push -u`) before switching/pulling `main`, then create and switch to a descriptive branch named after the change type and slug (e.g., `git switch -c feat/<slug>`, `fix/<slug>`, `ref/<slug>`, `perf/<slug>`, or `chore/<slug>`), and restore the changes (`git stash pop`).
 2. **Stage All Release Files**: Inspect `git status` to verify no stray temporary artifacts are included, then stage all modified, added, and deleted files for the task (`git add -A`) and confirm via `git diff --cached --stat`.
 3. **Commit in One Single Commit**: Commit everything together in **one** atomic commit (`git commit -m "<header>" -m "<body>"`):
    - Use Conventional Commits with `ref:` instead of `refactor:` (alongside `feat:`, `fix:`, `perf:`, `test:`, `style:`, `chore:`, `docs:`).
    - **Never include a scope in parentheses** in the commit header (e.g., `feat: add chapter filter sheet`, never `feat(library): ...`).
 4. **Push Branch to Remote**: Push the branch upstream with `git push -u origin <branch-name>` (retry with `BypassSandbox: true` as its own standalone command when sandbox network/SSH/credential access is blocked).
 5. **GitHub PR Creation (When Requested or Enabled)**: If `gh` CLI is authenticated (`gh auth status`), open the PR via `gh pr create --title "<commit-header>" --body "<structured-summary>"` as a standalone command (`BypassSandbox: true` if needed for network/`~/.config/gh` access).
+6. **Switch Back to `main`**: After creating the PR, switch back to the `main` branch (`git switch main`) so the repository is left cleanly on `main`.
 
 ---
 
