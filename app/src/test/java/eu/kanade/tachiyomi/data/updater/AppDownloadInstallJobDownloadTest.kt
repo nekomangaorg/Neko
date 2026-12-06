@@ -54,8 +54,14 @@ class AppDownloadInstallJobDownloadTest {
 
     @get:Rule val folder = TemporaryFolder()
 
+    /** Runs when the response headers are in, before the job gets the response. */
+    private var afterHeaders: () -> Unit = {}
+
     private val sharedClient =
-        OkHttpClient.Builder().callTimeout(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS).build()
+        OkHttpClient.Builder()
+            .callTimeout(CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .addInterceptor { chain -> chain.proceed(chain.request()).also { afterHeaders() } }
+            .build()
     private lateinit var context: Context
     private var server: SlowApkServer? = null
 
@@ -161,6 +167,20 @@ class AppDownloadInstallJobDownloadTest {
                 "the stopped job downloaded the whole apk",
                 File(folder.root, "update.apk").length() < APK_SIZE,
             )
+        }
+
+    @Test
+    fun `given WorkManager stops the job as the response arrives when doWork then the connection is released`() =
+        runBlocking {
+            val server = SlowApkServer(APK_SIZE, BODY_DURATION_MS).also { server = it }
+            val job = AppDownloadInstallJob(context, workerParams(server.url))
+            // The job sees the stop after the response arrived and before it reads the body
+            afterHeaders = { job.stop(WorkInfo.STOP_REASON_CANCELLED_BY_APP) }
+
+            // A stopped job ends its work with a CancellationException
+            runCatching { job.doWork() }
+
+            assertEquals(0, sharedClient.connectionPool.connectionCount())
         }
 
     private fun workerParams(url: String) =

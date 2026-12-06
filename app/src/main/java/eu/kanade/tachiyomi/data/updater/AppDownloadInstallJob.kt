@@ -174,6 +174,7 @@ class AppDownloadInstallJob(private val context: Context, workerParams: WorkerPa
                 runningCall = call
                 val response = call.await()
                 if (isStopped) {
+                    response.close()
                     cancel()
                     return@coroutineScope
                 }
