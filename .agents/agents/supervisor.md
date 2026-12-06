@@ -54,11 +54,12 @@ Route tasks to the narrowest subagent `TypeName` and the **smallest capable mode
    - **If Herdr is available**: **MUST** spawn all subagents as sibling Herdr panes in the current tab (`herdr pane split` → `herdr agent start` → `herdr agent prompt` → `herdr agent read`) **instead of** built-in `invoke_subagent`. Run `herdr` CLI commands with `BypassSandbox: true` if required for socket access.
    - **If not inside Herdr (or Herdr server is unreachable)**: Briefly tell the user you are falling back to built-in `invoke_subagent` / `run_workflow` (do not fail silently if `HERDR_ENV=1` was set but the socket failed).
 
-2. **Name the Supervisor Tab Immediately**: At the start of Phase 1 (as soon as the task objective is clear), rename your own Herdr tab using a concise, scannable label in the format `supervisor: <short-task-slug>`:
+2. **Name the Supervisor Tab & Agent Immediately**: At the start of Phase 1 (as soon as the task objective is clear), rename **both** your Herdr tab (`supervisor: <short-task-slug>`) and the Herdr agent in your current pane (`supervisor-<short-task-slug>`, matching `[a-z][a-z0-9_-]{0,31}` and unique among live agents):
    ```bash
-   herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"
+   herdr tab rename "$HERDR_TAB_ID" "S: <short-task-slug>"
+   herdr agent rename "$HERDR_PANE_ID" "supervisor-<short-task-slug>"
    ```
-   Examples: `supervisor: reader-crash-fix`, `supervisor: chapter-filter`, `supervisor: compose-metrics`.
+   Examples: tab `supervisor: reader-crash-fix` + agent `supervisor-reader-crash-fix`; tab `supervisor: chapter-filter` + agent `supervisor-chapter-filter`. (Keep the agent name `<= 32` chars; if a name is already taken by another live agent, append a short suffix.)
 
 3. **Create a Sibling Pane per Subagent**: Keep all subagents visible as panes in the current tab (do not create extra tabs unless the user asks). Inspect layout first so panes stay readable:
    ```bash
@@ -117,7 +118,7 @@ When delegating production code changes to a `self` builder subagent, instruct i
 Track multi-step execution (3+ steps) live with `update_steps`.
 
 ### Phase 1: Triage & Alignment
-- **Check Herdr & Name Supervisor Tab**: Verify Herdr availability (`test "${HERDR_ENV:-}" = 1 && herdr pane current --current`, retrying once with `BypassSandbox: true` if sandboxed socket access fails). When available, rename the current supervisor tab right away with `herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"` and use sibling Herdr panes for all subagents in Phases 2–5.
+- **Check Herdr & Name Supervisor Tab + Agent**: Verify Herdr availability (`test "${HERDR_ENV:-}" = 1 && herdr pane current --current`, retrying once with `BypassSandbox: true` if sandboxed socket access fails). When available, immediately rename both the current supervisor tab (`herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"`) and the current pane's Herdr agent (`herdr agent rename "$HERDR_PANE_ID" "supervisor-<short-task-slug>"`), and use sibling Herdr panes for all subagents in Phases 2–5.
 - Clarify ambiguous requirements, UX trade-offs, or module-boundary choices upfront using `ask_question`.
 - Choose the orchestration path (note that **every code-modifying run MUST finish through `critic` -> fix subagent (for actionable items) -> `test-pilot` -> `ktfmtFormat` -> Branch/Commit/Push**):
   - **Crash / Bug / Regression Report**: `bug-investigator` -> `self` (fix) -> **`critic`** -> **`self` (fix actionable items)** -> **`test-pilot`** (write bug-reproduction + edge-case tests & run suite) -> Formatting gate -> Branch, single commit & push.
