@@ -1719,4 +1719,24 @@ class ComposePagerViewerResolutionTest {
 
             assertFalse(result)
         }
+
+    @Test
+    fun `PagerLayoutSyncAnchor moves to the page it showed when double pages become single pages`() {
+        val ch1 = createChapter(1L, pageCount = 20)
+        val pages = (ch1.state as ReaderChapter.State.Loaded).pages
+        val doubleItems = pages.chunked(2).map { ReaderUiItem.Page(it[0], it[1]) }
+        val singleItems = pages.map { ReaderUiItem.Page(it) }
+        // The pager shows pages 12 and 13 at index 6, and index 6 of the single pages is page 6
+        val anchor =
+            PagerLayoutSyncAnchor(
+                lastProcessedItems = doubleItems,
+                lastProcessedChapterId = 1L,
+                lastActiveItem = doubleItems[6],
+            )
+
+        anchor.markProcessed(singleItems, 1L)
+        val target = anchor.reanchorTarget(currentPage = 6, isRtl = false, activeChapterId = 1L)
+
+        assertEquals(12, target?.index)
+    }
 }
