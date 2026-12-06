@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-    <declare-styleable name="MinMaxNumberPicker">
-        <attr name="min" format="integer" />
-        <attr name="max" format="integer" />
-    </declare-styleable>
-
     <attr name="actionBarTintColor" format="color" />
     <attr name="readerBackground" format="color" />
     <attr name="colorOnSecondary" format="color" />
@@ -15,27 +10,12 @@
     <attr name="tabBarIconColor" format="reference|integer" />
     <attr name="tabBarIconInactive" format="reference|integer" />
     <attr name="mainActionBarSize" format="dimension" />
-    <attr name="tabHighlightBackground" format="color" />
     <attr name="hasColoredActionBar" format="boolean">false</attr>
     <attr name="unreadBadgeColor" format="color" />
     <attr name="colorOnUnreadBadge" format="color" />
     <attr name="colorDownloadBadge" format="color" />
     <attr name="colorOnDownloadBadge" format="color" />
     <attr name="colorOnHopper" format="color" />
-
-    <declare-styleable name="MaterialSpinnerView">
-        <attr name="title" format="reference|string" />
-        <attr name="android:entries" />
-        <attr name="android:maxLines" />
-        <attr name="summary" format="reference|string" />
-    </declare-styleable>
-
-    <declare-styleable name="SortTextView">
-        <attr name="android:text" format="reference|string" />
-        <attr name="android:maxLines" />
-        <attr name="android:textAppearance" />
-        <attr name="android:drawablePadding" />
-    </declare-styleable>
 
     <bool name="isLightMode">true</bool>
 
