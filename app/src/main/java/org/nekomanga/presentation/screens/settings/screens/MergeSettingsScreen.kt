@@ -1,11 +1,18 @@
 package org.nekomanga.presentation.screens.settings.screens
 
+import android.Manifest
+import android.content.Intent
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.source.online.merged.suwayomi.LoginMode
 import eu.kanade.tachiyomi.ui.setting.MergeLoginEvent
@@ -15,7 +22,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import org.nekomanga.R
 import org.nekomanga.presentation.components.dialog.LoginDialog
 import org.nekomanga.presentation.components.dialog.LogoutDialog
+import org.nekomanga.presentation.screens.settings.LocalNetworkAccess
+import org.nekomanga.presentation.screens.settings.LocalNetworkRow
 import org.nekomanga.presentation.screens.settings.Preference
+import org.nekomanga.presentation.screens.settings.rememberLocalNetworkAccess
 import org.nekomanga.presentation.screens.settings.widgets.SearchTerm
 
 internal class MergeSettingsScreen(
@@ -33,7 +43,9 @@ internal class MergeSettingsScreen(
 
     @Composable
     override fun getPreferences(): List<Preference> {
-        return listOf(
+        val localNetwork = rememberLocalNetworkAccess()
+        return listOfNotNull(
+            localNetworkRow(localNetwork),
             mergeGroup(
                 mergeState = komgaState,
                 sourceName = stringResource(R.string.komga),
@@ -43,6 +55,7 @@ internal class MergeSettingsScreen(
                     login(komgaState.mergeScreenType, username, password, url)
                 },
                 logout = { logout(komgaState.mergeScreenType) },
+                localNetwork = localNetwork,
             ),
             mergeGroup(
                 mergeState = suwayomiState,
@@ -53,8 +66,43 @@ internal class MergeSettingsScreen(
                     login(suwayomiState.mergeScreenType, username, password, url)
                 },
                 logout = { logout(suwayomiState.mergeScreenType) },
+                localNetwork = localNetwork,
             ),
         )
+    }
+
+    /** The Local network access row, or null while Neko has the access it needs. */
+    @Composable
+    private fun localNetworkRow(
+        localNetwork: LocalNetworkAccess,
+    ): Preference.PreferenceItem.TextPreference? {
+        val context = LocalContext.current
+        val request =
+            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted
+                ->
+                localNetwork.onRequestResult(granted)
+            }
+        return when (localNetwork.state.row) {
+            LocalNetworkRow.Hidden -> null
+            LocalNetworkRow.Ask ->
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(R.string.local_network_access),
+                    subtitle = stringResource(R.string.local_network_access_summary),
+                    onClick = { request.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) },
+                )
+            LocalNetworkRow.OpenSettings ->
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(R.string.local_network_access),
+                    subtitle = stringResource(R.string.local_network_access_settings_summary),
+                    onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = "package:${context.packageName}".toUri()
+                            },
+                        )
+                    },
+                )
+        }
     }
 
     @Composable
@@ -65,9 +113,18 @@ internal class MergeSettingsScreen(
         logout: () -> Unit,
         login: (String, String, String) -> Unit,
         loginEvent: SharedFlow<MergeLoginEvent>,
+        localNetwork: LocalNetworkAccess,
     ): Preference.PreferenceGroup {
         var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
         var showLoginDialog by rememberSaveable { mutableStateOf(false) }
+        // Sign-in goes ahead whatever the answer, because a server on the internet doesn't need
+        // the permission
+        val signInRequest =
+            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted
+                ->
+                localNetwork.onRequestResult(granted)
+                showLoginDialog = true
+            }
 
         if (showLoginDialog) {
             val suwayomi = stringResource(R.string.suwayomi)
@@ -103,7 +160,13 @@ internal class MergeSettingsScreen(
                             title = loginText,
                             subtitle = mergeState.currentUrl.ifBlank { null },
                             isLoggedIn = mergeState.isLoggedIn,
-                            login = { showLoginDialog = true },
+                            login = {
+                                if (localNetwork.state.needsPermission) {
+                                    signInRequest.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                                } else {
+                                    showLoginDialog = true
+                                }
+                            },
                             logout = { showLogoutDialog = true },
                         ),
                         if (sourceName == stringResource(R.string.suwayomi)) {
