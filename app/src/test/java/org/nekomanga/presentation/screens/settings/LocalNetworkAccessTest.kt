@@ -130,6 +130,20 @@ class LocalNetworkAccessTest {
     }
 
     @Test
+    fun `a grant through the holder clears the app settings state`() {
+        val access =
+            LocalNetworkAccess(
+                android17.copy(wontAskAgain = true),
+                isGranted = { true },
+                shouldShowRationale = { false },
+                markRequested = {},
+            )
+        access.onRequestResult(granted = true)
+        assertEquals(LocalNetworkRow.Hidden, access.state.row)
+        assertFalse(access.state.wontAskAgain)
+    }
+
+    @Test
     fun `refresh hides the row once access was allowed in app settings`() {
         var granted = false
         val access =
