@@ -10,7 +10,9 @@ class UpdateTrackChapter(
         newChapterNumber: Int,
         trackAndService: TrackingConstants.TrackAndService,
     ): TrackingUpdate {
-        val track = trackAndService.track.copy(lastChapterRead = newChapterNumber.toFloat())
-        return updateTrackingService.await(track, trackAndService.service, setToRead = true)
+        return updateTrackingService.edit(trackAndService.track) { saved ->
+            val track = saved.copy(lastChapterRead = newChapterNumber.toFloat())
+            updateTrackingService.await(track, trackAndService.service, setToRead = true)
+        }
     }
 }

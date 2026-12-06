@@ -16,18 +16,20 @@ class UpdateTrackStatus(
         statusIndex: Int,
         trackAndService: TrackingConstants.TrackAndService,
     ): TrackingUpdate {
-        val track =
-            trackAndService.track.copy(status = trackAndService.service.statusList[statusIndex])
+        val status = trackAndService.service.statusList[statusIndex]
 
-        // MdList.update does not send Unfollowed to MangaDex, see MdList.unfollow
-        return if (trackAndService.service.isMdList && FollowStatus.isUnfollowed(track.status)) {
-            runCatching {
-                trackManager.mdList.unfollow(track.toDbTrack())
-                TrackingUpdate.Success
+        return updateTrackingService.edit(trackAndService.track) { saved ->
+            val track = saved.copy(status = status)
+            // MdList.update does not send Unfollowed to MangaDex, see MdList.unfollow
+            if (trackAndService.service.isMdList && FollowStatus.isUnfollowed(track.status)) {
+                runCatching {
+                    trackManager.mdList.unfollow(track.toDbTrack())
+                    TrackingUpdate.Success
+                }
+                    .getOrElse { TrackingUpdate.Error("Error updating tracker", it) }
+            } else {
+                updateTrackingService.await(track, trackAndService.service)
             }
-                .getOrElse { TrackingUpdate.Error("Error updating tracker", it) }
-        } else {
-            updateTrackingService.await(track, trackAndService.service)
         }
     }
 }

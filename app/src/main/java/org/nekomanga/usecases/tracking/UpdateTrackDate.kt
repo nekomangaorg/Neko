@@ -18,14 +18,15 @@ class UpdateTrackDate(
                 }
                 else -> 0L
             }
-        val track =
-            when (trackDateChange.readingDate) {
-                TrackingConstants.ReadingDate.Start ->
-                    trackDateChange.trackAndService.track.copy(startedReadingDate = date)
-                TrackingConstants.ReadingDate.Finish ->
-                    trackDateChange.trackAndService.track.copy(finishedReadingDate = date)
-            }
+        val trackAndService = trackDateChange.trackAndService
 
-        return updateTrackingService.await(track, trackDateChange.trackAndService.service)
+        return updateTrackingService.edit(trackAndService.track) { saved ->
+            val track =
+                when (trackDateChange.readingDate) {
+                    TrackingConstants.ReadingDate.Start -> saved.copy(startedReadingDate = date)
+                    TrackingConstants.ReadingDate.Finish -> saved.copy(finishedReadingDate = date)
+                }
+            updateTrackingService.await(track, trackAndService.service)
+        }
     }
 }

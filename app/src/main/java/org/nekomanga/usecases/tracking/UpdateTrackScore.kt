@@ -15,17 +15,19 @@ class UpdateTrackScore(
         scoreIndex: Int,
         trackAndService: TrackingConstants.TrackAndService,
     ): TrackingUpdate {
-        val trackItem =
-            trackAndService.track.copy(score = trackAndService.service.indexToScore(scoreIndex))
+        val score = trackAndService.service.indexToScore(scoreIndex)
 
-        return if (trackAndService.service.isMdList) {
-            runCatching {
-                trackManager.mdList.updateScore(trackItem.toDbTrack())
-                TrackingUpdate.Success
+        return updateTrackingService.edit(trackAndService.track) { saved ->
+            val trackItem = saved.copy(score = score)
+            if (trackAndService.service.isMdList) {
+                runCatching {
+                    trackManager.mdList.updateScore(trackItem.toDbTrack())
+                    TrackingUpdate.Success
+                }
+                    .getOrElse { TrackingUpdate.Error("Error updating MangaDex Score", it) }
+            } else {
+                updateTrackingService.await(trackItem, trackAndService.service)
             }
-                .getOrElse { TrackingUpdate.Error("Error updating MangaDex Score", it) }
-        } else {
-            updateTrackingService.await(trackItem, trackAndService.service)
         }
     }
 }

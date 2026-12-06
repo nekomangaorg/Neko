@@ -69,7 +69,11 @@ class UpdateTrackScoreTest {
         val mdList = MdList(mockk<Context>(relaxed = true), TrackManager.MDLIST)
         val trackManager = mockk<TrackManager>()
         every { trackManager.mdList } returns mdList
-        useCase = UpdateTrackScore(updateTrackingService = mockk(), trackManager = trackManager)
+        useCase =
+            UpdateTrackScore(
+                updateTrackingService = passThroughUpdateTrackingService(),
+                trackManager = trackManager,
+            )
     }
 
     @After

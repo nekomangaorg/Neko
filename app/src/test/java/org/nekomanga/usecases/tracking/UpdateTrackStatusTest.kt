@@ -19,7 +19,7 @@ import org.nekomanga.domain.track.TrackServiceItem
 
 class UpdateTrackStatusTest {
 
-    private val updateTrackingService = mockk<UpdateTrackingService>()
+    private val updateTrackingService = passThroughUpdateTrackingService()
     private val mdListService = mockk<MdList>()
     private val trackManager = mockk<TrackManager> { every { mdList } returns mdListService }
     private val useCase = UpdateTrackStatus(updateTrackingService, trackManager)

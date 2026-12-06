@@ -15,7 +15,7 @@ class UpdateTrackChapterTest {
     @Test
     fun `given new chapter number when update tracking chapter then track is updated with correct chapter`() =
         runTest {
-            val updateTrackingService = mockk<UpdateTrackingService>()
+            val updateTrackingService = passThroughUpdateTrackingService()
             val useCase = UpdateTrackChapter(updateTrackingService)
 
             val initialTrack = mockk<TrackItem>(relaxed = true)
