@@ -43,7 +43,7 @@ internal class MergeSettingsScreen(
 
     @Composable
     override fun getPreferences(): List<Preference> {
-        val localNetwork = rememberLocalNetworkAccess()
+        val localNetwork = rememberLocalNetworkAccess(preferences)
         return listOfNotNull(
             localNetworkRow(localNetwork),
             mergeGroup(

@@ -2,7 +2,6 @@ package org.nekomanga.presentation.screens.settings
 
 import android.Manifest
 import android.os.Build
-import androidx.compose.runtime.saveable.SaverScope
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
@@ -107,7 +106,12 @@ class LocalNetworkAccessTest {
     @Test
     fun `the holder points to app settings when a denial won't be asked about again`() {
         val access =
-            LocalNetworkAccess(android17, isGranted = { false }, shouldShowRationale = { false })
+            LocalNetworkAccess(
+                android17,
+                isGranted = { false },
+                shouldShowRationale = { false },
+                markRequested = {},
+            )
         access.onRequestResult(granted = false)
         assertEquals(LocalNetworkRow.OpenSettings, access.state.row)
     }
@@ -115,7 +119,12 @@ class LocalNetworkAccessTest {
     @Test
     fun `the holder keeps asking when the system will ask about a denial again`() {
         val access =
-            LocalNetworkAccess(android17, isGranted = { false }, shouldShowRationale = { true })
+            LocalNetworkAccess(
+                android17,
+                isGranted = { false },
+                shouldShowRationale = { true },
+                markRequested = {},
+            )
         access.onRequestResult(granted = false)
         assertEquals(LocalNetworkRow.Ask, access.state.row)
     }
@@ -128,6 +137,7 @@ class LocalNetworkAccessTest {
                 android17.copy(wontAskAgain = true),
                 isGranted = { granted },
                 shouldShowRationale = { false },
+                markRequested = {},
             )
         granted = true
         access.refresh()
@@ -135,32 +145,78 @@ class LocalNetworkAccessTest {
     }
 
     @Test
-    fun `a saved holder keeps the app settings state and reads the grant again`() {
-        val wontAsk =
-            LocalNetworkAccess(
-                android17.copy(wontAskAgain = true),
-                isGranted = { false },
-                shouldShowRationale = { false },
-            )
-        val saver =
-            LocalNetworkAccess.saver(
-                Build.VERSION_CODES.CINNAMON_BUN,
-                isGranted = { false },
-                shouldShowRationale = { false },
-            )
-        val saved = with(saver) { SaverScope { true }.save(wontAsk) }!!
-        assertEquals(android17.copy(wontAskAgain = true), saver.restore(saved)!!.state)
+    fun `a newly opened screen points to app settings once the system stopped asking`() {
+        val access = create(granted = false, shouldShowRationale = false, requested = true)
+        assertEquals(LocalNetworkRow.OpenSettings, access.state.row)
+    }
 
-        val grantedSaver =
-            LocalNetworkAccess.saver(
-                Build.VERSION_CODES.CINNAMON_BUN,
-                isGranted = { true },
+    @Test
+    fun `a newly opened screen asks before the first request`() {
+        // shouldShowRequestPermissionRationale is false before the first request too
+        val access = create(granted = false, shouldShowRationale = false, requested = false)
+        assertEquals(LocalNetworkRow.Ask, access.state.row)
+    }
+
+    @Test
+    fun `a newly opened screen asks while the system will show its dialog`() {
+        val access = create(granted = false, shouldShowRationale = true, requested = true)
+        assertEquals(LocalNetworkRow.Ask, access.state.row)
+    }
+
+    @Test
+    fun `a newly opened screen with access shows no row`() {
+        val access = create(granted = true, shouldShowRationale = false, requested = true)
+        assertEquals(LocalNetworkRow.Hidden, access.state.row)
+        assertFalse(access.state.wontAskAgain)
+    }
+
+    @Test
+    fun `the next screen knows the system stopped asking`() {
+        var requested = false
+        val first =
+            LocalNetworkAccess.create(
+                sdkInt = Build.VERSION_CODES.CINNAMON_BUN,
+                isGranted = { false },
                 shouldShowRationale = { false },
+                wasRequested = { requested },
+                markRequested = { requested = true },
             )
-        assertEquals(
-            android17.copy(granted = true, wontAskAgain = true),
-            grantedSaver.restore(saved)!!.state,
-        )
+        first.onRequestResult(granted = false)
+
+        val next =
+            LocalNetworkAccess.create(
+                sdkInt = Build.VERSION_CODES.CINNAMON_BUN,
+                isGranted = { false },
+                shouldShowRationale = { false },
+                wasRequested = { requested },
+                markRequested = { requested = true },
+            )
+        assertEquals(LocalNetworkRow.OpenSettings, next.state.row)
+    }
+
+    @Test
+    fun `Android 16 never checks the permission`() {
+        var checks = 0
+        val access =
+            LocalNetworkAccess.create(
+                sdkInt = Build.VERSION_CODES.BAKLAVA,
+                isGranted = {
+                    checks++
+                    false
+                },
+                shouldShowRationale = {
+                    checks++
+                    false
+                },
+                wasRequested = {
+                    checks++
+                    true
+                },
+                markRequested = {},
+            )
+        access.refresh()
+        assertEquals(LocalNetworkRow.Hidden, access.state.row)
+        assertEquals(0, checks)
     }
 
     @Test
@@ -178,6 +234,15 @@ class LocalNetworkAccessTest {
 
         assertTrue("$permissions", Manifest.permission.ACCESS_LOCAL_NETWORK in permissions)
     }
+
+    private fun create(granted: Boolean, shouldShowRationale: Boolean, requested: Boolean) =
+        LocalNetworkAccess.create(
+            sdkInt = Build.VERSION_CODES.CINNAMON_BUN,
+            isGranted = { granted },
+            shouldShowRationale = { shouldShowRationale },
+            wasRequested = { requested },
+            markRequested = {},
+        )
 
     private companion object {
         const val ANDROID_NS = "http://schemas.android.com/apk/res/android"

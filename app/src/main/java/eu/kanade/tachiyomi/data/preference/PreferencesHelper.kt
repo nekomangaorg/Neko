@@ -55,6 +55,9 @@ class PreferencesHelper(val context: Context, val preferenceStore: PreferenceSto
     fun hasShownOnboarding() =
         preferenceStore.getBoolean(Preference.appStateKey("onboarding_complete"), false)
 
+    fun hasRequestedLocalNetworkAccess() =
+        preferenceStore.getBoolean(Preference.appStateKey("local_network_access_requested"), false)
+
     fun nightMode() =
         this.preferenceStore.getInt(Keys.nightMode, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
 
