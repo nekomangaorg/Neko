@@ -1,5 +1,6 @@
 package tachiyomi.core.preference
 
+import androidx.annotation.WorkerThread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,6 +12,12 @@ interface Preference<T> {
     fun get(): T
 
     fun set(value: T)
+
+    @WorkerThread
+    fun setAndCommit(value: T): Boolean {
+        set(value)
+        return true
+    }
 
     fun isSet(): Boolean
 
