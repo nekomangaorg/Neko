@@ -1594,6 +1594,9 @@
     <string name="suwayomi_login_mode_basic">Basic Authentication</string>
     <string name="suwayomi_login_mode_simple">Simple Login</string>
     <string name="suwayomi_login_mode_ui">UI Login</string>
+    <string name="local_network_access">Local network access</string>
+    <string name="local_network_access_summary">Needed to connect to a Komga or Suwayomi server on your local network. Tap to allow it.</string>
+    <string name="local_network_access_settings_summary">Tap to open app settings, then allow Nearby devices under Permissions.</string>
 
 
     <!-- Site Settings -->
