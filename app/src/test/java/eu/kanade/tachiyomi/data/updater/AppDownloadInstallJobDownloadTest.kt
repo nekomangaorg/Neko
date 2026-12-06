@@ -29,6 +29,7 @@ import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -178,8 +179,12 @@ class AppDownloadInstallJobDownloadTest {
             afterHeaders = { job.stop(WorkInfo.STOP_REASON_CANCELLED_BY_APP) }
 
             // A stopped job ends its work with a CancellationException
-            runCatching { job.doWork() }
+            val outcome = runCatching { job.doWork() }
 
+            assertTrue(
+                "expected a CancellationException, got $outcome",
+                outcome.exceptionOrNull() is CancellationException,
+            )
             assertEquals(0, sharedClient.connectionPool.connectionCount())
         }
 
