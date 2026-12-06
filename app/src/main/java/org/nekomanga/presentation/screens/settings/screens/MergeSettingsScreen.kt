@@ -1,6 +1,7 @@
 package org.nekomanga.presentation.screens.settings.screens
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,6 +21,7 @@ import eu.kanade.tachiyomi.ui.setting.MergeScreenState
 import eu.kanade.tachiyomi.ui.setting.MergeScreenType
 import kotlinx.coroutines.flow.SharedFlow
 import org.nekomanga.R
+import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.dialog.LoginDialog
 import org.nekomanga.presentation.components.dialog.LogoutDialog
 import org.nekomanga.presentation.screens.settings.LocalNetworkAccess
@@ -95,11 +97,15 @@ internal class MergeSettingsScreen(
                     title = stringResource(R.string.local_network_access),
                     subtitle = stringResource(R.string.local_network_access_settings_summary),
                     onClick = {
-                        context.startActivity(
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                data = "package:${context.packageName}".toUri()
-                            },
-                        )
+                        try {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = "package:${context.packageName}".toUri()
+                                },
+                            )
+                        } catch (e: ActivityNotFoundException) {
+                            TimberKt.e(e) { "Failed to open app settings for local network access" }
+                        }
                     },
                 )
         }
