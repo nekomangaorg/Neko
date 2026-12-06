@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.util.system.launchUI
 import eu.kanade.tachiyomi.util.system.toast
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -25,13 +26,25 @@ import tachiyomi.core.network.await
 import tachiyomi.core.network.parseAs
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import uy.kohesive.injekt.injectLazy
 
-class MangaDexLoginHelper {
+class MangaDexLoginHelper(
+    private val networkHelperProvider: () -> NetworkHelper = { Injekt.get() },
+    private val preferencesProvider: () -> MangaDexPreferences = { Injekt.get() },
+    private val contextProvider: () -> Context = { Injekt.get<Application>().applicationContext },
+) {
+    constructor(
+        networkHelper: NetworkHelper,
+        preferences: MangaDexPreferences,
+        context: Context? = null,
+    ) : this(
+        networkHelperProvider = { networkHelper },
+        preferencesProvider = { preferences },
+        contextProvider = { context ?: Injekt.get<Application>().applicationContext },
+    )
 
-    private val networkHelper: NetworkHelper by lazy { Injekt.get() }
-    private val preferences: MangaDexPreferences by injectLazy()
-    private val context: Context by lazy { Injekt.get<Application>().applicationContext }
+    private val networkHelper: NetworkHelper by lazy(networkHelperProvider)
+    private val preferences: MangaDexPreferences by lazy(preferencesProvider)
+    private val context: Context by lazy(contextProvider)
 
     val tag = "||LoginHelper"
 
@@ -127,43 +140,41 @@ class MangaDexLoginHelper {
 
     /** Login given the generated authorization code */
     suspend fun login(authorizationCode: String): Boolean {
+        val codeVerifier = preferences.codeVerifier().get()
+        if (codeVerifier.isBlank()) {
+            TimberKt.w { "$tag missing code_verifier; cannot complete MangaDex login" }
+            return false
+        }
 
         val loginFormBody =
             FormBody.Builder()
                 .add("client_id", MdConstants.Login.clientId)
                 .add("grant_type", MdConstants.Login.authorizationCode)
                 .add("code", authorizationCode)
-                .add("code_verifier", preferences.codeVerifier().get())
+                .add("code_verifier", codeVerifier)
                 .add("redirect_uri", MdConstants.Login.redirectUri)
                 .build()
 
-        val error =
-            kotlin
-                .runCatching {
-                    with(MdUtil.jsonParser) {
-                        val data =
-                            networkHelper.mangadexClient
-                                .newCall(
-                                    POST(
-                                        url = MdConstants.Api.baseAuthUrl + MdConstants.Api.token,
-                                        body = loginFormBody,
-                                    ),
-                                )
-                                .await()
-                                .parseAs<LoginResponseDto>()
-                        preferences.setTokens(data.refreshToken, data.accessToken)
-                        preferences.unexpectedLogout().set(false)
-                    }
-                }
-                .exceptionOrNull()
+        val request =
+            POST(url = MdConstants.Api.baseAuthUrl + MdConstants.Api.token, body = loginFormBody)
 
-        return when (error == null) {
-            true -> true
-            false -> {
-                TimberKt.e(error) { "Error logging in" }
-                invalidate()
-                false
+        return try {
+            networkHelper.client.newCall(request).await().use { response ->
+                if (!response.isSuccessful) {
+                    TimberKt.e { "$tag Error logging in: HTTP ${response.code}" }
+                    preferences.codeVerifier().delete()
+                    return false
+                }
+                val data = with(MdUtil.jsonParser) { response.parseAs<LoginResponseDto>() }
+                preferences.setTokens(data.refreshToken, data.accessToken)
+                preferences.unexpectedLogout().set(false)
+                true
             }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            TimberKt.e(e) { "$tag Error logging in" }
+            preferences.codeVerifier().delete()
+            false
         }
     }
 

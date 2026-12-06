@@ -139,6 +139,8 @@
         <activity
             android:name="eu.kanade.tachiyomi.ui.setting.logins.MangaDexLoginActivity"
             android:label="MangaDexLogin"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density|fontScale|locale|layoutDirection"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

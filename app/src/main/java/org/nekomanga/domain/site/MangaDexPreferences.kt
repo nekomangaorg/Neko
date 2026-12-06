@@ -1,10 +1,11 @@
 package org.nekomanga.domain.site
 
-import android.util.Base64
+import androidx.annotation.WorkerThread
 import eu.kanade.tachiyomi.source.online.utils.MdLang
 import java.security.SecureRandom
-import kotlin.text.isEmpty
+import java.util.Base64
 import org.nekomanga.constants.MdConstants
+import org.nekomanga.logging.TimberKt
 import tachiyomi.core.preference.Preference
 import tachiyomi.core.preference.PreferenceStore
 
@@ -70,20 +71,19 @@ class MangaDexPreferences(private val preferenceStore: PreferenceStore) {
         lastRefreshTime().set(time)
     }
 
-    fun codeVerifier(): Preference<String> {
-        val codeVerifier = this.preferenceStore.getString("mangadex_code_verifier")
-        return when (codeVerifier.get().isEmpty()) {
-            false -> codeVerifier
-            true -> {
-                val secureRandom = SecureRandom()
-                val bytes = ByteArray(64)
-                secureRandom.nextBytes(bytes)
-                val encoding = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
-                val newCodeVerifier = Base64.encodeToString(bytes, encoding)
-                this.preferenceStore.getString("mangadex_code_verifier").set(newCodeVerifier)
-                this.preferenceStore.getString("mangadex_code_verifier")
-            }
+    fun codeVerifier(): Preference<String> =
+        this.preferenceStore.getString("mangadex_code_verifier")
+
+    @WorkerThread
+    fun generateCodeVerifier(): String {
+        val bytes = ByteArray(64)
+        SecureRandom().nextBytes(bytes)
+        val newCodeVerifier = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        val committed = codeVerifier().setAndCommit(newCodeVerifier)
+        if (!committed) {
+            TimberKt.w { "Failed to synchronously commit MangaDex code_verifier" }
         }
+        return newCodeVerifier
     }
 
     /** The selected manga a queued follows push is waiting to send */
