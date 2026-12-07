@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.nekomanga.data.database.repository.TrackRepository
@@ -135,6 +136,28 @@ class UpdateTrackingServiceTest {
             val thrown = runCatching { useCase.await(trackItem, serviceItem) }.exceptionOrNull()
 
             assertTrue("Expected a cancellation, got $thrown", thrown is CancellationException)
+        }
+
+    @Test
+    fun `given reading the saved track is cancelled when edit is called then the cancellation is rethrown`() =
+        runTest {
+            val trackRepository = mockk<TrackRepository>()
+            val useCase = UpdateTrackingService(trackRepository, mockk())
+            var sent = false
+
+            coEvery { trackRepository.getTrackByMangaIdAndTrackServiceId(any(), any()) } throws
+                CancellationException("The manga screen was closed")
+
+            val thrown = runCatching {
+                useCase.edit(trackItem) {
+                    sent = true
+                    TrackingUpdate.Success
+                }
+            }
+                .exceptionOrNull()
+
+            assertTrue("Expected a cancellation, got $thrown", thrown is CancellationException)
+            assertFalse(sent)
         }
 
     @Test
