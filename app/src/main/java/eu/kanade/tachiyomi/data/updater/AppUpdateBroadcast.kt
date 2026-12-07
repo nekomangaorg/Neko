@@ -16,8 +16,14 @@ class AppUpdateBroadcast : BroadcastReceiver() {
             val extras = intent.extras ?: return
             when (val status = extras.getInt(PackageInstaller.EXTRA_STATUS)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                    val confirmIntent = extras[Intent.EXTRA_INTENT] as? Intent
-                    context.startActivity(confirmIntent?.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    val confirmIntent = extras[Intent.EXTRA_INTENT] as? Intent ?: return
+                    confirmIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val sessionId = extras.getInt(PackageInstaller.EXTRA_SESSION_ID, -1)
+                    AppDownloadInstallJob.onUserActionRequired(context, sessionId)
+                    AppUpdateNotifier(context).onInstallNeedsConfirm(confirmIntent, sessionId)
+                    // Android blocks this start while Neko is not on screen, so the prompt above
+                    // stays as the way to confirm
+                    context.startActivity(confirmIntent)
                 }
                 PackageInstaller.STATUS_SUCCESS -> {
                     val prefs = PreferenceManager.getDefaultSharedPreferences(context)
@@ -49,6 +55,20 @@ class AppUpdateBroadcast : BroadcastReceiver() {
                         AppDownloadInstallJob.onInstallFailed(
                             extras.getInt(PackageInstaller.EXTRA_SESSION_ID, -1),
                         )
+                    } else if (
+                        AppDownloadInstallJob.isWaitingForUser(
+                            context,
+                            extras.getInt(PackageInstaller.EXTRA_SESSION_ID, -1),
+                        )
+                    ) {
+                        // The user declined the confirm screen, so offer the APK again
+                        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+                        prefs.edit { remove(AppDownloadInstallJob.NOTIFY_ON_INSTALL_KEY) }
+                        val uri =
+                            intent.getStringExtra(AppDownloadInstallJob.EXTRA_FILE_URI) ?: return
+                        val appUpdateNotifier = AppUpdateNotifier(context)
+                        appUpdateNotifier.cancelInstallNotification()
+                        appUpdateNotifier.onDownloadFinished(uri.toUri())
                     }
                 }
             }

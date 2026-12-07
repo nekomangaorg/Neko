@@ -146,4 +146,12 @@ class AppUpdateNotifierTest {
         verify { anyConstructed<NotificationCompat.Builder>().setOnlyAlertOnce(true) }
         assertEquals(mapOf(Notifications.ID_INSTALL to false), ongoingWhenPosted)
     }
+
+    @Test
+    fun `onDownloadFinished from a fresh notifier sets a title`() {
+        // AppUpdateBroadcast posts it after a declined install, without onDownloadStarted's title
+        AppUpdateNotifier(context).onDownloadFinished(mockk())
+
+        verify { anyConstructed<NotificationCompat.Builder>().setContentTitle(any()) }
+    }
 }

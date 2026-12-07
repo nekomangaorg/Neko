@@ -180,6 +180,7 @@ internal class AppUpdateNotifier(private val context: Context) {
      */
     fun onDownloadFinished(uri: Uri) {
         with(notificationBuilder) {
+            setContentTitle(context.getString(R.string.app_name))
             setContentText(context.getString(R.string.download_complete))
             setSmallIcon(android.R.drawable.stat_sys_download_done)
             setAutoCancel(false)
