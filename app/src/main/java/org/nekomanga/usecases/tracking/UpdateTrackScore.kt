@@ -3,6 +3,7 @@ package org.nekomanga.usecases.tracking
 import eu.kanade.tachiyomi.data.track.TrackManager
 import eu.kanade.tachiyomi.ui.manga.TrackingConstants
 import eu.kanade.tachiyomi.ui.manga.TrackingUpdate
+import kotlinx.coroutines.CancellationException
 import org.nekomanga.domain.track.toDbTrack
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -15,17 +16,22 @@ class UpdateTrackScore(
         scoreIndex: Int,
         trackAndService: TrackingConstants.TrackAndService,
     ): TrackingUpdate {
-        val trackItem =
-            trackAndService.track.copy(score = trackAndService.service.indexToScore(scoreIndex))
+        val score = trackAndService.service.indexToScore(scoreIndex)
 
-        return if (trackAndService.service.isMdList) {
-            runCatching {
-                trackManager.mdList.updateScore(trackItem.toDbTrack())
-                TrackingUpdate.Success
+        return updateTrackingService.edit(trackAndService.track) { saved ->
+            val trackItem = saved.copy(score = score)
+            if (trackAndService.service.isMdList) {
+                try {
+                    trackManager.mdList.updateScore(trackItem.toDbTrack())
+                    TrackingUpdate.Success
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    TrackingUpdate.Error("Error updating MangaDex Score", e)
+                }
+            } else {
+                updateTrackingService.await(trackItem, trackAndService.service)
             }
-                .getOrElse { TrackingUpdate.Error("Error updating MangaDex Score", it) }
-        } else {
-            updateTrackingService.await(trackItem, trackAndService.service)
         }
     }
 }

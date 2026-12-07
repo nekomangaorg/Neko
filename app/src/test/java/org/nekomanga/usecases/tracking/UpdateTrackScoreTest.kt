@@ -19,6 +19,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -69,7 +70,11 @@ class UpdateTrackScoreTest {
         val mdList = MdList(mockk<Context>(relaxed = true), TrackManager.MDLIST)
         val trackManager = mockk<TrackManager>()
         every { trackManager.mdList } returns mdList
-        useCase = UpdateTrackScore(updateTrackingService = mockk(), trackManager = trackManager)
+        useCase =
+            UpdateTrackScore(
+                updateTrackingService = passThroughUpdateTrackingService(),
+                trackManager = trackManager,
+            )
     }
 
     @After
@@ -102,6 +107,20 @@ class UpdateTrackScoreTest {
             assertTrue("Expected TrackingUpdate.Error, got $result", result is TrackingUpdate.Error)
             assertTrue((result as TrackingUpdate.Error).exception is MdListScoreUpdateFailed)
             coVerify(exactly = 0) { trackRepository.insertTrack(any()) }
+        }
+
+    @Test
+    fun `given the MangaDex call is cancelled when await is called then the cancellation is rethrown`() =
+        runTest {
+            coEvery { mangaDex.updateRating(any()) } throws
+                CancellationException("The manga screen was closed")
+
+            val thrown = runCatching {
+                useCase.await(7, trackAndService(UUID_URL))
+            }
+                .exceptionOrNull()
+
+            assertTrue("Expected a cancellation, got $thrown", thrown is CancellationException)
         }
 
     @Test

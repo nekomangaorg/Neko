@@ -10,6 +10,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -19,7 +20,7 @@ import org.nekomanga.domain.track.TrackServiceItem
 
 class UpdateTrackStatusTest {
 
-    private val updateTrackingService = mockk<UpdateTrackingService>()
+    private val updateTrackingService = passThroughUpdateTrackingService()
     private val mdListService = mockk<MdList>()
     private val trackManager = mockk<TrackManager> { every { mdList } returns mdListService }
     private val useCase = UpdateTrackStatus(updateTrackingService, trackManager)
@@ -101,6 +102,20 @@ class UpdateTrackStatusTest {
             val error = result as TrackingUpdate.Error
             assertEquals("Error updating tracker", error.message)
             assertTrue(error.exception is MdListStatusUpdateFailed)
+        }
+
+    @Test
+    fun `given the unfollow is cancelled when update track status then the cancellation is rethrown`() =
+        runTest {
+            coEvery { mdListService.unfollow(any()) } throws
+                CancellationException("The manga screen was closed")
+
+            val thrown = runCatching {
+                useCase.await(unfollowedIndex, mdListTrackAndService)
+            }
+                .exceptionOrNull()
+
+            assertTrue("Expected a cancellation, got $thrown", thrown is CancellationException)
         }
 
     @Test

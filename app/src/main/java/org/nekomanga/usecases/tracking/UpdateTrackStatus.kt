@@ -4,6 +4,7 @@ import eu.kanade.tachiyomi.data.track.TrackManager
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import eu.kanade.tachiyomi.ui.manga.TrackingConstants
 import eu.kanade.tachiyomi.ui.manga.TrackingUpdate
+import kotlinx.coroutines.CancellationException
 import org.nekomanga.domain.track.toDbTrack
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -16,18 +17,23 @@ class UpdateTrackStatus(
         statusIndex: Int,
         trackAndService: TrackingConstants.TrackAndService,
     ): TrackingUpdate {
-        val track =
-            trackAndService.track.copy(status = trackAndService.service.statusList[statusIndex])
+        val status = trackAndService.service.statusList[statusIndex]
 
-        // MdList.update does not send Unfollowed to MangaDex, see MdList.unfollow
-        return if (trackAndService.service.isMdList && FollowStatus.isUnfollowed(track.status)) {
-            runCatching {
-                trackManager.mdList.unfollow(track.toDbTrack())
-                TrackingUpdate.Success
+        return updateTrackingService.edit(trackAndService.track) { saved ->
+            val track = saved.copy(status = status)
+            // MdList.update does not send Unfollowed to MangaDex, see MdList.unfollow
+            if (trackAndService.service.isMdList && FollowStatus.isUnfollowed(track.status)) {
+                try {
+                    trackManager.mdList.unfollow(track.toDbTrack())
+                    TrackingUpdate.Success
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    TrackingUpdate.Error("Error updating tracker", e)
+                }
+            } else {
+                updateTrackingService.await(track, trackAndService.service)
             }
-                .getOrElse { TrackingUpdate.Error("Error updating tracker", it) }
-        } else {
-            updateTrackingService.await(track, trackAndService.service)
         }
     }
 }

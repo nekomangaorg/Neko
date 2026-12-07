@@ -7,13 +7,21 @@ import eu.kanade.tachiyomi.ui.manga.TrackingUpdate
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
+import org.nekomanga.domain.track.toDbTrack
 
 class UpdateTrackingServiceTest {
 
@@ -112,5 +120,79 @@ class UpdateTrackingServiceTest {
         result as TrackingUpdate.Error
         assertEquals(expectedException, result.exception)
         assertEquals("Error updating tracker", result.message)
+    }
+
+    @Test
+    fun `given the tracker call is cancelled when update is called then the cancellation is rethrown`() =
+        runTest {
+            val trackManager = mockk<TrackManager>()
+            val trackService = mockk<TrackService>()
+            val useCase = UpdateTrackingService(mockk(), trackManager)
+
+            every { trackManager.getService(3) } returns trackService
+            coEvery { trackService.update(any(), any()) } throws
+                CancellationException("The manga screen was closed")
+
+            val thrown = runCatching { useCase.await(trackItem, serviceItem) }.exceptionOrNull()
+
+            assertTrue("Expected a cancellation, got $thrown", thrown is CancellationException)
+        }
+
+    @Test
+    fun `given reading the saved track is cancelled when edit is called then the cancellation is rethrown`() =
+        runTest {
+            val trackRepository = mockk<TrackRepository>()
+            val useCase = UpdateTrackingService(trackRepository, mockk())
+            var sent = false
+
+            coEvery { trackRepository.getTrackByMangaIdAndTrackServiceId(any(), any()) } throws
+                CancellationException("The manga screen was closed")
+
+            val thrown = runCatching {
+                useCase.edit(trackItem) {
+                    sent = true
+                    TrackingUpdate.Success
+                }
+            }
+                .exceptionOrNull()
+
+            assertTrue("Expected a cancellation, got $thrown", thrown is CancellationException)
+            assertFalse(sent)
+        }
+
+    @Test
+    fun `given an edit is still sending when another tracker of the same manga is edited then that edit does not wait`() =
+        runTest {
+            assertEditDoesNotWait(trackItem.copy(trackServiceId = 4))
+        }
+
+    @Test
+    fun `given an edit is still sending when the same tracker of another manga is edited then that edit does not wait`() =
+        runTest {
+            assertEditDoesNotWait(trackItem.copy(mangaId = 9L))
+        }
+
+    /** Holds an edit of [trackItem] in its send, then checks that an edit of [other] finishes. */
+    private fun TestScope.assertEditDoesNotWait(other: TrackItem) {
+        val trackRepository = mockk<TrackRepository>()
+        coEvery { trackRepository.getTrackByMangaIdAndTrackServiceId(any(), any()) } answers
+            {
+                trackItem
+                    .copy(mangaId = firstArg<Long>(), trackServiceId = secondArg<Int>())
+                    .toDbTrack()
+            }
+        val useCase = UpdateTrackingService(trackRepository, mockk())
+        val firstSend = CompletableDeferred<TrackingUpdate>()
+
+        launch { useCase.edit(trackItem) { firstSend.await() } }
+        runCurrent()
+        val otherEdit = async { useCase.edit(other) { TrackingUpdate.Success } }
+        runCurrent()
+
+        try {
+            assertTrue("The second edit waited for the first one", otherEdit.isCompleted)
+        } finally {
+            firstSend.complete(TrackingUpdate.Success)
+        }
     }
 }
