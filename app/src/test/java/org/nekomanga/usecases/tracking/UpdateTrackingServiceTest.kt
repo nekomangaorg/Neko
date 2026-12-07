@@ -8,6 +8,11 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -15,6 +20,7 @@ import org.junit.Test
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
+import org.nekomanga.domain.track.toDbTrack
 
 class UpdateTrackingServiceTest {
 
@@ -130,4 +136,40 @@ class UpdateTrackingServiceTest {
 
             assertTrue("Expected a cancellation, got $thrown", thrown is CancellationException)
         }
+
+    @Test
+    fun `given an edit is still sending when another tracker of the same manga is edited then that edit does not wait`() =
+        runTest {
+            assertEditDoesNotWait(trackItem.copy(trackServiceId = 4))
+        }
+
+    @Test
+    fun `given an edit is still sending when the same tracker of another manga is edited then that edit does not wait`() =
+        runTest {
+            assertEditDoesNotWait(trackItem.copy(mangaId = 9L))
+        }
+
+    /** Holds an edit of [trackItem] in its send, then checks that an edit of [other] finishes. */
+    private fun TestScope.assertEditDoesNotWait(other: TrackItem) {
+        val trackRepository = mockk<TrackRepository>()
+        coEvery { trackRepository.getTrackByMangaIdAndTrackServiceId(any(), any()) } answers
+            {
+                trackItem
+                    .copy(mangaId = firstArg<Long>(), trackServiceId = secondArg<Int>())
+                    .toDbTrack()
+            }
+        val useCase = UpdateTrackingService(trackRepository, mockk())
+        val firstSend = CompletableDeferred<TrackingUpdate>()
+
+        launch { useCase.edit(trackItem) { firstSend.await() } }
+        runCurrent()
+        val otherEdit = async { useCase.edit(other) { TrackingUpdate.Success } }
+        runCurrent()
+
+        try {
+            assertTrue("The second edit waited for the first one", otherEdit.isCompleted)
+        } finally {
+            firstSend.complete(TrackingUpdate.Success)
+        }
+    }
 }
