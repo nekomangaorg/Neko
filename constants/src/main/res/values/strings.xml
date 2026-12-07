@@ -1325,6 +1325,7 @@
     <string name="include_">Include: %s</string>
     <string name="install">Install</string>
     <string name="installing">Installing</string>
+    <string name="tap_to_install">Tap to install</string>
     <string name="keep">Keep</string>
     <string name="keep_in_">Keep in %1$s</string>
     <string name="left">Left</string>
