@@ -22,6 +22,11 @@ import org.nekomanga.presentation.screens.library.filter.LibraryFilterType
 const val VERTICAL_SCROLL_INDEX = -1
 
 @Immutable
+sealed interface LibraryScreenEvent {
+    @Immutable data class ShareManga(val urls: String) : LibraryScreenEvent
+}
+
+@Immutable
 enum class LibraryEmptyType {
     None,
     Loading,
