@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.ui.manga.TrackingUpdate
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -113,4 +114,20 @@ class UpdateTrackingServiceTest {
         assertEquals(expectedException, result.exception)
         assertEquals("Error updating tracker", result.message)
     }
+
+    @Test
+    fun `given the tracker call is cancelled when update is called then the cancellation is rethrown`() =
+        runTest {
+            val trackManager = mockk<TrackManager>()
+            val trackService = mockk<TrackService>()
+            val useCase = UpdateTrackingService(mockk(), trackManager)
+
+            every { trackManager.getService(3) } returns trackService
+            coEvery { trackService.update(any(), any()) } throws
+                CancellationException("The manga screen was closed")
+
+            val thrown = runCatching { useCase.await(trackItem, serviceItem) }.exceptionOrNull()
+
+            assertTrue("Expected a cancellation, got $thrown", thrown is CancellationException)
+        }
 }

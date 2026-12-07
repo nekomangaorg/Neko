@@ -47,15 +47,20 @@ class UpdateTrackingService(
         service: TrackServiceItem,
         setToRead: Boolean = false,
     ): TrackingUpdate {
-        return runCatching {
+        return try {
             val trackService =
                 trackManager.getService(service.id)
                     ?: throw IllegalStateException("Service not found")
             val updatedTrack = trackService.update(track.toDbTrack(), setToRead = setToRead)
             trackRepository.insertTrack(updatedTrack)
             TrackingUpdate.Success
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Throwable, since MangaBaka's Track.toApiStatus() throws NotImplementedError for an
+            // unknown status
+            TrackingUpdate.Error("Error updating tracker", e)
         }
-            .getOrElse { TrackingUpdate.Error("Error updating tracker", it) }
     }
 
     private companion object {
