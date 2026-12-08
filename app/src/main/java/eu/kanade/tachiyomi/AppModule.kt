@@ -93,6 +93,7 @@ import org.nekomanga.usecases.chapters.ParseChapterNameUseCase
 import org.nekomanga.usecases.filter.CalculateDexFilterUseCase
 import org.nekomanga.usecases.library.FilterLibraryMangaUseCase
 import org.nekomanga.usecases.library.ShouldUpdateMangaUseCase
+import org.nekomanga.usecases.library.UpdateLibraryUseCase
 import org.nekomanga.usecases.manga.MangaUseCases
 import org.nekomanga.usecases.preferences.GetDateFormatUseCase
 import org.nekomanga.usecases.preferences.GetFormattedBuildTimeUseCase
@@ -273,6 +274,7 @@ class AppModule(val app: Application) : InjektModule {
 
         addSingleton(FilterLibraryMangaUseCase())
         addSingleton(ShouldUpdateMangaUseCase())
+        addSingleton(UpdateLibraryUseCase(app))
 
         addSingleton(MangaUseCases())
 

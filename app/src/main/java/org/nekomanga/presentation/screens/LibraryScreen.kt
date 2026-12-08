@@ -1,5 +1,6 @@
 package org.nekomanga.presentation.screens
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,13 +34,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import eu.kanade.tachiyomi.ui.main.states.RefreshState
 import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.nekomanga.R
 import org.nekomanga.domain.chapter.ChapterMarkActions
+import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.AppBar
 import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.components.dialog.ConfirmationDialog
@@ -51,6 +58,7 @@ import org.nekomanga.presentation.screens.library.LibraryBottomSheetScreen
 import org.nekomanga.presentation.screens.library.LibraryCategoryActions
 import org.nekomanga.presentation.screens.library.LibraryEmptyType
 import org.nekomanga.presentation.screens.library.LibraryScreenActions
+import org.nekomanga.presentation.screens.library.LibraryScreenEvent
 import org.nekomanga.presentation.screens.library.LibraryScreenState
 import org.nekomanga.presentation.screens.library.LibraryScreenTopBar
 import org.nekomanga.presentation.screens.library.LibrarySheetActions
@@ -71,6 +79,32 @@ fun LibraryScreen(
     bottomBar: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(libraryViewModel, lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            withContext(Dispatchers.Main.immediate) {
+                libraryViewModel.events.collect { event ->
+                    when (event) {
+                        is LibraryScreenEvent.ShareManga -> {
+                            val intent =
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, event.urls)
+                                }
+                            try {
+                                context.startActivity(
+                                    Intent.createChooser(intent, context.getString(R.string.share)),
+                                )
+                            } catch (e: ActivityNotFoundException) {
+                                TimberKt.e(e) { "Failed to launch share chooser" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     // Optimize: Remember the action objects to prevent unnecessary recompositions of child
     // composables
@@ -95,18 +129,7 @@ fun LibraryScreen(
                 clearActiveFilters = libraryViewModel::clearActiveFilters,
                 filterToggled = libraryViewModel::filterToggled,
                 downloadChapters = libraryViewModel::downloadChapters,
-                shareManga = {
-                    val urls = libraryViewModel.getSelectedMangaUrls()
-                    if (urls.isEmpty()) return@LibraryScreenActions
-                    val intent =
-                        Intent(Intent.ACTION_SEND).apply {
-                            type = "text/*"
-                            putExtra(Intent.EXTRA_TEXT, urls)
-                        }
-                    context.startActivity(
-                        Intent.createChooser(intent, context.getString(R.string.share)),
-                    )
-                },
+                shareManga = libraryViewModel::shareSelectedManga,
                 markMangaChapters = libraryViewModel::markChapters,
                 syncMangaToDex = libraryViewModel::syncMangaToDex,
                 mangaStartReadingClick = { mangaId ->
@@ -175,7 +198,7 @@ private fun LibraryWrapper(
     windowSizeClass: WindowSizeClass,
 ) {
 
-    val libraryScreenState by libraryStateFlow.collectAsState()
+    val libraryScreenState by libraryStateFlow.collectAsStateWithLifecycle()
 
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

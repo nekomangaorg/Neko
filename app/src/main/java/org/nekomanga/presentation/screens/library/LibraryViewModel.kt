@@ -1,6 +1,5 @@
 package org.nekomanga.presentation.screens.library
 
-import android.app.Application
 import androidx.compose.ui.util.fastAny
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -26,7 +25,9 @@ import eu.kanade.tachiyomi.util.manga.toLibraryMangaItem
 import eu.kanade.tachiyomi.util.system.combine
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchNonCancellable
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -55,7 +57,6 @@ import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.category.toCategoryItem
-import org.nekomanga.domain.category.toDbCategory
 import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.toSimpleChapter
 import org.nekomanga.domain.details.MangaDetailsPreferences
@@ -78,11 +79,14 @@ import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.chapters.ChapterUseCases
 import org.nekomanga.usecases.library.FilterLibraryMangaUseCase
 import org.nekomanga.usecases.library.GroupLibraryMangaUseCase
+import org.nekomanga.usecases.library.UpdateLibraryUseCase
 import org.nekomanga.util.system.mapAsync
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class LibraryViewModel() : ViewModel() {
+class LibraryViewModel
+@JvmOverloads
+constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get()) : ViewModel() {
     val libraryPreferences: LibraryPreferences = Injekt.get()
     val securityPreferences: SecurityPreferences = Injekt.get()
     val mangadexPreferences: MangaDexPreferences = Injekt.get()
@@ -104,7 +108,9 @@ class LibraryViewModel() : ViewModel() {
     val filterLibraryManga: FilterLibraryMangaUseCase = Injekt.get()
     val groupLibraryManga = GroupLibraryMangaUseCase()
     val categoryUseCases: CategoryUseCases = Injekt.get()
-    private val application: Application = Injekt.get()
+
+    private val _events = Channel<LibraryScreenEvent>(Channel.BUFFERED)
+    val events: Flow<LibraryScreenEvent> = _events.receiveAsFlow()
 
     private val initialState = run {
         val cachedItems = lastLibraryCategoryItems
@@ -1040,8 +1046,9 @@ class LibraryViewModel() : ViewModel() {
     fun updateLibrary() {
         viewModelScope.launchNonCancellable {
             try {
-                LibraryUpdateJob.startNow(application)
+                updateLibraryUseCase()
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 TimberKt.e(e) { "Failed to start library update" }
             }
         }
@@ -1052,19 +1059,19 @@ class LibraryViewModel() : ViewModel() {
             try {
                 val mangaIds =
                     if (categoryItem.isDynamic) {
-                        libraryScreenState.value.items
-                            .firstOrNull { it.categoryItem.id == categoryItem.id }
-                            ?.libraryItems
-                            ?.map { it.displayManga.mangaId }
+                        val matchedCategory =
+                            libraryScreenState.value.items.firstOrNull {
+                                it.categoryItem.id == categoryItem.id &&
+                                    it.categoryItem.isDynamic == categoryItem.isDynamic &&
+                                    it.categoryItem.name == categoryItem.name
+                            } ?: return@launchNonCancellable
+                        matchedCategory.libraryItems.map { it.displayManga.mangaId }
                     } else {
                         null
                     }
-                LibraryUpdateJob.startNow(
-                    application,
-                    categoryItem.toDbCategory(),
-                    mangaIdsToUse = mangaIds,
-                )
+                updateLibraryUseCase(categoryItem, mangaIds)
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 TimberKt.e(e) { "Failed to refresh category ${categoryItem.name}" }
             }
         }
@@ -1294,14 +1301,16 @@ class LibraryViewModel() : ViewModel() {
         }
     }
 
-    fun getSelectedMangaUrls(): String {
+    fun shareSelectedManga() {
         val urls =
             libraryScreenState.value.selectedItems
-                .map { selected -> selected.url }
+                .map { it.url.trim() }
+                .filter { it.isNotBlank() }
                 .distinct()
                 .joinToString("\n")
-        viewModelScope.launchIO { clearSelectedManga() }
-        return urls
+        if (urls.isEmpty()) return
+        clearSelectedManga()
+        _events.trySend(LibraryScreenEvent.ShareManga(urls))
     }
 
     fun clearSelectedManga() {
