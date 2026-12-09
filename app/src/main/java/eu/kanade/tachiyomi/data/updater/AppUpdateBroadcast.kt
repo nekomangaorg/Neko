@@ -27,7 +27,10 @@ class AppUpdateBroadcast : BroadcastReceiver() {
                 }
                 PackageInstaller.STATUS_SUCCESS -> {
                     val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-                    prefs.edit { remove(AppDownloadInstallJob.NOTIFY_ON_INSTALL_KEY) }
+                    prefs.edit {
+                        remove(AppDownloadInstallJob.NOTIFY_ON_INSTALL_KEY)
+                        remove(AppDownloadInstallJob.USER_ACTION_SESSION_KEY)
+                    }
                     val notifyOnInstall =
                         extras.getBoolean(AppDownloadInstallJob.EXTRA_NOTIFY_ON_INSTALL, false)
                     try {
@@ -46,6 +49,13 @@ class AppUpdateBroadcast : BroadcastReceiver() {
                 PackageInstaller.STATUS_FAILURE_INVALID,
                 PackageInstaller.STATUS_FAILURE_STORAGE -> {
                     if (status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+                        // waitForInstall keeps the flag while a session waits for the user, and
+                        // a confirmed install can fail after that
+                        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+                        prefs.edit {
+                            remove(AppDownloadInstallJob.NOTIFY_ON_INSTALL_KEY)
+                            remove(AppDownloadInstallJob.USER_ACTION_SESSION_KEY)
+                        }
                         context.toast(R.string.could_not_install_update)
                         val uri =
                             intent.getStringExtra(AppDownloadInstallJob.EXTRA_FILE_URI) ?: return
@@ -76,7 +86,11 @@ class AppUpdateBroadcast : BroadcastReceiver() {
             val prefs = PreferenceManager.getDefaultSharedPreferences(context)
             val notifyOnInstall =
                 prefs.getBoolean(AppDownloadInstallJob.NOTIFY_ON_INSTALL_KEY, false)
-            prefs.edit { remove(AppDownloadInstallJob.NOTIFY_ON_INSTALL_KEY) }
+            prefs.edit {
+                remove(AppDownloadInstallJob.NOTIFY_ON_INSTALL_KEY)
+                // Android cleared the prompt of any session that waited for the user
+                remove(AppDownloadInstallJob.USER_ACTION_SESSION_KEY)
+            }
             if (notifyOnInstall) {
                 AppUpdateNotifier(context).onInstallFinished()
             }

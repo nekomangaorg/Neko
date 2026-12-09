@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.preference.PreferenceManager
+import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.util.system.toast
@@ -16,6 +17,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkConstructor
+import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.runs
 import io.mockk.unmockkAll
@@ -28,6 +30,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import uy.kohesive.injekt.Injekt
@@ -259,7 +262,74 @@ class AppDownloadInstallJobInstallTest {
             verify(exactly = 1) { anyConstructed<AppUpdateNotifier>().onDownloadFinished(any()) }
         }
 
+    @Test
+    fun `given the user confirms and the install fails before the wait ends then the update completed flag is cleared`() =
+        runTest {
+            AppUpdateBroadcast().onReceive(context, confirmRequest(119))
+            AppUpdateBroadcast()
+                .onReceive(context, statusIntent(PackageInstaller.STATUS_FAILURE_CONFLICT, 119))
+
+            job().waitForInstall(119, VERSION, mockk())
+
+            verify(exactly = 1) { anyConstructed<AppUpdateNotifier>().onInstallError(any()) }
+            verify(exactly = 0) { anyConstructed<AppUpdateNotifier>().onDownloadFinished(any()) }
+            verify { editor.remove(AppDownloadInstallJob.NOTIFY_ON_INSTALL_KEY) }
+            assertFalse(AppDownloadInstallJob.USER_ACTION_SESSION_KEY in storedInts)
+        }
+
+    @Test
+    fun `given the user confirms and the install fails after the wait ends then the update completed flag is cleared`() =
+        runTest {
+            AppUpdateBroadcast().onReceive(context, confirmRequest(125))
+            job().waitForInstall(125, VERSION, mockk())
+
+            AppUpdateBroadcast()
+                .onReceive(context, statusIntent(PackageInstaller.STATUS_FAILURE_CONFLICT, 125))
+
+            verify { editor.remove(AppDownloadInstallJob.NOTIFY_ON_INSTALL_KEY) }
+            verify(exactly = 1) { anyConstructed<AppUpdateNotifier>().onInstallError(any()) }
+            verify(exactly = 0) { anyConstructed<AppUpdateNotifier>().onDownloadFinished(any()) }
+        }
+
+    @Test
+    fun `given the user declines before the wait ends then download complete is shown once`() =
+        runTest {
+            AppUpdateBroadcast().onReceive(context, confirmRequest(120))
+            AppUpdateBroadcast()
+                .onReceive(context, statusIntent(PackageInstaller.STATUS_FAILURE_ABORTED, 120))
+
+            job().waitForInstall(120, VERSION, mockk())
+
+            verify(exactly = 1) { anyConstructed<AppUpdateNotifier>().onDownloadFinished(any()) }
+        }
+
+    @Test
+    fun `given the install succeeds then the waiting session is forgotten`() {
+        mockkObject(WorkManager.Companion)
+        every { WorkManager.getInstance(any<Context>()) } returns mockk(relaxed = true)
+        storedInts[AppDownloadInstallJob.USER_ACTION_SESSION_KEY] = 121
+
+        AppUpdateBroadcast().onReceive(context, statusIntent(PackageInstaller.STATUS_SUCCESS, 121))
+
+        assertFalse(AppDownloadInstallJob.USER_ACTION_SESSION_KEY in storedInts)
+    }
+
+    @Test
+    fun `given Neko was updated while a session waited when that session is aborted then nothing is shown`() {
+        // A session left waiting when Neko was updated another way, then dropped by Android later
+        storedInts[AppDownloadInstallJob.USER_ACTION_SESSION_KEY] = 122
+
+        AppUpdateBroadcast().onReceive(context, packageReplaced())
+        AppUpdateBroadcast()
+            .onReceive(context, statusIntent(PackageInstaller.STATUS_FAILURE_ABORTED, 122))
+
+        verify(exactly = 0) { anyConstructed<AppUpdateNotifier>().onDownloadFinished(any()) }
+    }
+
     private fun job() = AppDownloadInstallJob(context, mockk<WorkerParameters>(relaxed = true))
+
+    private fun packageReplaced() =
+        mockk<Intent> { every { action } returns Intent.ACTION_MY_PACKAGE_REPLACED }
 
     /** The result a session sends when Android wants the user to confirm the install. */
     private fun confirmRequest(sessionId: Int) =
@@ -271,6 +341,8 @@ class AppDownloadInstallJobInstallTest {
                 every { getInt(PackageInstaller.EXTRA_STATUS) } returns status
                 every { getInt(PackageInstaller.EXTRA_SESSION_ID, any()) } returns sessionId
                 every { this@mockk.get(Intent.EXTRA_INTENT) } returns confirm
+                every { getBoolean(AppDownloadInstallJob.EXTRA_NOTIFY_ON_INSTALL, any()) } returns
+                    false
             }
         return mockk {
             every { action } returns AppDownloadInstallJob.PACKAGE_INSTALLED_ACTION
