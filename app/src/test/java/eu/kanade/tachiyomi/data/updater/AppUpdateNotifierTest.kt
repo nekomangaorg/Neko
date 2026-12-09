@@ -2,7 +2,9 @@ package eu.kanade.tachiyomi.data.updater
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import androidx.core.app.NotificationCompat
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
@@ -118,5 +120,57 @@ class AppUpdateNotifierTest {
                 Notifications.ID_INSTALL,
             )
         }
+    }
+
+    @Test
+    fun `onInstallNeedsConfirm posts on the install id with the confirm screen as its tap and its Install action`() {
+        val confirmIntent = mockk<Intent>()
+        val confirm = mockk<PendingIntent>()
+        mockkStatic(PendingIntent::class)
+        every { PendingIntent.getActivity(any(), any(), any(), any()) } returns confirm
+
+        AppUpdateNotifier(context).onInstallNeedsConfirm(confirmIntent, 111)
+
+        verify {
+            PendingIntent.getActivity(
+                context,
+                111,
+                confirmIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+        verify { anyConstructed<NotificationCompat.Builder>().setContentIntent(confirm) }
+        verify {
+            anyConstructed<NotificationCompat.Builder>().addAction(any<Int>(), any(), confirm)
+        }
+        verify { anyConstructed<NotificationCompat.Builder>().setOnlyAlertOnce(true) }
+        assertEquals(mapOf(Notifications.ID_INSTALL to false), ongoingWhenPosted)
+    }
+
+    @Test
+    fun `onInstallNeedsConfirm adds a Cancel action that dismisses the prompt`() {
+        val dismiss = mockk<PendingIntent>()
+        every {
+            NotificationReceiver.dismissNotificationPendingBroadcast(
+                context,
+                Notifications.ID_INSTALL,
+            )
+        } returns dismiss
+        mockkStatic(PendingIntent::class)
+        every { PendingIntent.getActivity(any(), any(), any(), any()) } returns mockk()
+
+        AppUpdateNotifier(context).onInstallNeedsConfirm(mockk(), 124)
+
+        verify {
+            anyConstructed<NotificationCompat.Builder>().addAction(any<Int>(), any(), dismiss)
+        }
+    }
+
+    @Test
+    fun `onDownloadFinished from a fresh notifier sets a title`() {
+        // AppUpdateBroadcast posts it after a declined install, without onDownloadStarted's title
+        AppUpdateNotifier(context).onDownloadFinished(mockk())
+
+        verify { anyConstructed<NotificationCompat.Builder>().setContentTitle(any()) }
     }
 }

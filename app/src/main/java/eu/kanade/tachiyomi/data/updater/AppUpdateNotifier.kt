@@ -147,12 +147,48 @@ internal class AppUpdateNotifier(private val context: Context) {
     }
 
     /**
+     * Turns "Installing" into a prompt whose tap opens Android's confirm screen for the session.
+     * Android blocks [AppUpdateBroadcast] from opening that screen while Neko is not on screen.
+     */
+    fun onInstallNeedsConfirm(confirmIntent: Intent, sessionId: Int) {
+        val confirm =
+            PendingIntent.getActivity(
+                context,
+                sessionId,
+                confirmIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        with(NotificationCompat.Builder(context, Notifications.Channel.Installing)) {
+            setContentTitle(context.getString(R.string.installing))
+            setContentText(context.getString(R.string.tap_to_install))
+            setSmallIcon(android.R.drawable.stat_sys_download_done)
+            setOnlyAlertOnce(true)
+            setContentIntent(confirm)
+            addAction(
+                R.drawable.ic_system_update_24dp,
+                context.getString(R.string.install),
+                confirm,
+            )
+            addAction(
+                R.drawable.ic_close_24dp,
+                context.getString(R.string.cancel),
+                NotificationReceiver.dismissNotificationPendingBroadcast(
+                    context,
+                    Notifications.ID_INSTALL,
+                ),
+            )
+            show(Notifications.ID_INSTALL)
+        }
+    }
+
+    /**
      * Call when apk download is finished.
      *
      * @param uri path location of apk.
      */
     fun onDownloadFinished(uri: Uri) {
         with(notificationBuilder) {
+            setContentTitle(context.getString(R.string.app_name))
             setContentText(context.getString(R.string.download_complete))
             setSmallIcon(android.R.drawable.stat_sys_download_done)
             setAutoCancel(false)

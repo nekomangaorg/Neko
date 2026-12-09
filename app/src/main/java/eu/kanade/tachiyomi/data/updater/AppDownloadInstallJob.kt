@@ -273,8 +273,9 @@ class AppDownloadInstallJob(private val context: Context, workerParams: WorkerPa
 
     /**
      * Gives the install five seconds, then offers the APK with "Download complete" if the app is
-     * still on [startVersion], for example because Android blocked the confirm screen. Shows
-     * nothing when [AppUpdateBroadcast] already showed the install error for [sessionId].
+     * still on [startVersion]. Shows nothing when [AppUpdateBroadcast] already showed the install
+     * error for [sessionId], or the "Tap to install" prompt because Android asked the user to
+     * confirm it.
      */
     internal suspend fun waitForInstall(sessionId: Int, startVersion: String?, uri: Uri) {
         withUIContext {
@@ -282,6 +283,8 @@ class AppDownloadInstallJob(private val context: Context, workerParams: WorkerPa
             val currentVersion =
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName
             if (startVersion == currentVersion) {
+                // The update can still finish from the prompt, so keep NOTIFY_ON_INSTALL_KEY too
+                if (isWaitingForUser(context, sessionId)) return@withUIContext
                 if (sessionId != failedSessionId) {
                     notifier.cancelInstallNotification()
                     notifier.onDownloadFinished(uri)
@@ -303,6 +306,7 @@ class AppDownloadInstallJob(private val context: Context, workerParams: WorkerPa
         internal const val EXTRA_VERSION = "DOWNLOAD_VERSION"
         internal const val NOTIFY_ON_INSTALL_KEY = "notify_on_install_complete"
         internal const val DOWNLOADING_VERSION_KEY = "downloading_version"
+        internal const val USER_ACTION_SESSION_KEY = "user_action_session_id"
         private const val IDLE_RUN = "idle_run"
 
         const val ALWAYS = 0
@@ -321,6 +325,24 @@ class AppDownloadInstallJob(private val context: Context, workerParams: WorkerPa
                 failedSessionId = sessionId
             }
         }
+
+        /**
+         * Called by [AppUpdateBroadcast] when Android asks the user to confirm [sessionId]. Kept in
+         * preferences, since the user can decline after Neko's process is gone.
+         */
+        fun onUserActionRequired(context: Context, sessionId: Int) {
+            if (sessionId >= 0) {
+                PreferenceManager.getDefaultSharedPreferences(context).edit {
+                    putInt(USER_ACTION_SESSION_KEY, sessionId)
+                }
+            }
+        }
+
+        /** Whether Android asked the user to confirm [sessionId]. */
+        fun isWaitingForUser(context: Context, sessionId: Int) =
+            sessionId >= 0 &&
+                PreferenceManager.getDefaultSharedPreferences(context)
+                    .getInt(USER_ACTION_SESSION_KEY, -1) == sessionId
 
         suspend fun start(
             context: Context,
