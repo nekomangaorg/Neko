@@ -17,7 +17,7 @@ class AppUpdateBroadcast : BroadcastReceiver() {
             when (val status = extras.getInt(PackageInstaller.EXTRA_STATUS)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     val confirmIntent = extras[Intent.EXTRA_INTENT] as? Intent ?: return
-                    confirmIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     val sessionId = extras.getInt(PackageInstaller.EXTRA_SESSION_ID, -1)
                     AppDownloadInstallJob.onUserActionRequired(context, sessionId)
                     AppUpdateNotifier(context).onInstallNeedsConfirm(confirmIntent, sessionId)

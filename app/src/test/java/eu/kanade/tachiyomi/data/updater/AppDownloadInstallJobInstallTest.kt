@@ -204,6 +204,14 @@ class AppDownloadInstallJobInstallTest {
     }
 
     @Test
+    fun `given Android asks the user to confirm then the confirm screen keeps the flags Android set`() {
+        AppUpdateBroadcast().onReceive(context, confirmRequest(123))
+
+        verify(exactly = 1) { confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        verify(exactly = 0) { confirm.setFlags(any()) }
+    }
+
+    @Test
     fun `given Android asks the user to confirm when the wait ends then the update completed flag is kept`() =
         runTest {
             AppUpdateBroadcast().onReceive(context, confirmRequest(113))

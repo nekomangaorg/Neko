@@ -169,6 +169,14 @@ internal class AppUpdateNotifier(private val context: Context) {
                 context.getString(R.string.install),
                 confirm,
             )
+            addAction(
+                R.drawable.ic_close_24dp,
+                context.getString(R.string.cancel),
+                NotificationReceiver.dismissNotificationPendingBroadcast(
+                    context,
+                    Notifications.ID_INSTALL,
+                ),
+            )
             show(Notifications.ID_INSTALL)
         }
     }
