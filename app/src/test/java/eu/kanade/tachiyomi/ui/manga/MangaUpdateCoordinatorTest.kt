@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.nekomanga.data.database.repository.ChapterRepository
@@ -50,6 +51,10 @@ class MangaUpdateCoordinatorTest {
         Injekt.addSingleton(mockk<ChapterRepository>())
         Injekt.addSingleton(mockk<MangaMappings>(relaxed = true))
         Injekt.addSingleton<Application>(mockk(relaxed = true))
+
+        coEvery { mangaDex.checkIfUp() } returns true
+        coEvery { mangaDex.getMangaDetails(any(), any()) } coAnswers { awaitCancellation() }
+        every { komga.name } returns "Komga"
     }
 
     @After
@@ -60,22 +65,34 @@ class MangaUpdateCoordinatorTest {
     @Test
     fun `given the Komga fetch fails when the manga updates then the error's merge type is Komga`() =
         runTest {
-            // The MangaDex requests never finish, so the Komga error is the only result.
-            coEvery { mangaDex.checkIfUp() } returns true
-            coEvery { mangaDex.getMangaDetails(any(), any()) } coAnswers { awaitCancellation() }
             coEvery { mangaDex.fetchChapterList(any()) } coAnswers { awaitCancellation() }
-            every { komga.name } returns "Komga"
             coEvery { komga.fetchChapters(KOMGA_URL) } returns Err(ResultError.Generic("timeout"))
-            val manga =
-                Manga.create("/title/$MANGA_UUID", "Title").apply { id = MANGA_ID }.toMangaItem()
 
-            val error =
-                MangaUpdateCoordinator().update(manga, isMerging = false).first()
-                    as MangaResult.Error
+            val error = firstError()
 
             assertEquals("Failed to fetch from Komga: timeout", error.text)
             assertEquals(MergeType.Komga, error.mergeType)
         }
+
+    @Test
+    fun `given the MangaDex chapter fetch fails when the manga updates then the error has no merge type`() =
+        runTest {
+            coEvery { mangaDex.fetchChapterList(any()) } returns Err(ResultError.Generic("timeout"))
+            coEvery { komga.fetchChapters(KOMGA_URL) } coAnswers { awaitCancellation() }
+
+            val error = firstError()
+
+            assertEquals("MangaDex chapter fetch failed: timeout", error.text)
+            assertNull(error.mergeType)
+        }
+
+    /** The first result of an update. The other requests never finish, so it is the error. */
+    private suspend fun firstError(): MangaResult.Error {
+        val manga =
+            Manga.create("/title/$MANGA_UUID", "Title").apply { id = MANGA_ID }.toMangaItem()
+        return MangaUpdateCoordinator().update(manga, isMerging = false).first()
+            as MangaResult.Error
+    }
 
     private companion object {
         const val MANGA_ID = 1L

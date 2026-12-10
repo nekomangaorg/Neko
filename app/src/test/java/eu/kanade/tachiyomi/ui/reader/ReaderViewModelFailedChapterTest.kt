@@ -22,7 +22,6 @@ import io.mockk.runs
 import io.mockk.unmockkAll
 import java.net.SocketTimeoutException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -49,7 +48,6 @@ import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class ReaderViewModelFailedChapterTest {
 
     private val mangaRepository: MangaRepository = mockk(relaxed = true)
