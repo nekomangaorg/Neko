@@ -43,6 +43,7 @@ internal class PagerLayoutSyncAnchor(
     var lastProcessedChapterId: Long?,
     var lastActiveItem: ReaderUiItem?,
     var preMeasureHandled: Boolean = false,
+    private var isShifted: Boolean = false,
 ) {
     var lastProcessedItems: List<ReaderUiItem> = lastProcessedItems
         private set
@@ -51,11 +52,19 @@ internal class PagerLayoutSyncAnchor(
     var previousItems: List<ReaderUiItem>? = null
         private set
 
-    /** Records [items] of [chapterId] as processed and keeps the list they replace. */
-    fun markProcessed(items: List<ReaderUiItem>, chapterId: Long?) {
+    /**
+     * True when the last change turned the double page shift off. Following the spread's second
+     * page then returns to the spread shown before the shift.
+     */
+    private var shiftTurnedOff = false
+
+    /** Records [items], built for [config], as processed and keeps the list they replace. */
+    fun markProcessed(items: List<ReaderUiItem>, config: PagerViewerConfigUiModel) {
         previousItems = lastProcessedItems
         lastProcessedItems = items
-        lastProcessedChapterId = chapterId
+        lastProcessedChapterId = config.activeChapterId
+        shiftTurnedOff = isShifted && config.doublePages && !config.shiftDoublePage
+        isShifted = config.shiftDoublePage
     }
 
     /**
@@ -74,6 +83,7 @@ internal class PagerLayoutSyncAnchor(
             previousItems = previousItems,
             isRtl = isRtl,
             activeChapterId = activeChapterId,
+            followSecondPage = shiftTurnedOff,
         )
 }
 
@@ -104,6 +114,7 @@ fun ComposePagerViewer(
             lastProcessedItems = items,
             lastProcessedChapterId = config.activeChapterId,
             lastActiveItem = items.getOrNull(initialPage),
+            isShifted = config.shiftDoublePage,
         )
     }
     var pendingNavCommand by remember { mutableStateOf<ReaderNavCommand?>(null) }
@@ -142,7 +153,7 @@ fun ComposePagerViewer(
         val pendingTarget =
             resolvePendingNavTarget(pendingNavCommand, items, config.activeChapterId)
 
-        layoutAnchor.markProcessed(items, config.activeChapterId)
+        layoutAnchor.markProcessed(items, config)
 
         if (pendingTarget != null) {
             pendingNavCommand = null

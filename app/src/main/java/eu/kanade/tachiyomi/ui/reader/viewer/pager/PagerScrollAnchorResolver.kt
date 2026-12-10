@@ -47,6 +47,9 @@ object PagerScrollAnchorResolver {
      * Calculates the new target index when [items] changes, to seamlessly anchor the viewport to
      * the previously read item. Returns null if Compose already maintained the anchor or no
      * re-anchoring is required.
+     *
+     * The pages of a spread can end up in two items of the new list. The spread's first page is the
+     * one that stays on screen, or its second page with [followSecondPage].
      */
     fun resolveReanchorTarget(
         items: List<ReaderUiItem>,
@@ -55,11 +58,12 @@ object PagerScrollAnchorResolver {
         previousItems: List<ReaderUiItem>? = null,
         isRtl: Boolean = false,
         activeChapterId: Long? = null,
+        followSecondPage: Boolean = false,
     ): AnchorTarget? {
         if (items.isEmpty()) return null
 
         val currentItem = items.getOrNull(currentVisibleIndex)
-        val activeItem = lastActiveItem
+        val activeItem = lastActiveItem?.followedPage(followSecondPage)
 
         // If target item belongs to an obsolete chapter, anchor directly to active chapter start
         if (
@@ -90,7 +94,7 @@ object PagerScrollAnchorResolver {
         if (
             currentItem != null &&
                 previousItemAtCurrent != null &&
-                currentItem::class == previousItemAtCurrent::class &&
+                currentItem.key("pager") == previousItemAtCurrent.key("pager") &&
                 currentItem.isEquivalentTo(previousItemAtCurrent)
         ) {
             return null
@@ -150,6 +154,14 @@ object PagerScrollAnchorResolver {
 
         return null
     }
+
+    /** The page to follow when this item is a spread, else the item itself. */
+    private fun ReaderUiItem.followedPage(second: Boolean): ReaderUiItem =
+        if (this is ReaderUiItem.Page && extraPage != null) {
+            ReaderUiItem.Page(if (second) extraPage else page)
+        } else {
+            this
+        }
 
     /**
      * True when this item shows a page that [target] shows, counting either half of a split page.

@@ -32,20 +32,45 @@ class PagerScrollAnchorResolverTest {
         return readerChapter
     }
 
-    /** The pager items for [pages], left to right, as a page layout change builds them. */
+    /** The pager items for [pages] as a page layout change or a shift builds them. */
     private fun buildItems(
         pages: List<ReaderPage>,
         doublePages: Boolean = false,
         splitPages: Boolean = false,
+        shiftDoublePage: Boolean = false,
+        isRtl: Boolean = false,
     ): List<ReaderUiItem> =
         BuildPagerItemsUseCase()
             .joinItems(
                 items = pages.map { ReaderUiItem.Page(it) },
                 doublePages = doublePages,
                 splitPages = splitPages,
-                shiftDoublePage = false,
-                isRtl = false,
+                shiftDoublePage = shiftDoublePage,
+                isRtl = isRtl,
             )
+
+    /**
+     * Pages the right-to-left pager shows after [items] replaces [previousItems], while it showed
+     * the spread that starts at [firstPage].
+     */
+    private fun rtlPagesAfter(
+        items: List<ReaderUiItem>,
+        previousItems: List<ReaderUiItem>,
+        firstPage: Int,
+    ): List<Int> {
+        val currentIndex = previousItems.indexOfFirst { it.pageIndex == firstPage }
+        val target =
+            PagerScrollAnchorResolver.resolveReanchorTarget(
+                items = items,
+                lastActiveItem = previousItems[currentIndex],
+                currentVisibleIndex = currentIndex,
+                previousItems = previousItems,
+                isRtl = true,
+                activeChapterId = 1L,
+            )
+        val shown = items[target?.index ?: currentIndex] as ReaderUiItem.Page
+        return listOfNotNull(shown.page, shown.extraPage).map { it.index }
+    }
 
     @Test
     fun `resolveReanchorTarget returns null when native key tracking already maintained equivalent item`() {
@@ -77,6 +102,23 @@ class PagerScrollAnchorResolverTest {
                 lastActiveItem = initialItems[5],
                 currentVisibleIndex = 5,
                 previousItems = initialItems,
+            )
+
+        assertNull(target)
+    }
+
+    @Test
+    fun `resolveReanchorTarget stays on the spread the pager just turned to when that spread did not change`() {
+        val items = buildItems(createChapter(1L, pageCount = 10).pages!!, doublePages = true)
+        val nextItems = buildItems(createChapter(2L, pageCount = 2).pages!!, doublePages = true)
+
+        // The pager turned from index 1 to 2 and has not reported the new item yet
+        val target =
+            PagerScrollAnchorResolver.resolveReanchorTarget(
+                items = items + nextItems,
+                lastActiveItem = items[1],
+                currentVisibleIndex = 2,
+                previousItems = items,
             )
 
         assertNull(target)
@@ -280,6 +322,49 @@ class PagerScrollAnchorResolverTest {
             )
 
         assertEquals(3, target?.index)
+    }
+
+    @Test
+    fun `resolveReanchorTarget in RTL mode moves to the spread's first page when double pages become single pages`() {
+        val pages = createChapter(1L, pageCount = 20).pages!!
+        val doubleItems = buildItems(pages, doublePages = true, isRtl = true)
+        val singleItems = buildItems(pages, isRtl = true)
+
+        assertEquals(listOf(12), rtlPagesAfter(singleItems, doubleItems, firstPage = 12))
+        // Page 19 takes the index of the last spread, pages 18 and 19
+        assertEquals(listOf(18), rtlPagesAfter(singleItems, doubleItems, firstPage = 18))
+    }
+
+    @Test
+    fun `resolveReanchorTarget in RTL mode stays on the page before a wide page found in its spread`() {
+        val pages = createChapter(1L, pageCount = 20).pages!!
+        val doubleItems = buildItems(pages, doublePages = true, isRtl = true)
+
+        pages[1].fullPage = true
+        val splitItems = buildItems(pages, doublePages = true, isRtl = true)
+
+        assertEquals(listOf(0), rtlPagesAfter(splitItems, doubleItems, firstPage = 0))
+    }
+
+    @Test
+    fun `resolveReanchorTarget in RTL mode stays on a wide page found at the start of its spread`() {
+        val pages = createChapter(1L, pageCount = 20).pages!!
+        val doubleItems = buildItems(pages, doublePages = true, isRtl = true)
+
+        pages[4].fullPage = true
+        val splitItems = buildItems(pages, doublePages = true, isRtl = true)
+
+        assertEquals(listOf(4), rtlPagesAfter(splitItems, doubleItems, firstPage = 4))
+    }
+
+    @Test
+    fun `resolveReanchorTarget in RTL mode keeps the spread's first page when the pages are shifted`() {
+        val pages = createChapter(1L, pageCount = 20).pages!!
+        val doubleItems = buildItems(pages, doublePages = true, isRtl = true)
+        val shiftedItems =
+            buildItems(pages, doublePages = true, shiftDoublePage = true, isRtl = true)
+
+        assertEquals(listOf(7, 8), rtlPagesAfter(shiftedItems, doubleItems, firstPage = 8))
     }
 
     @Test
