@@ -1,7 +1,10 @@
 package org.nekomanga.presentation.screens.settings
 
 import android.Manifest
+import android.content.Context
 import android.os.Build
+import eu.kanade.tachiyomi.data.database.models.MergeType
+import io.mockk.mockk
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
@@ -250,6 +253,60 @@ class LocalNetworkAccessTest {
             }
 
         assertTrue("$permissions", Manifest.permission.ACCESS_LOCAL_NETWORK in permissions)
+    }
+
+    @Test
+    fun `needsLocalNetworkHint for Komga and Suwayomi on Android 17 without access`() {
+        assertTrue(
+            needsLocalNetworkHint(
+                MergeType.Komga,
+                Build.VERSION_CODES.CINNAMON_BUN,
+                granted = false,
+            ),
+        )
+        assertTrue(
+            needsLocalNetworkHint(
+                MergeType.Suwayomi,
+                Build.VERSION_CODES.CINNAMON_BUN,
+                granted = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `needsLocalNetworkHint is false once access is granted`() {
+        assertFalse(
+            needsLocalNetworkHint(
+                MergeType.Komga,
+                Build.VERSION_CODES.CINNAMON_BUN,
+                granted = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `needsLocalNetworkHint is false below Android 17`() {
+        assertFalse(
+            needsLocalNetworkHint(MergeType.Komga, Build.VERSION_CODES.BAKLAVA, granted = false),
+        )
+    }
+
+    @Test
+    fun `needsLocalNetworkHint is false for MangaDex and other merge sources`() {
+        assertFalse(needsLocalNetworkHint(null, Build.VERSION_CODES.CINNAMON_BUN, granted = false))
+        assertFalse(
+            needsLocalNetworkHint(
+                MergeType.MangaBall,
+                Build.VERSION_CODES.CINNAMON_BUN,
+                granted = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `needsLocalNetworkHint checks no permission below Android 17`() {
+        // Build.VERSION.SDK_INT is 0 in unit tests, and a strict mock fails on any call
+        assertFalse(mockk<Context>().needsLocalNetworkHint(MergeType.Komga))
     }
 
     private fun create(granted: Boolean, shouldShowRationale: Boolean, requested: Boolean) =

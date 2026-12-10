@@ -7,6 +7,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.navigation3.runtime.NavKey
 import com.github.michaelbull.result.fold
 import com.github.michaelbull.result.getOrElse
 import com.github.michaelbull.result.onErr
@@ -62,6 +63,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -120,6 +122,8 @@ import org.nekomanga.domain.track.toTrackItem
 import org.nekomanga.domain.track.toTrackServiceItem
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.presentation.screens.Screens
+import org.nekomanga.presentation.screens.settings.needsLocalNetworkHint
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.chapters.ChapterUseCases
 import org.nekomanga.usecases.chapters.GetChapterFilterText
@@ -211,6 +215,14 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
 
     // Channel to debounce DB writes for filters
     private val _persistFilterChannel = Channel<Unit>(Channel.CONFLATED)
+
+    // trySend fails unless this manga screen is collecting. AppSnackbarManager is app-wide, so the
+    // snackbar can show on another screen, and a buffered tap from there would navigate once the
+    // user comes back here.
+    private val _navigation = Channel<NavKey>()
+
+    /** Screens the manga screen should navigate to, sent by snackbar actions. */
+    val navigation: Flow<NavKey> = _navigation.receiveAsFlow()
 
     /**
      * MACRO-LEVEL PERFORMANCE OPTIMIZATION (Overclock):
@@ -735,11 +747,16 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                     when (result) {
                         is MangaResult.Error -> {
                             appSnackbarManager.showSnackbar(
-                                SnackbarState(
-                                    message = result.text,
-                                    messageRes = result.id,
-                                    snackBarColor =
+                                result.toSnackbarState(
+                                    snackbarColor =
                                         _mangaDetailScreenState.value.general.snackbarColor,
+                                    localNetworkHint =
+                                        preferences.context.needsLocalNetworkHint(result.mergeType),
+                                    openMergeSettings = {
+                                        _navigation.trySend(
+                                            Screens.Settings.Main(Screens.Settings.MergeSource),
+                                        )
+                                    },
                                 ),
                             )
                         }

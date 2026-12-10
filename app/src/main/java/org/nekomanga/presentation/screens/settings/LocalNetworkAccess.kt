@@ -1,6 +1,7 @@
 package org.nekomanga.presentation.screens.settings
 
 import android.Manifest
+import android.content.Context
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -14,6 +15,7 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import eu.kanade.tachiyomi.data.database.models.MergeType
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.util.system.getActivity
 import eu.kanade.tachiyomi.util.system.hasPermission
@@ -160,4 +162,22 @@ internal fun rememberLocalNetworkAccess(preferences: PreferencesHelper): LocalNe
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     return access
+}
+
+/**
+ * True when [mergeType] is Komga or Suwayomi and [LocalNetworkAccessState.needsPermission] holds,
+ * so a failed request to it should point to Local network access. It cannot tell a blocked
+ * connection from a server that is down, since Android 17 typically reports the block as a timeout.
+ */
+internal fun needsLocalNetworkHint(mergeType: MergeType?, sdkInt: Int, granted: Boolean): Boolean =
+    (mergeType == MergeType.Komga || mergeType == MergeType.Suwayomi) &&
+        LocalNetworkAccessState(sdkInt, granted).needsPermission
+
+/** [needsLocalNetworkHint] for this device. Below Android 17 it checks no permission. */
+internal fun Context.needsLocalNetworkHint(mergeType: MergeType?): Boolean {
+    val sdkInt = Build.VERSION.SDK_INT
+    val granted =
+        sdkInt >= Build.VERSION_CODES.CINNAMON_BUN &&
+            hasPermission(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    return needsLocalNetworkHint(mergeType, sdkInt, granted)
 }
