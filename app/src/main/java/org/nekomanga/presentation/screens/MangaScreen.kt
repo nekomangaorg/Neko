@@ -132,6 +132,8 @@ fun MangaScreen(
         }
     }
 
+    ObserveAsEvents(flow = mangaViewModel.navigation) { onNavigate(it) }
+
     val screenState by mangaViewModel.mangaDetailScreenState.collectAsStateWithLifecycle()
 
     MangaScreenWrapper(

@@ -229,7 +229,7 @@ class MangaUpdateCoordinator {
                         .fetchMergedChapters(mergeManga, chapterRepository)
                         .onErr {
                             val msg = "Failed to fetch from ${source.name}: ${it.message(context)}"
-                            send(MangaResult.Error(text = msg))
+                            send(MangaResult.Error(text = msg, mergeType = mergeManga.mergeType))
 
                             TimberKt.e { msg }
                             mergedSourceError = true
@@ -307,7 +307,9 @@ class MangaUpdateCoordinator {
 
 /** Represents the state of the manga update process. */
 sealed class MangaResult {
-    class Error(val id: Int? = null, val text: String? = null) : MangaResult()
+    /** [mergeType] is the merge source that failed, or null for MangaDex and other errors. */
+    class Error(val id: Int? = null, val text: String? = null, val mergeType: MergeType? = null) :
+        MangaResult()
 
     object UpdatedManga : MangaResult()
 

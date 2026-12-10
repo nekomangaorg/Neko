@@ -1598,6 +1598,8 @@
     <string name="local_network_access">Local network access</string>
     <string name="local_network_access_summary">Needed to connect to a Komga or Suwayomi server on your local network. Tap to allow it.</string>
     <string name="local_network_access_settings_summary">Tap to open app settings, then allow Nearby devices under Permissions.</string>
+    <string name="local_network_access_allow">Allow access</string>
+    <string name="local_network_access_hint">Local network access is off. Allow it in Settings > Merge source.</string>
 
 
     <!-- Site Settings -->

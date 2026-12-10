@@ -185,6 +185,7 @@ import org.nekomanga.presentation.screens.reader.viewer.PagerViewerConfigUiModel
 import org.nekomanga.presentation.screens.reader.viewer.WebtoonViewerConfigUiModel
 import org.nekomanga.presentation.screens.reader.viewer.calculateDefaultPagerIndex
 import org.nekomanga.presentation.screens.reader.viewer.calculateDefaultWebtoonIndex
+import org.nekomanga.presentation.screens.settings.needsLocalNetworkHint
 import org.nekomanga.presentation.theme.NekoTheme
 import org.nekomanga.presentation.theme.Size
 import uy.kohesive.injekt.api.get
@@ -1291,7 +1292,13 @@ class ReaderActivity : BaseMainActivity() {
                     if (!initResult.getOrDefault(false)) {
                         val exception =
                             initResult.exceptionOrNull() ?: IllegalStateException("Unknown err")
-                        withUIContext { setInitialChapterError(exception) }
+                        withUIContext {
+                            setInitialChapterError(
+                                exception,
+                                localNetworkHint =
+                                    needsLocalNetworkHint(viewModel.failedChapterMergeType()),
+                            )
+                        }
                     }
                 }
             } else {
@@ -1896,15 +1903,17 @@ class ReaderActivity : BaseMainActivity() {
 
     /**
      * Called from the view model if the initial load couldn't load the pages of the chapter. In
-     * this case the activity is closed and a toast is shown to the user.
+     * this case the activity is closed and a toast is shown to the user. [localNetworkHint] adds a
+     * second toast, because Android cuts a toast off after two lines and the error can fill both.
      */
-    fun setInitialChapterError(error: Throwable) {
+    fun setInitialChapterError(error: Throwable, localNetworkHint: Boolean = false) {
         if (error is CancellationException) {
             return
         }
         TimberKt.e(error) { "Error setting initial chapter" }
         finish()
         toast(error.message.orUnknownError(this))
+        if (localNetworkHint) toast(R.string.local_network_access_hint, Toast.LENGTH_LONG)
     }
 
     /**

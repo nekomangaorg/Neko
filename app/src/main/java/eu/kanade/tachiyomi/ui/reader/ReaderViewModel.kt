@@ -17,6 +17,7 @@ import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.History
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.database.models.MangaImpl
+import eu.kanade.tachiyomi.data.database.models.MergeType
 import eu.kanade.tachiyomi.data.database.models.canDeleteChapter
 import eu.kanade.tachiyomi.data.database.models.uuid
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -358,6 +359,17 @@ constructor(
     fun needsInit(): Boolean {
         return manga == null
     }
+
+    /**
+     * The merge source of the chapter [init] tried to open, or null for a MangaDex chapter and when
+     * init failed before it read the chapter list.
+     */
+    fun failedChapterMergeType(): MergeType? =
+        chapterListCache
+            ?.firstOrNull { it.chapter.id == chapterId }
+            ?.chapter
+            ?.scanlator
+            ?.let(MergeType::getMergeTypeFromName)
 
     /**
      * Initializes this presenter with the given [mangaId] and [initialChapterId]. This method will
