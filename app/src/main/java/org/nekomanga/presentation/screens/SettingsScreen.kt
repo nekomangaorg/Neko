@@ -59,7 +59,7 @@ import org.nekomanga.presentation.screens.settings.screens.TrackingSettingsScree
 fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, deepLink: NavKey?) {
     val context = LocalContext.current
 
-    val backStack = rememberNavBackStack(deepLink ?: Screens.Settings.Main())
+    val backStack = rememberNavBackStack(*startingSettingsScreens(deepLink).toTypedArray())
     val wasDeepLink = remember(deepLink) { deepLink != null }
 
     val settingsVm: SettingsViewModel = viewModel()
@@ -69,32 +69,10 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
 
     val isTablet = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded
 
-    val detailBackStack = rememberNavBackStack(deepLink ?: Screens.Settings.General)
+    val detailBackStack = rememberNavBackStack(Screens.Settings.General)
 
     remember(isTablet) {
-        if (isTablet) {
-            // If switching from Phone to Tablet
-            if (backStack.size > 1) {
-                val dropped = backStack.toList().drop(1)
-                backStack.clear()
-                backStack.add(Screens.Settings.Main())
-
-                detailBackStack.clear()
-                for (screen in dropped) {
-                    detailBackStack.add(screen)
-                }
-            }
-        } else {
-            // If switching from Tablet to Phone
-            if (detailBackStack.size > 0 && detailBackStack.last() !is Screens.Settings.General) {
-                val items = detailBackStack.toList()
-                backStack.clear()
-                backStack.add(Screens.Settings.Main())
-                for (screen in items) {
-                    backStack.add(screen)
-                }
-            }
-        }
+        arrangeSettingsScreens(isTablet, backStack, detailBackStack)
         true
     }
 
@@ -538,6 +516,47 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
             },
             entryProvider = entryProvider,
         )
+    }
+}
+
+/** The screens Settings opens with: the list, then the screen a link asked for. */
+internal fun startingSettingsScreens(deepLink: NavKey?): List<NavKey> =
+    listOfNotNull(Screens.Settings.Main(), deepLink)
+
+/**
+ * Puts the open screens where the window shows them. A wide window keeps the list in [backStack]
+ * and the rest in [detailBackStack]. A narrow one has a single pane, so the rest moves onto
+ * [backStack], except General, which is what the detail pane shows by default.
+ *
+ * This also runs when the activity is recreated. It moves the screens instead of copying them,
+ * because a copy left in the other stack would open again after the user closed it.
+ */
+internal fun arrangeSettingsScreens(
+    isTablet: Boolean,
+    backStack: MutableList<NavKey>,
+    detailBackStack: MutableList<NavKey>,
+) {
+    if (isTablet) {
+        // If switching from Phone to Tablet
+        if (backStack.size > 1) {
+            val items = backStack.drop(1)
+            backStack.clear()
+            backStack.add(Screens.Settings.Main())
+
+            detailBackStack.clear()
+            detailBackStack.addAll(items)
+        }
+    } else {
+        // If switching from Tablet to Phone
+        if (detailBackStack.size > 0 && detailBackStack.last() !is Screens.Settings.General) {
+            val items = detailBackStack.toList()
+            detailBackStack.clear()
+            detailBackStack.add(Screens.Settings.General)
+
+            backStack.clear()
+            backStack.add(Screens.Settings.Main())
+            backStack.addAll(items)
+        }
     }
 }
 
