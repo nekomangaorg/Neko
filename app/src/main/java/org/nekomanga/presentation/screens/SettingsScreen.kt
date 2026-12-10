@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -60,7 +59,6 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
     val context = LocalContext.current
 
     val backStack = rememberNavBackStack(*startingSettingsScreens(deepLink).toTypedArray())
-    val wasDeepLink = remember(deepLink) { deepLink != null }
 
     val settingsVm: SettingsViewModel = viewModel()
 
@@ -77,7 +75,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
     }
 
     val entryProvider: (NavKey) -> NavEntry<NavKey> = entryProvider {
-        entry<Screens.Settings.Main> {
+        entry<Screens.Settings.Main> { list ->
             val selectedScreen =
                 if (isTablet && detailBackStack.size > 0) detailBackStack.last() else null
 
@@ -87,7 +85,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                         detailBackStack.clear()
                         detailBackStack.add(screen)
                     } else {
-                        backStack.add(screen)
+                        openSettingsScreen(backStack, from = list, screen)
                     }
                 },
                 incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
@@ -106,7 +104,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                                 if (isTablet && detailBackStack.size > 1) {
                                     detailBackStack.removeLastOrNull()
                                 } else {
-                                    reset(backStack, wasDeepLink, onBackPressed)
+                                    closeSettingsScreen(backStack, onBackPressed)
                                 }
                             }
                         },
@@ -126,7 +124,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                                 if (isTablet && detailBackStack.size > 1) {
                                     detailBackStack.removeLastOrNull()
                                 } else {
-                                    reset(backStack, wasDeepLink, onBackPressed)
+                                    closeSettingsScreen(backStack, onBackPressed)
                                 }
                             }
                         },
@@ -137,7 +135,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                 )
                 .Content()
         }
-        entry<Screens.Settings.Library> {
+        entry<Screens.Settings.Library> { library ->
             val vm: LibrarySettingsViewModel = viewModel()
             LibrarySettingsScreen(
                     onNavigationIconClick =
@@ -147,7 +145,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                                 if (isTablet && detailBackStack.size > 1) {
                                     detailBackStack.removeLastOrNull()
                                 } else {
-                                    reset(backStack, wasDeepLink, onBackPressed)
+                                    closeSettingsScreen(backStack, onBackPressed)
                                 }
                             }
                         },
@@ -157,11 +155,11 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                     onUpdateIntervalChanged = vm::onUpdateIntervalChanged,
                     onUpdateRestrictionsChanged = vm::onUpdateRestrictionsChanged,
                     onAddEditCategoryClick = {
-                        if (isTablet) {
-                            detailBackStack.add(Screens.Settings.Categories)
-                        } else {
-                            backStack.add(Screens.Settings.Categories)
-                        }
+                        openSettingsScreen(
+                            backStack = if (isTablet) detailBackStack else backStack,
+                            from = library,
+                            screen = Screens.Settings.Categories,
+                        )
                     },
                 )
                 .Content()
@@ -176,7 +174,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                                 if (isTablet && detailBackStack.size > 1) {
                                     detailBackStack.removeLastOrNull()
                                 } else {
-                                    reset(backStack, wasDeepLink, onBackPressed)
+                                    closeSettingsScreen(backStack, onBackPressed)
                                 }
                             }
                         },
@@ -198,7 +196,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                                 if (isTablet && detailBackStack.size > 1) {
                                     detailBackStack.removeLastOrNull()
                                 } else {
-                                    reset(backStack, wasDeepLink, onBackPressed)
+                                    closeSettingsScreen(backStack, onBackPressed)
                                 }
                             }
                         },
@@ -227,7 +225,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                                 if (isTablet && detailBackStack.size > 1) {
                                     detailBackStack.removeLastOrNull()
                                 } else {
-                                    reset(backStack, wasDeepLink, onBackPressed)
+                                    closeSettingsScreen(backStack, onBackPressed)
                                 }
                             }
                         },
@@ -252,7 +250,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                                 if (isTablet && detailBackStack.size > 1) {
                                     detailBackStack.removeLastOrNull()
                                 } else {
-                                    reset(backStack, wasDeepLink, onBackPressed)
+                                    closeSettingsScreen(backStack, onBackPressed)
                                 }
                             }
                         },
@@ -276,7 +274,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                                 if (isTablet && detailBackStack.size > 1) {
                                     detailBackStack.removeLastOrNull()
                                 } else {
-                                    reset(backStack, wasDeepLink, onBackPressed)
+                                    closeSettingsScreen(backStack, onBackPressed)
                                 }
                             }
                         },
@@ -299,7 +297,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                                 if (isTablet && detailBackStack.size > 1) {
                                     detailBackStack.removeLastOrNull()
                                 } else {
-                                    reset(backStack, wasDeepLink, onBackPressed)
+                                    closeSettingsScreen(backStack, onBackPressed)
                                 }
                             }
                         },
@@ -325,7 +323,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                                 if (isTablet && detailBackStack.size > 1) {
                                     detailBackStack.removeLastOrNull()
                                 } else {
-                                    reset(backStack, wasDeepLink, onBackPressed)
+                                    closeSettingsScreen(backStack, onBackPressed)
                                 }
                             }
                         },
@@ -343,7 +341,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                                 if (isTablet && detailBackStack.size > 1) {
                                     detailBackStack.removeLastOrNull()
                                 } else {
-                                    reset(backStack, wasDeepLink, onBackPressed)
+                                    closeSettingsScreen(backStack, onBackPressed)
                                 }
                             }
                         },
@@ -378,7 +376,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                                 if (isTablet && detailBackStack.size > 1) {
                                     detailBackStack.removeLastOrNull()
                                 } else {
-                                    reset(backStack, wasDeepLink, onBackPressed)
+                                    closeSettingsScreen(backStack, onBackPressed)
                                 }
                             }
                         },
@@ -404,7 +402,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                                 if (isTablet && detailBackStack.size > 1) {
                                     detailBackStack.removeLastOrNull()
                                 } else {
-                                    reset(backStack, wasDeepLink, onBackPressed)
+                                    closeSettingsScreen(backStack, onBackPressed)
                                 }
                             }
                         },
@@ -418,13 +416,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
             NavDisplay(
                 backStack = backStack,
                 modifier = Modifier.weight(1f),
-                onBack = {
-                    reset(
-                        backstack = backStack,
-                        wasDeepLink = deepLink != null,
-                        onBackPressed = onBackPressed,
-                    )
-                },
+                onBack = { closeSettingsScreen(backStack) },
                 entryDecorators =
                     listOf(
                         rememberSaveableStateHolderNavEntryDecorator(),
@@ -457,13 +449,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
             NavDisplay(
                 backStack = detailBackStack,
                 modifier = Modifier.weight(2f),
-                onBack = {
-                    if (detailBackStack.size > 1) {
-                        detailBackStack.removeLastOrNull()
-                    } else {
-                        onBackPressed()
-                    }
-                },
+                onBack = { closeSettingsScreen(detailBackStack) },
                 entryDecorators =
                     listOf(
                         rememberSaveableStateHolderNavEntryDecorator(),
@@ -484,13 +470,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
     } else {
         NavDisplay(
             backStack = backStack,
-            onBack = {
-                reset(
-                    backstack = backStack,
-                    wasDeepLink = deepLink != null,
-                    onBackPressed = onBackPressed,
-                )
-            },
+            onBack = { closeSettingsScreen(backStack) },
             entryDecorators =
                 listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
@@ -560,20 +540,28 @@ internal fun arrangeSettingsScreens(
     }
 }
 
-private fun reset(
-    backstack: NavBackStack<NavKey>,
-    wasDeepLink: Boolean,
-    onBackPressed: () -> Unit,
-) {
-    if (backstack.size > 1) {
-        if (wasDeepLink) {
-            backstack.removeLastOrNull()
-        } else {
-            backstack.clear()
-            backstack.add(Screens.Settings.Main())
-        }
+/**
+ * Opens [screen] on top of [from]. Does nothing when another screen is already there, because the
+ * rows of [from] still take taps while it slides in and a double tap would open it twice.
+ */
+internal fun openSettingsScreen(backStack: MutableList<NavKey>, from: NavKey, screen: NavKey) {
+    if (backStack.lastOrNull() == from) {
+        backStack.add(screen)
+    }
+}
+
+/**
+ * Closes the open screen, or runs [onLastScreen] when it is the only one left.
+ *
+ * NavDisplay must not pass [onLastScreen] to leave Settings. Its back handler stays enabled until
+ * the next frame, so with nothing below Settings, a second Back in the same frame would come back
+ * to it in an endless loop.
+ */
+internal fun closeSettingsScreen(backStack: MutableList<NavKey>, onLastScreen: () -> Unit = {}) {
+    if (backStack.size > 1) {
+        backStack.removeLastOrNull()
     } else {
-        onBackPressed()
+        onLastScreen()
     }
 }
 
