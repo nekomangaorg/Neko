@@ -73,6 +73,18 @@ class SettingsBackStacksTest {
     }
 
     @Test
+    fun `given a detail screen when the activity is recreated on a wide window then it stays open`() {
+        val backStack = mutableListOf<NavKey>(list)
+        detailBackStack.clear()
+        detailBackStack.add(Screens.Settings.Appearance)
+
+        arrangeSettingsScreens(isTablet = true, backStack, detailBackStack)
+
+        assertEquals(listOf(list), backStack)
+        assertEquals(listOf(Screens.Settings.Appearance), detailBackStack)
+    }
+
+    @Test
     fun `given detail screens when the window turns narrow then they open on top of the list`() {
         val backStack = mutableListOf<NavKey>(list)
         detailBackStack.clear()

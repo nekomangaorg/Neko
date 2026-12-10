@@ -548,7 +548,7 @@ internal fun arrangeSettingsScreens(
         }
     } else {
         // If switching from Tablet to Phone
-        if (detailBackStack.size > 0 && detailBackStack.last() !is Screens.Settings.General) {
+        if (detailBackStack.isNotEmpty() && detailBackStack.last() !is Screens.Settings.General) {
             val items = detailBackStack.toList()
             detailBackStack.clear()
             detailBackStack.add(Screens.Settings.General)
