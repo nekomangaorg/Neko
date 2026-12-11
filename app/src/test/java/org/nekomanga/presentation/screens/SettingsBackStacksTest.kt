@@ -8,7 +8,6 @@ class SettingsBackStacksTest {
 
     private val list = Screens.Settings.Main()
     private val detailBackStack = mutableListOf<NavKey>(Screens.Settings.General)
-    private var exits = 0
 
     @Test
     fun `given a link when the window is wide then the list stays beside the linked screen`() {
@@ -118,30 +117,18 @@ class SettingsBackStacksTest {
         val backStack =
             mutableListOf<NavKey>(list, Screens.Settings.Library, Screens.Settings.Categories)
 
-        closeSettingsScreen(backStack, onLastScreen = { exits++ })
+        closeSettingsScreen(backStack)
 
         assertEquals(listOf(list, Screens.Settings.Library), backStack)
-        assertEquals(0, exits)
     }
 
     @Test
     fun `given a screen opened from the list when it closes then the list shows`() {
         val backStack = mutableListOf<NavKey>(list, Screens.Settings.Library)
 
-        closeSettingsScreen(backStack, onLastScreen = { exits++ })
+        closeSettingsScreen(backStack)
 
         assertEquals(listOf(list), backStack)
-        assertEquals(0, exits)
-    }
-
-    @Test
-    fun `given only the list when it closes then Settings closes`() {
-        val backStack = mutableListOf<NavKey>(list)
-
-        closeSettingsScreen(backStack, onLastScreen = { exits++ })
-
-        assertEquals(listOf(list), backStack)
-        assertEquals(1, exits)
     }
 
     @Test
@@ -151,6 +138,29 @@ class SettingsBackStacksTest {
         closeSettingsScreen(backStack)
 
         assertEquals(listOf(list), backStack)
+    }
+
+    @Test
+    fun `given an arrow tapped twice then only its own screen closes`() {
+        val backStack =
+            mutableListOf<NavKey>(list, Screens.Settings.Library, Screens.Settings.Categories)
+
+        repeat(2) { closeSettingsScreen(backStack, from = Screens.Settings.Categories) }
+
+        assertEquals(listOf(list, Screens.Settings.Library), backStack)
+    }
+
+    @Test
+    fun `given a screen opening on top when the arrow below is tapped then it stays open`() {
+        val backStack =
+            mutableListOf<NavKey>(list, Screens.Settings.Library, Screens.Settings.Categories)
+
+        closeSettingsScreen(backStack, from = Screens.Settings.Library)
+
+        assertEquals(
+            listOf(list, Screens.Settings.Library, Screens.Settings.Categories),
+            backStack,
+        )
     }
 
     @Test

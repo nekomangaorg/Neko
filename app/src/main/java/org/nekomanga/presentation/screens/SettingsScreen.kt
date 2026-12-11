@@ -74,6 +74,15 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
         true
     }
 
+    // A detail screen's arrow closes only that screen. The first one beside the list has no arrow.
+    val detailNavigationIconClick: (NavKey) -> (() -> Unit)? = { screen ->
+        if (isTablet && detailBackStack.size == 1) {
+            null
+        } else {
+            { closeSettingsScreen(if (isTablet) detailBackStack else backStack, from = screen) }
+        }
+    }
+
     val entryProvider: (NavKey) -> NavEntry<NavKey> = entryProvider {
         entry<Screens.Settings.Main> { list ->
             val selectedScreen =
@@ -95,19 +104,9 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
             )
         }
 
-        entry<Screens.Settings.General> {
+        entry<Screens.Settings.General> { screen ->
             GeneralSettingsScreen(
-                    onNavigationIconClick =
-                        if (isTablet && detailBackStack.size == 1) null
-                        else {
-                            {
-                                if (isTablet && detailBackStack.size > 1) {
-                                    detailBackStack.removeLastOrNull()
-                                } else {
-                                    closeSettingsScreen(backStack, onBackPressed)
-                                }
-                            }
-                        },
+                    onNavigationIconClick = detailNavigationIconClick(screen),
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
                     preferencesHelper = settingsVm.preferences,
                     showNotificationSetting = true,
@@ -115,19 +114,9 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                 )
                 .Content()
         }
-        entry<Screens.Settings.Appearance> {
+        entry<Screens.Settings.Appearance> { screen ->
             AppearanceSettingsScreen(
-                    onNavigationIconClick =
-                        if (isTablet && detailBackStack.size == 1) null
-                        else {
-                            {
-                                if (isTablet && detailBackStack.size > 1) {
-                                    detailBackStack.removeLastOrNull()
-                                } else {
-                                    closeSettingsScreen(backStack, onBackPressed)
-                                }
-                            }
-                        },
+                    onNavigationIconClick = detailNavigationIconClick(screen),
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
                     preferences = settingsVm.preferences,
                     libraryPreferences = settingsVm.libraryPreferences,
@@ -138,17 +127,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
         entry<Screens.Settings.Library> { library ->
             val vm: LibrarySettingsViewModel = viewModel()
             LibrarySettingsScreen(
-                    onNavigationIconClick =
-                        if (isTablet && detailBackStack.size == 1) null
-                        else {
-                            {
-                                if (isTablet && detailBackStack.size > 1) {
-                                    detailBackStack.removeLastOrNull()
-                                } else {
-                                    closeSettingsScreen(backStack, onBackPressed)
-                                }
-                            }
-                        },
+                    onNavigationIconClick = detailNavigationIconClick(library),
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
                     libraryPreferences = vm.libraryPreferences,
                     categories = vm.allCategories.collectAsStateWithLifecycle().value,
@@ -164,20 +143,10 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                 )
                 .Content()
         }
-        entry<Screens.Settings.Categories> {
+        entry<Screens.Settings.Categories> { screen ->
             val vm: LibrarySettingsViewModel = viewModel()
             AddEditCategoriesScreen(
-                    onNavigationIconClick =
-                        if (isTablet && detailBackStack.size == 1) null
-                        else {
-                            {
-                                if (isTablet && detailBackStack.size > 1) {
-                                    detailBackStack.removeLastOrNull()
-                                } else {
-                                    closeSettingsScreen(backStack, onBackPressed)
-                                }
-                            }
-                        },
+                    onNavigationIconClick = detailNavigationIconClick(screen),
                     categories = vm.allCategories.collectAsState().value,
                     addUpdateCategory = vm::addUpdateCategory,
                     deleteCategory = vm::deleteCategory,
@@ -185,21 +154,11 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                 )
                 .Content()
         }
-        entry<Screens.Settings.DataStorage> {
+        entry<Screens.Settings.DataStorage> { screen ->
             val vm: DataStorageSettingsViewModel = viewModel()
 
             DataStorageSettingsScreen(
-                    onNavigationIconClick =
-                        if (isTablet && detailBackStack.size == 1) null
-                        else {
-                            {
-                                if (isTablet && detailBackStack.size > 1) {
-                                    detailBackStack.removeLastOrNull()
-                                } else {
-                                    closeSettingsScreen(backStack, onBackPressed)
-                                }
-                            }
-                        },
+                    onNavigationIconClick = detailNavigationIconClick(screen),
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
                     storagePreferences = vm.storagePreferences,
                     clearCache = vm::clearParentCache,
@@ -215,20 +174,10 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                 )
                 .Content()
         }
-        entry<Screens.Settings.MangaDex> {
+        entry<Screens.Settings.MangaDex> { screen ->
             val vm: MangaDexSettingsViewModel = viewModel()
             MangaDexSettingsScreen(
-                    onNavigationIconClick =
-                        if (isTablet && detailBackStack.size == 1) null
-                        else {
-                            {
-                                if (isTablet && detailBackStack.size > 1) {
-                                    detailBackStack.removeLastOrNull()
-                                } else {
-                                    closeSettingsScreen(backStack, onBackPressed)
-                                }
-                            }
-                        },
+                    onNavigationIconClick = detailNavigationIconClick(screen),
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
                     mangaDexPreferences = vm.mangaDexPreference,
                     mangaDexSettingsState = vm.state.collectAsStateWithLifecycle().value,
@@ -238,22 +187,12 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                 )
                 .Content()
         }
-        entry<Screens.Settings.MergeSource> {
+        entry<Screens.Settings.MergeSource> { screen ->
             val vm: MergeSettingsViewModel = viewModel()
             MergeSettingsScreen(
                     login = vm::login,
                     logout = vm::logout,
-                    onNavigationIconClick =
-                        if (isTablet && detailBackStack.size == 1) null
-                        else {
-                            {
-                                if (isTablet && detailBackStack.size > 1) {
-                                    detailBackStack.removeLastOrNull()
-                                } else {
-                                    closeSettingsScreen(backStack, onBackPressed)
-                                }
-                            }
-                        },
+                    onNavigationIconClick = detailNavigationIconClick(screen),
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
                     loginEvent = vm.loginEvent,
                     komgaState = vm.komgaMergeScreenState.collectAsState().value,
@@ -262,27 +201,17 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                 )
                 .Content()
         }
-        entry<Screens.Settings.Reader> {
+        entry<Screens.Settings.Reader> { screen ->
             val vm: ReaderSettingsViewModel = viewModel()
             ReaderSettingsScreen(
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
                     readerPreferences = vm.readerPreferences,
-                    onNavigationIconClick =
-                        if (isTablet && detailBackStack.size == 1) null
-                        else {
-                            {
-                                if (isTablet && detailBackStack.size > 1) {
-                                    detailBackStack.removeLastOrNull()
-                                } else {
-                                    closeSettingsScreen(backStack, onBackPressed)
-                                }
-                            }
-                        },
+                    onNavigationIconClick = detailNavigationIconClick(screen),
                 )
                 .Content()
         }
 
-        entry<Screens.Settings.Downloads> {
+        entry<Screens.Settings.Downloads> { screen ->
             val vm: DownloadSettingsViewModel = viewModel()
 
             DownloadSettingsScreen(
@@ -290,22 +219,12 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                     readerPreferences = vm.readerPreferences,
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
                     allCategories = vm.allCategories.collectAsState().value,
-                    onNavigationIconClick =
-                        if (isTablet && detailBackStack.size == 1) null
-                        else {
-                            {
-                                if (isTablet && detailBackStack.size > 1) {
-                                    detailBackStack.removeLastOrNull()
-                                } else {
-                                    closeSettingsScreen(backStack, onBackPressed)
-                                }
-                            }
-                        },
+                    onNavigationIconClick = detailNavigationIconClick(screen),
                 )
                 .Content()
         }
 
-        entry<Screens.Settings.Tracking> {
+        entry<Screens.Settings.Tracking> { screen ->
             val vm: TrackingSettingsViewModel = viewModel()
 
             TrackingSettingsScreen(
@@ -316,39 +235,19 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                     loginEvent = vm.loginEvent,
                     login = vm::login,
                     logout = vm::logout,
-                    onNavigationIconClick =
-                        if (isTablet && detailBackStack.size == 1) null
-                        else {
-                            {
-                                if (isTablet && detailBackStack.size > 1) {
-                                    detailBackStack.removeLastOrNull()
-                                } else {
-                                    closeSettingsScreen(backStack, onBackPressed)
-                                }
-                            }
-                        },
+                    onNavigationIconClick = detailNavigationIconClick(screen),
                 )
                 .Content()
         }
-        entry<Screens.Settings.Security> {
+        entry<Screens.Settings.Security> { screen ->
             SecuritySettingsScreen(
                     securityPreferences = settingsVm.securityPreferences,
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
-                    onNavigationIconClick =
-                        if (isTablet && detailBackStack.size == 1) null
-                        else {
-                            {
-                                if (isTablet && detailBackStack.size > 1) {
-                                    detailBackStack.removeLastOrNull()
-                                } else {
-                                    closeSettingsScreen(backStack, onBackPressed)
-                                }
-                            }
-                        },
+                    onNavigationIconClick = detailNavigationIconClick(screen),
                 )
                 .Content()
         }
-        entry<Screens.Settings.Advanced> {
+        entry<Screens.Settings.Advanced> { screen ->
             val vm: AdvancedSettingsViewModel = viewModel()
 
             AdvancedSettingsScreen(
@@ -369,22 +268,12 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                     checkLibraryRepair = vm::checkLibraryRepair,
                     startLibraryRepair = vm::startLibraryRepair,
                     dismissLibraryRepair = vm::dismissLibraryRepair,
-                    onNavigationIconClick =
-                        if (isTablet && detailBackStack.size == 1) null
-                        else {
-                            {
-                                if (isTablet && detailBackStack.size > 1) {
-                                    detailBackStack.removeLastOrNull()
-                                } else {
-                                    closeSettingsScreen(backStack, onBackPressed)
-                                }
-                            }
-                        },
+                    onNavigationIconClick = detailNavigationIconClick(screen),
                 )
                 .Content()
         }
 
-        entry<Screens.Settings.Debug> {
+        entry<Screens.Settings.Debug> { screen ->
             val vm: DebugSettingsViewModel = viewModel()
 
             DebugSettingsScreen(
@@ -395,17 +284,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                     clearAllManga = vm::clearAllManga,
                     clearAllTrackers = vm::clearAllTrackers,
                     clearAllCategories = vm::clearAllCategories,
-                    onNavigationIconClick =
-                        if (isTablet && detailBackStack.size == 1) null
-                        else {
-                            {
-                                if (isTablet && detailBackStack.size > 1) {
-                                    detailBackStack.removeLastOrNull()
-                                } else {
-                                    closeSettingsScreen(backStack, onBackPressed)
-                                }
-                            }
-                        },
+                    onNavigationIconClick = detailNavigationIconClick(screen),
                 )
                 .Content()
         }
@@ -551,17 +430,20 @@ internal fun openSettingsScreen(backStack: MutableList<NavKey>, from: NavKey, sc
 }
 
 /**
- * Closes the open screen, or runs [onLastScreen] when it is the only one left.
+ * Closes the open screen, unless it is the only one left. An arrow passes its own screen as [from],
+ * because it still takes taps while that screen slides out and a second tap would close the screen
+ * below.
  *
- * NavDisplay must not pass [onLastScreen] to leave Settings. Its back handler stays enabled until
+ * This must not leave Settings through onBackPressed. NavDisplay's back handler stays enabled until
  * the next frame, so with nothing below Settings, a second Back in the same frame would come back
- * to it in an endless loop.
+ * here in an endless loop.
  */
-internal fun closeSettingsScreen(backStack: MutableList<NavKey>, onLastScreen: () -> Unit = {}) {
-    if (backStack.size > 1) {
+internal fun closeSettingsScreen(
+    backStack: MutableList<NavKey>,
+    from: NavKey? = backStack.lastOrNull(),
+) {
+    if (backStack.size > 1 && backStack.lastOrNull() == from) {
         backStack.removeLastOrNull()
-    } else {
-        onLastScreen()
     }
 }
 
