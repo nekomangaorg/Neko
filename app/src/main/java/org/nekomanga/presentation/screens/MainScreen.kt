@@ -80,19 +80,14 @@ fun MainScreen(
         fadeIn(animationSpec = fadeSpec) togetherWith fadeOut(animationSpec = fadeSpec)
 
     val onBackPressedDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val goBack = {
-        if (backStack.size > 1) {
-            backStack.removeLastOrNull()
-        } else {
-            onBackPressedDispatcher?.onBackPressed()
-        }
-        Unit
+    val goBack: (NavKey) -> Unit = { screen ->
+        closeScreen(backStack, screen, onLastScreen = { onBackPressedDispatcher?.onBackPressed() })
     }
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         NavDisplay(
             backStack = backStack,
-            onBack = { backStack.removeLastOrNull() },
+            onBack = { closeTopScreen(backStack) },
             entryDecorators =
                 listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
@@ -213,7 +208,7 @@ fun MainScreen(
                         MangaScreen(
                             mangaViewModel = mangaViewModel,
                             windowSizeClass = windowSizeClass,
-                            onBackPressed = goBack,
+                            onBackPressed = { goBack(screen) },
                             onNavigate = { screen -> backStack.add(screen) },
                             onSearchLibrary = { tag ->
                                 backStack.clear()
@@ -229,7 +224,7 @@ fun MainScreen(
                         WebViewScreen(
                             title = screen.title,
                             url = screen.url,
-                            onBackPressed = goBack,
+                            onBackPressed = { goBack(screen) },
                         )
                     }
 
@@ -240,7 +235,7 @@ fun MainScreen(
                         DisplayScreen(
                             viewModel = displayViewModel,
                             windowSizeClass = windowSizeClass,
-                            onBackPressed = goBack,
+                            onBackPressed = { goBack(screen) },
                             onNavigateTo = { screen -> backStack.add(screen) },
                         )
                     }
@@ -252,7 +247,7 @@ fun MainScreen(
                         SimilarScreen(
                             viewModel = similarViewModel,
                             windowSizeClass = windowSizeClass,
-                            onBackPressed = goBack,
+                            onBackPressed = { goBack(screen) },
                             onNavigateTo = { screen -> backStack.add(screen) },
                         )
                     }
@@ -260,34 +255,34 @@ fun MainScreen(
                     entry<Screens.Settings.Main> { screen ->
                         SettingsScreen(
                             windowSizeClass = windowSizeClass,
-                            onBackPressed = goBack,
+                            onBackPressed = { goBack(screen) },
                             deepLink = screen.deepLink,
                         )
                     }
-                    entry<Screens.Stats> {
+                    entry<Screens.Stats> { screen ->
                         val statsViewModel: StatsViewModel = viewModel()
 
                         StatsScreen(
                             statsViewModel = statsViewModel,
                             windowSizeClass = windowSizeClass,
-                            onBackPressed = goBack,
+                            onBackPressed = { goBack(screen) },
                         )
                     }
 
-                    entry<Screens.About> {
+                    entry<Screens.About> { screen ->
                         val aboutView: AboutViewModel = viewModel()
                         AboutScreen(
                             aboutViewModel = aboutView,
                             windowSizeClass = windowSizeClass,
-                            onBackPressed = goBack,
+                            onBackPressed = { goBack(screen) },
                             onNavigateTo = { backStack.add(Screens.License) },
                         )
                     }
 
-                    entry<Screens.License> {
+                    entry<Screens.License> { screen ->
                         LicenseScreen(
                             windowSizeClass = windowSizeClass,
-                            onBackPressed = goBack,
+                            onBackPressed = { goBack(screen) },
                         )
                     }
                 },
@@ -301,4 +296,33 @@ private fun isTopLevel(key: Any?): Boolean {
     return keyString.contains("Library") ||
         keyString.contains("Feed") ||
         keyString.contains("Browse")
+}
+
+/**
+ * Closes the top screen, but never the last one, because NavDisplay throws on an empty stack. Its
+ * back handler stays enabled until the next frame, so a second Back can still get here after the
+ * first one left a single screen open.
+ */
+internal fun closeTopScreen(backStack: MutableList<NavKey>) {
+    if (backStack.size > 1) {
+        backStack.removeLastOrNull()
+    }
+}
+
+/**
+ * Closes [screen] for its back arrow, or runs [onLastScreen] when no other screen is open. Does
+ * nothing unless [screen] is on top, because the arrow still takes taps while its screen slides out
+ * and a second tap would close the screen below, or Neko.
+ */
+internal fun closeScreen(
+    backStack: MutableList<NavKey>,
+    screen: NavKey,
+    onLastScreen: () -> Unit,
+) {
+    if (backStack.lastOrNull() != screen) return
+    if (backStack.size > 1) {
+        backStack.removeLastOrNull()
+    } else {
+        onLastScreen()
+    }
 }
