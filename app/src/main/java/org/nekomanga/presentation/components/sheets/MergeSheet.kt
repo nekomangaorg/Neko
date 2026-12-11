@@ -3,7 +3,6 @@ package org.nekomanga.presentation.components.sheets
 import Header
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,6 +39,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -77,6 +78,15 @@ import org.nekomanga.R
 import org.nekomanga.domain.manga.MergeArtwork
 import org.nekomanga.presentation.components.NekoColors
 import org.nekomanga.presentation.components.SearchFooter
+import org.nekomanga.presentation.components.icons.AtsumaruLogo
+import org.nekomanga.presentation.components.icons.ComixLogo
+import org.nekomanga.presentation.components.icons.KaganeLogo
+import org.nekomanga.presentation.components.icons.KomgaLogo
+import org.nekomanga.presentation.components.icons.MangaballLogo
+import org.nekomanga.presentation.components.icons.ProjectsukiLogo
+import org.nekomanga.presentation.components.icons.SuwayomiLogo
+import org.nekomanga.presentation.components.icons.Toonily
+import org.nekomanga.presentation.components.icons.WeebcentralLogo
 import org.nekomanga.presentation.components.theme.ThemeColorState
 import org.nekomanga.presentation.extensions.conditional
 import org.nekomanga.presentation.theme.Shapes
@@ -195,7 +205,7 @@ private fun MergeSelectionSheet(
                 ) {
                     availableMergeTypes.forEach { validMergeType ->
                         MergeLogo(
-                            id = validMergeType.toDrawableRes(),
+                            icon = validMergeType.toIcon(),
                             onClick = { onMergeTypeSelected(validMergeType) },
                             onLongClick = {
                                 if (validMergeType.baseUrl.isNotEmpty()) {
@@ -275,10 +285,9 @@ private fun MergeSelectionSheet(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MergeLogo(
-    @DrawableRes id: Int,
+    icon: MergeSourceIcon,
     title: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
@@ -295,11 +304,23 @@ fun MergeLogo(
                         fillMaxHeight()
                     },
         ) {
-            Image(
-                painter = painterResource(id = id),
-                contentDescription = title,
-                modifier = Modifier.conditional(!small) { size(86.dp) },
-            )
+            val imageModifier = if (small) Modifier.size(Size.huge) else Modifier.size(86.dp)
+            when (icon) {
+                is MergeSourceIcon.Vector ->
+                    Image(
+                        imageVector = icon.imageVector,
+                        contentDescription = title,
+                        modifier = imageModifier,
+                    )
+                is MergeSourceIcon.Resource ->
+                    if (icon.id != 0) {
+                        Image(
+                            painter = painterResource(id = icon.id),
+                            contentDescription = title,
+                            modifier = imageModifier,
+                        )
+                    }
+            }
         }
         if (!small) Text(text = title, style = MaterialTheme.typography.bodySmall)
     }
@@ -313,7 +334,7 @@ fun MergedItem(
     onRemove: () -> Unit,
 ) {
     val mergeType = mergedManga.mergeType
-    val logoRes = mergeType.toDrawableRes()
+    val logoIcon = mergeType.toIcon()
 
     OutlinedCard(
         shape = RoundedCornerShape(Shapes.sheetRadius),
@@ -331,7 +352,12 @@ fun MergedItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Size.small),
         ) {
-            MergeLogo(id = logoRes, title = mergeType.name, onClick = onOpenWebView, small = true)
+            MergeLogo(
+                icon = logoIcon,
+                title = mergeType.name,
+                onClick = onOpenWebView,
+                small = true,
+            )
             Text(
                 text = mergedManga.title,
                 style = MaterialTheme.typography.bodyMedium,
@@ -524,16 +550,23 @@ private fun BoxScope.NonSuccessResultsAndChips(
     }
 }
 
-fun MergeType.toDrawableRes(): Int =
+@Immutable
+sealed interface MergeSourceIcon {
+    @Immutable data class Vector(val imageVector: ImageVector) : MergeSourceIcon
+
+    @Immutable data class Resource(@param:DrawableRes val id: Int) : MergeSourceIcon
+}
+
+fun MergeType.toIcon(): MergeSourceIcon =
     when (this) {
-        MergeType.Komga -> R.drawable.ic_komga_logo
-        MergeType.Suwayomi -> R.drawable.ic_suwayomi_logo
-        MergeType.Toonily -> R.drawable.ic_toonily
-        MergeType.WeebCentral -> R.drawable.ic_weebcentral_logo
-        MergeType.MangaBall -> R.drawable.ic_mangaball_logo
-        MergeType.ProjectSuki -> R.drawable.ic_projectsuki_logo
-        MergeType.Comix -> R.drawable.ic_comix_logo
-        MergeType.Atsumaru -> R.drawable.ic_atsumaru_logo
-        MergeType.Kagane -> R.drawable.ic_kagane_logo
-        MergeType.Invalid -> R.drawable.ic_neko_yokai
+        MergeType.Komga -> MergeSourceIcon.Vector(KomgaLogo)
+        MergeType.Suwayomi -> MergeSourceIcon.Vector(SuwayomiLogo)
+        MergeType.Toonily -> MergeSourceIcon.Vector(Toonily)
+        MergeType.WeebCentral -> MergeSourceIcon.Vector(WeebcentralLogo)
+        MergeType.MangaBall -> MergeSourceIcon.Vector(MangaballLogo)
+        MergeType.ProjectSuki -> MergeSourceIcon.Vector(ProjectsukiLogo)
+        MergeType.Comix -> MergeSourceIcon.Vector(ComixLogo)
+        MergeType.Atsumaru -> MergeSourceIcon.Vector(AtsumaruLogo)
+        MergeType.Kagane -> MergeSourceIcon.Vector(KaganeLogo)
+        MergeType.Invalid -> MergeSourceIcon.Resource(R.drawable.ic_neko_yokai)
     }

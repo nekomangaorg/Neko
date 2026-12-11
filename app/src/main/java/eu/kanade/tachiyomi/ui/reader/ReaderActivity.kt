@@ -159,6 +159,9 @@ import org.nekomanga.domain.manga.orientationType
 import org.nekomanga.domain.manga.readingModeType
 import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.logging.TimberKt
+import org.nekomanga.presentation.components.icons.BookOpenSplit
+import org.nekomanga.presentation.components.icons.BookOpenVariant
+import org.nekomanga.presentation.components.icons.SinglePage
 import org.nekomanga.presentation.extensions.collectAsStateWithLifecycle as preferenceCollectAsStateWithLifecycle
 import org.nekomanga.presentation.screens.reader.GestureNavigationOverlay
 import org.nekomanga.presentation.screens.reader.PageNumberIndicator
@@ -167,6 +170,7 @@ import org.nekomanga.presentation.screens.reader.ReaderBottomActionId
 import org.nekomanga.presentation.screens.reader.ReaderBottomBarAction
 import org.nekomanga.presentation.screens.reader.ReaderBottomControls
 import org.nekomanga.presentation.screens.reader.ReaderBottomControlsUiState
+import org.nekomanga.presentation.screens.reader.ReaderButtonIcon
 import org.nekomanga.presentation.screens.reader.ReaderChaptersAction
 import org.nekomanga.presentation.screens.reader.ReaderChaptersSheet
 import org.nekomanga.presentation.screens.reader.ReaderChaptersSheetUiState
@@ -819,7 +823,7 @@ class ReaderActivity : BaseMainActivity() {
 
                     val viewerMode =
                         ReadingModeType.fromPreference(state.manga?.readingModeType ?: 0)
-                    val readingModeIconRes = viewerMode.iconRes
+                    val readingModeIcon = viewerMode.icon
 
                     val defaultOrientation by
                         readerPreferences
@@ -829,7 +833,7 @@ class ReaderActivity : BaseMainActivity() {
                         OrientationType.fromPreference(
                             state.manga?.orientationType ?: defaultOrientation,
                         )
-                    val rotationIconRes = orientation.iconRes
+                    val rotationIcon = orientation.icon
 
                     val pageLayout by
                         readerPreferences.pageLayout().preferenceCollectAsStateWithLifecycle()
@@ -839,12 +843,12 @@ class ReaderActivity : BaseMainActivity() {
                         pageLayout == PageLayout.DOUBLE_PAGES.value ||
                             (pageLayout == PageLayout.AUTOMATIC.value &&
                                 (viewer as? PagerViewer)?.config?.doublePages ?: false)
-                    val doublePageIconRes =
+                    val doublePageIcon =
                         when {
-                            isDoublePage -> R.drawable.ic_book_open_variant_24dp
+                            isDoublePage -> ReaderButtonIcon.Vector(BookOpenVariant)
                             (viewer as? PagerViewer)?.config?.splitPages == true ->
-                                R.drawable.ic_book_open_split_24dp
-                            else -> R.drawable.ic_single_page_24dp
+                                ReaderButtonIcon.Vector(BookOpenSplit)
+                            else -> ReaderButtonIcon.Vector(SinglePage)
                         }
 
                     val shiftPageIconRes =
@@ -918,16 +922,16 @@ class ReaderActivity : BaseMainActivity() {
                             isCommentsVisible,
                             isWebViewVisible,
                             isReadingModeVisible,
-                            readingModeIconRes,
+                            readingModeIcon,
                             isRotationVisible,
-                            rotationIconRes,
+                            rotationIcon,
                             isCropBordersVisible,
                             cropBorders,
                             isGrayscaleVisible,
                             grayscale,
                             isDoublePageVisible,
                             isDoublePage,
-                            doublePageIconRes,
+                            doublePageIcon,
                             isShiftPageVisible,
                             shiftPageIconRes,
                             isSettingsVisible,
@@ -937,16 +941,16 @@ class ReaderActivity : BaseMainActivity() {
                                 isCommentsVisible = isCommentsVisible,
                                 isWebViewVisible = isWebViewVisible,
                                 isReadingModeVisible = isReadingModeVisible,
-                                readingModeIconRes = readingModeIconRes,
+                                readingModeIcon = readingModeIcon,
                                 isRotationVisible = isRotationVisible,
-                                rotationIconRes = rotationIconRes,
+                                rotationIcon = rotationIcon,
                                 isCropBordersVisible = isCropBordersVisible,
                                 cropBorders = cropBorders,
                                 isGrayscaleVisible = isGrayscaleVisible,
                                 grayscale = grayscale,
                                 isDoublePageVisible = isDoublePageVisible,
                                 isDoublePage = isDoublePage,
-                                doublePageIconRes = doublePageIconRes,
+                                doublePageIcon = doublePageIcon,
                                 isShiftPageVisible = isShiftPageVisible,
                                 shiftPageIconRes = shiftPageIconRes,
                                 isSettingsVisible = isSettingsVisible,
@@ -959,15 +963,15 @@ class ReaderActivity : BaseMainActivity() {
                             isCommentsVisible,
                             isWebViewVisible,
                             isReadingModeVisible,
-                            readingModeIconRes,
+                            readingModeIcon,
                             isRotationVisible,
-                            rotationIconRes,
+                            rotationIcon,
                             isCropBordersVisible,
                             cropBorders,
                             isGrayscaleVisible,
                             grayscale,
                             isDoublePageVisible,
-                            doublePageIconRes,
+                            doublePageIcon,
                             isShiftPageVisible,
                             shiftPageIconRes,
                             isSettingsVisible,
@@ -977,15 +981,15 @@ class ReaderActivity : BaseMainActivity() {
                                 isCommentsVisible = isCommentsVisible,
                                 isWebViewVisible = isWebViewVisible,
                                 isReadingModeVisible = isReadingModeVisible,
-                                readingModeIconRes = readingModeIconRes,
+                                readingModeIcon = readingModeIcon,
                                 isRotationVisible = isRotationVisible,
-                                rotationIconRes = rotationIconRes,
+                                rotationIcon = rotationIcon,
                                 isCropBordersVisible = isCropBordersVisible,
                                 cropBorders = cropBorders,
                                 isGrayscaleVisible = isGrayscaleVisible,
                                 grayscale = grayscale,
                                 isDoublePageVisible = isDoublePageVisible,
-                                doublePageIconRes = doublePageIconRes,
+                                doublePageIcon = doublePageIcon,
                                 isShiftPageVisible = isShiftPageVisible,
                                 shiftPageIconRes = shiftPageIconRes,
                                 isDisplayOptionsVisible = isSettingsVisible,
@@ -2247,25 +2251,43 @@ class ReaderActivity : BaseMainActivity() {
                 val (service, errorMessage) = errors.first()
                 buildSpannedString {
                     if (errorMessage != null) {
+                        val logoRes = service.getLogo()
                         val icon =
-                            contextCompatDrawable(service.getLogo())?.mutate()?.apply {
-                                val size =
-                                    resources.getDimension(
-                                        com.google.android.material.R.dimen
-                                            .design_snackbar_text_size,
-                                    )
-                                val dRatio = intrinsicWidth / intrinsicHeight.toFloat()
-                                setBounds(0, 0, (size * dRatio).roundToInt(), size.roundToInt())
-                            } ?: return
-                        val alignment =
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-                                DynamicDrawableSpan.ALIGN_CENTER
-                            else DynamicDrawableSpan.ALIGN_BASELINE
-                        inSpans(ImageSpan(icon, alignment)) { append("image") }
+                            if (logoRes != 0) {
+                                contextCompatDrawable(logoRes)
+                                    ?.mutate()
+                                    ?.takeIf { it.intrinsicHeight > 0 }
+                                    ?.apply {
+                                        val size =
+                                            resources.getDimension(
+                                                com.google.android.material.R.dimen
+                                                    .design_snackbar_text_size,
+                                            )
+                                        val dRatio = intrinsicWidth / intrinsicHeight.toFloat()
+                                        setBounds(
+                                            0,
+                                            0,
+                                            (size * dRatio).roundToInt(),
+                                            size.roundToInt(),
+                                        )
+                                    }
+                            } else {
+                                null
+                            }
+                        if (icon != null) {
+                            val alignment =
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+                                    DynamicDrawableSpan.ALIGN_CENTER
+                                else DynamicDrawableSpan.ALIGN_BASELINE
+                            inSpans(ImageSpan(icon, alignment)) { append("image") }
+                        } else {
+                            append(getString(service.nameRes()))
+                        }
                         append(" - $errorMessage")
                     }
                 }
             }
+        if (errorText.isEmpty()) return
         snackbar = window.decorView.snack(errorText, 5000)
     }
 

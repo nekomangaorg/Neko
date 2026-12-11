@@ -17,6 +17,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.nekomanga.R
+import org.nekomanga.presentation.components.icons.BookOpenSplit
+import org.nekomanga.presentation.components.icons.BookOpenVariant
+import org.nekomanga.presentation.components.icons.ReaderDefault
+import org.nekomanga.presentation.components.icons.ScreenRotation
+import org.nekomanga.presentation.components.icons.ViewComments
 
 class ReaderChaptersSheetUiStateTest {
 
@@ -52,7 +57,7 @@ class ReaderChaptersSheetUiStateTest {
                     listOf(
                         ReaderQuickActionUiModel(
                             id = ReaderQuickActionId.Comments,
-                            iconRes = R.drawable.ic_view_comments_24p,
+                            iconVector = ViewComments,
                             tooltipRes = R.string.comments,
                         ),
                     ),
@@ -153,13 +158,13 @@ class ReaderChaptersSheetUiStateTest {
         val model =
             ReaderQuickActionUiModel(
                 id = ReaderQuickActionId.Comments,
-                iconRes = R.drawable.ic_view_comments_24p,
+                iconRes = R.drawable.ic_eye_24dp,
                 tooltipRes = R.string.comments,
             )
 
         assertEquals(ReaderQuickActionId.Comments, model.id)
         assertTrue(model.icon is ReaderButtonIcon.Resource)
-        assertEquals(R.drawable.ic_view_comments_24p, model.iconRes)
+        assertEquals(R.drawable.ic_eye_24dp, model.iconRes)
         assertNull(model.iconVector)
         assertEquals(R.string.comments, model.tooltipRes)
         assertTrue(model.isEnabled)
@@ -193,13 +198,13 @@ class ReaderChaptersSheetUiStateTest {
         val model1 =
             ReaderQuickActionUiModel(
                 id = ReaderQuickActionId.Rotation,
-                iconRes = R.drawable.ic_screen_rotation_24dp,
+                iconRes = R.drawable.ic_eye_24dp,
                 tooltipRes = R.string.rotation,
             )
         val model2 =
             ReaderQuickActionUiModel(
                 id = ReaderQuickActionId.Rotation,
-                iconRes = R.drawable.ic_screen_rotation_24dp,
+                iconRes = R.drawable.ic_eye_24dp,
                 tooltipRes = R.string.rotation,
             )
 
@@ -247,15 +252,15 @@ class ReaderChaptersSheetUiStateTest {
                 isCommentsVisible = true,
                 isWebViewVisible = true,
                 isReadingModeVisible = true,
-                readingModeIconRes = R.drawable.ic_reader_default_24dp,
+                readingModeIcon = ReaderButtonIcon.Vector(ReaderDefault),
                 isRotationVisible = true,
-                rotationIconRes = R.drawable.ic_screen_rotation_24dp,
+                rotationIcon = ReaderButtonIcon.Vector(ScreenRotation),
                 isCropBordersVisible = true,
                 cropBorders = true,
                 isGrayscaleVisible = true,
                 grayscale = true,
                 isDoublePageVisible = true,
-                doublePageIconRes = R.drawable.ic_book_open_variant_24dp,
+                doublePageIcon = ReaderButtonIcon.Vector(BookOpenSplit),
                 isShiftPageVisible = true,
                 shiftPageIconRes = R.drawable.ic_page_next_outline_24dp,
                 isDisplayOptionsVisible = true,
@@ -287,6 +292,17 @@ class ReaderChaptersSheetUiStateTest {
         val grayscaleAction = actions.first { it.id == ReaderQuickActionId.Grayscale }
         assertTrue(grayscaleAction.isToggled)
         assertEquals(ButtonToggleStyle.PrimaryWhenToggled, grayscaleAction.toggleStyle)
+
+        val doublePageAction = actions.first { it.id == ReaderQuickActionId.DoublePage }
+        assertEquals(BookOpenSplit, doublePageAction.iconVector)
+    }
+
+    @Test
+    fun `given default doublePageIcon, buildReaderChaptersQuickActions uses BookOpenVariant`() {
+        val actions = buildReaderChaptersQuickActions(isDoublePageVisible = true)
+
+        val doublePageAction = actions.first { it.id == ReaderQuickActionId.DoublePage }
+        assertEquals(BookOpenVariant, doublePageAction.iconVector)
     }
 
     @Test

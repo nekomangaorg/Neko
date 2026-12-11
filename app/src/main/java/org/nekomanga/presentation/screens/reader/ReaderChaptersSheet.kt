@@ -42,6 +42,8 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import org.nekomanga.R
 import org.nekomanga.presentation.components.ToolTipButton
+import org.nekomanga.presentation.components.icons.Bookmark
+import org.nekomanga.presentation.components.icons.BookmarkOutline
 import org.nekomanga.presentation.components.sheets.BaseSheet
 import org.nekomanga.presentation.components.theme.ThemeColorState
 import org.nekomanga.presentation.components.theme.defaultThemeColorState
@@ -111,22 +113,27 @@ fun ReaderChaptersSheet(
                             val onClick = {
                                 onAction(ReaderChaptersAction.QuickActionClick(action.id))
                             }
-                            if (action.iconVector != null) {
-                                ToolTipButton(
-                                    toolTipLabel = stringResource(action.tooltipRes),
-                                    icon = action.iconVector,
-                                    isEnabled = action.isEnabled,
-                                    enabledTint = tint,
-                                    onClick = onClick,
-                                )
-                            } else if (action.iconRes != 0) {
-                                ToolTipButton(
-                                    toolTipLabel = stringResource(action.tooltipRes),
-                                    painter = painterResource(action.iconRes),
-                                    isEnabled = action.isEnabled,
-                                    enabledTint = tint,
-                                    onClick = onClick,
-                                )
+                            when (val icon = action.icon) {
+                                is ReaderButtonIcon.Vector -> {
+                                    ToolTipButton(
+                                        toolTipLabel = stringResource(action.tooltipRes),
+                                        icon = icon.imageVector,
+                                        isEnabled = action.isEnabled,
+                                        enabledTint = tint,
+                                        onClick = onClick,
+                                    )
+                                }
+                                is ReaderButtonIcon.Resource -> {
+                                    if (icon.id != 0) {
+                                        ToolTipButton(
+                                            toolTipLabel = stringResource(action.tooltipRes),
+                                            painter = painterResource(icon.id),
+                                            isEnabled = action.isEnabled,
+                                            enabledTint = tint,
+                                            onClick = onClick,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -245,11 +252,7 @@ private fun ChapterListItem(
         } else {
             IconButton(onClick = { onToggleBookmark(model.id) }) {
                 Icon(
-                    painter =
-                        painterResource(
-                            if (model.isBookmarked) R.drawable.ic_bookmark_24dp
-                            else R.drawable.ic_bookmark_border_24dp,
-                        ),
+                    imageVector = if (model.isBookmarked) Bookmark else BookmarkOutline,
                     contentDescription =
                         stringResource(
                             if (model.isBookmarked) R.string.bookmarked

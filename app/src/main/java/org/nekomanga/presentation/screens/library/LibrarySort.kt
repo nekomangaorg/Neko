@@ -1,6 +1,5 @@
 package org.nekomanga.presentation.screens.library
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -19,29 +18,20 @@ import org.nekomanga.R
 enum class LibrarySort(
     val mainValue: Int,
     @param:StringRes private val stringRes: Int,
-    @param:DrawableRes private val iconRes: Int,
     private val catValue: Int = mainValue,
     @param:StringRes private val dynamicStringRes: Int = stringRes,
-    @param:DrawableRes private val dynamicIconRes: Int = iconRes,
 ) {
 
-    Title(0, R.string.title, R.drawable.ic_sort_by_alpha_24dp),
-    LastRead(1, R.string.last_read, R.drawable.ic_recent_read_outline_24dp, 3),
-    LatestChapter(2, R.string.latest_chapter, R.drawable.ic_new_releases_24dp, 1),
-    Unread(3, R.string.unread, R.drawable.ic_eye_24dp, 2),
-    TotalChapters(4, R.string.total_chapters, R.drawable.ic_sort_by_numeric_24dp),
-    DateAdded(5, R.string.date_added, R.drawable.ic_heart_outline_24dp),
-    DateFetched(6, R.string.date_fetched, R.drawable.ic_calendar_text_outline_24dp),
-    DragAndDrop(
-        7,
-        R.string.drag_and_drop,
-        R.drawable.ic_swap_vert_24dp,
-        7,
-        R.string.category,
-        R.drawable.ic_label_outline_24dp,
-    ),
-    Rating(8, R.string.rating, R.drawable.ic_poll_24dp),
-    Downloads(9, R.string.downloads, R.drawable.ic_file_download_24dp);
+    Title(0, R.string.title),
+    LastRead(1, R.string.last_read, 3),
+    LatestChapter(2, R.string.latest_chapter, 1),
+    Unread(3, R.string.unread, 2),
+    TotalChapters(4, R.string.total_chapters),
+    DateAdded(5, R.string.date_added),
+    DateFetched(6, R.string.date_fetched),
+    DragAndDrop(7, R.string.drag_and_drop, 7, R.string.category),
+    Rating(8, R.string.rating),
+    Downloads(9, R.string.downloads);
 
     val categoryValue: Char
         get() = if (this == DragAndDrop) 'D' else 'a' + catValue * 2
@@ -51,9 +41,6 @@ enum class LibrarySort(
 
     @StringRes
     fun stringRes(isDynamic: Boolean = false) = if (isDynamic) dynamicStringRes else stringRes
-
-    @DrawableRes
-    fun iconRes(isDynamic: Boolean = false) = if (isDynamic) dynamicIconRes else iconRes
 
     fun composeIcon(): ImageVector {
         return when (this) {

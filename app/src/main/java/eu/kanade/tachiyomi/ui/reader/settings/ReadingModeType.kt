@@ -1,21 +1,50 @@
 package eu.kanade.tachiyomi.ui.reader.settings
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import eu.kanade.tachiyomi.util.lang.next
 import org.nekomanga.R
+import org.nekomanga.presentation.components.icons.ReaderDefault
+import org.nekomanga.presentation.components.icons.ReaderLtr
+import org.nekomanga.presentation.components.icons.ReaderRtl
+import org.nekomanga.presentation.components.icons.ReaderVertical
+import org.nekomanga.presentation.components.icons.ReaderWebtoon
+import org.nekomanga.presentation.screens.reader.ReaderButtonIcon
 
 enum class ReadingModeType(
     val prefValue: Int,
     @param:StringRes val stringRes: Int,
-    @param:DrawableRes val iconRes: Int,
     val flagValue: Int = prefValue shl ReadingModeType.SHIFT,
 ) {
-    DEFAULT(0, R.string.default_value, R.drawable.ic_reader_default_24dp),
-    LEFT_TO_RIGHT(1, R.string.left_to_right_viewer, R.drawable.ic_reader_ltr_24dp),
-    RIGHT_TO_LEFT(2, R.string.right_to_left_viewer, R.drawable.ic_reader_rtl_24dp),
-    VERTICAL(3, R.string.vertical_viewer, R.drawable.ic_reader_vertical_24dp),
-    WEBTOON(4, R.string.webtoon, R.drawable.ic_reader_webtoon_24dp);
+    DEFAULT(
+        0,
+        R.string.default_value,
+    ),
+    LEFT_TO_RIGHT(
+        1,
+        R.string.left_to_right_viewer,
+    ),
+    RIGHT_TO_LEFT(
+        2,
+        R.string.right_to_left_viewer,
+    ),
+    VERTICAL(
+        3,
+        R.string.vertical_viewer,
+    ),
+    WEBTOON(
+        4,
+        R.string.webtoon,
+    );
+
+    val icon: ReaderButtonIcon
+        get() =
+            when (this) {
+                DEFAULT -> ReaderButtonIcon.Vector(ReaderDefault)
+                LEFT_TO_RIGHT -> ReaderButtonIcon.Vector(ReaderLtr)
+                RIGHT_TO_LEFT -> ReaderButtonIcon.Vector(ReaderRtl)
+                VERTICAL -> ReaderButtonIcon.Vector(ReaderVertical)
+                WEBTOON -> ReaderButtonIcon.Vector(ReaderWebtoon)
+            }
 
     companion object {
         fun fromPreference(preference: Int): ReadingModeType =

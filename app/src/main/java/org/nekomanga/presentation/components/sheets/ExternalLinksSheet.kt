@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.data.external.ExternalLink
+import eu.kanade.tachiyomi.data.external.ExternalLinkLogo
 import jp.wasabeef.gap.Gap
 import org.nekomanga.presentation.components.theme.ThemeColorState
 import org.nekomanga.presentation.theme.Size
@@ -72,15 +73,29 @@ private fun LinkCard(
         colors = CardDefaults.outlinedCardColors(containerColor = Color(externalLink.logoColor)),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxHeight()) {
-            if (externalLink.showLogo) {
+            if (externalLink.showLogo && externalLink.logo !is ExternalLinkLogo.None) {
                 Gap(Size.small)
-                Color.White
-                Image(
-                    painter = painterResource(id = externalLink.logo),
-                    contentDescription = null,
-                    modifier =
-                        Modifier.size(Size.largePlus).padding(top = Size.tiny, bottom = Size.tiny),
-                )
+                val logoModifier =
+                    Modifier.size(Size.largePlus).padding(top = Size.tiny, bottom = Size.tiny)
+                when (val logo = externalLink.logo) {
+                    is ExternalLinkLogo.Vector -> {
+                        Image(
+                            imageVector = logo.imageVector,
+                            contentDescription = null,
+                            modifier = logoModifier,
+                        )
+                    }
+                    is ExternalLinkLogo.Resource -> {
+                        if (logo.id != 0) {
+                            Image(
+                                painter = painterResource(id = logo.id),
+                                contentDescription = null,
+                                modifier = logoModifier,
+                            )
+                        }
+                    }
+                    ExternalLinkLogo.None -> Unit
+                }
                 Gap(Size.small)
             } else {
                 Gap(12.dp)

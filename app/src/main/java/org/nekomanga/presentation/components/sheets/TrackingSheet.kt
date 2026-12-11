@@ -475,11 +475,20 @@ private fun Logo(service: TrackServiceItem, track: TrackItem?, onClick: (String,
                     clickable { onClick(track!!.trackingUrl, track.title) }
                 },
     ) {
-        Image(
-            painter = painterResource(id = service.logoRes),
-            contentDescription = stringResource(id = service.nameRes),
-            modifier = Modifier.align(Alignment.Center),
-        )
+        val logoVector = service.logoVector
+        if (logoVector != null) {
+            Image(
+                imageVector = logoVector,
+                contentDescription = stringResource(id = service.nameRes),
+                modifier = Modifier.align(Alignment.Center),
+            )
+        } else if (service.logoRes != 0) {
+            Image(
+                painter = painterResource(id = service.logoRes),
+                contentDescription = stringResource(id = service.nameRes),
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
     }
 }
 

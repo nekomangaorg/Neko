@@ -4,6 +4,7 @@ import androidx.annotation.CallSuper
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.vector.ImageVector
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.History
 import eu.kanade.tachiyomi.data.database.models.Manga
@@ -45,7 +46,9 @@ abstract class TrackService(val id: Int) {
     // Application and remote support for reading dates
     open val supportsReadingDates: Boolean = false
 
-    @DrawableRes abstract fun getLogo(): Int
+    @DrawableRes open fun getLogo(): Int = 0
+
+    open fun getLogoVector(): ImageVector? = null
 
     @ColorInt abstract fun getLogoColor(): Int
 

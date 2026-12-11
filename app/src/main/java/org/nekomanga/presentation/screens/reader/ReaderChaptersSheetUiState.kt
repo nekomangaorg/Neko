@@ -15,6 +15,14 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import org.nekomanga.R
 import org.nekomanga.constants.Constants
+import org.nekomanga.presentation.components.icons.BookOpenVariant
+import org.nekomanga.presentation.components.icons.FormatListNumbered
+import org.nekomanga.presentation.components.icons.OpenInWebview
+import org.nekomanga.presentation.components.icons.Palette
+import org.nekomanga.presentation.components.icons.ReaderDefault
+import org.nekomanga.presentation.components.icons.ScreenRotation
+import org.nekomanga.presentation.components.icons.Tune
+import org.nekomanga.presentation.components.icons.ViewComments
 
 @Immutable
 data class ReaderChaptersSheetUiState(
@@ -114,15 +122,15 @@ fun buildReaderChaptersQuickActions(
     isCommentsVisible: Boolean = true,
     isWebViewVisible: Boolean = true,
     isReadingModeVisible: Boolean = false,
-    readingModeIconRes: Int = R.drawable.ic_reader_default_24dp,
+    readingModeIcon: ReaderButtonIcon = ReaderButtonIcon.Vector(ReaderDefault),
     isRotationVisible: Boolean = false,
-    rotationIconRes: Int = R.drawable.ic_screen_rotation_24dp,
+    rotationIcon: ReaderButtonIcon = ReaderButtonIcon.Vector(ScreenRotation),
     isCropBordersVisible: Boolean = false,
     cropBorders: Boolean = false,
     isGrayscaleVisible: Boolean = false,
     grayscale: Boolean = false,
     isDoublePageVisible: Boolean = false,
-    doublePageIconRes: Int = R.drawable.ic_book_open_variant_24dp,
+    doublePageIcon: ReaderButtonIcon = ReaderButtonIcon.Vector(BookOpenVariant),
     isShiftPageVisible: Boolean = false,
     shiftPageIconRes: Int = R.drawable.ic_page_next_outline_24dp,
     isDisplayOptionsVisible: Boolean = true,
@@ -132,7 +140,7 @@ fun buildReaderChaptersQuickActions(
         actions.add(
             ReaderQuickActionUiModel(
                 id = ReaderQuickActionId.Chapters,
-                iconRes = R.drawable.ic_format_list_numbered_24dp,
+                iconVector = FormatListNumbered,
                 tooltipRes = R.string.chapters,
             ),
         )
@@ -141,7 +149,7 @@ fun buildReaderChaptersQuickActions(
         actions.add(
             ReaderQuickActionUiModel(
                 id = ReaderQuickActionId.Comments,
-                iconRes = R.drawable.ic_view_comments_24p,
+                iconVector = ViewComments,
                 tooltipRes = R.string.comments,
             ),
         )
@@ -150,7 +158,7 @@ fun buildReaderChaptersQuickActions(
         actions.add(
             ReaderQuickActionUiModel(
                 id = ReaderQuickActionId.WebView,
-                iconRes = R.drawable.ic_open_in_webview_24dp,
+                iconVector = OpenInWebview,
                 tooltipRes = R.string.open_in_webview,
             ),
         )
@@ -159,7 +167,7 @@ fun buildReaderChaptersQuickActions(
         actions.add(
             ReaderQuickActionUiModel(
                 id = ReaderQuickActionId.ReadingMode,
-                iconRes = readingModeIconRes,
+                icon = readingModeIcon,
                 tooltipRes = R.string.reading_mode,
             ),
         )
@@ -168,7 +176,7 @@ fun buildReaderChaptersQuickActions(
         actions.add(
             ReaderQuickActionUiModel(
                 id = ReaderQuickActionId.Rotation,
-                iconRes = rotationIconRes,
+                icon = rotationIcon,
                 tooltipRes = R.string.rotation,
             ),
         )
@@ -188,7 +196,7 @@ fun buildReaderChaptersQuickActions(
         actions.add(
             ReaderQuickActionUiModel(
                 id = ReaderQuickActionId.Grayscale,
-                iconRes = R.drawable.ic_palette,
+                iconVector = Palette,
                 tooltipRes = R.string.grayscale_toggle,
                 toggleStyle = ButtonToggleStyle.PrimaryWhenToggled,
                 isToggled = grayscale,
@@ -199,7 +207,7 @@ fun buildReaderChaptersQuickActions(
         actions.add(
             ReaderQuickActionUiModel(
                 id = ReaderQuickActionId.DoublePage,
-                iconRes = doublePageIconRes,
+                icon = doublePageIcon,
                 tooltipRes = R.string.double_pages,
             ),
         )
@@ -217,7 +225,7 @@ fun buildReaderChaptersQuickActions(
         actions.add(
             ReaderQuickActionUiModel(
                 id = ReaderQuickActionId.DisplayOptions,
-                iconRes = R.drawable.ic_tune_24dp,
+                iconVector = Tune,
                 tooltipRes = R.string.display_options,
             ),
         )
