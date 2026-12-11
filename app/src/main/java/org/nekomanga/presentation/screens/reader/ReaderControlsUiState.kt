@@ -9,6 +9,14 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
 import eu.kanade.tachiyomi.ui.reader.settings.ReaderSliderPosition
 import org.nekomanga.R
+import org.nekomanga.presentation.components.icons.BookOpenVariant
+import org.nekomanga.presentation.components.icons.FormatListNumbered
+import org.nekomanga.presentation.components.icons.OpenInWebview
+import org.nekomanga.presentation.components.icons.Palette
+import org.nekomanga.presentation.components.icons.ReaderDefault
+import org.nekomanga.presentation.components.icons.ScreenRotation
+import org.nekomanga.presentation.components.icons.Tune
+import org.nekomanga.presentation.components.icons.ViewComments
 
 @Immutable
 data class ReaderBottomControlsUiState(
@@ -134,16 +142,16 @@ fun buildReaderBottomBarButtons(
     isCommentsVisible: Boolean = true,
     isWebViewVisible: Boolean = true,
     isReadingModeVisible: Boolean = false,
-    readingModeIconRes: Int = R.drawable.ic_reader_default_24dp,
+    readingModeIcon: ReaderButtonIcon = ReaderButtonIcon.Vector(ReaderDefault),
     isRotationVisible: Boolean = false,
-    rotationIconRes: Int = R.drawable.ic_screen_rotation_24dp,
+    rotationIcon: ReaderButtonIcon = ReaderButtonIcon.Vector(ScreenRotation),
     isCropBordersVisible: Boolean = false,
     cropBorders: Boolean = false,
     isGrayscaleVisible: Boolean = false,
     grayscale: Boolean = false,
     isDoublePageVisible: Boolean = false,
     isDoublePage: Boolean = false,
-    doublePageIconRes: Int = R.drawable.ic_book_open_variant_24dp,
+    doublePageIcon: ReaderButtonIcon = ReaderButtonIcon.Vector(BookOpenVariant),
     isShiftPageVisible: Boolean = false,
     shiftPageIconRes: Int = R.drawable.ic_page_next_outline_24dp,
     isSettingsVisible: Boolean = true,
@@ -151,31 +159,31 @@ fun buildReaderBottomBarButtons(
     return listOf(
         ReaderToolbarButtonUiModel(
             id = ReaderBottomActionId.Chapters,
-            icon = ReaderButtonIcon.Resource(R.drawable.ic_format_list_numbered_24dp),
+            icon = ReaderButtonIcon.Vector(FormatListNumbered),
             tooltipRes = R.string.view_chapters,
             isVisible = isChaptersVisible,
         ),
         ReaderToolbarButtonUiModel(
             id = ReaderBottomActionId.Comments,
-            icon = ReaderButtonIcon.Resource(R.drawable.ic_view_comments_24p),
+            icon = ReaderButtonIcon.Vector(ViewComments),
             tooltipRes = R.string.comments,
             isVisible = isCommentsVisible,
         ),
         ReaderToolbarButtonUiModel(
             id = ReaderBottomActionId.WebView,
-            icon = ReaderButtonIcon.Resource(R.drawable.ic_open_in_webview_24dp),
+            icon = ReaderButtonIcon.Vector(OpenInWebview),
             tooltipRes = R.string.open_in_webview,
             isVisible = isWebViewVisible,
         ),
         ReaderToolbarButtonUiModel(
             id = ReaderBottomActionId.ReadingMode,
-            icon = ReaderButtonIcon.Resource(readingModeIconRes),
+            icon = readingModeIcon,
             tooltipRes = R.string.reading_mode,
             isVisible = isReadingModeVisible,
         ),
         ReaderToolbarButtonUiModel(
             id = ReaderBottomActionId.Rotation,
-            icon = ReaderButtonIcon.Resource(rotationIconRes),
+            icon = rotationIcon,
             tooltipRes = R.string.rotation,
             isVisible = isRotationVisible,
         ),
@@ -192,7 +200,7 @@ fun buildReaderBottomBarButtons(
         ),
         ReaderToolbarButtonUiModel(
             id = ReaderBottomActionId.Grayscale,
-            icon = ReaderButtonIcon.Resource(R.drawable.ic_palette),
+            icon = ReaderButtonIcon.Vector(Palette),
             tooltipRes = R.string.grayscale_toggle,
             toggleStyle = ButtonToggleStyle.PrimaryWhenToggled,
             isToggled = grayscale,
@@ -200,7 +208,7 @@ fun buildReaderBottomBarButtons(
         ),
         ReaderToolbarButtonUiModel(
             id = ReaderBottomActionId.DoublePage,
-            icon = ReaderButtonIcon.Resource(doublePageIconRes),
+            icon = doublePageIcon,
             tooltipRes = R.string.double_pages,
             isToggled = isDoublePage,
             isVisible = isDoublePageVisible,
@@ -213,7 +221,7 @@ fun buildReaderBottomBarButtons(
         ),
         ReaderToolbarButtonUiModel(
             id = ReaderBottomActionId.Settings,
-            icon = ReaderButtonIcon.Resource(R.drawable.ic_tune_24dp),
+            icon = ReaderButtonIcon.Vector(Tune),
             tooltipRes = R.string.display_options,
             isVisible = isSettingsVisible,
         ),

@@ -604,12 +604,14 @@ fun BottomActionSheet(
                                     )
                                 }
                                 is ReaderButtonIcon.Resource -> {
-                                    ToolTipButton(
-                                        toolTipLabel = stringResource(button.tooltipRes),
-                                        painter = painterResource(id = icon.id),
-                                        enabledTint = enabledTint,
-                                        onClick = { onButtonClick(button.id) },
-                                    )
+                                    if (icon.id != 0) {
+                                        ToolTipButton(
+                                            toolTipLabel = stringResource(button.tooltipRes),
+                                            painter = painterResource(id = icon.id),
+                                            enabledTint = enabledTint,
+                                            onClick = { onButtonClick(button.id) },
+                                        )
+                                    }
                                 }
                             }
                         }

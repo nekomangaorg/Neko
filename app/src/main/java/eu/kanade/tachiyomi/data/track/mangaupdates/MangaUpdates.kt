@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.track.mangaupdates
 import android.content.Context
 import android.graphics.Color
 import androidx.annotation.StringRes
+import androidx.compose.ui.graphics.vector.ImageVector
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.database.models.Track
@@ -15,6 +16,7 @@ import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import eu.kanade.tachiyomi.data.track.updateNewTrackInfo
 import org.nekomanga.R
 import org.nekomanga.logging.TimberKt
+import org.nekomanga.presentation.components.icons.MangaUpdatesLogo
 
 class MangaUpdates(private val context: Context, id: Int) : TrackService(id) {
 
@@ -24,7 +26,7 @@ class MangaUpdates(private val context: Context, id: Int) : TrackService(id) {
 
     @StringRes override fun nameRes(): Int = R.string.manga_updates
 
-    override fun getLogo(): Int = R.drawable.ic_tracker_manga_updates_logo
+    override fun getLogoVector(): ImageVector = MangaUpdatesLogo
 
     override fun getLogoColor(): Int = Color.rgb(137, 164, 195)
 

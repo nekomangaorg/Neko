@@ -1,53 +1,62 @@
 package eu.kanade.tachiyomi.ui.reader.settings
 
 import android.content.pm.ActivityInfo
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import org.nekomanga.R
+import org.nekomanga.presentation.components.icons.ScreenLockLandscape
+import org.nekomanga.presentation.components.icons.ScreenLockPortrait
+import org.nekomanga.presentation.components.icons.ScreenRotation
+import org.nekomanga.presentation.components.icons.StayCurrentLandscape
+import org.nekomanga.presentation.components.icons.StayCurrentPortrait
+import org.nekomanga.presentation.screens.reader.ReaderButtonIcon
 
 enum class OrientationType(
     val prefValue: Int,
     val flag: Int,
     @param:StringRes val stringRes: Int,
-    @param:DrawableRes val iconRes: Int,
     val flagValue: Int = prefValue shl OrientationType.SHIFT,
 ) {
     DEFAULT(
         0,
         ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
         R.string.default_value,
-        R.drawable.ic_screen_rotation_24dp,
     ),
     FREE(
         1,
         ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED,
         R.string.free,
-        R.drawable.ic_screen_rotation_24dp,
     ),
     PORTRAIT(
         2,
         ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT,
         R.string.portrait,
-        R.drawable.ic_stay_current_portrait_24dp,
     ),
     LANDSCAPE(
         3,
         ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
         R.string.landscape,
-        R.drawable.ic_stay_current_landscape_24dp,
     ),
     LOCKED_PORTRAIT(
         4,
         ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
         R.string.locked_portrait,
-        R.drawable.ic_screen_lock_portrait_24dp,
     ),
     LOCKED_LANDSCAPE(
         5,
         ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
         R.string.locked_landscape,
-        R.drawable.ic_screen_lock_landscape_24dp,
     );
+
+    val icon: ReaderButtonIcon
+        get() =
+            when (this) {
+                DEFAULT,
+                FREE -> ReaderButtonIcon.Vector(ScreenRotation)
+                PORTRAIT -> ReaderButtonIcon.Vector(StayCurrentPortrait)
+                LANDSCAPE -> ReaderButtonIcon.Vector(StayCurrentLandscape)
+                LOCKED_PORTRAIT -> ReaderButtonIcon.Vector(ScreenLockPortrait)
+                LOCKED_LANDSCAPE -> ReaderButtonIcon.Vector(ScreenLockLandscape)
+            }
 
     companion object {
         private const val SHIFT = 0x00000003

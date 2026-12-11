@@ -59,11 +59,20 @@ fun TrackingPreferenceWidget(
                         .clip(RoundedCornerShape(Size.small))
                         .background(color = Color(tracker.logoColor)),
             ) {
-                Image(
-                    painter = painterResource(id = tracker.logoRes),
-                    contentDescription = null,
-                    modifier = Modifier.align(Alignment.Center),
-                )
+                val logoVector = tracker.logoVector
+                if (logoVector != null) {
+                    Image(
+                        imageVector = logoVector,
+                        contentDescription = null,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                } else if (tracker.logoRes != 0) {
+                    Image(
+                        painter = painterResource(id = tracker.logoRes),
+                        contentDescription = null,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
             }
         },
         onClick = { onClick?.invoke() },

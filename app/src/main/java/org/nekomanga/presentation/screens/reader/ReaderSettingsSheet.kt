@@ -34,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +48,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.nekomanga.R
+import org.nekomanga.presentation.components.icons.SettingsOutline
 import org.nekomanga.presentation.components.sheets.BaseSheet
 import org.nekomanga.presentation.components.theme.ThemeColorState
 import org.nekomanga.presentation.components.theme.defaultThemeColorState
@@ -128,7 +128,7 @@ fun ReaderSettingsSheet(
                     modifier = Modifier.padding(start = Size.small),
                 ) {
                     Icon(
-                        painter = painterResource(id = R.drawable.ic_outline_settings_24dp),
+                        imageVector = SettingsOutline,
                         contentDescription = stringResource(R.string.reader_settings),
                         tint = MaterialTheme.colorScheme.primary,
                     )

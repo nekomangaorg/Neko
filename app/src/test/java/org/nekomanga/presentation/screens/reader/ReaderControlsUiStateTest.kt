@@ -12,6 +12,10 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.nekomanga.R
+import org.nekomanga.presentation.components.icons.BookOpenSplit
+import org.nekomanga.presentation.components.icons.BookOpenVariant
+import org.nekomanga.presentation.components.icons.ReaderWebtoon
+import org.nekomanga.presentation.components.icons.ScreenRotation
 
 class ReaderControlsUiStateTest {
 
@@ -122,14 +126,14 @@ class ReaderControlsUiStateTest {
         val button =
             ReaderToolbarButtonUiModel(
                 id = ReaderBottomActionId.Chapters,
-                iconRes = R.drawable.ic_format_list_numbered_24dp,
+                iconRes = R.drawable.ic_book_24dp,
                 tooltipRes = R.string.view_chapters,
                 isToggled = false,
                 isVisible = true,
             )
 
         assertEquals(ReaderBottomActionId.Chapters, button.id)
-        assertEquals(R.drawable.ic_format_list_numbered_24dp, button.iconRes)
+        assertEquals(R.drawable.ic_book_24dp, button.iconRes)
         assertEquals(R.string.view_chapters, button.tooltipRes)
         assertNull(button.iconVector)
         assertFalse(button.isToggled)
@@ -161,13 +165,13 @@ class ReaderControlsUiStateTest {
         val btn1 =
             ReaderToolbarButtonUiModel(
                 id = ReaderBottomActionId.Settings,
-                iconRes = R.drawable.ic_tune_24dp,
+                iconRes = R.drawable.ic_book_24dp,
                 tooltipRes = R.string.display_options,
             )
         val btn2 =
             ReaderToolbarButtonUiModel(
                 id = ReaderBottomActionId.Settings,
-                iconRes = R.drawable.ic_tune_24dp,
+                iconRes = R.drawable.ic_book_24dp,
                 tooltipRes = R.string.display_options,
             )
 
@@ -302,6 +306,7 @@ class ReaderControlsUiStateTest {
             it.id == ReaderBottomActionId.DoublePage
         }
         assertFalse(doublePageBtnUntoggled.isToggled)
+        assertEquals(BookOpenVariant, doublePageBtnUntoggled.iconVector)
 
         val buttonsToggled =
             buildReaderBottomBarButtons(
@@ -322,26 +327,26 @@ class ReaderControlsUiStateTest {
     }
 
     @Test
-    fun `given custom icons, buildReaderBottomBarButtons assigns icon resources correctly`() {
+    fun `given custom icons, buildReaderBottomBarButtons assigns icons correctly`() {
         val buttons =
             buildReaderBottomBarButtons(
-                readingModeIconRes = R.drawable.ic_reader_webtoon_24dp,
-                rotationIconRes = R.drawable.ic_screen_rotation_24dp,
-                doublePageIconRes = R.drawable.ic_book_open_split_24dp,
+                readingModeIcon = ReaderButtonIcon.Vector(ReaderWebtoon),
+                rotationIcon = ReaderButtonIcon.Vector(ScreenRotation),
+                doublePageIcon = ReaderButtonIcon.Vector(BookOpenSplit),
                 shiftPageIconRes = R.drawable.ic_page_previous_outline_24dp,
             )
 
         assertEquals(
-            R.drawable.ic_reader_webtoon_24dp,
-            buttons.first { it.id == ReaderBottomActionId.ReadingMode }.iconRes,
+            ReaderWebtoon,
+            buttons.first { it.id == ReaderBottomActionId.ReadingMode }.iconVector,
         )
         assertEquals(
-            R.drawable.ic_screen_rotation_24dp,
-            buttons.first { it.id == ReaderBottomActionId.Rotation }.iconRes,
+            ScreenRotation,
+            buttons.first { it.id == ReaderBottomActionId.Rotation }.iconVector,
         )
         assertEquals(
-            R.drawable.ic_book_open_split_24dp,
-            buttons.first { it.id == ReaderBottomActionId.DoublePage }.iconRes,
+            BookOpenSplit,
+            buttons.first { it.id == ReaderBottomActionId.DoublePage }.iconVector,
         )
         assertEquals(
             R.drawable.ic_page_previous_outline_24dp,
@@ -380,11 +385,11 @@ class ReaderControlsUiStateTest {
 
     @Test
     fun `given ReaderButtonIcon Resource, verify properties and equality`() {
-        val icon1 = ReaderButtonIcon.Resource(R.drawable.ic_format_list_numbered_24dp)
-        val icon2 = ReaderButtonIcon.Resource(R.drawable.ic_format_list_numbered_24dp)
-        val icon3 = ReaderButtonIcon.Resource(R.drawable.ic_view_comments_24p)
+        val icon1 = ReaderButtonIcon.Resource(R.drawable.ic_book_24dp)
+        val icon2 = ReaderButtonIcon.Resource(R.drawable.ic_book_24dp)
+        val icon3 = ReaderButtonIcon.Resource(R.drawable.ic_eye_24dp)
 
-        assertEquals(R.drawable.ic_format_list_numbered_24dp, icon1.id)
+        assertEquals(R.drawable.ic_book_24dp, icon1.id)
         assertEquals(icon1, icon2)
         assertEquals(icon1.hashCode(), icon2.hashCode())
         assertNotEquals(icon1, icon3)
