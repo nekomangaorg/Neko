@@ -1837,4 +1837,58 @@ class ComposePagerViewerResolutionTest {
             }
         }
     }
+
+    @Test
+    fun `PagerLayoutSyncAnchor fallback returns from the spread's second page to its first page`() {
+        val pages = createChapter(1L, pageCount = 20).pages!!
+        listOf(false, true).forEach { isRtl ->
+            val single = createConfig(isRtl = isRtl)
+            val singleItems = buildItems(pages, single)
+            val anchor =
+                PagerLayoutSyncAnchor(
+                    lastProcessedItems = buildItems(pages, single.copy(doublePages = true)),
+                    lastProcessedChapterId = 1L,
+                    lastActiveItem = ReaderUiItem.Page(pages[18], pages[19]),
+                )
+
+            anchor.markProcessed(singleItems, single)
+            val target =
+                anchor.fallbackTarget(
+                    currentPage = singleItems.indexOf(ReaderUiItem.Page(pages[19])),
+                    isRtl = isRtl,
+                    activeChapterId = 1L,
+                )
+
+            assertEquals(ReaderUiItem.Page(pages[18]), target?.item)
+        }
+    }
+
+    @Test
+    fun `PagerLayoutSyncAnchor fallback stays on the next chapter's page the reader turned to`() {
+        val pages = createChapter(1L, pageCount = 20).pages!!
+        val nextPages = createChapter(2L, pageCount = 2).pages!!
+        listOf(false, true).forEach { isRtl ->
+            val config = createConfig(activeChapterId = 1L, isRtl = isRtl)
+            val newItems = buildItems(pages + nextPages, config)
+            val nextPage = ReaderUiItem.Page(nextPages[0])
+            val anchor =
+                PagerLayoutSyncAnchor(
+                    lastProcessedItems = buildItems(pages + nextPages, config),
+                    lastProcessedChapterId = 1L,
+                    lastActiveItem = ReaderUiItem.Page(pages[19]),
+                )
+
+            // The list changes as the pager turns, and chapter 1 is still the active one
+            anchor.markProcessed(newItems, config)
+            anchor.lastActiveItem = nextPage
+
+            assertNull(
+                anchor.fallbackTarget(
+                    currentPage = newItems.indexOf(nextPage),
+                    isRtl = isRtl,
+                    activeChapterId = 1L,
+                ),
+            )
+        }
+    }
 }

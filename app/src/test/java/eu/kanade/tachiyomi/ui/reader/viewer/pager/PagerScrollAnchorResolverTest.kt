@@ -325,6 +325,46 @@ class PagerScrollAnchorResolverTest {
     }
 
     @Test
+    fun `resolveReanchorTarget with followSecondPage moves to the spread's second page`() {
+        val pages = createChapter(1L, pageCount = 20).pages!!
+
+        // The spread at index 6 shows pages 12 and 13
+        val doubleItems = buildItems(pages, doublePages = true)
+
+        val target =
+            PagerScrollAnchorResolver.resolveReanchorTarget(
+                items = buildItems(pages),
+                lastActiveItem = doubleItems[6],
+                currentVisibleIndex = 6,
+                previousItems = doubleItems,
+                activeChapterId = 1L,
+                followSecondPage = true,
+            )
+
+        assertEquals(13, target?.index)
+    }
+
+    @Test
+    fun `resolveReanchorTarget with followSecondPage follows a page that has no second page`() {
+        val pages = createChapter(1L, pageCount = 20).pages!!
+
+        // Page 7 is in the spread at index 3
+        val singleItems = buildItems(pages)
+
+        val target =
+            PagerScrollAnchorResolver.resolveReanchorTarget(
+                items = buildItems(pages, doublePages = true),
+                lastActiveItem = singleItems[7],
+                currentVisibleIndex = 7,
+                previousItems = singleItems,
+                activeChapterId = 1L,
+                followSecondPage = true,
+            )
+
+        assertEquals(3, target?.index)
+    }
+
+    @Test
     fun `resolveReanchorTarget in RTL mode moves to the spread's first page when double pages become single pages`() {
         val pages = createChapter(1L, pageCount = 20).pages!!
         val doubleItems = buildItems(pages, doublePages = true, isRtl = true)
