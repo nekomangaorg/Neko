@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -98,51 +99,41 @@ class LibraryUpdateNotifier(private val context: Context) {
      *   not be written.
      */
     fun showUpdateErrorNotification(errors: List<String>, uri: Uri?) {
-        if (errors.isEmpty()) {
-            return
-        }
-
-        // Without a log file the notification only opens the app.
-        val pendingIntent =
-            uri?.let { NotificationReceiver.openErrorOrSkippedLogPendingActivity(context, it) }
-                ?: getNotificationIntent()
-
-        context.notificationManager.notify(
-            Notifications.Id.Library.Error,
-            context
-                .notificationBuilder(Notifications.Channel.Library.Error) {
-                    setContentTitle(
-                        context.getString(R.string.notification_update_error, errors.size),
-                    )
-                    setContentText(context.getString(R.string.tap_to_see_details))
-                    setStyle(
-                        NotificationCompat.BigTextStyle()
-                            .bigText(errors.joinToString("\n") { it.chop(TITLE_MAX_LEN) }),
-                    )
-                    setContentIntent(pendingIntent)
-                    setSmallIcon(R.drawable.ic_neko_notification)
-                    if (uri != null) {
-                        addAction(
-                            R.drawable.ic_help_24dp,
-                            context.getString(R.string.open_log),
-                            pendingIntent,
-                        )
-                    }
-                }
-                .build(),
+        showStatusNotification(
+            notificationId = Notifications.Id.Library.Error,
+            channelId = Notifications.Channel.Library.Error,
+            titleRes = R.string.notification_update_error,
+            items = errors,
+            uri = uri,
         )
     }
 
     /**
-     * Shows notification containing update entries that were skipped with actions to open full log
-     * and learn more.
+     * Shows notification containing update entries that were skipped with action to open full log.
      *
      * @param skips List of entry titles that were skipped.
-     * @param uri Uri for error log file containing all titles that were skipped, null when the file
-     *   could not be written.
+     * @param uri Uri for log file containing all titles that were skipped, null when the file could
+     *   not be written.
      */
     fun showUpdateSkippedNotification(skips: List<String>, uri: Uri?) {
-        if (skips.isEmpty()) {
+        showStatusNotification(
+            notificationId = Notifications.Id.Library.Skipped,
+            channelId = Notifications.Channel.Library.Skipped,
+            titleRes = R.string.notification_update_skipped,
+            items = skips,
+            uri = uri,
+        )
+    }
+
+    /** Unified notification builder for batch status results (errors, skips, unavailable). */
+    private fun showStatusNotification(
+        notificationId: Int,
+        channelId: String,
+        @StringRes titleRes: Int,
+        items: List<String>,
+        uri: Uri?,
+    ) {
+        if (items.isEmpty()) {
             return
         }
 
@@ -152,19 +143,22 @@ class LibraryUpdateNotifier(private val context: Context) {
                 ?: getNotificationIntent()
 
         context.notificationManager.notify(
-            Notifications.Id.Library.Skipped,
+            notificationId,
             context
-                .notificationBuilder(Notifications.Channel.Library.Skipped) {
-                    setContentTitle(
-                        context.getString(R.string.notification_update_skipped, skips.size),
-                    )
-                    setContentText(context.getString(R.string.tap_to_see_details))
-                    setStyle(
-                        NotificationCompat.BigTextStyle()
-                            .bigText(skips.joinToString("\n") { it.chop(TITLE_MAX_LEN) }),
-                    )
+                .notificationBuilder(channelId) {
+                    setContentTitle(context.getString(titleRes, items.size))
+                    if (uri != null) {
+                        setContentText(context.getString(R.string.tap_to_see_details))
+                    }
+                    if (!securityPreferences.hideNotificationContent().get()) {
+                        setStyle(
+                            NotificationCompat.BigTextStyle()
+                                .bigText(items.joinToString("\n") { it.chop(TITLE_MAX_LEN) }),
+                        )
+                    }
                     setContentIntent(pendingIntent)
                     setSmallIcon(R.drawable.ic_neko_notification)
+                    setAutoCancel(true)
                     if (uri != null) {
                         addAction(
                             R.drawable.ic_help_24dp,

@@ -411,8 +411,16 @@ fun Context.launchRequestPackageInstallsPermission() {
     startActivity(intent)
 }
 
+/**
+ * Creates a file in the cache directory, preferring external cache but safely falling back to
+ * internal cache if external storage is unmounted, restricted, or not writable.
+ */
 fun Context.createFileInCacheDir(name: String): File {
-    val file = File(externalCacheDir, name)
+    val dir = externalCacheDir?.takeIf { (it.exists() || it.mkdirs()) && it.canWrite() } ?: cacheDir
+    if (!dir.exists()) {
+        dir.mkdirs()
+    }
+    val file = File(dir, name)
     if (file.exists()) {
         file.delete()
     }
