@@ -111,4 +111,74 @@ class SettingsBackStacksTest {
 
         assertEquals(listOf(list), backStack)
     }
+
+    @Test
+    fun `given the categories screen when it closes then Library settings shows`() {
+        val backStack =
+            mutableListOf<NavKey>(list, Screens.Settings.Library, Screens.Settings.Categories)
+
+        closeSettingsScreen(backStack)
+
+        assertEquals(listOf(list, Screens.Settings.Library), backStack)
+    }
+
+    @Test
+    fun `given a screen opened from the list when it closes then the list shows`() {
+        val backStack = mutableListOf<NavKey>(list, Screens.Settings.Library)
+
+        closeSettingsScreen(backStack)
+
+        assertEquals(listOf(list), backStack)
+    }
+
+    @Test
+    fun `given only the list when NavDisplay gets a late Back then the list stays open`() {
+        val backStack = mutableListOf<NavKey>(list)
+
+        closeSettingsScreen(backStack)
+
+        assertEquals(listOf(list), backStack)
+    }
+
+    @Test
+    fun `given an arrow tapped twice then only its own screen closes`() {
+        val backStack =
+            mutableListOf<NavKey>(list, Screens.Settings.Library, Screens.Settings.Categories)
+
+        repeat(2) { closeSettingsScreen(backStack, from = Screens.Settings.Categories) }
+
+        assertEquals(listOf(list, Screens.Settings.Library), backStack)
+    }
+
+    @Test
+    fun `given a screen opening on top when the arrow below is tapped then it stays open`() {
+        val backStack =
+            mutableListOf<NavKey>(list, Screens.Settings.Library, Screens.Settings.Categories)
+
+        closeSettingsScreen(backStack, from = Screens.Settings.Library)
+
+        assertEquals(
+            listOf(list, Screens.Settings.Library, Screens.Settings.Categories),
+            backStack,
+        )
+    }
+
+    @Test
+    fun `given a row tapped twice then its screen opens once`() {
+        val backStack = mutableListOf<NavKey>(list)
+
+        repeat(2) { openSettingsScreen(backStack, from = list, Screens.Settings.Library) }
+
+        assertEquals(listOf(list, Screens.Settings.Library), backStack)
+    }
+
+    @Test
+    fun `given two rows tapped at once then only the first screen opens`() {
+        val backStack = mutableListOf<NavKey>(list)
+
+        openSettingsScreen(backStack, from = list, Screens.Settings.Library)
+        openSettingsScreen(backStack, from = list, Screens.Settings.Reader)
+
+        assertEquals(listOf(list, Screens.Settings.Library), backStack)
+    }
 }
