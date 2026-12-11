@@ -8,7 +8,6 @@ class MainBackStackTest {
 
     private val manga = Screens.Manga(1L)
     private val similar = Screens.Similar("uuid")
-    private var exits = 0
 
     @Test
     fun `given two open screens when Back is pressed then only the top one closes`() {
@@ -31,6 +30,7 @@ class MainBackStackTest {
     @Test
     fun `given the arrow of the top screen when it is tapped then that screen closes`() {
         val backStack = mutableListOf<NavKey>(Screens.Feed, manga, similar)
+        var exits = 0
 
         closeScreen(backStack, similar, onLastScreen = { exits++ })
 
@@ -42,6 +42,7 @@ class MainBackStackTest {
     fun `given the arrow of the only screen when it is tapped then Neko is left`() {
         val settings = Screens.Settings.Main(Screens.Settings.Reader)
         val backStack = mutableListOf<NavKey>(settings)
+        var exits = 0
 
         closeScreen(backStack, settings, onLastScreen = { exits++ })
 
@@ -52,6 +53,7 @@ class MainBackStackTest {
     @Test
     fun `given one open screen when its arrow is tapped twice then the tab stays`() {
         val backStack = mutableListOf<NavKey>(Screens.Feed, manga)
+        var exits = 0
 
         repeat(2) { closeScreen(backStack, manga, onLastScreen = { exits++ }) }
 
@@ -62,6 +64,7 @@ class MainBackStackTest {
     @Test
     fun `given a manga open twice when the top arrow is tapped twice then only that one closes`() {
         val backStack = mutableListOf<NavKey>(Screens.Feed, manga, similar, manga)
+        var exits = 0
 
         repeat(2) { closeScreen(backStack, manga, onLastScreen = { exits++ }) }
 
