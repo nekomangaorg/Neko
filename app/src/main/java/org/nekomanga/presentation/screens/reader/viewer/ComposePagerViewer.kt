@@ -43,6 +43,7 @@ internal class PagerLayoutSyncAnchor(
     var lastProcessedChapterId: Long?,
     var lastActiveItem: ReaderUiItem?,
     var preMeasureHandled: Boolean = false,
+    private var isShifted: Boolean = false,
 ) {
     var lastProcessedItems: List<ReaderUiItem> = lastProcessedItems
         private set
@@ -51,11 +52,19 @@ internal class PagerLayoutSyncAnchor(
     var previousItems: List<ReaderUiItem>? = null
         private set
 
-    /** Records [items] of [chapterId] as processed and keeps the list they replace. */
-    fun markProcessed(items: List<ReaderUiItem>, chapterId: Long?) {
+    /**
+     * True when the last change turned the double page shift off. Following the spread's second
+     * page then returns to the spread shown before the shift.
+     */
+    private var shiftTurnedOff = false
+
+    /** Records [items], built for [config], as processed and keeps the list they replace. */
+    fun markProcessed(items: List<ReaderUiItem>, config: PagerViewerConfigUiModel) {
         previousItems = lastProcessedItems
         lastProcessedItems = items
-        lastProcessedChapterId = chapterId
+        lastProcessedChapterId = config.activeChapterId
+        shiftTurnedOff = isShifted && config.doublePages && !config.shiftDoublePage
+        isShifted = config.doublePages && config.shiftDoublePage
     }
 
     /**
@@ -74,7 +83,25 @@ internal class PagerLayoutSyncAnchor(
             previousItems = previousItems,
             isRtl = isRtl,
             activeChapterId = activeChapterId,
+            followSecondPage = shiftTurnedOff,
         )
+
+    /**
+     * [reanchorTarget] for the fallback that runs after the composition. It stays on [currentPage]
+     * when that shows [lastActiveItem] itself. The reader may have just turned to the next chapter,
+     * and until that chapter becomes the active one, [reanchorTarget] would go back to the start of
+     * [activeChapterId].
+     */
+    fun fallbackTarget(
+        currentPage: Int,
+        isRtl: Boolean,
+        activeChapterId: Long?,
+    ): PagerScrollAnchorResolver.AnchorTarget? =
+        if (lastProcessedItems.getOrNull(currentPage) == lastActiveItem) {
+            null
+        } else {
+            reanchorTarget(currentPage, isRtl, activeChapterId)
+        }
 }
 
 /**
@@ -104,6 +131,7 @@ fun ComposePagerViewer(
             lastProcessedItems = items,
             lastProcessedChapterId = config.activeChapterId,
             lastActiveItem = items.getOrNull(initialPage),
+            isShifted = config.doublePages && config.shiftDoublePage,
         )
     }
     var pendingNavCommand by remember { mutableStateOf<ReaderNavCommand?>(null) }
@@ -142,7 +170,7 @@ fun ComposePagerViewer(
         val pendingTarget =
             resolvePendingNavTarget(pendingNavCommand, items, config.activeChapterId)
 
-        layoutAnchor.markProcessed(items, config.activeChapterId)
+        layoutAnchor.markProcessed(items, config)
 
         if (pendingTarget != null) {
             pendingNavCommand = null
@@ -191,26 +219,18 @@ fun ComposePagerViewer(
             val wasPreMeasureHandled = layoutAnchor.preMeasureHandled
             layoutAnchor.preMeasureHandled = false
             if (!wasPreMeasureHandled) {
-                val currentItem = items.getOrNull(pagerState.currentPage)
-                val activeItem = layoutAnchor.lastActiveItem
-                if (
-                    currentItem != null &&
-                        activeItem != null &&
-                        !currentItem.isEquivalentTo(activeItem)
-                ) {
-                    val target =
-                        layoutAnchor.reanchorTarget(
-                            currentPage = pagerState.currentPage,
-                            isRtl = config.isRtl && !config.isVertical,
-                            activeChapterId = config.activeChapterId,
-                        )
-                    if (target != null && target.index != pagerState.currentPage) {
-                        try {
-                            pagerState.scrollToPage(target.index)
-                            layoutAnchor.lastActiveItem = target.item
-                        } catch (_: CancellationException) {
-                            // Re-anchor interrupted by user gesture
-                        }
+                val target =
+                    layoutAnchor.fallbackTarget(
+                        currentPage = pagerState.currentPage,
+                        isRtl = config.isRtl && !config.isVertical,
+                        activeChapterId = config.activeChapterId,
+                    )
+                if (target != null && target.index != pagerState.currentPage) {
+                    try {
+                        pagerState.scrollToPage(target.index)
+                        layoutAnchor.lastActiveItem = target.item
+                    } catch (_: CancellationException) {
+                        // Re-anchor interrupted by user gesture
                     }
                 }
             }

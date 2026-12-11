@@ -3,6 +3,7 @@ package org.nekomanga.presentation.screens.reader.viewer
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.ui.graphics.Color
 import eu.kanade.tachiyomi.data.database.models.Chapter
+import eu.kanade.tachiyomi.ui.reader.domain.BuildPagerItemsUseCase
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderNavCommand
@@ -1734,9 +1735,160 @@ class ComposePagerViewerResolutionTest {
                 lastActiveItem = doubleItems[6],
             )
 
-        anchor.markProcessed(singleItems, 1L)
+        anchor.markProcessed(singleItems, createConfig())
         val target = anchor.reanchorTarget(currentPage = 6, isRtl = false, activeChapterId = 1L)
 
         assertEquals(12, target?.index)
+    }
+
+    /** The pager items for [pages] in the layout of [config]. */
+    private fun buildItems(
+        pages: List<ReaderPage>,
+        config: PagerViewerConfigUiModel,
+    ): List<ReaderUiItem> =
+        BuildPagerItemsUseCase()
+            .joinItems(
+                items = pages.map { ReaderUiItem.Page(it) },
+                doublePages = config.doublePages,
+                splitPages = false,
+                shiftDoublePage = config.shiftDoublePage,
+                isRtl = config.isRtl,
+            )
+
+    /** Replaces the items as ComposePagerViewer does and returns the pages the pager then shows. */
+    private fun PagerLayoutSyncAnchor.pagesAfter(
+        items: List<ReaderUiItem>,
+        config: PagerViewerConfigUiModel,
+    ): List<Int> {
+        val currentPage = lastProcessedItems.indexOf(lastActiveItem)
+        markProcessed(items, config)
+        val target = reanchorTarget(currentPage, config.isRtl, config.activeChapterId)
+        val shown = items[target?.index ?: currentPage] as ReaderUiItem.Page
+        lastActiveItem = shown
+        return listOfNotNull(shown.page, shown.extraPage).map { it.index }
+    }
+
+    @Test
+    fun `PagerLayoutSyncAnchor returns to the same spread when the shift is turned on and off`() {
+        val previousPages = createChapter(2L, pageCount = 2).pages!!
+        val pages = createChapter(1L, pageCount = 20).pages!!
+        listOf(false, true).forEach { isRtl ->
+            val single = createConfig(isRtl = isRtl)
+            val paired = single.copy(doublePages = true)
+            val shifted = paired.copy(shiftDoublePage = true)
+            val singleItems = buildItems(previousPages + pages, single)
+            val pairedItems = buildItems(previousPages + pages, paired)
+            val shiftedItems = buildItems(previousPages + pages, shifted)
+            val anchor =
+                PagerLayoutSyncAnchor(
+                    lastProcessedItems = pairedItems,
+                    lastProcessedChapterId = 1L,
+                    lastActiveItem = ReaderUiItem.Page(pages[8], pages[9]),
+                )
+
+            assertEquals(listOf(7, 8), anchor.pagesAfter(shiftedItems, shifted))
+            assertEquals(listOf(8, 9), anchor.pagesAfter(pairedItems, paired))
+            // The next change follows the first page again
+            assertEquals(listOf(8), anchor.pagesAfter(singleItems, single))
+        }
+    }
+
+    @Test
+    fun `PagerLayoutSyncAnchor keeps the spread's first page when shifted double pages become single pages`() {
+        val pages = createChapter(1L, pageCount = 20).pages!!
+        listOf(false, true).forEach { isRtl ->
+            val single = createConfig(isRtl = isRtl)
+            val shifted = single.copy(doublePages = true, shiftDoublePage = true)
+            val anchor =
+                PagerLayoutSyncAnchor(
+                    lastProcessedItems = buildItems(pages, shifted),
+                    lastProcessedChapterId = 1L,
+                    lastActiveItem = ReaderUiItem.Page(pages[7], pages[8]),
+                    isShifted = true,
+                )
+
+            assertEquals(listOf(7), anchor.pagesAfter(buildItems(pages, single), single))
+        }
+    }
+
+    @Test
+    fun `PagerLayoutSyncAnchor keeps the spread's first page when its second page turns out wide`() {
+        listOf(false, true).forEach { isRtl ->
+            listOf(false, true).forEach { isShifted ->
+                val pages = createChapter(1L, pageCount = 20).pages!!
+                val config =
+                    createConfig(isRtl = isRtl)
+                        .copy(doublePages = true, shiftDoublePage = isShifted)
+                val firstPage = if (isShifted) 7 else 8
+                val anchor =
+                    PagerLayoutSyncAnchor(
+                        lastProcessedItems = buildItems(pages, config),
+                        lastProcessedChapterId = 1L,
+                        lastActiveItem = ReaderUiItem.Page(pages[firstPage], pages[firstPage + 1]),
+                        isShifted = isShifted,
+                    )
+
+                pages[firstPage + 1].fullPage = true
+
+                assertEquals(
+                    listOf(firstPage),
+                    anchor.pagesAfter(buildItems(pages, config), config),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `PagerLayoutSyncAnchor fallback returns from the spread's second page to its first page`() {
+        val pages = createChapter(1L, pageCount = 20).pages!!
+        listOf(false, true).forEach { isRtl ->
+            val single = createConfig(isRtl = isRtl)
+            val singleItems = buildItems(pages, single)
+            val anchor =
+                PagerLayoutSyncAnchor(
+                    lastProcessedItems = buildItems(pages, single.copy(doublePages = true)),
+                    lastProcessedChapterId = 1L,
+                    lastActiveItem = ReaderUiItem.Page(pages[18], pages[19]),
+                )
+
+            anchor.markProcessed(singleItems, single)
+            val target =
+                anchor.fallbackTarget(
+                    currentPage = singleItems.indexOf(ReaderUiItem.Page(pages[19])),
+                    isRtl = isRtl,
+                    activeChapterId = 1L,
+                )
+
+            assertEquals(ReaderUiItem.Page(pages[18]), target?.item)
+        }
+    }
+
+    @Test
+    fun `PagerLayoutSyncAnchor fallback stays on the next chapter's page the reader turned to`() {
+        val pages = createChapter(1L, pageCount = 20).pages!!
+        val nextPages = createChapter(2L, pageCount = 2).pages!!
+        listOf(false, true).forEach { isRtl ->
+            val config = createConfig(activeChapterId = 1L, isRtl = isRtl)
+            val newItems = buildItems(pages + nextPages, config)
+            val nextPage = ReaderUiItem.Page(nextPages[0])
+            val anchor =
+                PagerLayoutSyncAnchor(
+                    lastProcessedItems = buildItems(pages + nextPages, config),
+                    lastProcessedChapterId = 1L,
+                    lastActiveItem = ReaderUiItem.Page(pages[19]),
+                )
+
+            // The list changes as the pager turns, and chapter 1 is still the active one
+            anchor.markProcessed(newItems, config)
+            anchor.lastActiveItem = nextPage
+
+            assertNull(
+                anchor.fallbackTarget(
+                    currentPage = newItems.indexOf(nextPage),
+                    isRtl = isRtl,
+                    activeChapterId = 1L,
+                ),
+            )
+        }
     }
 }
