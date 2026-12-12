@@ -101,7 +101,6 @@ When delegating production code changes to a `self` builder subagent, instruct i
 | **Architecture** | `structural-architect` | `.agents/skills/architect/SKILL.md` | Moving misplaced files/packages, dissolving generic `Utils` dumpsters, fixing layer leaks |
 | **Domain** | `domain-distiller` | `.agents/skills/distiller/SKILL.md` | Extracting pure, platform-agnostic Kotlin UseCases (`operator fun invoke`) from ViewModels/Repositories |
 | **Network & Sync** | `network-sync` | `.agents/skills/network-sync/SKILL.md` | MangaDex & tracker APIs, `Retrofit` + `Sandwich` + `kotlin-result`, `token-bucket` rate limits, OAuth, `WorkManager` jobs |
-| **Compose UI** | `view-compose-migrator` | `.agents/skills/view-compose-migrator/SKILL.md` | Retiring legacy XML/`ViewBinding`/`FastAdapter`/`RecyclerView` screens cleanly into native Jetpack Compose |
 | **Compose UI** | `frontend-maestro` | `.agents/skills/maestro/SKILL.md` | `WindowSizeClass` adaptive layouts, type-safe Navigation 3 (`NavKey`/`NavDisplay`), screen-level state |
 | **Compose UI** | `state-hoister` | `.agents/skills/hoister/SKILL.md` | Hoisting `mutableStateOf`, decoupling child Composables from ViewModels, stateless `@Preview` overloads |
 | **Compose UI** | `frontend-artisan` | `.agents/skills/artisan/SKILL.md` | Micro-UX animations (`AnimatedVisibility`), TalkBack semantics, `Size` & `colorScheme` token cleanup |
