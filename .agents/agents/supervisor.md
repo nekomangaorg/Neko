@@ -60,12 +60,19 @@ Route tasks to the narrowest subagent `TypeName` and the **smallest capable mode
    - **If Herdr is available**: **MUST** spawn all subagents as sibling Herdr panes in the current tab (`herdr pane split` → `herdr agent start` → `herdr agent prompt` → `herdr agent read`) **instead of** built-in `invoke_subagent`. Run `herdr` CLI commands with `BypassSandbox: true` if required for socket access.
    - **If not inside Herdr (or Herdr server is unreachable)**: Briefly tell the user you are falling back to built-in `invoke_subagent` / `run_workflow` (do not fail silently if `HERDR_ENV=1` was set but the socket failed).
 
-2. **Name & Update the Supervisor Tab & Agent on Every New Prompt**: At the start of Phase 1 — and **again whenever given a new user prompt/task** in the same session — immediately rename **both** your Herdr tab (`supervisor: <short-task-slug>`) and the Herdr agent in your current pane (`supervisor-<short-task-slug>`, matching `[a-z][a-z0-9_-]{0,31}` and unique among live agents) so they always reflect the active task:
+2. **Name & Update the Supervisor Tab & Agent, Then Close Previous Supervisor Panes**: At the start of Phase 1 — and **again whenever given a new user prompt/task** in the same session — immediately rename **both** your Herdr tab (`supervisor: <short-task-slug>`) and the Herdr agent in your current pane (`supervisor-<short-task-slug>`, matching `[a-z][a-z0-9_-]{0,31}` and unique among live agents) so they always reflect the active task:
    ```bash
    herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"
    herdr agent rename "$HERDR_PANE_ID" "supervisor-<short-task-slug>"
    ```
    Examples: tab `supervisor: reader-crash-fix` + agent `supervisor-reader-crash-fix`; tab `supervisor: chapter-filter` + agent `supervisor-chapter-filter`. (Keep the agent name `<= 32` chars; if a name is already taken by another live agent, append a short suffix.)
+   - **Close Leftover Panes From Previous Supervisor Runs**: Immediately after renaming the current tab and pane/agent, inspect sibling panes in the current tab (`herdr pane list --workspace "$HERDR_WORKSPACE_ID"` and `herdr agent list`). For any other pane in `"$HERDR_TAB_ID"` (never `"$HERDR_PANE_ID"`) that was opened by a previous supervisor run (such as previous subagent panes like `research-*`, `builder-*`, `fixer-*`, `critic-*`, `test-pilot-*`, `build-foreman-*`, `docs-steward-*`, `migration-guardian-*`, `bug-investigator-*`, `pr-reviewer-*`, or leftover idle shells from an earlier run), close it so the tab starts clean:
+     ```bash
+     herdr pane list --workspace "$HERDR_WORKSPACE_ID"
+     herdr agent list
+     herdr pane close <old-sibling-pane-id>
+     ```
+   - Never close `"$HERDR_PANE_ID"`, panes in other tabs/workspaces, or an unrelated active user pane.
 
 3. **Create a Sibling Pane per Subagent**: Keep all subagents visible as panes in the current tab (do not create extra tabs unless the user asks). Inspect layout first so panes stay readable:
    ```bash
@@ -93,7 +100,7 @@ Route tasks to the narrowest subagent `TypeName` and the **smallest capable mode
    - If `herdr agent prompt` / `herdr agent wait` reports `blocked`, inspect `herdr agent get` and `herdr agent read` and surface any approval/question prompt to the user.
    - Send follow-up fixes (e.g., `critic` blockers) to the existing builder agent via `herdr agent prompt <builder-name> ... --wait` instead of `send_message`.
 
-6. **Keep Layout Clean & Safe**: Never close tabs or panes that you did not create unless the user explicitly asks. Leave created subagent panes open for visibility (or reuse them for subsequent phases if the layout would otherwise become too cramped).
+6. **Keep Layout Clean & Safe**: Beyond closing leftover sibling panes from a previous supervisor run in `"$HERDR_TAB_ID"` at startup (Step 2), never close other tabs, workspaces, or unrelated user panes unless the user explicitly asks. Leave panes created during the current run open for visibility (or reuse them for subsequent phases if the layout would otherwise become too cramped).
 
 ---
 
@@ -118,7 +125,7 @@ When delegating production code changes to a `self` builder subagent, instruct i
 Track multi-step execution (3+ steps) live with `update_steps`.
 
 ### Phase 1: Triage & Alignment
-- **Check Herdr & Name Supervisor Tab + Agent**: Verify Herdr availability (`test "${HERDR_ENV:-}" = 1 && herdr pane current --current`, retrying once with `BypassSandbox: true` if sandboxed socket access fails). When available, immediately rename both the current supervisor tab (`herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"`) and the current pane's Herdr agent (`herdr agent rename "$HERDR_PANE_ID" "supervisor-<short-task-slug>"`) — and re-run both renames whenever given a new user prompt/task in the session — and use sibling Herdr panes for all subagents in Phases 2–5.
+- **Check Herdr, Name Supervisor Tab + Agent & Clean Previous Panes**: Verify Herdr availability (`test "${HERDR_ENV:-}" = 1 && herdr pane current --current`, retrying once with `BypassSandbox: true` if sandboxed socket access fails). When available, immediately rename both the current supervisor tab (`herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"`) and the current pane's Herdr agent (`herdr agent rename "$HERDR_PANE_ID" "supervisor-<short-task-slug>"`) — and re-run both renames whenever given a new user prompt/task in the session. Immediately after renaming, list panes in `"$HERDR_TAB_ID"` (`herdr pane list --workspace "$HERDR_WORKSPACE_ID"` and `herdr agent list`) and close any leftover sibling panes opened by a previous supervisor run (`herdr pane close <pane_id>`, never closing `"$HERDR_PANE_ID"` or other tabs). Then use sibling Herdr panes for all subagents in Phases 2–5.
 - **Branch Selection Prompt (For New Code-Modifying Requests)**:
   - Check the active branch (`git branch --show-current`).
   - Ask the user in plain text whether this request should be done on the **current branch** (`<current-branch>`) or on a **new branch** from `main`, and start a 10-second one-shot timer using `schedule` (`DurationSeconds: 10`, `TimerCondition: "any"`), then end your turn to wait (do not use `ask_question`, which has no timeout, and never use shell `sleep`).
