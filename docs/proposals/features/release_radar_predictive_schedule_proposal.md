@@ -12,26 +12,26 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko checks for new chapters during scheduled or manual background library updates ([`LibraryUpdateJob.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/jobs/library/LibraryUpdateJob.kt)). However, the app has no awareness of release cadences (e.g. weekly, bi-weekly, monthly) or expected upcoming release dates.
+> Neko checks for new chapters during scheduled or manual library updates ([`LibraryUpdateJob.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/jobs/library/LibraryUpdateJob.kt)). The app does not track release cadences (weekly, bi-weekly, or monthly) or predict release dates.
 >
 > **What This Proposal Adds:**
-> A predictive release estimation and schedule tracking engine ("Release Radar"). By analyzing historical chapter upload timestamps and scanlation group patterns on MangaDex, Neko predicts when the next chapter is likely to drop, displays expected countdown timers, surfaces an upcoming release calendar in [`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt), and prioritizes background checks for series expected to update today.
+> This proposal adds a release prediction and schedule engine ("Release Radar"). It analyzes chapter upload timestamps and scanlation group patterns on MangaDex. Neko predicts the next chapter release date and displays countdown timers. It adds a release calendar to [`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt) and prioritizes updates for series expected today.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-Readers frequently check their library or feed to see if their favorite weekly or bi-weekly series have updated. Currently, Neko treats every manga equally during periodic library updates and provides no estimation for when the next chapter is expected.
+Readers often check their library or feed for updates to favorite weekly or bi-weekly series. Neko checks every manga equally during periodic updates and does not estimate the next release date.
 
 ### The Objective
-This proposal designs the **Chapter Release Radar & Cadence Predictor**, an intelligent scheduling sub-system that models upload cadences, provides countdown indicators, and optimizes background network refresh cycles.
+This proposal adds the **Chapter Release Radar & Cadence Predictor**. This subsystem models upload schedules, shows countdown indicators, and optimizes background network updates.
 
 ### Key Highlights:
-1. **Cadence Estimation Algorithm**: Computes statistical inter-arrival time distributions between chapter uploads (e.g. Mean interval: 7.02 days $\rightarrow$ Weekly release on Wednesdays).
-2. **Predictive Release Countdown**: Displays expected release badges on manga cards and details headers (e.g. `Next chapter in ~2 days` or `Expected today`).
-3. **Hiatus & Serialization Alerts**: Detects sudden anomalies (e.g. 3x normal interval exceeded) and tags titles as `Likely on Hiatus` or alerts users when a long-dormant series unexpectedly drops a new chapter.
-4. **Smart Battery-Saving Library Updates**: Prioritizes network checks for titles due for a release today/tomorrow while reducing polling frequency for monthly or dormant titles.
-5. **Upcoming Release Calendar**: A visual week-by-week release schedule tab in [`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt).
+1. **Cadence Estimation Algorithm**: The algorithm computes intervals between chapter uploads (for example, a 7.02-day mean interval $\rightarrow$ weekly Wednesday release).
+2. **Predictive Release Countdown**: Manga cards and details headers show expected release badges (for example, `Next chapter in ~2 days` or `Expected today`).
+3. **Hiatus & Serialization Alerts**: The engine detects long delays (such as 3x the normal interval) and marks titles as `Likely on Hiatus`. It also notifies users when an inactive series releases a new chapter.
+4. **Smart Battery-Saving Library Updates**: The updater checks titles due today or tomorrow more often. It checks monthly or inactive titles less often.
+5. **Upcoming Release Calendar**: A new tab in [`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt) displays a week-by-week release schedule.
 
 ---
 
@@ -121,32 +121,32 @@ class ChapterIntervalAnalyzer {
 ## 4. UI / UX Design Specifications
 
 ### 4.1 Manga Details Expected Release Banner ([MangaScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt))
-- A sleek info chip beside the publication status:
+- Show an info chip beside the publication status:
   - 🟢 **Weekly**: "New chapter expected Wednesday (~2 days)"
   - 🔵 **Monthly**: "Expected ~Sept 15"
   - 🟠 **Anomaly**: "3 weeks overdue (Likely on Hiatus)"
 
 ### 4.2 Upcoming Release Calendar in Feed ([FeedScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt))
-- A new sub-tab in Feed called **"Schedule"**:
-  - Groups library manga by day of the week (Monday through Sunday).
-  - Displays covers of series expected to update on each specific day.
+- Add a new sub-tab in Feed named **"Schedule"**:
+  - Group library manga by day of the week (Monday through Sunday).
+  - Display covers of series expected to update on each day.
 
 ---
 
 ## 5. Technical Footprint & Integration
 
 1. **Analysis Worker**:
-   - Create `CadenceEvaluationWorker.kt` running during library sync to compute cadence metrics asynchronously.
+   - Create `CadenceEvaluationWorker.kt` to compute cadence metrics asynchronously during library sync.
 2. **Database Caching**:
    - Add `@ColumnInfo(name = "estimated_next_release")` and `@ColumnInfo(name = "cadence_type")` to `MangaEntity.kt`.
 3. **Adaptive Library Updater**:
-   - Update `LibraryUpdateJob.kt` to allow users to select "Smart Adaptive Updates" (polling high-probability titles more frequently and dormant titles less frequently).
+   - Update `LibraryUpdateJob.kt` to support a "Smart Adaptive Updates" mode. Poll active titles more often and inactive titles less often.
 
 ---
 
 ## 6. Implementation Plan & Milestones
 
-- [ ] **Step 1**: Implement `ChapterIntervalAnalyzer` statistical math engine with comprehensive unit tests.
-- [ ] **Step 2**: Add schema migration to cache estimated release dates on `MangaEntity`.
-- [ ] **Step 3**: Design Compose "Schedule" calendar grid in [FeedScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt).
-- [ ] **Step 4**: Integrate adaptive scheduling into background update worker.
+- [ ] **Step 1**: Implement the `ChapterIntervalAnalyzer` math engine with unit tests.
+- [ ] **Step 2**: Add a schema migration to cache estimated release dates on `MangaEntity`.
+- [ ] **Step 3**: Build the Compose "Schedule" calendar grid in [FeedScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt).
+- [ ] **Step 4**: Integrate adaptive scheduling into the background update worker.

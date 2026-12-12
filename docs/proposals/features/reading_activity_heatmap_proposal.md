@@ -12,26 +12,26 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko's current statistics subsystem ([`StatsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/StatsScreen.kt), [`DetailedStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt), [`StatsViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/StatsViewModel.kt)) tracks aggregate lifetime metrics: total manga count, chapter count, total reading duration, and tag/status distributions.
+> Neko's statistics subsystem ([`StatsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/StatsScreen.kt), [`DetailedStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt), [`StatsViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/StatsViewModel.kt)) tracks lifetime totals. It records manga count, chapter count, reading duration, and tag or status distributions.
 >
 > **What This Proposal Adds:**
-> Temporal granularity. Neko currently does not record or render daily activity timelines, historical reading heatmaps, daily streaks, or day-by-day drill-down history. This proposal introduces daily time-series aggregation on top of the existing `history` table.
+> This proposal adds daily time tracking. Neko does not record or display daily timelines, reading heatmaps, streaks, or daily drill-down history. This feature aggregates daily data from the `history` table.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-While Neko provides aggregate library statistics, it lacks temporal granularity. Users cannot see their daily consistency, reading velocity over time, or habit patterns (e.g., peak reading times of day or days of the week).
+Neko shows lifetime library statistics, but it lacks daily detail. Users cannot view daily consistency, reading speed over time, or habit patterns such as peak reading hours or days.
 
 ### The Objective
-This proposal introduces a **GitHub-style Daily Reading Activity Heatmap** and **Interactive Reading Timeline** into Neko's Statistics module. This feature visualizes daily reading habits over a rolling 365-day window, tracks consecutive reading streaks, and highlights personal reading milestones.
+This proposal adds a **GitHub-style Daily Reading Activity Heatmap** and an **Interactive Reading Timeline** to Neko's Statistics module. The feature displays daily reading habits over 365 days. It tracks consecutive reading days and highlights personal milestones.
 
 ### Key Highlights:
-1. **Interactive Calendar Heatmap**: A responsive 52-week horizontal grid rendering daily reading intensity (chapters read / time spent) using theme-aware tonal palettes.
-2. **Reading Streak Engine**: Computes current daily streak, longest all-time streak, and total active reading days.
-3. **Hourly & Day-of-Week Distribution**: Radial or bar visualization detailing reading intensity by hour of day (e.g., night-time reader vs. morning reader).
-4. **Historical Day Drill-Down**: Tapping any day cell on the heatmap displays a bottom sheet summarizing the specific manga titles and chapters read on that date.
-5. **Zero Performance Overhead**: Aggregated asynchronously via a dedicated Room DAO query on `history` and `chapters` tables with in-memory caching.
+1. **Interactive Calendar Heatmap**: A 52-week horizontal grid displays daily reading intensity (chapters read and time spent) using theme colors.
+2. **Reading Streak Engine**: The engine calculates the current daily streak, longest streak, and total active reading days.
+3. **Hourly & Day-of-Week Distribution**: A radial or bar chart shows reading intensity by hour of the day and day of the week.
+4. **Historical Day Drill-Down**: Tapping a day cell opens a bottom sheet. The sheet lists the manga titles and chapters read on that date.
+5. **Zero Performance Overhead**: An asynchronous Room DAO query aggregates the `history` and `chapters` tables and caches results in memory.
 
 ---
 
@@ -61,7 +61,7 @@ graph TD
 
 ### 3.1 Room History Aggregation Query
 
-Neko already records chapter read events with timestamps in the `history` table. We introduce an optimized aggregation query in `HistoryDao.kt`:
+Neko records chapter read events with timestamps in the `history` table. This proposal adds an aggregation query to `HistoryDao.kt`:
 
 ```kotlin
 @Query("""
@@ -116,39 +116,39 @@ data class HeatmapUiState(
 ## 4. UI / UX Design Specifications
 
 ### 4.1 Heatmap Component ([StatsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/StatsScreen.kt))
-- **Layout**: 7 rows (representing days of the week: Mon–Sun) and 52 columns (weeks).
-- **Styling**: Rendered using `MaterialTheme.colorScheme.primary` with 5 levels of alpha/tonal elevation:
+- **Layout**: Use 7 rows for days of the week (Mon–Sun) and 52 columns for weeks.
+- **Styling**: Use `MaterialTheme.colorScheme.primary` with 5 alpha levels:
   - Level 0 (0 chapters): `surfaceVariant.copy(alpha = 0.3f)`
   - Level 1 (1–2 chapters): `primary.copy(alpha = 0.35f)`
   - Level 2 (3–5 chapters): `primary.copy(alpha = 0.60f)`
   - Level 3 (6–10 chapters): `primary.copy(alpha = 0.85f)`
   - Level 4 (11+ chapters): `primary.copy(alpha = 1.0f)`
 - **Interactions**:
-  - Horizontal scrolling with initial scroll snapped to the current week.
-  - Haptic feedback when tapping individual day cells.
-  - Tooltip / Floating badge showing exact date, chapters read, and reading duration.
+  - Scroll horizontally and snap the initial position to the current week.
+  - Trigger haptic feedback when the user taps a day cell.
+  - Show a tooltip or floating badge with the exact date, chapters read, and reading duration.
 
 ### 4.2 Streak Milestone Banner
-- Displayed immediately above the heatmap.
-- Shows flame icon 🔥 with `currentStreakDays`, trophy 🏆 with `longestStreakDays`, and total active days.
-- Motivational indicator when the streak is at risk (e.g. "Read a chapter today to keep your 14-day streak alive!").
+- Display the banner directly above the heatmap.
+- Show a flame icon 🔥 with `currentStreakDays`, a trophy 🏆 with `longestStreakDays`, and the total active days.
+- Show a reminder when the streak is at risk (for example, "Read a chapter today to keep your 14-day streak alive!").
 
 ---
 
 ## 5. Technical Footprint & Integration
 
 1. **Repository Layer**: Add `getDailyReadingStats(since: Long)` to `HistoryRepositoryImpl.kt`.
-2. **ViewModel Layer**: Integrate `HeatmapUiState` generation in [StatsViewModel.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/StatsViewModel.kt).
+2. **ViewModel Layer**: Add `HeatmapUiState` generation in [StatsViewModel.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/StatsViewModel.kt).
 3. **Presentation Layer**:
    - Create `ReadingActivityHeatmap.kt` in `org.nekomanga.presentation.screens.stats.components`.
-   - Embed heatmap composable inside [DetailedStats.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt).
-   - Create `DailyHistoryDetailSheet.kt` for drill-down day inspection.
+   - Embed the heatmap composable inside [DetailedStats.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt).
+   - Create `DailyHistoryDetailSheet.kt` to show day details.
 
 ---
 
 ## 6. Implementation Plan & Milestones
 
-- [ ] **Step 1**: Implement `HistoryDao` aggregation query and unit tests for `StreakEngine`.
-- [ ] **Step 2**: Create custom Compose grid layout with Canvas or LazyRow for the 52-week heatmap.
-- [ ] **Step 3**: Integrate day inspection bottom sheet with chapter history items.
-- [ ] **Step 4**: Add user settings toggle in [AdvancedSettingsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AdvancedSettingsScreen.kt) to reset or recalculate history metrics.
+- [ ] **Step 1**: Implement the `HistoryDao` aggregation query and unit tests for `StreakEngine`.
+- [ ] **Step 2**: Create a Compose grid layout with Canvas or LazyRow for the 52-week heatmap.
+- [ ] **Step 3**: Add the day detail bottom sheet with chapter history items.
+- [ ] **Step 4**: Add a toggle in [AdvancedSettingsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AdvancedSettingsScreen.kt) to reset or recalculate history metrics.

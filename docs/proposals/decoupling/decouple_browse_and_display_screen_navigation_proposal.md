@@ -15,12 +15,12 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`BrowseScreenState.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseScreenState.kt) and [`DisplayScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/DisplayScreen.kt), database entities leak into Compose UI state, and navigation routing logic is executed directly inside composables:
+> In [`BrowseScreenState.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseScreenState.kt) and [`DisplayScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/DisplayScreen.kt), database entities leak into Compose UI state. Composables also run navigation routing logic directly:
 > - In **`BrowseScreenState.kt` (lines 41 & 77)**:
->   - Directly imports and exposes Room database entity `BrowseFilterImpl`:
+>   - Imports and exposes the Room database entity `BrowseFilterImpl`:
 >     `val savedFilters: List<BrowseFilterImpl> = listOf()`, `val loadFilter: (BrowseFilterImpl) -> Unit`.
 > - In **`DisplayScreen.kt` (lines 106–121)**:
->   - The composable inspects internal ViewModel properties and executes conditional type transformation logic to determine the next screen:
+>   - The composable reads internal ViewModel properties. It runs conditional type checks to choose the next screen:
 >     ```kotlin
 >     resultItemClick = { uuid: String ->
 >         val result =
@@ -35,23 +35,23 @@
 >     }
 >     ```
 > - In **[`BrowseScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/BrowseScreen.kt#L141-L163)**:
->   - `BrowseWrapper` takes `browseScreenFlow: StateFlow<BrowseScreenState>` and calls `collectAsState()` without lifecycle boundaries.
+>   - `BrowseWrapper` takes `browseScreenFlow: StateFlow<BrowseScreenState>` and calls `collectAsState()` without lifecycle bounds.
 >
 > **What This Proposal Solves:**
-> Decouples `BrowseScreenState` from database entities by mapping them to `SavedFilterUiModel`, removes ViewModel property inspection and navigation branching from `DisplayScreen.kt`, and hoists flow collection using `collectAsStateWithLifecycle()`.
+> Decouple `BrowseScreenState` from database entities by mapping them to `SavedFilterUiModel`. Remove ViewModel property checks and navigation branching from `DisplayScreen.kt`. Hoist flow collection with `collectAsStateWithLifecycle()`.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-Leaking Room database entity implementations (such as `BrowseFilterImpl`) into Compose UI models breaks clean architectural boundaries and prevents database schema changes without breaking the UI. Similarly, having a Composable check `if (viewModel.displayScreenType is ...)` and manually instantiate new navigation arguments tightly binds the UI layout to the navigation routing logic.
+Exposing Room database entities (such as `BrowseFilterImpl`) in Compose UI models breaks layer boundaries. It also prevents database schema changes without breaking the UI. Checking `if (viewModel.displayScreenType is ...)` inside a Composable and building navigation arguments there binds UI layout to routing logic.
 
 ### The Objective
-Decouple Browse and Display screens by:
-1. Replacing `BrowseFilterImpl` in `BrowseScreenState` with a clean `SavedFilterUiModel`.
-2. Moving result item navigation resolution (`AuthorByName -> AuthorWithUuid`) into `DisplayViewModel`.
-3. Emitting navigation events from `DisplayViewModel` via a one-off event channel.
-4. Passing evaluated UI state to `BrowseWrapper` using `collectAsStateWithLifecycle()`.
+Decouple Browse and Display screens:
+1. Replace `BrowseFilterImpl` in `BrowseScreenState` with `SavedFilterUiModel`.
+2. Move result item navigation resolution (`AuthorByName -> AuthorWithUuid`) into `DisplayViewModel`.
+3. Emit navigation events from `DisplayViewModel` through a one-off event channel.
+4. Pass evaluated UI state to `BrowseWrapper` with `collectAsStateWithLifecycle()`.
 
 ---
 
@@ -146,7 +146,7 @@ fun onResultItemClick(uuid: String) {
 }
 ```
 
-The Composable collects this event via `ObserveAsEvents` or `LaunchedEffect`:
+The Composable collects this event with `ObserveAsEvents` or `LaunchedEffect`:
 ```kotlin
 ObserveAsEvents(viewModel.navigationEvent) { event ->
     when (event) {
@@ -156,16 +156,16 @@ ObserveAsEvents(viewModel.navigationEvent) { event ->
 ```
 
 ### 4.2 Decoupling `BrowseWrapper`
-- Collect `browseScreenState` at top-level `BrowseScreen` using `collectAsStateWithLifecycle()`.
-- Pass evaluated `browseScreenState` into `BrowseWrapper`.
+- Collect `browseScreenState` in top-level `BrowseScreen` with `collectAsStateWithLifecycle()`.
+- Pass the evaluated `browseScreenState` into `BrowseWrapper`.
 
 ---
 
 ## 5. Technical Footprint & Integration
 
 1. **[`BrowseScreenState.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseScreenState.kt)**: Replace `BrowseFilterImpl` with `SavedFilterUiModel`.
-2. **[`DisplayScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/DisplayScreen.kt)**: Remove lines 106–121; delegate to ViewModel event channel.
-3. **[`DisplayViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/source/latest/DisplayViewModel.kt)**: Add `onResultItemClick(uuid: String)` and navigation event flow.
+2. **[`DisplayScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/DisplayScreen.kt)**: Remove lines 106–121. Delegate navigation to the ViewModel event channel.
+3. **[`DisplayViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/source/latest/DisplayViewModel.kt)**: Add `onResultItemClick(uuid: String)` and a navigation event flow.
 
 ---
 
@@ -174,10 +174,10 @@ ObserveAsEvents(viewModel.navigationEvent) { event ->
 ### Prerequisites & Sequential Placement
 > [!IMPORTANT]
 > **Execution Placement:** **Phase 2 (Screen Jobs & Workflow Decoupling) — Step 9**  
-> **Prerequisites:** Step 1 ([`decouple_presentation_repositories_proposal.md`](decouple_presentation_repositories_proposal.md)) — `BrowseRepository` must be relocated to `org.nekomanga.data.repository` and return domain `BrowseHomeSection` models before screen-level refactoring.  
-> **Unlocks:** None (Completes Browse and Display screen modernization).  
+> **Prerequisites:** Step 1 ([`decouple_presentation_repositories_proposal.md`](decouple_presentation_repositories_proposal.md)) — Move `BrowseRepository` to `org.nekomanga.data.repository` and return domain `BrowseHomeSection` models before screen refactoring.  
+> **Unlocks:** None (Completes Browse and Display screen updates).  
 >
-> Eliminating `BrowseFilterImpl` Room entities and in-UI navigation routing branches from `BrowseScreen` and `DisplayScreen` completes the browse subsystem decoupling, moving all routing into `DisplayViewModel` event channels.
+> Removing `BrowseFilterImpl` Room entities and UI navigation branches from `BrowseScreen` and `DisplayScreen` completes browse decoupling. All routing moves into `DisplayViewModel` event channels.
 
 - [ ] **Step 1**: Create `SavedFilterUiModel` and update `BrowseScreenState` and `FilterActions`.
 - [ ] **Step 2**: Update `BrowseViewModel` to map Room entities to `SavedFilterUiModel`.

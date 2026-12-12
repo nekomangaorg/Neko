@@ -26,7 +26,7 @@
 >           )
 >       }
 >   ```
->   The sheet tracks the selected cover internally via `mutableStateOf`. The parent (`MangaScreen` / `MangaViewModel`) has no visibility into which cover is actively being previewed until the user commits an action.
+>   The sheet tracks the selected cover internally with `mutableStateOf`. The parent (`MangaScreen` or `MangaViewModel`) cannot see which cover is active until the user runs an action.
 > - **Inline Coil ImageRequest Creation**:
 >   ```kotlin
 >   // ArtworkSheet.kt: Lines 107–110
@@ -35,26 +35,26 @@
 >           ImageRequest.Builder(context).data(currentImage).build()
 >       }
 >   ```
->   The Composable directly manages image request lifecycle and context binding inline instead of receiving a plain image URL/model.
+>   The Composable manages the image request lifecycle and context binding inline instead of receiving a plain image URL or model.
 > - **Unhoisted Action Callbacks & Domain Entity Leaks**:
->   - Takes 4 separate lambdas typed directly with domain `Artwork`: `saveClick: (Artwork) -> Unit`, `setClick: (Artwork) -> Unit`, `shareClick: (Artwork) -> Unit`, `resetClick: () -> Unit`.
+>   - Receives 4 separate lambdas typed with domain `Artwork`: `saveClick: (Artwork) -> Unit`, `setClick: (Artwork) -> Unit`, `shareClick: (Artwork) -> Unit`, `resetClick: () -> Unit`.
 >
 > **What This Proposal Solves:**
-> Hoists selection state to the ViewModel, introduces an immutable `ArtworkSheetUiModel`, models user intents with a sealed `ArtworkSheetAction` interface, and removes inline Coil request builders from Compose.
+> Hoist selection state to the ViewModel. Add an immutable `ArtworkSheetUiModel`. Model user intents with a sealed `ArtworkSheetAction` interface. Remove inline Coil request builders from Compose.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-A bottom sheet in Jetpack Compose should be a purely declarative presentation component that receives its full display state from above and emits user events. Managing selection state internally in `ArtworkSheet` prevents state persistence across process recreation, inhibits external synchronization, and precludes previews in Android Studio.
+A bottom sheet in Jetpack Compose must be a presentation component. It must receive its full display state from above and emit user events. Managing selection state inside `ArtworkSheet` blocks state persistence across process recreation. It also blocks external synchronization and Android Studio previews.
 
 ### The Objective
-Decouple [`ArtworkSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/ArtworkSheet.kt) by:
-1. Hoisting the selected artwork state up to the ViewModel / caller screen.
-2. Creating an immutable `ArtworkSheetUiModel` and `ArtworkThumbnailUiModel`.
-3. Consolidating all user actions into a single sealed `ArtworkSheetAction` interface.
-4. Passing plain image data to `AsyncImage` rather than building `ImageRequest` objects inline.
-5. Providing full `@Preview` coverage for single-cover, multi-cover, and empty states.
+Decouple [`ArtworkSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/ArtworkSheet.kt):
+1. Hoist the selected artwork state to the ViewModel or caller screen.
+2. Create immutable `ArtworkSheetUiModel` and `ArtworkThumbnailUiModel` models.
+3. Combine all user actions into one sealed `ArtworkSheetAction` interface.
+4. Pass plain image data to `AsyncImage` instead of building `ImageRequest` objects inline.
+5. Add `@Preview` coverage for single-cover, multi-cover, and empty states.
 
 ---
 
@@ -211,10 +211,10 @@ private fun ArtworkSheetContent(
 1. **[`ArtworkSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/ArtworkSheet.kt)**:
    - Remove lines 76–81 (`var currentImage by remember(alternativeArtwork) { mutableStateOf(...) }`).
    - Remove lines 107–110 (`ImageRequest.Builder(context)` inline).
-   - Replace 4 domain-typed lambdas with single `onAction: (ArtworkSheetAction) -> Unit`.
+   - Replace 4 domain-typed lambdas with one `onAction: (ArtworkSheetAction) -> Unit` callback.
 2. **[`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**:
    - Expose `selectedArtworkId: StateFlow<Long?>` and handle `ArtworkSheetAction`.
-3. **New Previews**: Add `@Preview` for `ArtworkSheetContent` showing selected active cover and thumbnail list.
+3. **New Previews**: Add a `@Preview` for `ArtworkSheetContent` that shows the selected active cover and thumbnail list.
 
 ---
 
@@ -226,11 +226,11 @@ private fun ArtworkSheetContent(
 > **Prerequisites:** None.  
 > **Unlocks:** Step 15 ([`decouple_manga_viewmodel_god_class_proposal.md`](decouple_manga_viewmodel_god_class_proposal.md)) — directly forms the interface contract for `MangaArtworkController`.  
 >
-> As the lowest-complexity sheet in the Manga screen ecosystem, decoupling `ArtworkSheet` into `ArtworkSheetUiModel` and `ArtworkSheetAction` provides the first modular controller contract needed for deconstructing `MangaViewModel`.
+> `ArtworkSheet` is a simple sheet in the Manga screen flow. Decoupling `ArtworkSheet` into `ArtworkSheetUiModel` and `ArtworkSheetAction` defines the first modular controller contract for breaking up `MangaViewModel`.
 
 - [ ] **Step 1**: Define `ArtworkSheetUiModel`, `ArtworkItemUiModel`, and `ArtworkSheetAction`.
-- [ ] **Step 2**: Hoist active cover selection to `MangaViewModel` (or `MangaArtworkController`).
-- [ ] **Step 3**: Refactor `ArtworkSheet.kt` to be completely stateless.
-- [ ] **Step 4**: Pass URL directly to `AsyncImage` model.
+- [ ] **Step 2**: Hoist active cover selection to `MangaViewModel` or `MangaArtworkController`.
+- [ ] **Step 3**: Refactor `ArtworkSheet.kt` to be stateless.
+- [ ] **Step 4**: Pass the URL directly to the `AsyncImage` model.
 - [ ] **Step 5**: Add Compose previews for `ArtworkSheet`.
 - [ ] **Step 6**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.

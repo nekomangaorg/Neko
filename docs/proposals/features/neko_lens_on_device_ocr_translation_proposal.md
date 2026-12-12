@@ -12,25 +12,25 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko's reader ([`ReaderActivity.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt), [`PagerViewer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/pager/PagerViewer.kt), [`WebtoonViewer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/webtoon/WebtoonViewer.kt)) renders pre-baked raster bitmap images (JPEG/PNG/WebP) directly on canvas surfaces. There is no optical character recognition (OCR) or text interaction layer.
+> Neko's reader ([`ReaderActivity.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt), [`PagerViewer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/pager/PagerViewer.kt), [`WebtoonViewer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/webtoon/WebtoonViewer.kt)) draws raster bitmap images (JPEG/PNG/WebP) directly on canvas surfaces. It has no optical character recognition (OCR) or text interaction layer.
 >
 > **What This Proposal Adds:**
-> An on-device optical character recognition and text-selection overlay ("Neko Lens"). Using Google ML Kit on-device Text Recognition (supporting Japanese vertical/horizontal, Korean, Chinese, and Latin scripts), users can long-press dialogue bubbles to copy text, select words for instant dictionary lookup (e.g., Yomitan, Aedict, Pleco), or trigger quick translations without taking screenshots or switching apps.
+> This proposal adds an on-device OCR and text-selection overlay ("Neko Lens"). It uses Google ML Kit on-device Text Recognition for Japanese (vertical and horizontal), Korean, Chinese, and Latin scripts. Users can long-press dialogue bubbles to copy text, look up words in dictionaries (Yomitan, Aedict, Pleco), or translate text without screenshots or app switching.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-Many manga readers read series in their original Japanese, Korean, or Chinese languages for language learning or to follow untranslated raw releases. Others read localized scans but encounter stylized typography, kanji names, or untranslated sound effects (SFX) that they want to look up or copy.
+Many users read manga in Japanese, Korean, or Chinese to study languages or follow untranslated releases. Other users read translated scans but want to look up or copy stylized fonts, kanji names, or untranslated sound effects (SFX).
 
 ### The Objective
-This proposal introduces **Neko Lens**, a lightweight, on-device OCR and text selection layer integrated into the reader viewer. With a single tap or region-selection gesture, Neko detects speech bubbles and renders selectable, interactive text bounding boxes directly over the manga page.
+This proposal defines **Neko Lens**, an on-device OCR and text selection overlay for the reader viewer. When triggered by a tap or selection gesture, Neko detects speech bubbles and draws selectable text boxes over the manga page.
 
 ### Key Highlights:
-1. **100% On-Device ML Kit Integration**: Utilizes Google ML Kit's bundled on-device Japanese, Devanagari, Korean, and Latin Text Recognition modules (zero cloud latency, works completely offline, 100% private).
-2. **Interactive Text Selection Bounding Boxes**: Tap a dialogue bubble to highlight the recognized sentence with native Android text selection handles (Copy, Share, Select All).
-3. **Instant Dictionary Deep-Linking**: One-tap query forwarding to installed third-party dictionary apps (Yomitan, Aedict, Akebi, Pleco, Google Translate, DeepL).
-4. **On-Demand Processing**: OCR only executes when triggered by the user (via long-press or lens button in reader controls), ensuring 0% battery/CPU overhead during standard reading.
+1. **On-Device ML Kit Integration**: Uses Google ML Kit bundled modules for Japanese, Devanagari, Korean, and Latin text recognition. Processing runs offline on the device with no cloud calls.
+2. **Interactive Text Bounding Boxes**: Tapping a dialogue bubble highlights the recognized text with Android selection handles (Copy, Share, Select All).
+3. **Dictionary Deep-Linking**: Sends selected text directly to installed dictionary apps (Yomitan, Aedict, Akebi, Pleco, Google Translate, DeepL).
+4. **On-Demand Execution**: Runs OCR only when the user triggers it via long-press or the lens button. Standard reading uses no extra CPU or battery.
 
 ---
 
@@ -119,16 +119,16 @@ class OnDeviceOcrEngine {
 ## 4. UI / UX Design Specifications
 
 ### 4.1 Lens Reader Overlay
-- When Neko Lens is toggled:
-  - The reader page dims by 15% with a subtle blueprint grid animation.
-  - Recognized speech bubbles are highlighted with glowing semi-transparent rounded rectangles.
-  - Tapping any bubble brings up the recognized text in a crisp, readable popup.
+- When Neko Lens turns on:
+  - Dim the reader page by 15% and show a subtle grid overlay.
+  - Highlight recognized speech bubbles with semi-transparent rounded rectangles.
+  - Show the recognized text in a readable popup when the user taps a bubble.
 
 ### 4.2 Text Action Bar
-- Selected text presents quick action pills:
-  - 📋 **Copy**: Copies clean text to Android clipboard.
-  - 📖 **Dictionary**: Dispatches `ACTION_PROCESS_TEXT` or sends direct `Intent` to installed dictionary apps.
-  - 🌐 **Translate**: Displays quick translation using ML Kit On-Device Translate.
+- Display quick action pills for selected text:
+  - 📋 **Copy**: Copy clean text to the Android clipboard.
+  - 📖 **Dictionary**: Send `ACTION_PROCESS_TEXT` or a direct `Intent` to installed dictionary apps.
+  - 🌐 **Translate**: Show an offline translation using ML Kit On-Device Translate.
 
 ---
 
@@ -140,15 +140,15 @@ class OnDeviceOcrEngine {
    - `com.google.mlkit:text-recognition:16.0.1` (Latin)
 2. **Reader Integration**:
    - Add `ReaderBottomButton.Lens` to [ReaderBottomButton.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/settings/ReaderBottomButton.kt).
-   - Inject `NekoLensOverlay.kt` into the reader Compose viewport.
+   - Add `NekoLensOverlay.kt` to the reader Compose viewport.
 3. **Preferences**:
-   - Add OCR language preferences in [ReaderSettingsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/ReaderSettingsScreen.kt).
+   - Add OCR language settings to [ReaderSettingsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/ReaderSettingsScreen.kt).
 
 ---
 
 ## 6. Implementation Plan & Milestones
 
 - [ ] **Step 1**: Add ML Kit OCR dependencies and build `OnDeviceOcrEngine`.
-- [ ] **Step 2**: Create Compose interactive canvas overlay mapping image coordinate space to screen viewport.
-- [ ] **Step 3**: Implement text selection, clipboard copying, and dictionary intent forwarding.
-- [ ] **Step 4**: Add OCR trigger button in Reader toolbar and configure long-press gesture bindings.
+- [ ] **Step 2**: Build the Compose overlay to map image coordinates to the screen viewport.
+- [ ] **Step 3**: Implement text selection, clipboard copy, and dictionary intent forwarding.
+- [ ] **Step 4**: Add the OCR trigger button to the Reader toolbar and configure long-press gestures.

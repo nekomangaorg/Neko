@@ -12,27 +12,27 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko currently fetches MangaDex forum thread IDs using [`fetchChapterCommentId()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/source/online/handlers/MangaHandler.kt#L235) and provides buttons in chapter rows, details headers, and the reader toolbar. However, clicking them opens the external forum thread in an in-app WebView browser wrapper ([`context.openInWebView`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt#L1960)).
+> Neko fetches MangaDex forum thread IDs using [`fetchChapterCommentId()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/source/online/handlers/MangaHandler.kt#L235). It shows comment buttons in chapter rows, details headers, and the reader toolbar. Clicking a button opens the external forum thread in an in-app WebView wrapper ([`context.openInWebView`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt#L1960)).
 >
 > **What This Proposal Adds:**
-> A native Jetpack Compose comment feed. Replaces the WebView wrapper with direct consumption of MangaDex Discourse REST endpoints, native markdown/BBCode parsing, animated tap-to-reveal spoiler tags, inline end-of-chapter discussion sheets, and authenticated in-app reply/upvote actions.
+> This proposal replaces the WebView wrapper with a native Jetpack Compose comment feed. The feed reads MangaDex Discourse REST endpoints directly. It adds native Markdown and BBCode parsing, tap-to-reveal spoiler tags, end-of-chapter discussion sheets, and authenticated reply and upvote actions.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-The community discussions on MangaDex are one of the platform's defining features, where readers discuss plot twists, review scanlation releases, share theories, and react to chapters.
+MangaDex community discussions allow readers to discuss plot twists, review releases, share theories, and react to chapters.
 
-In Neko's current implementation, viewing comments relies on opening the desktop MangaDex forum thread in an in-app WebView wrapper. This provides a subpar, slow user experience with web UI layout scaling issues and separate web sessions.
+Currently, Neko opens the desktop MangaDex forum thread inside an in-app WebView wrapper. This creates a slow experience with web layout scaling issues and separate login sessions.
 
 ### The Objective
-This proposal designs a **Native MangaDex Discussion & Comments Engine** built completely in Jetpack Compose, directly consuming MangaDex's Discourse/Forum REST API to render seamless, fast, and rich comment feeds inside the reader and manga details screens.
+This proposal defines a **Native MangaDex Discussion & Comments Engine** built in Jetpack Compose. It calls MangaDex's Discourse/Forum REST API directly to show fast comment feeds inside the reader and manga details screens.
 
 ### Key Highlights:
-1. **Native Compose Discussion Feed**: Smooth 120fps scrolling list with nested replies, avatar caching via Coil, and author badges.
-2. **BBCode & Markdown Parsing with Tap-to-Reveal Spoilers**: Seamlessly parses MangaDex forum BBCode/Markdown formatting, including clickable links, user mentions, quotes, emojis, and `[spoiler]` tags with tap-to-reveal animations.
-3. **End-of-Chapter Discussion Sheet**: Displays top reaction comments directly at the end of a chapter in the reader without leaving the reading flow.
-4. **Authenticated Actions**: Users logged into MangaDex can upvote/like posts, reply to existing comments, and post new top-level chapter thoughts directly from Neko.
+1. **Native Compose Discussion Feed**: Renders smooth scrolling lists with nested replies, Coil-cached avatars, and author badges.
+2. **BBCode and Markdown Parser with Spoiler Tags**: Parses MangaDex forum BBCode and Markdown, including links, user mentions, quotes, emojis, and `[spoiler]` tags with tap-to-reveal animations.
+3. **End-of-Chapter Discussion Sheet**: Shows top comments at the end of a chapter inside the reader without leaving the reading flow.
+4. **Authenticated Actions**: Signed-in MangaDex users can upvote posts, reply to comments, and submit new chapter comments inside Neko.
 
 ---
 
@@ -118,34 +118,34 @@ interface MangaDexForumService {
 ## 4. UI / UX Design Specifications
 
 ### 4.1 Reader End-of-Chapter Comments Sheet ([ReaderActivity.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt))
-- When scrolling past the final page of a chapter in Webtoon mode or paging past the end in Pager mode, a "Chapter Discussion" preview card displays the top 3 comments.
-- Tapping opens an expandable modal bottom sheet containing the full discussion thread.
-- Quick floating input bar to type a reply without obscuring the chapter viewer.
+- When the user reaches the end of a chapter in Webtoon or Pager mode, show a "Chapter Discussion" preview card with the top 3 comments.
+- Tapping the card opens an expandable modal bottom sheet with the full discussion thread.
+- Show a floating input bar so users can write a reply without blocking the chapter viewer.
 
-### 4.2 Rich Spoiler Tag Interaction
-- Spoilers appear as blurred or shaded pills with a warning lock icon 🔒.
-- Tapping a spoiler tag instantly reveals the underlying text with an animated alpha fade, preventing accidental plot revelations.
+### 4.2 Spoiler Tag Interaction
+- Render spoilers as blurred or shaded pills with a lock icon 🔒.
+- Tapping a spoiler pill reveals the hidden text with a fade animation to prevent accidental spoilers.
 
 ---
 
 ## 5. Technical Footprint & Integration
 
 1. **Network Layer**:
-   - Create `MangaDexForumService.kt` and `MangaDexForumServiceImpl.kt` utilizing Neko's OkHttp client.
+   - Create `MangaDexForumService.kt` and `MangaDexForumServiceImpl.kt` using Neko's OkHttp client.
 2. **Parser Module**:
-   - Create `MangaDexBBCodeParser.kt` converting forum markup to Compose `AnnotatedString` and `CommentContentBlock` elements.
+   - Create `MangaDexBBCodeParser.kt` to convert forum markup into Compose `AnnotatedString` and `CommentContentBlock` items.
 3. **Presentation Layer**:
    - Create `org.nekomanga.presentation.screens.comment`:
      - `CommentBottomSheet.kt`
      - `CommentThreadItem.kt`
      - `CommentInputField.kt`
-   - Wire comments sheet into [MangaScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt) and [ReaderActivity.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt).
+   - Connect the comments sheet to [MangaScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt) and [ReaderActivity.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt).
 
 ---
 
 ## 6. Implementation Plan & Milestones
 
-- [ ] **Step 1**: Implement `MangaDexForumService` network client and pagination parser.
-- [ ] **Step 2**: Implement BBCode and Markdown AST parser with spoiler block extraction.
-- [ ] **Step 3**: Design and build native Compose `CommentBottomSheet` and `CommentThreadItem`.
-- [ ] **Step 4**: Implement authenticated comment submission and like/upvote actions.
+- [ ] **Step 1**: Implement the `MangaDexForumService` network client and pagination parser.
+- [ ] **Step 2**: Implement the BBCode and Markdown AST parser with spoiler block extraction.
+- [ ] **Step 3**: Build the native Compose `CommentBottomSheet` and `CommentThreadItem`.
+- [ ] **Step 4**: Implement authenticated comment submission and upvote actions.

@@ -15,34 +15,34 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`LibraryScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt#L95-L168), UI composables directly dispatch system background jobs, convert domain objects into legacy database entities, and query ViewModel state in action callbacks:
-> - **Lines 95–99 (`updateLibrary`)**: Invokes system WorkManager job management directly in Compose:
+> In [`LibraryScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt#L95-L168), UI composables start background jobs, map domain objects to legacy database entities, and read ViewModel state in callbacks:
+> - **Lines 95–99 (`updateLibrary`)**: Starts WorkManager jobs directly in Compose:
 >   ```kotlin
 >   if (!LibraryUpdateJob.isRunning(context)) {
 >       LibraryUpdateJob.startNow(context)
 >   }
 >   ```
-> - **Lines 104–115 (`shareManga`)**: Queries ViewModel synchronously (`libraryViewModel.getSelectedMangaUrls()`), assembles Android `Intent(Intent.ACTION_SEND)`, and starts activity chooser directly inside the callback.
+> - **Lines 104–115 (`shareManga`)**: Queries ViewModel synchronously (`libraryViewModel.getSelectedMangaUrls()`), builds an Android `Intent(Intent.ACTION_SEND)`, and starts the chooser inside the callback.
 > - **Lines 152–168 (`categoryRefreshClick`)**:
->   1. Directly calls `LibraryUpdateJob.startNow(context, ...)`.
->   2. Maps domain model to legacy database model: `categoryItem.toDbCategory()`.
->   3. Directly reads `libraryViewModel.libraryScreenState.value.items` inside the callback to filter items and map them to legacy models: `it.toLibraryManga()`.
+>   1. Calls `LibraryUpdateJob.startNow(context, ...)` directly.
+>   2. Maps the domain model to a legacy database model: `categoryItem.toDbCategory()`.
+>   3. Reads `libraryViewModel.libraryScreenState.value.items` inside the callback to filter items and map them with `it.toLibraryManga()`.
 >
 > **What This Proposal Solves:**
-> Removes all `LibraryUpdateJob` invocations, legacy database model mappings (`toDbCategory()`, `toLibraryManga()`), and synchronous state-value querying from `LibraryScreen.kt`. The Composable emits pure events (`onUpdateLibrary`, `onRefreshCategory(id)`), while the ViewModel and UseCase manage scheduling and data conversion.
+> Remove all `LibraryUpdateJob` calls, legacy database mappings (`toDbCategory()`, `toLibraryManga()`), and direct state-value reads from `LibraryScreen.kt`. Emit plain events (`onUpdateLibrary`, `onRefreshCategory(id)`) from the Composable. Let the ViewModel and UseCase manage scheduling and conversion.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-Jetpack Compose screens should never instantiate or schedule background workers, touch Android `Context` to dispatch WorkManager tasks, or perform domain-to-database conversions. When a Composable queries `libraryViewModel.libraryScreenState.value` directly in a lambda, it breaks reactive patterns and creates race conditions if state updates concurrently.
+Jetpack Compose screens must never schedule background workers, use Android `Context` to start WorkManager tasks, or run domain-to-database conversions. Reading `libraryViewModel.libraryScreenState.value` in a lambda breaks reactive patterns. It also risks race conditions during concurrent state updates.
 
 ### The Objective
-Decouple [`LibraryScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt) by:
-1. Extracting a domain `UpdateLibraryUseCase` to encapsulate `LibraryUpdateJob` triggering.
-2. Hoisting category refresh logic into `LibraryViewModel.refreshCategory(categoryId: Int)`.
-3. Eliminating `categoryItem.toDbCategory()` and `libraryItem.toLibraryManga()` mapping from presentation code.
-4. Handling share intent generation through ViewModel one-off events.
+Decouple [`LibraryScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt):
+1. Extract `UpdateLibraryUseCase` to wrap `LibraryUpdateJob` calls.
+2. Hoist category refresh logic into `LibraryViewModel.refreshCategory(categoryId: Int)`.
+3. Remove `categoryItem.toDbCategory()` and `libraryItem.toLibraryManga()` from presentation code.
+4. Handle share intent creation through ViewModel one-off events.
 
 ---
 
@@ -146,15 +146,15 @@ shareManga = {
 shareManga = libraryViewModel::shareSelectedManga
 ```
 
-The share intent is received via an event collector in the host Activity/Screen container.
+The host Activity or Screen container collects the share intent from an event stream.
 
 ---
 
 ## 5. Technical Footprint & Integration
 
-1. **[`LibraryScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt)**: Remove imports of `LibraryUpdateJob`, `toDbCategory`, and `toLibraryManga`.
+1. **[`LibraryScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt)**: Remove `LibraryUpdateJob`, `toDbCategory`, and `toLibraryManga` imports.
 2. **[`LibraryViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/library/LibraryViewModel.kt)**: Add `refreshCategory(categoryId: Int)` and `updateLibrary()`.
-3. **Domain Layer**: Introduce `UpdateLibraryUseCase` with appropriate dependency injection bindings.
+3. **Domain Layer**: Add `UpdateLibraryUseCase` with dependency injection bindings.
 
 ---
 
@@ -163,13 +163,13 @@ The share intent is received via an event collector in the host Activity/Screen 
 ### Prerequisites & Sequential Placement
 > [!IMPORTANT]
 > **Execution Placement:** **Phase 2 (Screen Jobs & Workflow Decoupling) — Step 6**  
-> **Prerequisites:** Step 2 ([`decouple_category_management_dialog_and_sheet_proposal.md`](decouple_category_management_dialog_and_sheet_proposal.md)) for category models and Step 5 ([`decouple_settings_screens_jobs_and_io_proposal.md`](decouple_settings_screens_jobs_and_io_proposal.md)) for background job encapsulation patterns.  
-> **Unlocks:** None (Completes Library screen modernization).  
+> **Prerequisites:** Step 2 ([`decouple_category_management_dialog_and_sheet_proposal.md`](decouple_category_management_dialog_and_sheet_proposal.md)) for category models. Step 5 ([`decouple_settings_screens_jobs_and_io_proposal.md`](decouple_settings_screens_jobs_and_io_proposal.md)) for background job patterns.  
+> **Unlocks:** None (Completes Library screen updates).  
 >
-> Decoupling `LibraryScreen` eliminates direct WorkManager dispatches (`LibraryUpdateJob`), database entity mapping (`toDbCategory`, `toLibraryManga`), and intent creation from UI composables, leveraging `UpdateLibraryUseCase` and clean ViewModel action streams.
+> Decoupling `LibraryScreen` removes `LibraryUpdateJob` calls, database entity mappings (`toDbCategory`, `toLibraryManga`), and intent creation from UI composables. It uses `UpdateLibraryUseCase` and ViewModel action streams.
 
-- [x] **Step 1**: Implement `UpdateLibraryUseCase` and unit tests.
+- [x] **Step 1**: Implement `UpdateLibraryUseCase` and add unit tests.
 - [x] **Step 2**: Add `refreshCategory(categoryId)` and `updateLibrary()` to `LibraryViewModel`.
-- [x] **Step 3**: Move share intent creation into `LibraryViewModel` event pipeline.
-- [x] **Step 4**: Remove database model mapping and `LibraryUpdateJob` calls from `LibraryScreen.kt`.
-- [x] **Step 5**: Verify with `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
+- [x] **Step 3**: Move share intent creation into the `LibraryViewModel` event pipeline.
+- [x] **Step 4**: Remove database mappings and `LibraryUpdateJob` calls from `LibraryScreen.kt`.
+- [x] **Step 5**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.

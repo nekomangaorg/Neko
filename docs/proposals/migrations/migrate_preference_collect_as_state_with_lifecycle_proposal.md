@@ -13,12 +13,12 @@
 
 ## 📌 Executive Summary & Motivation
 
-In modern Android Jetpack Compose development, collecting observable streams must respect the host `LifecycleOwner` state. Collecting data streams when an Activity or Composable is not visible wastes CPU cycles, drains battery power, and can trigger redundant layout calculations.
+In Jetpack Compose, flow collection must follow the host `LifecycleOwner` state. Collecting flows while an Activity or Composable is invisible wastes CPU cycles, drains battery, and triggers extra layout work.
 
-Neko maintains a strict architectural rule in `.agents/AGENTS.md`:
+Neko enforces this rule in `.agents/AGENTS.md`:
 > **Always use `collectAsStateWithLifecycle()`**: When collecting `StateFlow` or `Flow` streams inside Jetpack Compose, always use `collectAsStateWithLifecycle()` from `androidx.lifecycle.compose` to ensure safe, lifecycle-bounded coroutine execution.
 
-However, across Neko's presentation layer, preference observations historically relied on a legacy Compose extension in [`PreferenceExtensions.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/extensions/PreferenceExtensions.kt):
+However, Neko's presentation layer still uses a legacy Compose extension in [`PreferenceExtensions.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/extensions/PreferenceExtensions.kt):
 
 ```kotlin
 @Composable
@@ -28,10 +28,10 @@ fun <T> Preference<T>.collectAsState(): State<T> {
 }
 ```
 
-Because this extension internally calls `androidx.compose.runtime.collectAsState()`, its coroutine scope is bound strictly to the **Composition** rather than the host **`Lifecycle`**. When the user puts the app in the background, locks the device, or switches tabs, the underlying flow collector coroutine remains active. Any concurrent write to SharedPreferences/DataStore (such as background library updates, chapter downloads, or backup jobs) triggers unnecessary flow emissions and queued Compose recompositions.
+This extension calls `androidx.compose.runtime.collectAsState()`. That binds its coroutine to the **Composition** instead of the host **`Lifecycle`**. When the user backgrounds the app, locks the device, or switches tabs, the collector stays active. Any background write to SharedPreferences or DataStore (such as library updates, downloads, or backups) triggers flow emissions and Compose recompositions.
 
 ### The Objective
-Migrate all appropriate Composable preference observations from `Preference<T>.collectAsState()` to `Preference<T>.collectAsStateWithLifecycle()`, deprecate the unconstrained extension, and establish automated guardrails to prevent regressions.
+Migrate all appropriate Composable preference collectors from `Preference<T>.collectAsState()` to `Preference<T>.collectAsStateWithLifecycle()`. Deprecate the old extension and add checks to prevent regressions.
 
 ---
 
@@ -69,21 +69,21 @@ sequenceDiagram
 
 | Feature | `Preference<T>.collectAsState()` | `Preference<T>.collectAsStateWithLifecycle()` |
 | :--- | :--- | :--- |
-| **Collection Scope** | Composition lifecycle (stops only on unmount/dispose) | Android `LifecycleOwner` (stops on `ON_STOP`, resumes on `ON_START`) |
-| **Background Behavior** | Active coroutine; consumes battery and processes broadcasts | Automatically paused; coroutine cancelled while invisible |
-| **Initial Value Source** | Synchronous `Preference.get()` | Synchronous `Preference.get()` (zero flicker on resume) |
-| **Lifecycle Safety** | Prone to background recomposition work | 100% lifecycle-safe (Official Google Android Architecture Standard) |
-| **Repository Rule Adherence** | ❌ Violates `AGENTS.md` Compose rule | ✅ Fully compliant with `AGENTS.md` |
+| **Collection Scope** | Composition lifecycle (stops only on dispose) | Android `LifecycleOwner` (stops on `ON_STOP`, resumes on `ON_START`) |
+| **Background Behavior** | Active coroutine; drains battery and handles broadcasts | Paused automatically; cancels coroutine while invisible |
+| **Initial Value Source** | Synchronous `Preference.get()` | Synchronous `Preference.get()` (no flicker on resume) |
+| **Lifecycle Safety** | Runs background recomposition work | Lifecycle-safe (Android Architecture Standard) |
+| **Repository Rule Adherence** | ❌ Violates `AGENTS.md` Compose rule | ✅ Complies with `AGENTS.md` |
 
 ---
 
 ## 3. Codebase Audit: Comprehensive Usage Inventory
 
-An exhaustive codebase audit identified **14 files** and **over 50 call sites** utilizing `Preference<T>.collectAsState()`. These call sites fall into three architectural categories:
+A codebase audit found **14 files** and **over 50 call sites** using `Preference<T>.collectAsState()`. They fall into three categories:
 
 ### A. Reader Subsystem (High Impact)
 
-The reader is Neko's most performance-critical subsystem. Collecting preferences in backgrounded reader activities or persistent bottom sheets causes significant overhead.
+The reader is Neko's most performance-sensitive subsystem. Collecting preferences in backgrounded reader activities or bottom sheets adds unnecessary overhead.
 
 | File | Usages | Collected Preferences | Priority |
 | :--- | :---: | :--- | :---: |
@@ -94,11 +94,11 @@ The reader is Neko's most performance-critical subsystem. Collecting preferences
 | [`ComposeWebtoonViewer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposeWebtoonViewer.kt) | 6 | `readerTheme`, `webtoonSidePadding`, `animatedPageTransitionsWebtoon`, `webtoonDisableGaps`, `webtoonEnableZoomOut`, `preloadPageAmount` | **Completed** |
 
 > [!NOTE]
-> In [`ReaderActivity.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt), the import was previously aliased as `import org.nekomanga.presentation.extensions.collectAsState as preferenceCollectAsState` because `collectAsStateWithLifecycle` was already imported for ViewModel StateFlows.
+> In [`ReaderActivity.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt), `collectAsState` was aliased as `import org.nekomanga.presentation.extensions.collectAsState as preferenceCollectAsState` because `collectAsStateWithLifecycle` was already imported for ViewModel StateFlows.
 
 ### B. Settings Screens & Core Preference UI Framework (Broad Impact)
 
-Neko's settings architecture renders items via [`PreferenceItem.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/PreferenceItem.kt). Migrating the core item components cascades lifecycle safety across all settings sub-screens.
+Neko renders settings items with [`PreferenceItem.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/PreferenceItem.kt). Migrating these core components adds lifecycle safety to all settings screens.
 
 | File | Usages | Scope & Description | Priority |
 | :--- | :---: | :--- | :---: |
@@ -122,21 +122,21 @@ Neko's settings architecture renders items via [`PreferenceItem.kt`](file:///run
 
 ## 4. Where `collectAsStateWithLifecycle()` Is Appropriate vs. Inappropriate
 
-To adhere strictly to the user requirement of migrating **where appropriate**, we define clear architectural boundaries:
+Use these rules to decide where to migrate:
 
 ### ✅ Where It IS Appropriate (Must Migrate)
-1. **Screen-level Composables**: Any Composable directly hosted in an Activity, Fragment, or Navigation backstack entry (e.g. `ReaderActivity`, `AppearanceSettingsScreen`, `LibrarySettingsScreen`).
-2. **Modal Sheets & Dialogs**: Composables hosted in bottom sheets or dialog windows attached to an active `LifecycleOwner` (e.g. `ReaderSettingsSheet`).
-3. **Reusable UI Components**: Stateless or stateful UI items rendered within a lifecycle-backed composition (e.g. `ThemeSelector`, `PreferenceItem`).
-4. **Reader Page & Viewer Overlays**: Composable views displaying pages and transitions in the reader (e.g. `ComposePagerViewer`, `PagerPageItem`).
+1. **Screen-level Composables**: Migrate any Composable hosted in an Activity, Fragment, or Navigation backstack entry (for example, `ReaderActivity`, `AppearanceSettingsScreen`, `LibrarySettingsScreen`).
+2. **Modal Sheets & Dialogs**: Migrate Composables in bottom sheets or dialogs attached to a `LifecycleOwner` (for example, `ReaderSettingsSheet`).
+3. **Reusable UI Components**: Migrate UI items rendered inside a lifecycle-backed composition (for example, `ThemeSelector`, `PreferenceItem`).
+4. **Reader Page & Viewer Overlays**: Migrate Composable views for reader pages and transitions (for example, `ComposePagerViewer`, `PagerPageItem`).
 
 ### ❌ Where It Is NOT Appropriate (Must NOT Use / Exclude)
 1. **Non-Composable / Domain / Data Layers**:
-   - `UseCases`, `Repositories`, and `Background Jobs` must **never** call Composable extensions. They must continue using pure coroutine primitives: `preference.changes().collect { ... }`, `preference.get()`, or `preference.set()`.
+   - Never call Composable extensions in `UseCases`, `Repositories`, or `Background Jobs`. Use pure coroutine APIs instead: `preference.changes().collect { ... }`, `preference.get()`, or `preference.set()`.
 2. **Custom Offscreen / Headless Compositions**:
-   - If a composition is executed without a `LocalLifecycleOwner` (e.g., custom image generation, canvas snapshotting, or headless testing without a mocked `LifecycleOwner`), `collectAsStateWithLifecycle()` will throw an `IllegalStateException`. In those isolated contexts, synchronous `preference.get()` or a constant state must be used instead.
+   - Without a `LocalLifecycleOwner` (for example, image generation, canvas snapshots, or headless tests), `collectAsStateWithLifecycle()` throws `IllegalStateException`. Use synchronous `preference.get()` or a constant state instead.
 3. **Composables Requiring Instantaneous Resumption Without Lifecycle Restarts**:
-   - For preferences that need a different minimum active lifecycle state (e.g., keeping collection active while paused in multi-window mode), `minActiveState = Lifecycle.State.STARTED` (the default) is already ideal. If a component must only observe while strictly focused, `Lifecycle.State.RESUMED` should be specified explicitly.
+   - The default `minActiveState = Lifecycle.State.STARTED` handles multi-window mode. If a component must observe only while focused, pass `Lifecycle.State.RESUMED` explicitly.
 
 ---
 
@@ -144,7 +144,7 @@ To adhere strictly to the user requirement of migrating **where appropriate**, w
 
 ### 5.1 Extension Function Definition
 
-The extension in [`PreferenceExtensions.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/extensions/PreferenceExtensions.kt) provides the lifecycle-bounded bridge:
+The extension in [`PreferenceExtensions.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/extensions/PreferenceExtensions.kt) provides lifecycle-bounded collection:
 
 ```kotlin
 package org.nekomanga.presentation.extensions
@@ -265,8 +265,8 @@ graph TD
 
 1. **Phase 1: Foundation (Completed in `ref/rock-solid-webtoon-compose-viewer`)**
    - Added `Preference<T>.collectAsStateWithLifecycle()` to [`PreferenceExtensions.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/extensions/PreferenceExtensions.kt).
-   - Migrated all preference observations in [`ComposeWebtoonViewer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposeWebtoonViewer.kt).
-   - Verified that `./gradlew ktfmtCheck` and `./gradlew ktfmtFormat` pass cleanly.
+   - Migrated all preference collectors in [`ComposeWebtoonViewer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposeWebtoonViewer.kt).
+   - Verified that `./gradlew ktfmtCheck` and `./gradlew ktfmtFormat` pass.
 
 2. **Phase 2: Reader Subsystem Migration (Target: Next Reader Stabilization PR)**
    - Migrate [`ReaderActivity.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt).
@@ -280,16 +280,16 @@ graph TD
 
 4. **Phase 4: Deprecation Enforcement & Guardrails**
    - Add `@Deprecated(level = DeprecationLevel.WARNING)` to `Preference<T>.collectAsState()`.
-   - After downstream PRs land, elevate to `DeprecationLevel.ERROR` and remove the unconstrained implementation.
+   - After downstream PRs land, raise the level to `DeprecationLevel.ERROR` and remove the old implementation.
 
 ---
 
 ## 7. Verification & Testing Strategy
 
 1. **Unit Testing**:
-   - Validate that `Preference<T>.collectAsStateWithLifecycle()` correctly emits the initial value returned by `get()`.
-   - Verify with Compose UI test harnesses that state updates emitted by `preference.set(newValue)` propagate to the Composable.
+   - Verify that `Preference<T>.collectAsStateWithLifecycle()` emits the initial `get()` value.
+   - Verify with Compose UI tests that `preference.set(newValue)` updates the Composable state.
 2. **Lifecycle Pause Verification**:
-   - Verify that pausing the host lifecycle stops flow collection and resuming restarts collection without missing intermediate updates.
+   - Verify that pausing the lifecycle stops collection. Verify that resuming restarts collection with the latest value.
 3. **Static Analysis**:
-   - Enforce via `./gradlew ktfmtCheck` and `./gradlew detekt` that no new calls to unconstrained `collectAsState()` are introduced.
+   - Run `./gradlew ktfmtCheck` and `./gradlew detekt` to block new calls to unconstrained `collectAsState()`.

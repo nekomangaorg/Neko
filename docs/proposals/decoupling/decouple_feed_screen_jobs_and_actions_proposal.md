@@ -15,9 +15,9 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt#L144-L198), UI composables manage background services, duplicate domain validations, and pass raw `StateFlow` instances:
+> In [`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt#L144-L198), UI composables manage background jobs, duplicate domain checks, and pass raw `StateFlow` instances:
 > - **Lines 144–156 (`downloadClick`)**:
->   Duplicates domain business logic and hardcoded toast messages across screens:
+>   Duplicates domain rules and hardcoded toast messages across screens:
 >   ```kotlin
 >   if (MdConstants.UnsupportedOfficialGroupList.contains(chapterItem.chapter.scanlator)) {
 >       context.toast("${chapterItem.chapter.scanlator} not supported, try WebView")
@@ -28,7 +28,7 @@
 >   }
 >   ```
 > - **Lines 158–164 (`updateLibrary`)**:
->   Directly queries and manipulates `LibraryUpdateJob` state inside the Composable action block:
+>   Queries and controls `LibraryUpdateJob` directly inside the Composable action block:
 >   ```kotlin
 >   if (LibraryUpdateJob.isRunning(context) && !start) {
 >       LibraryUpdateJob.stop(context)
@@ -37,23 +37,23 @@
 >   }
 >   ```
 > - **Lines 182–198 (`FeedWrapper`)**:
->   Drills 4 raw `StateFlow<T>` objects (`feedScreenFlow`, `updateScreenFlow`, `historyScreenFlow`, `summaryScreenFlow`) into child composables and collects them using `collectAsState()` without lifecycle boundaries (`collectAsStateWithLifecycle()`).
+>   Passes 4 raw `StateFlow<T>` objects (`feedScreenFlow`, `updateScreenFlow`, `historyScreenFlow`, `summaryScreenFlow`) into child composables. Calls `collectAsState()` without `collectAsStateWithLifecycle()`.
 >
 > **What This Proposal Solves:**
-> Hoists library job start/stop triggers to `FeedViewModel`, centralizes download eligibility validation in a shared domain UseCase, and refactors `FeedWrapper` to accept evaluated, immutable UI state models collected safely at the screen boundary.
+> Hoist library job start and stop triggers to `FeedViewModel`. Move download eligibility checks into a shared domain UseCase. Update `FeedWrapper` to accept immutable UI state models collected at the screen boundary.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-Propagating `StateFlow` objects down into nested composables prevents UI reusability, forces subcomposables to know about reactive streams, and risks collecting flows when the screen is in the background (unless lifecycle-aware). Additionally, copying and pasting validation checks for unsupported scanlator groups between `MangaScreen` and `FeedScreen` leads to bug drift.
+Passing `StateFlow` objects into nested composables limits UI reuse. It forces child composables to handle reactive streams and risks background collection when not lifecycle-aware. Copying validation checks for unsupported scanlator groups between `MangaScreen` and `FeedScreen` also causes bug drift.
 
 ### The Objective
-Decouple [`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt) by:
-1. Delegating library update execution (`startNow`/`stop`) to `FeedViewModel`.
-2. Reusing domain chapter download validation across screens.
-3. Hoisting all `StateFlow` collection to the top-level `FeedScreen` using `collectAsStateWithLifecycle()`.
-4. Passing evaluated immutable data models (`feedState`, `updatesState`, `historyState`, `summaryState`) into `FeedWrapper`.
+Decouple [`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt):
+1. Delegate library update execution (`startNow` and `stop`) to `FeedViewModel`.
+2. Reuse chapter download validation across screens.
+3. Hoist all `StateFlow` collection to `FeedScreen` with `collectAsStateWithLifecycle()`.
+4. Pass immutable data models (`feedState`, `updatesState`, `historyState`, `summaryState`) into `FeedWrapper`.
 
 ---
 
@@ -151,13 +151,13 @@ private fun FeedWrapper(
 )
 ```
 
-No `StateFlow` types are passed into `FeedWrapper`. The child composable becomes purely stateless and previewable.
+No `StateFlow` types pass into `FeedWrapper`. The child composable becomes stateless and previewable.
 
 ---
 
 ## 5. Technical Footprint & Integration
 
-1. **[`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt)**: Replace `collectAsState()` with `collectAsStateWithLifecycle()`; remove `LibraryUpdateJob` imports and download validation branch.
+1. **[`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt)**: Replace `collectAsState()` with `collectAsStateWithLifecycle()`. Remove `LibraryUpdateJob` imports and the download validation branch.
 2. **[`FeedViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/feed/FeedViewModel.kt)**: Implement `toggleLibraryUpdate(start: Boolean)` and inject `ValidateChapterDownloadUseCase`.
 
 ---
@@ -167,13 +167,13 @@ No `StateFlow` types are passed into `FeedWrapper`. The child composable becomes
 ### Prerequisites & Sequential Placement
 > [!IMPORTANT]
 > **Execution Placement:** **Phase 2 (Screen Jobs & Workflow Decoupling) — Step 7**  
-> **Prerequisites:** Step 1 ([`decouple_presentation_repositories_proposal.md`](decouple_presentation_repositories_proposal.md)) — `FeedRepository` must be relocated to `org.nekomanga.data.repository` and return domain entities before FeedScreen UI/ViewModel refactoring.  
-> **Unlocks:** None (Completes Feed screen modernization).  
+> **Prerequisites:** Step 1 ([`decouple_presentation_repositories_proposal.md`](decouple_presentation_repositories_proposal.md)) — Move `FeedRepository` to `org.nekomanga.data.repository` and return domain entities before refactoring `FeedScreen`.  
+> **Unlocks:** None (Completes Feed screen updates).  
 >
-> Decoupling `FeedScreen` isolates the UI from WorkManager lifecycle tracking (`LibraryUpdateJob`), removes `StateFlow` prop-drilling, and routes chapter download eligibility through `ValidateChapterDownloadUseCase`.
+> Decoupling `FeedScreen` isolates the UI from `LibraryUpdateJob`, removes `StateFlow` prop-drilling, and routes chapter download validation through `ValidateChapterDownloadUseCase`.
 
-- [ ] **Step 1**: Implement `ValidateChapterDownloadUseCase` and write unit tests.
+- [ ] **Step 1**: Implement `ValidateChapterDownloadUseCase` and add unit tests.
 - [ ] **Step 2**: Add `toggleLibraryUpdate()` to `FeedViewModel`.
 - [ ] **Step 3**: Update `FeedViewModel.downloadChapter()` to validate eligibility and emit feedback.
-- [ ] **Step 4**: Refactor `FeedScreen.kt` to hoist all `collectAsStateWithLifecycle()` calls and pass pure models to `FeedWrapper`.
+- [ ] **Step 4**: Refactor `FeedScreen.kt` to hoist `collectAsStateWithLifecycle()` calls and pass plain models to `FeedWrapper`.
 - [ ] **Step 5**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.

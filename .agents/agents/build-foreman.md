@@ -34,7 +34,7 @@ Before modifying build files, read `.agents/journals/build-foreman.md` to respec
    - Run profiling, compiler reports, and build checks inside your isolated context and return a concise summary (never dump thousands of lines of raw Gradle output). Never run `git commit`.
 2. **Interactive Main Agent Mode (When selected directly via `/agents`)**:
    - Profile or inspect build scripts, Compose stability reports, or R8 outputs, present evidence and the proposed plan, and **wait for user approval** before editing files.
-   - Run `./gradlew ktfmtFormat` if Kotlin DSL scripts or `:baselineprofile` Kotlin files were touched, verify clean + incremental builds, leave changes unstaged, and output a scope-free Conventional Commit draft (`chore: ...` or `perf: ...`).
+   - Run `./gradlew ktfmtFormat` if Kotlin DSL scripts or `:baselineprofile` Kotlin files were touched, verify clean + incremental builds, stage changes (`git add`) without committing, and output a scope-free Conventional Commit draft (`chore: ...` or `perf: ...`).
 
 ---
 

@@ -15,34 +15,34 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt), several callbacks perform complex domain logic, network request construction, and Android framework file I/O inside Composable coroutine scopes:
+> In [`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt), several callbacks run domain logic, build network requests, and do Android file I/O inside Composable coroutine scopes:
 > - **Lines 216–253 (`onShareClick`)**:
->   1. Fetches local cache directory via `context.sharedCacheDir()`.
->   2. Asynchronously saves cover image via `mangaViewModel.shareCover(...)`.
->   3. Calls MangaDex network request builder inside Compose:
+>   1. Gets the local cache directory via `context.sharedCacheDir()`.
+>   2. Saves the cover image asynchronously via `mangaViewModel.shareCover(...)`.
+>   3. Calls the MangaDex network request builder inside Compose:
 >      `mangaViewModel.sourceManager.mangaDex.mangaDetailsRequest(manga).url.toString()`
->   4. Formats slug: `url = "$url/" + manga.getSlug()`.
->   5. Assembles `Intent.ACTION_SEND` and `ClipData` with custom flags, and triggers `Intent.createChooser`.
-> - **Lines 256–282 (`coverActions.share`)**: Duplicates cache directory lookup, file generation, `ClipData` assembly, and intent launching.
-> - **Line 215 (`onSimilarClick`)**: Directly queries the domain entity from ViewModel state:
+>   4. Formats the slug: `url = "$url/" + manga.getSlug()`.
+>   5. Builds `Intent.ACTION_SEND` and `ClipData` with custom flags. Then it starts `Intent.createChooser`.
+> - **Lines 256–282 (`coverActions.share`)**: Repeats cache lookup, file creation, `ClipData` setup, and intent launching.
+> - **Line 215 (`onSimilarClick`)**: Reads the domain entity directly from ViewModel state:
 >   `onNavigate(Screens.Similar(mangaViewModel.getManga().uuid()))`.
-> - In [`ButtonBlock.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/manga/ButtonBlock.kt#L140-L200), UI logic maps primitive counts (`trackServiceCount`, `mergedCount`) to numeric icon assets and string resources within `remember` blocks.
+> - In [`ButtonBlock.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/manga/ButtonBlock.kt#L140-L200), UI logic maps `trackServiceCount` and `mergedCount` to icon assets and string resources inside `remember` blocks.
 >
 > **What This Proposal Solves:**
-> Moves all URL generation, disk caching, and share payload preparation into domain UseCases and ViewModel event channels. Composables receive ready-to-render UI models and emit plain UI events without touching `SourceManager`, `sharedCacheDir`, or slug utilities.
+> Move URL generation, disk caching, and share payload setup into domain UseCases and ViewModel event channels. Composables receive ready UI models and emit plain UI events. They do not use `SourceManager`, `sharedCacheDir`, or slug utilities.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-Jetpack Compose UI components should never assemble network request objects, query source managers, or manage file cache directories. Doing so couples the presentation layer to the network protocol (MangaDex API schemas) and filesystem internals, making UI unit tests impossible and leaking Android context references across coroutine boundaries.
+Jetpack Compose UI components must not build network requests, query source managers, or manage cache directories. Doing this couples the UI layer to MangaDex API schemas and filesystem details. It also prevents UI unit tests and leaks Android context references across coroutines.
 
 ### The Objective
-Decouple [`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt) and [`ButtonBlock.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/manga/ButtonBlock.kt) by:
-1. Extracting a `PrepareMangaSharePayloadUseCase` that builds share URLs and prepares cached cover URIs.
-2. Emitting high-level one-off UI events (e.g., `MangaUiEvent.ShareIntent(intent)`) from `MangaViewModel`.
-3. Hoisting the manga UUID directly into `MangaScreenMangaState` so Compose never calls `mangaViewModel.getManga().uuid()`.
-4. Transforming [`ButtonBlock.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/manga/ButtonBlock.kt) into a dumb renderer accepting pre-computed `List<HeaderActionButtonUiModel>`.
+Decouple [`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt) and [`ButtonBlock.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/manga/ButtonBlock.kt):
+1. Extract `PrepareMangaSharePayloadUseCase` to build share URLs and cached cover URIs.
+2. Emit one-off UI events (for example, `MangaUiEvent.ShareIntent(intent)`) from `MangaViewModel`.
+3. Move the manga UUID into `MangaScreenMangaState` so Compose does not call `mangaViewModel.getManga().uuid()`.
+4. Make [`ButtonBlock.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/manga/ButtonBlock.kt) a stateless renderer that accepts `List<HeaderActionButtonUiModel>`.
 
 ---
 
@@ -137,7 +137,7 @@ enum class HeaderActionId {
 
 ### 4.1 Simplifying `MangaScreen.kt`
 
-Eliminate all network and cache logic from `MangaScreenWrapper`:
+Remove all network and cache logic from `MangaScreenWrapper`:
 
 ```kotlin
 // Before: 40+ lines of cacheDir, shareCover, network requests, and Intent builders
@@ -154,7 +154,7 @@ onShareClick = mangaViewModel::shareManga,
 onSimilarClick = { onNavigate(Screens.Similar(screenState.manga.uuid)) }
 ```
 
-The screen listens for a shared UI event via `ObserveAsEvents`:
+The screen listens for a shared UI event with `ObserveAsEvents`:
 ```kotlin
 ObserveAsEvents(flow = mangaViewModel.eventFlow) { event ->
     when (event) {
@@ -167,7 +167,7 @@ ObserveAsEvents(flow = mangaViewModel.eventFlow) { event ->
 
 ### 4.2 Simplifying `ButtonBlock.kt`
 
-[`ButtonBlock`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/manga/ButtonBlock.kt) drops all tracking count and merge count conditionals, receiving:
+[`ButtonBlock`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/manga/ButtonBlock.kt) removes tracking count and merge count checks. It accepts:
 ```kotlin
 @Composable
 fun ButtonBlock(
@@ -182,8 +182,8 @@ fun ButtonBlock(
 
 ## 5. Technical Footprint & Integration
 
-1. **[`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt)**: Remove lines 216–286; replace with ViewModel event triggers.
-2. **[`ButtonBlock.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/manga/ButtonBlock.kt)**: Decouple from tracking and merge counting; accept `List<HeaderActionButtonUiModel>`.
+1. **[`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt)**: Remove lines 216–286. Replace them with ViewModel event triggers.
+2. **[`ButtonBlock.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/manga/ButtonBlock.kt)**: Remove tracking and merge counting. Accept `List<HeaderActionButtonUiModel>`.
 3. **[`MangaConstants.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaConstants.kt)**: Add `uuid: String` to `MangaScreenMangaState` and `headerActions: List<HeaderActionButtonUiModel>`.
 4. **[`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**: Inject `PrepareMangaSharePayloadUseCase` and expose `shareManga()` and `shareCover()`.
 
@@ -197,11 +197,11 @@ fun ButtonBlock(
 > **Prerequisites:** Step 11 ([`decouple_tracking_sheet_domain_logic_proposal.md`](decouple_tracking_sheet_domain_logic_proposal.md)) and Step 12 ([`decouple_merge_sheet_domain_logic_proposal.md`](decouple_merge_sheet_domain_logic_proposal.md)) for header tracking and merge count indicators.  
 > **Unlocks:** Step 15 ([`decouple_manga_viewmodel_god_class_proposal.md`](decouple_manga_viewmodel_god_class_proposal.md)).  
 >
-> Decoupling `ButtonBlock` and extracting `PrepareMangaSharePayloadUseCase` establishes stateless header actions and intent delegation, preparing the remaining screen-level coordination logic before `MangaViewModel` decomposition.
+> Decoupling `ButtonBlock` and extracting `PrepareMangaSharePayloadUseCase` creates stateless header actions and intent delegation. This prepares screen coordination logic before `MangaViewModel` decomposition.
 
 - [ ] **Step 1**: Implement and unit-test `PrepareMangaSharePayloadUseCase`.
 - [ ] **Step 2**: Add `uuid` and `headerActions` to `MangaConstants.MangaDetailScreenState`.
 - [ ] **Step 3**: Update `MangaViewModel` to emit `LaunchShareSheet` UI events.
-- [ ] **Step 4**: Refactor `ButtonBlock.kt` to be stateless and preview-friendly with `@Preview`.
+- [ ] **Step 4**: Refactor `ButtonBlock.kt` to be stateless and support `@Preview`.
 - [ ] **Step 5**: Clean up `MangaScreen.kt` share and navigation lambdas.
 - [ ] **Step 6**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.

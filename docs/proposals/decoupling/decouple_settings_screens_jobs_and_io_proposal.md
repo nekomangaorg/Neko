@@ -15,10 +15,10 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In Settings screens, several architectural boundary violations couple Compose UI components with platform coroutines, disk I/O, and background worker jobs:
+> Settings screens currently couple Compose UI components to platform coroutines, disk I/O, and background worker jobs:
 > - In **[`LibrarySettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt)**:
->   - Line 43: Passes a ViewModel's `CoroutineScope` directly into the UI class constructor: `val viewModelScope: CoroutineScope`.
->   - Lines 210–232: Launches non-cancellable coroutines and orchestrates WorkManager tasks inside Composable preference change callbacks:
+>   - Line 43: Passes a `CoroutineScope` into the UI constructor: `val viewModelScope: CoroutineScope`.
+>   - Lines 210–232: Launches non-cancellable coroutines and schedules WorkManager tasks inside preference change callbacks:
 >     ```kotlin
 >     viewModelScope.launchNonCancellable {
 >         val interval = libraryPreferences.updateInterval().get()
@@ -26,27 +26,27 @@
 >     }
 >     ```
 > - In **[`DataStorageSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DataStorageSettingsScreen.kt)**:
->   - Line 162: Calls Service Locator directly inside a Composable: `val getDateFormatUseCase = remember { Injekt.get<GetDateFormatUseCase>() }`.
->   - Lines 90–120: Executes synchronous storage disk scans and storage space formatting via `DiskUtil.getExternalStorages(context)` and `DiskUtil.getAvailableStorageSpace(file)` on the main UI thread.
->   - Lines 187 & 218: Dispatches `BackupCreatorJob.startNow` and `BackupRestoreJob.start` directly from UI result launchers.
+>   - Line 162: Calls `Injekt.get()` inside a Composable: `val getDateFormatUseCase = remember { Injekt.get<GetDateFormatUseCase>() }`.
+>   - Lines 90–120: Runs synchronous disk scans and space formatting via `DiskUtil.getExternalStorages(context)` and `DiskUtil.getAvailableStorageSpace(file)` on the UI thread.
+>   - Lines 187 & 218: Starts `BackupCreatorJob.startNow` and `BackupRestoreJob.start` directly from UI result launchers.
 > - In **[`AdvancedSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AdvancedSettingsScreen.kt)**:
->   - Invokes `CrashLogUtil(context).dumpLogs()` and Firebase Crashlytics platform singletons directly in UI preference listeners.
+>   - Calls `CrashLogUtil(context).dumpLogs()` and Firebase Crashlytics directly in UI preference listeners.
 >
 > **What This Proposal Solves:**
-> Strips `viewModelScope`, `Injekt.get()`, and `DiskUtil` synchronous I/O from Settings composables. All background scheduling, disk calculations, and backup job dispatches are moved to their respective ViewModels.
+> Remove `viewModelScope`, `Injekt.get()`, and synchronous `DiskUtil` I/O from Settings composables. Move job scheduling, disk calculations, and backup dispatches to ViewModels.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-UI screens in Jetpack Compose should be declarative descriptions of settings items, values, and action events. Passing a `CoroutineScope` into a UI class violates inversion of control and allows the UI to launch unconstrained background work. Similarly, querying disk metrics or running `Injekt.get()` inside Compose impairs previewability and blocks the main thread.
+Jetpack Compose settings screens must only describe items, values, and action events. Passing a `CoroutineScope` into a UI class lets the UI start unmanaged background work. Querying disk metrics or calling `Injekt.get()` in Compose also breaks previews and blocks the main thread.
 
 ### The Objective
-Decouple Settings screens by:
-1. Eliminating `viewModelScope: CoroutineScope` constructor injection in [`LibrarySettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt).
-2. Moving `LibraryUpdateJob.setupTask()` calls into `LibrarySettingsViewModel`.
-3. Offloading `DiskUtil` storage space computations to `DataStorageSettingsViewModel` using `Dispatchers.IO`.
-4. Removing `Injekt.get<GetDateFormatUseCase>()` from Composable functions and passing formatted timestamps via UI state.
+Decouple Settings screens:
+1. Remove `viewModelScope: CoroutineScope` from the constructor of [`LibrarySettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt).
+2. Move `LibraryUpdateJob.setupTask()` calls into `LibrarySettingsViewModel`.
+3. Move `DiskUtil` storage calculations to `DataStorageSettingsViewModel` on `Dispatchers.IO`.
+4. Remove `Injekt.get<GetDateFormatUseCase>()` from composables and pass formatted timestamps in UI state.
 
 ---
 
@@ -142,14 +142,14 @@ val storageState: StateFlow<DataStorageUiState> = flow {
 }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DataStorageUiState())
 ```
 
-The Composable simply renders `storageState.storages`.
+The Composable renders `storageState.storages`.
 
 ---
 
 ## 5. Technical Footprint & Integration
 
 1. **[`LibrarySettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt)**: Remove `viewModelScope`; expose action callbacks.
-2. **[`SettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/SettingsScreen.kt)**: Update entry instantiation to wire callbacks to `vm::setUpdateInterval`, etc.
+2. **[`SettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/SettingsScreen.kt)**: Wire screen callbacks to `vm::setUpdateInterval` and related ViewModel methods.
 3. **[`DataStorageSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DataStorageSettingsScreen.kt)**: Remove `Injekt.get()` and disk scans.
 4. **[`DataStorageSettingsViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/setting/DataStorageSettingsViewModel.kt)**: Compute storage metrics and manage backup job execution.
 
@@ -163,7 +163,7 @@ The Composable simply renders `storageState.storages`.
 > **Prerequisites:** None.  
 > **Unlocks:** Step 6 ([`decouple_library_screen_job_dispatching_proposal.md`](decouple_library_screen_job_dispatching_proposal.md)).  
 >
-> Eliminating `viewModelScope`, disk metric queries, and direct `LibraryUpdateJob.setupTask` / `BackupCreatorJob` invocations from Settings composables establishes the standard architecture for encapsulating WorkManager tasks within ViewModels, paving the way for LibraryScreen job decoupling.
+> Removing `viewModelScope`, disk queries, and `LibraryUpdateJob.setupTask` or `BackupCreatorJob` calls from Settings composables keeps WorkManager tasks inside ViewModels. This pattern prepares the codebase for LibraryScreen job decoupling.
 
 - [x] **Step 1**: Remove `viewModelScope` parameter from `LibrarySettingsScreen` and route job setup to `LibrarySettingsViewModel`.
 - [x] **Step 2**: Add background disk metric calculations to `DataStorageSettingsViewModel`.

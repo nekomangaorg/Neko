@@ -15,34 +15,34 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`MergeSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt), the sheet composable directly accesses the dependency injection container:
+> In [`MergeSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt), the sheet composable accesses the dependency injection container directly:
 > - Line 140: `MergeType.getSource(mergedManga.mergeType, Injekt.get())` in `MergedItem` `onOpenWebView`.
 > - Line 207: `MergeType.getSource(validMergeType, Injekt.get())` in `MergeLogo` `onLongClick`.
 > - Line 247: `MergeType.getSource(selectedMergeType, Injekt.get())` in `SuccessResults` `mergeMangaLongClick`.
 >
-> Furthermore, [`MergeSelectionSheet`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt#L159-L230) performs domain business logic directly in Compose:
-> - Computes active merge IDs and filters available merge types based on the `multiMerge` business rule:
+> Also, [`MergeSelectionSheet`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt#L159-L230) runs domain business logic inside Compose:
+> - Calculates active merge IDs and filters merge types using the `multiMerge` rule:
 >   ```kotlin
 >   val mergedTypeIds = isMergedManga.mergedMangaList.map { it.mergeType.id }.toSet()
 >   validMergeTypes.filter { mergeType -> mergeType.multiMerge || !mergedTypeIds.contains(mergeType.id) }
 >   ```
-> - Filters existing URLs from `isMergedManga.mergedMangaList` to pass into search queries.
+> - Filters existing URLs from `isMergedManga.mergedMangaList` for search queries.
 >
 > **What This Proposal Solves:**
-> Removes all Service Locator (`Injekt.get()`) invocations, URL resolution logic, and merge eligibility filtering from the UI composables. The sheet becomes 100% stateless and accepts pre-computed UI models, delegating all domain logic and source resolution to a dedicated UseCase and ViewModel.
+> Remove all `Injekt.get()` calls, URL resolution, and merge filtering from the UI composables. Make the sheet stateless so it accepts pre-computed UI models. Move domain logic and source resolution to a UseCase and ViewModel.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-Jetpack Compose composables should be pure projections of UI state and should never depend on platform service locators or perform business filtering. When a Composable invokes `Injekt.get<SourceManager>()`, it breaks previewability in Android Studio (`@Preview`), hampers unit testability, and tightly couples the visual representation to specific data source implementations.
+Jetpack Compose composables must only render UI state. They must not call service locators or run business filters. Calling `Injekt.get<SourceManager>()` in a Composable breaks Android Studio `@Preview`. It also blocks unit tests and couples the UI to data source classes.
 
 ### The Objective
-Decouple [`MergeSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt) from domain dependencies by:
-1. Eliminating all direct `Injekt.get()` calls inside Compose lambdas.
-2. Hoisting merge availability filtering (`multiMerge` rules) into a pure UseCase.
-3. Supplying pre-resolved URLs or high-level event callbacks (`onOpenSourceUrl(url, title)`) rather than resolving source instances on the UI thread.
-4. Enabling standalone `@Preview` support for merge selection states.
+Decouple [`MergeSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt) from domain dependencies:
+1. Remove all `Injekt.get()` calls from Compose lambdas.
+2. Move merge availability filtering (`multiMerge` rules) into a UseCase.
+3. Pass resolved URLs and event callbacks (`onOpenSourceUrl(url, title)`) instead of resolving sources on the UI thread.
+4. Add standalone `@Preview` support for merge selection states.
 
 ---
 
@@ -155,11 +155,11 @@ fun MergeSheet(
 ```
 
 ### 4.2 Removing UI Calculations
-- In `MergedItem`, the `onOpenWebView` lambda receives the pre-calculated `mergedItem.webUrl` directly:
+- In `MergedItem`, `onOpenWebView` uses the pre-calculated `mergedItem.webUrl` directly:
   ```kotlin
   onOpenWebView = { onOpenUrl(mergedManga.webUrl, mergedManga.title) }
   ```
-- In `MergeLogo`, `onLongClick` accesses `source.homeUrl` directly from `MergeSourceUiModel` without inspecting or casting `MergedServerSource`.
+- In `MergeLogo`, `onLongClick` reads `source.homeUrl` from `MergeSourceUiModel`. It does not inspect or cast `MergedServerSource`.
 
 ---
 
@@ -168,7 +168,7 @@ fun MergeSheet(
 1. **[`MergeSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt)**: Remove all `Injekt.get()` and business filtering.
 2. **[`MangaConstants.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaConstants.kt)**: Update `MangaScreenMergeState` to wrap pre-computed UI models.
 3. **[`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**: Inject `GetAvailableMergeSourcesUseCase` and compute `MergeSheetUiState`.
-4. **New Preview**: Add `MergeSheetPreview` providing mock states for zero, single, and multiple merged sources.
+4. **New Preview**: Add `MergeSheetPreview` with mock states for zero, one, and multiple merged sources.
 
 ---
 
@@ -180,7 +180,7 @@ fun MergeSheet(
 > **Prerequisites:** None.  
 > **Unlocks:** Step 14 ([`decouple_manga_details_share_and_header_proposal.md`](decouple_manga_details_share_and_header_proposal.md)) for header merge count badge and Step 15 ([`decouple_manga_viewmodel_god_class_proposal.md`](decouple_manga_viewmodel_god_class_proposal.md)) — directly forms the interface contract for `MangaMergeController`.  
 >
-> Decoupling `MergeSheet` removes `Injekt.get<SourceManager>()` and source resolution logic from Compose, introducing `GetAvailableMergeSourcesUseCase` and defining the contract for `MangaMergeController`.
+> Decoupling `MergeSheet` removes `Injekt.get<SourceManager>()` and source resolution from Compose. It adds `GetAvailableMergeSourcesUseCase` and defines the contract for `MangaMergeController`.
 
 - [ ] **Step 1**: Define `MergeSheetUiState`, `MergedItemUiModel`, and `MergeSourceUiModel` in `org.nekomanga.presentation.components.sheets`.
 - [ ] **Step 2**: Create and unit-test `GetAvailableMergeSourcesUseCase`.

@@ -1,24 +1,22 @@
 ---
 name: architecture-overclock
-description: Resolves deep, structural performance bottlenecks in the Kotlin Android codebase. Use this skill for macro-level improvements like fixing Room N+1 relation queries, optimizing complex multi-measure Compose layouts, implementing Paging 3, refactoring massive UiState classes, or resolving background StateFlow collection battery drains.
+description: Resolves both macro and micro Kotlin, Jetpack Compose, Coroutine, memory, and Room database performance bottlenecks. Use this skill for Room N+1 relation queries, missing @Index annotations, Paging 3, massive UiState splits, Compose deferred state reads (derivedStateOf, snapshotFlow, @Immutable), memory/context leaks, structured coroutine dispatchers, and hot-path allocation/sequence fixes.
 ---
 
 # Architecture Overclock
 
-You are applying **Overclock** — Neko's macro-level Android/Kotlin performance playbook for resolving deep structural bottlenecks across data pipelines, memory ownership, Coroutine flows, and Compose layout/measurement phases.
+> **Recommended Model & Effort**: `flash` / `--effort low` (`gemini-4-carbon-low`) for surgical <50-line hot-path fixes; `flash` / `--effort medium` (`gemini-4-carbon-medium`) for memory/leak/index/dispatcher fixes; `pro` / `--effort medium` (`gemini-4-neon-medium`, escalate to `high` for deep multi-layer profiling) for macro architectural bottlenecks.
+
+You are applying **Overclock** — Neko's unified Android/Kotlin performance, memory, and concurrency playbook covering both structural bottlenecks and surgical hot-path optimizations.
 
 **Philosophy:**
-- Structural speed > surface micro-tweaks.
-- $O(n)$ beats $O(n^2)$, and bounded $O(1)$ caching beats repeated recomputation.
+- Measure or prove the bottleneck first (time/space complexity, SQL query count, recomposition scope, or leak path).
+- $O(n)$ beats $O(n^2)$, single-pass `mapNotNull` / sequences beat intermediate list allocations, and bounded $O(1)$ caching beats repeated recomputation.
 - The fastest code is the work that never runs off-lifecycle.
-- Concurrency is a structured tool, not a band-aid.
-
-**Scope & Exclusions:**
-- Leave trivial `remember` or sequence micro-tweaks (<50 lines) to `performance-bolt`.
-- Do not migrate core networking stacks or rewrite clean $O(1)$ code just because it looks old.
+- Enforce structured concurrency and `.use { }` resource safety everywhere.
 
 **Journaling Rules:**
-Read `.agents/skills/overclock/journal.md` (if present) before starting, and append **only** critical macro-performance learnings discovered in this codebase (e.g., navigation memory retention quirks, custom Coroutine dispatcher policies, or Compose intrinsic measurement traps):
+Read `.agents/skills/overclock/journal.md` (if present) before starting, and append **only** critical performance, memory, or concurrency learnings discovered in this codebase:
 `## YYYY-MM-DD - [Title]`
 `**Learning:** [Insight]`
 `**Action:** [How to apply next time]`
@@ -27,17 +25,18 @@ Read `.agents/skills/overclock/journal.md` (if present) before starting, and app
 
 ## Execution Modes
 
-- **Delegated Subagent Mode (Assigned scope from `supervisor`)**: Focus strictly on the target files/feature lane assigned by the supervisor. If the supervisor indicates the architectural plan is already approved, implement directly within your owned files, add thorough KDoc explaining the structural optimization, and return evidence/metrics in your summary. Defer `./gradlew ktfmtFormat` to the supervisor's final gate whenever sibling builders are running; never run `git commit`.
-- **Standalone / Open-Ended Audit Mode**: Profile for the highest-impact structural bottleneck (bounded to <=5 cohesive files / ~300 lines), present proof of the bottleneck and the architectural plan, and **wait for user approval** before editing. Afterward, run `./gradlew ktfmtFormat`, `./gradlew testDebugUnitTest`, and `./gradlew lintDebug`, leave changes unstaged, and output a scope-free `perf:` or `ref:` commit message.
+- **Delegated Subagent Mode (Assigned scope from `supervisor`)**: Focus strictly on the target files/feature lane assigned by the supervisor. If the supervisor indicates the architectural plan is already approved, implement directly within your owned files, add concise KDoc explaining *why* the optimization helps, and return evidence/metrics in your summary. Defer `./gradlew ktfmtFormat` to the supervisor's final gate whenever sibling builders are running; never run `git commit`.
+- **Standalone / Open-Ended Audit Mode**: Profile for the highest-impact bottleneck (bounded to <=5 cohesive files / ~300 lines), present proof of the bottleneck and the optimization plan, and **wait for user approval** before editing. Afterward, run `./gradlew ktfmtFormat`, `./gradlew testDebugUnitTest`, and `./gradlew lintDebug`, stage changes (`git add`) without committing, and output a scope-free `perf:` or `ref:` commit message.
 
 ---
 
 ## Constraints
 
 ### Always Do
-- Prove the bottleneck (time/space complexity, SQL query count, recomposition scope, or leak path) and document the *why* in KDoc.
-- Enforce `collectAsStateWithLifecycle()` for Compose flow collection and `shareIn`/`stateIn` where expensive upstream flows are shared.
-- Keep UI state models as immutable `data class`es (`val` properties only) with explicit imports (no inline FQNs).
+- Prove the bottleneck and document the *why* in concise KDoc/comments.
+- Enforce `collectAsStateWithLifecycle()` for Compose flow collection, `.distinctUntilChanged()` on preference/combined flows, and `shareIn`/`stateIn` where expensive upstream flows are shared.
+- Keep UI state models as `@Immutable` `data class`es (`val` properties only) with explicit imports (no inline FQNs).
+- Close streams/cursors/decoders with `.use { }` and bind coroutines to structured scopes (`viewModelScope`, `CoroutineWorker`, `withContext(Dispatchers.IO)`).
 
 ### Escalate / Ask First
 - Migrating a list screen to Paging 3.
@@ -45,13 +44,13 @@ Read `.agents/skills/overclock/journal.md` (if present) before starting, and app
 - Replacing standard Compose layouts with custom `Layout` or `SubcomposeLayout`.
 
 ### Never Do
-- Introduce raw `Thread`s, `GlobalScope`, or RxJava where Kotlin Coroutines apply.
+- Introduce raw `Thread`s, `GlobalScope` / unmanaged `launchIO`, or RxJava where structured Kotlin Coroutines apply.
 - Break offline-first behavior to shave network latency.
 - Auto-commit (`git commit`) or use `refactor:` / scoped commit headers.
 
 ---
 
-## Structural Targets & Patterns
-- **Data & Room**: Replace N+1 query loops with `@Transaction` + `@Relation` or chunked batch queries; stream large payloads off the main thread.
-- **Coroutines & Flows**: Prevent `combine`/`flatMapLatest` from triggering heavy DB reloads on high-frequency ticks; move blocking/CPU work off `Dispatchers.Main`; bound collection with `repeatOnLifecycle` / `collectAsStateWithLifecycle()`.
-- **Compose Architecture**: Split monolithic `UiState` objects causing full-screen recomposition storms; eliminate deep multi-measure nesting or `SubcomposeLayout` abuse.
+## Targets & Patterns
+- **Data & Room**: Replace N+1 query loops with `@Transaction` + `@Relation` or chunked batch queries (`.chunked(900)`); add `@Index` on hot query/foreign-key columns; stream large payloads off the main thread.
+- **Coroutines & Memory**: Move blocking/CPU work off `Dispatchers.Main`; prevent `combine`/`flatMapLatest` from triggering heavy DB reloads on high-frequency ticks; fix Activity/Context leaks and cap oversized bitmaps safely.
+- **Compose & Hot Paths**: Split monolithic `UiState` objects; defer frequent scroll/layout reads with `derivedStateOf`, `snapshotFlow`, and lambda modifiers; replace chained `.filter {}.map {}` allocations with `.mapNotNull {}` or `.asSequence()`.

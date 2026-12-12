@@ -27,7 +27,7 @@
 >           }
 >       }
 >   ```
->   The UI layer executes domain grouping rules and scanlator string extraction directly inside the Composable using `remember(downloads)`.
+>   The UI layer runs domain grouping rules and scanlator string extraction inside the Composable using `remember(downloads)`.
 > - **Legacy State Inspection in Row**:
 >   ```kotlin
 >   // DownloadChapterRow.kt: Line 127
@@ -36,25 +36,25 @@
 >       false -> { val animatedProgress by animateFloatAsState(...) ... }
 >   }
 >   ```
->   The row checks `Download.State.QUEUE` from the legacy `eu.kanade.tachiyomi.data.download.model.Download` package to decide whether to animate the progress indicator.
+>   The row checks `Download.State.QUEUE` from `eu.kanade.tachiyomi.data.download.model.Download` to choose the progress indicator animation.
 > - **Allocation of Dropdown Menus on Recomposition**:
->   In [`DownloadChapterRow.kt:L185-L250`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadChapterRow.kt#L185-L250), `getDropDownItems(...)` re-allocates a multi-level list of `SimpleDropDownItem.Parent` and `SimpleDropDownItem.Action` objects with nested closures on every recomposition.
+>   In [`DownloadChapterRow.kt:L185-L250`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadChapterRow.kt#L185-L250), `getDropDownItems(...)` allocates a multi-level list of `SimpleDropDownItem.Parent` and `SimpleDropDownItem.Action` objects with nested closures on every recomposition.
 >
 > **What This Proposal Solves:**
-> Moves scanlator grouping into `DownloadViewModel` (or a domain interactor), maps items into an immutable `DownloadScreenUiModel`, replaces legacy `Download.State` checks with an explicit `DownloadDisplayState` UI model, and avoids repeated menu allocations.
+> Move scanlator grouping into `DownloadViewModel` or a domain interactor. Map items into an immutable `DownloadScreenUiModel`. Replace `Download.State` checks with `DownloadDisplayState`. Avoid repeated menu allocations.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-Jetpack Compose screens should focus strictly on visual rendering and layout. When a screen performs collection grouping, scanlator parsing with `MergeType`, and inspects legacy background download engine states, it couples UI code to data layer internals and increases recomposition overhead.
+Jetpack Compose screens must handle only visual rendering and layout. Grouping collections, parsing scanlators with `MergeType`, and reading download engine states couples UI code to the data layer. It also increases recomposition overhead.
 
 ### The Objective
-Decouple [`DownloadScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadScreen.kt) and [`DownloadChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadChapterRow.kt) by:
-1. Hoisting the `groupBy` logic to `DownloadViewModel`, emitting pre-grouped section models.
-2. Defining a dedicated, immutable `DownloadRowUiModel` containing pre-computed progress, formatted titles, and display states.
-3. Decoupling the progress indicator from `Download.State` by introducing an explicit `DownloadDisplayState` (`Queued`, `Downloading(progress)`, `Error`).
-4. Enabling standalone `@Preview`s for individual download rows and grouped sections without requiring active database models.
+Decouple [`DownloadScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadScreen.kt) and [`DownloadChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadChapterRow.kt):
+1. Hoist `groupBy` logic to `DownloadViewModel` and emit pre-grouped section models.
+2. Define an immutable `DownloadRowUiModel` with pre-computed progress, formatted titles, and display states.
+3. Decouple the progress indicator from `Download.State` with `DownloadDisplayState` (`Queued`, `Downloading(progress)`, `Error`).
+4. Add standalone `@Preview`s for download rows and grouped sections without database models.
 
 ---
 
@@ -196,14 +196,14 @@ fun DownloadChapterRow(
 
 1. **[`DownloadScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadScreen.kt)**:
    - Remove lines 57–63 (`remember(downloads) { downloads.groupBy { ... } }`).
-   - Accept `DownloadScreenUiModel` instead of raw `List<DownloadItem>`.
+   - Accept `DownloadScreenUiModel` instead of `List<DownloadItem>`.
 2. **[`DownloadChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadChapterRow.kt)**:
    - Remove `import eu.kanade.tachiyomi.data.download.model.Download`.
-   - Replace `download: DownloadItem` parameter with `DownloadRowUiModel`.
+   - Replace `download: DownloadItem` with `DownloadRowUiModel`.
    - Hoist or memoize dropdown actions.
 3. **[`FeedViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/feed/FeedViewModel.kt)** (or `DownloadViewModel`):
-   - Perform the grouping transformation in `StateFlow` combining downloads and scanlator information.
-4. **New Previews**: Add `@Preview` for `DownloadChapterRow` in Queued, Downloading, and Error states.
+   - Group items in `StateFlow` by combining downloads and scanlator data.
+4. **New Previews**: Add `@Preview`s for `DownloadChapterRow` in Queued, Downloading, and Error states.
 
 ---
 
@@ -215,11 +215,11 @@ fun DownloadChapterRow(
 > **Prerequisites:** None.  
 > **Unlocks:** Step 13 ([`decouple_chapter_row_and_actions_proposal.md`](decouple_chapter_row_and_actions_proposal.md)).  
 >
-> Decoupling `DownloadScreen` and `DownloadChapterRow` moves scanlator grouping up to the ViewModel layer and isolates the composables from the legacy `Download.State` enum, providing clean download UI models that serve as a blueprint for `ChapterRow` decoupling.
+> Decoupling `DownloadScreen` and `DownloadChapterRow` moves scanlator grouping to the ViewModel layer. It isolates composables from `Download.State` and defines clean UI models for `ChapterRow` decoupling.
 
 - [ ] **Step 1**: Define `DownloadScreenUiModel`, `DownloadRowUiModel`, and `DownloadDisplayState`.
-- [ ] **Step 2**: Implement the mapping and grouping logic in the ViewModel layer.
-- [ ] **Step 3**: Refactor `DownloadScreen.kt` to consume the pre-grouped UI model.
-- [ ] **Step 4**: Refactor `DownloadChapterRow.kt` to consume `DownloadRowUiModel` and eliminate `Download.State` import.
-- [ ] **Step 5**: Add `@Preview`s for download rows in various states.
+- [ ] **Step 2**: Implement mapping and grouping logic in the ViewModel layer.
+- [ ] **Step 3**: Refactor `DownloadScreen.kt` to read the pre-grouped UI model.
+- [ ] **Step 4**: Refactor `DownloadChapterRow.kt` to read `DownloadRowUiModel` and remove the `Download.State` import.
+- [ ] **Step 5**: Add `@Preview`s for download rows in each state.
 - [ ] **Step 6**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.

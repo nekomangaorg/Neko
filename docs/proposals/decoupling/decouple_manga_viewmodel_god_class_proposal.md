@@ -27,24 +27,24 @@
 >   - **Chapters & Downloads**: Sorts, filters by scanlator, calculates missing chapter ranges, updates read states, and enqueues downloads.
 >   - **Metadata & Bookmarks**: Syncs MangaDex attributes, manages categories, and updates reading statuses.
 > - **Testability Barrier**:
->   - Writing a unit test for `MangaViewModel` requires mocking 24 distinct services, repositories, and preferences helpers, making comprehensive testing virtually impossible.
+>   - Unit testing `MangaViewModel` requires 24 service, repository, and preference mocks. This makes thorough testing impractical.
 >
 > **What This Proposal Solves:**
-> Deconstructs `MangaViewModel` into 4 focused, independently testable feature controllers (`MangaChapterController`, `MangaTrackingController`, `MangaMergeController`, `MangaArtworkController`). `MangaViewModel` becomes a lightweight coordinator aggregating state flows from these controllers into `MangaScreenUiState`.
+> Split `MangaViewModel` into 4 focused, testable feature controllers: `MangaChapterController`, `MangaTrackingController`, `MangaMergeController`, and `MangaArtworkController`. `MangaViewModel` becomes a coordinator that combines their state flows into `MangaScreenUiState`.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-A single ViewModel should not serve as the aggregate controller for an entire complex screen containing 6 distinct modal workflows. By decomposing `MangaViewModel` into dedicated feature controllers using class delegation or component composition, we drastically improve maintainability, reduce cognitive load, and enable isolated unit testing.
+One ViewModel must not control an entire screen with 6 modal workflows. Split `MangaViewModel` into dedicated feature controllers using delegation or composition. This improves maintainability, reduces complexity, and enables isolated unit tests.
 
 ### The Objective
-Refactor [`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt) by:
-1. Extracting tracking business logic into `MangaTrackingController`.
-2. Extracting merge manga operations into `MangaMergeController`.
-3. Extracting artwork management into `MangaArtworkController`.
-4. Extracting chapter filtering, sorting, and batch actions into `MangaChapterController`.
-5. Reducing `MangaViewModel` footprint from 2,387 lines down to under 500 lines, serving purely as a state combiner.
+Refactor [`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt):
+1. Extract tracking business logic into `MangaTrackingController`.
+2. Extract merge manga operations into `MangaMergeController`.
+3. Extract artwork management into `MangaArtworkController`.
+4. Extract chapter filtering, sorting, and batch actions into `MangaChapterController`.
+5. Reduce `MangaViewModel` from 2,387 lines to under 500 lines as a pure state combiner.
 
 ---
 
@@ -130,7 +130,7 @@ interface MangaArtworkController {
 
 ## 4. Lean MangaViewModel Coordinator
 
-With the controllers extracted, `MangaViewModel` delegates feature operations and combines the states:
+After extracting the controllers, `MangaViewModel` delegates feature operations and combines states:
 
 ```kotlin
 class MangaViewModel(
@@ -178,7 +178,7 @@ class MangaViewModel(
 2. **Factory & DI**:
    - Provide factory injection for the 4 controllers in `MangaViewModel.Factory`.
 3. **Unit Tests**:
-   - Create isolated unit tests for `MangaTrackingControllerTest`, `MangaChapterControllerTest`, etc., without needing the massive 24-mock setup.
+   - Create isolated unit tests for `MangaTrackingControllerTest`, `MangaChapterControllerTest`, and the other controllers. Do not use the 24-mock setup.
 
 ---
 
@@ -190,7 +190,7 @@ class MangaViewModel(
 > **Prerequisites:** Steps 10 ([`decouple_artwork_sheet_state_proposal.md`](decouple_artwork_sheet_state_proposal.md)), 11 ([`decouple_tracking_sheet_domain_logic_proposal.md`](decouple_tracking_sheet_domain_logic_proposal.md)), 12 ([`decouple_merge_sheet_domain_logic_proposal.md`](decouple_merge_sheet_domain_logic_proposal.md)), 13 ([`decouple_chapter_row_and_actions_proposal.md`](decouple_chapter_row_and_actions_proposal.md)), and 14 ([`decouple_manga_details_share_and_header_proposal.md`](decouple_manga_details_share_and_header_proposal.md)).  
 > **Unlocks:** Subsystem Decoupling Milestone Completion.  
 >
-> Deconstructing the 2,387-line `MangaViewModel` God class is the capstone refactoring of the subsystem track. By executing Steps 10 through 14 first, the contracts for `MangaArtworkController`, `MangaTrackingController`, `MangaMergeController`, and `MangaChapterController` are already decoupled into stable UI models and use cases, allowing `MangaViewModel` to be reduced to a clean ~300-line flow coordinator without instability or rework.
+> Splitting the 2,387-line `MangaViewModel` God class completes the subsystem track. Steps 10 through 14 decouple the contracts for `MangaArtworkController`, `MangaTrackingController`, `MangaMergeController`, and `MangaChapterController` first. With stable UI models and use cases in place, you can reduce `MangaViewModel` to a ~300-line flow coordinator without rework.
 
 - [ ] **Step 1**: Define interfaces for `MangaTrackingController`, `MangaMergeController`, `MangaArtworkController`, and `MangaChapterController`.
 - [ ] **Step 2**: Extract `MangaArtworkController` and verify cover caching / selection.
