@@ -39,7 +39,7 @@ subprojects {
                 "-opt-in=kotlinx.coroutines.FlowPreview",
                 "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
                 "-opt-in=kotlinx.coroutines.InternalCoroutinesApi",
-            )
+            ),
         )
       }
 
@@ -72,7 +72,12 @@ subprojects {
     plugins.apply(libs.plugins.detekt.get().pluginId)
 
     extensions.findByType<ApplicationExtension>()?.apply {
-      compileSdk = AndroidConfig.compileSdkVersion
+      compileSdk {
+        version =
+            release(AndroidConfig.compileSdkVersion) {
+              minorApiLevel = AndroidConfig.compileSdkMinorVersion
+            }
+      }
       defaultConfig {
         minSdk = AndroidConfig.minSdkVersion
         targetSdk = AndroidConfig.targetSdkVersion
@@ -93,7 +98,12 @@ subprojects {
     }
 
     extensions.findByType<LibraryExtension>()?.apply {
-      compileSdk = AndroidConfig.compileSdkVersion
+      compileSdk {
+        version =
+            release(AndroidConfig.compileSdkVersion) {
+              minorApiLevel = AndroidConfig.compileSdkMinorVersion
+            }
+      }
       defaultConfig { minSdk = AndroidConfig.minSdkVersion }
 
       compileOptions {

@@ -5,7 +5,12 @@ plugins {
 
 android {
     namespace = "org.nekomanga.baselineprofile"
-    compileSdk = AndroidConfig.compileSdkVersion
+    compileSdk {
+        version =
+            release(AndroidConfig.compileSdkVersion) {
+                minorApiLevel = AndroidConfig.compileSdkMinorVersion
+            }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
