@@ -20,7 +20,12 @@ if (gradle.startParameter.taskRequests.toString().contains("Standard")) {
 val supportedAbis = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
 
 android {
-    compileSdk = AndroidConfig.compileSdkVersion
+    compileSdk {
+        version =
+            release(AndroidConfig.compileSdkVersion) {
+                minorApiLevel = AndroidConfig.compileSdkMinorVersion
+            }
+    }
     namespace = "org.nekomanga"
 
     defaultConfig {
