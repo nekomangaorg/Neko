@@ -16,6 +16,13 @@ val MalLogo: ImageVector by
                 viewportHeight = 100f,
             )
             .apply {
+                path(fill = SolidColor(Color(0xFF2F50A2))) {
+                    moveTo(0f, 0f)
+                    horizontalLineTo(240f)
+                    verticalLineTo(100f)
+                    horizontalLineTo(0f)
+                    close()
+                }
                 path(fill = SolidColor(Color.White)) {
                     moveTo(23.01f, 10.05f)
                     horizontalLineToRelative(18.02f)
