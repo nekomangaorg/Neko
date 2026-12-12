@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.library
 
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Build
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -58,7 +59,6 @@ import eu.kanade.tachiyomi.util.system.jobIsRunning
 import eu.kanade.tachiyomi.util.system.saveTimeTaken
 import eu.kanade.tachiyomi.util.system.tryToSetForeground
 import eu.kanade.tachiyomi.util.system.withIOContext
-import java.io.File
 import java.lang.ref.WeakReference
 import java.util.Collections
 import java.util.Date
@@ -144,13 +144,14 @@ class LibraryUpdateJob(private val context: Context, workerParameters: WorkerPar
 
     private val mangaToUpdate = java.util.concurrent.CopyOnWriteArrayList<LibraryManga>()
     // List containing new updates
-    private val newUpdates = mutableMapOf<LibraryManga, Array<Chapter>>()
+    private val newUpdates =
+        Collections.synchronizedMap(mutableMapOf<LibraryManga, Array<Chapter>>())
 
     // List containing failed updates
-    private val failedUpdates = mutableMapOf<Manga, String?>()
+    private val failedUpdates = Collections.synchronizedMap(mutableMapOf<Manga, String?>())
 
     // List containing skipped updates
-    private val skippedUpdates = mutableMapOf<LibraryManga, String?>()
+    private val skippedUpdates = Collections.synchronizedMap(mutableMapOf<LibraryManga, String?>())
 
     val count = AtomicInteger(0)
 
@@ -221,6 +222,7 @@ class LibraryUpdateJob(private val context: Context, workerParameters: WorkerPar
             } catch (e: Exception) {
                 if (e is CancellationException) {
                     // Assume success although cancelled
+                    extraScope.cancel()
                     withContext(NonCancellable) { finishUpdates(true) }
                     Result.success()
                 } else {
@@ -716,46 +718,51 @@ class LibraryUpdateJob(private val context: Context, workerParameters: WorkerPar
     }
 
     private suspend fun finishUpdates(wasStopped: Boolean = false) {
-
-        if (!wasStopped && !isStopped) {
-            extraDeferredJobs.awaitAll()
-        }
-        if (newUpdates.isNotEmpty()) {
-            notifier.showResultNotification(newUpdates)
-            if (downloadNew && hasDownloads) {
-                DownloadJob.start(applicationContext)
+        try {
+            if (!wasStopped && !isStopped) {
+                extraDeferredJobs.awaitAll()
             }
-        }
-        newUpdates.clear()
-        if (
-            skippedUpdates.isNotEmpty() &&
-                Notifications.isNotificationChannelEnabled(
-                    context,
-                    Notifications.Channel.Library.Skipped,
+            val newUpdatesSnapshot = synchronized(newUpdates) { newUpdates.toMap() }
+            if (newUpdatesSnapshot.isNotEmpty()) {
+                notifier.showResultNotification(newUpdatesSnapshot)
+                if (downloadNew && hasDownloads) {
+                    DownloadJob.start(applicationContext)
+                }
+            }
+            val skippedUpdatesSnapshot = synchronized(skippedUpdates) { skippedUpdates.toMap() }
+            if (
+                skippedUpdatesSnapshot.isNotEmpty() &&
+                    Notifications.isNotificationChannelEnabled(
+                        context,
+                        Notifications.Channel.Library.Skipped,
+                    )
+            ) {
+                val skippedUri = writeErrorFileToUri(skippedUpdatesSnapshot, "skipped") { it.title }
+                notifier.showUpdateSkippedNotification(
+                    skippedUpdatesSnapshot.keys.map { it.title },
+                    skippedUri,
                 )
-        ) {
-            val skippedFile =
-                writeErrorFile(skippedUpdates.map { it.key.title to it.value }.toMap(), "skipped")
-                    ?.getUriCompat(context)
-            notifier.showUpdateSkippedNotification(skippedUpdates.map { it.key.title }, skippedFile)
-        }
-        if (
-            failedUpdates.isNotEmpty() &&
-                Notifications.isNotificationChannelEnabled(
-                    context,
-                    Notifications.Channel.Library.Error,
+            }
+            val failedUpdatesSnapshot = synchronized(failedUpdates) { failedUpdates.toMap() }
+            if (
+                failedUpdatesSnapshot.isNotEmpty() &&
+                    Notifications.isNotificationChannelEnabled(
+                        context,
+                        Notifications.Channel.Library.Error,
+                    )
+            ) {
+                val errorUri = writeErrorFileToUri(failedUpdatesSnapshot) { it.title }
+                notifier.showUpdateErrorNotification(
+                    failedUpdatesSnapshot.keys.map { it.title },
+                    errorUri,
                 )
-        ) {
-            val errorFile = writeErrorFile(failedUpdates.map { it.key.title to it.value }.toMap())
-            notifier.showUpdateErrorNotification(
-                failedUpdates.map { it.key.title },
-                errorFile?.getUriCompat(context),
-            )
+            }
+        } finally {
+            newUpdates.clear()
+            failedUpdates.clear()
+            skippedUpdates.clear()
+            notifier.cancelProgressNotification()
         }
-        failedUpdates.clear()
-        skippedUpdates.clear()
-
-        notifier.cancelProgressNotification()
     }
 
     private fun downloadChapters(manga: Manga, chapters: List<Chapter>) {
@@ -764,28 +771,35 @@ class LibraryUpdateJob(private val context: Context, workerParameters: WorkerPar
         downloadManager.downloadChapters(manga, chapters, false)
     }
 
-    /** Writes basic file of update errors to cache dir, null when it could not be written. */
-    private fun writeErrorFile(errors: Map<String, String?>, fileName: String = "errors"): File? {
-        try {
-            if (errors.isNotEmpty()) {
-                val file = context.createFileInCacheDir("neko_update_$fileName.txt")
-                file.bufferedWriter().use { out ->
-                    // Error file format:
-                    // ! Error
-                    //   # Source
-                    //     - Manga
-                    errors.toList().groupBy({ it.second }, { it.first }).forEach {
-                        (error, mangaList) ->
-                        out.write("! ${error}\n")
-                        mangaList.forEach { out.write("    - ${it}\n") }
-                    }
+    /**
+     * Writes update error details to a cache log file and returns its shareable Content URI.
+     * Returns null if the errors map is empty or if any file I/O or FileProvider error occurs.
+     */
+    internal fun <T> writeErrorFileToUri(
+        errors: Map<T, String?>,
+        fileName: String = "errors",
+        titleSelector: (T) -> String,
+    ): Uri? {
+        if (errors.isEmpty()) return null
+
+        return try {
+            val file = context.createFileInCacheDir("neko_update_$fileName.txt")
+            file.bufferedWriter().use { out ->
+                // Error file format:
+                // ! Error
+                //     - Manga
+                errors.entries.groupBy({ it.value }, { titleSelector(it.key) }).forEach {
+                    (error, titles) ->
+                    out.write("! ${error ?: context.getString(R.string.unknown_error)}\n")
+                    titles.forEach { out.write("    - $it\n") }
                 }
-                return file
             }
+            file.getUriCompat(context)
         } catch (e: Exception) {
-            TimberKt.e(e) { "Error writing error file" }
+            if (e is CancellationException) throw e
+            TimberKt.e(e) { "Failed to write update log or resolve URI for $fileName" }
+            null
         }
-        return null
     }
 
     private fun addMangaToQueue(mangaIds: List<Long>) {
