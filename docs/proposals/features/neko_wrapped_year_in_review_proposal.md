@@ -12,32 +12,32 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko offers all-time aggregate metrics in [`StatsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/StatsScreen.kt) and [`DetailedStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt), but does not segment reading activity by calendar year or month.
+> Neko shows all-time aggregate metrics in [`StatsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/StatsScreen.kt) and [`DetailedStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt). It does not group reading activity by calendar year or month.
 >
 > **What This Proposal Adds:**
-> A time-bounded retrospective recap engine. This proposal adds on-device generation of interactive story carousels (Spotify Wrapped style), annual milestone calculations (top genres, longest streak, peak day, most read series of the year), and high-resolution exportable infographic cards (PNG) for social sharing, computed 100% locally from Room database history.
+> This proposal adds a time-bounded reading recap engine. It builds interactive story carousels and annual milestone summaries locally from Room database history. It also exports high-resolution PNG summary cards for social sharing.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-Readers love celebrating their accomplishments, discovering insights about their reading habits, and sharing yearly summaries on social media and Discord communities (analogous to Spotify Wrapped, GitHub Skyline, or Goodreads Year in Books). 
+Readers enjoy reviewing their reading habits and sharing yearly summaries on social media and Discord (similar to Spotify Wrapped, GitHub Skyline, or Goodreads Year in Books).
 
-Currently, Neko offers aggregate metrics in [StatsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/StatsScreen.kt), but does not compile temporal milestones or generate shareable visual recaps.
+Currently, Neko shows aggregate metrics in [StatsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/StatsScreen.kt). It does not calculate time-based milestones or generate shareable recap images.
 
 ### The Objective
-This proposal introduces **Neko Wrapped / Year-in-Review**, an on-device, privacy-preserving interactive story presentation and exportable infographic generator summarizing a user's reading milestones over a specified calendar year or month.
+This proposal defines **Neko Wrapped / Year-in-Review**, a local story presentation and infographic exporter. It summarizes a user's reading milestones for a selected calendar year or month without sending data off the device.
 
 ### Key Highlights:
-1. **Interactive Story Carousel**: A dynamic multi-card story experience (using Compose animations and transitions) revealing key milestones:
+1. **Interactive Story Carousel**: Shows a multi-card Compose story that presents key milestones:
    - Total chapters and volumes completed.
-   - Cumulative time spent reading (converted into hours and days).
-   - Top 5 genres and most read scanlation groups/authors.
-   - Longest daily reading streak and biggest reading marathon day.
-   - Favorite manga of the year (by reading time and rating).
-2. **Exportable High-Resolution Infographic Card**: One-tap generation of a beautifully styled PNG/Vector card formatted for social media stories (9:16 aspect ratio) or wide embeds (16:9).
-3. **100% On-Device & Privacy Safe**: Computes all metrics strictly locally using Room database history without transmitting any user data to external servers.
-4. **Historical Archives**: Access past years' recaps (e.g. 2024, 2025, 2026) directly from the Statistics tab.
+   - Total time spent reading (shown in hours and days).
+   - Top 5 genres and most-read scanlation groups or authors.
+   - Longest daily reading streak and most active reading day.
+   - Top manga of the year by reading time and rating.
+2. **Exportable Infographic Card**: Exports a PNG card in story format (9:16) or wide format (16:9) with one tap.
+3. **On-Device Processing**: Calculates all metrics locally from Room database history. No user data leaves the device.
+4. **Historical Archives**: Allows users to view recaps from past years (for example, 2024, 2025, 2026) in the Statistics tab.
 
 ---
 
@@ -108,36 +108,36 @@ class WrappedMetricsExtractor(
 ## 4. UI / UX Design Specifications
 
 ### 4.1 Interactive Story Flow
-- **Slide 1: The Intro**: Energetic animation introducing the user's reading year.
-- **Slide 2: Volume & Time**: "You spent X hours reading across Y chapters this year."
-- **Slide 3: Genre Universe**: Dynamic bubble chart displaying the user's top genres and tags.
-- **Slide 4: The Marathon**: Highlights the user's longest streak and single most active reading day.
-- **Slide 5: Series of the Year**: Showcases the manga title the user spent the most time reading with dynamic cover backdrop theming.
-- **Slide 6: Summary & Share**: Complete recap poster with a **"Share My Year"** button.
+- **Slide 1: The Intro**: Show an animated intro for the user's reading year.
+- **Slide 2: Volume and Time**: Display "You spent X hours reading across Y chapters this year."
+- **Slide 3: Genre Universe**: Show a bubble chart of the user's top genres and tags.
+- **Slide 4: The Marathon**: Show the user's longest streak and most active reading day.
+- **Slide 5: Series of the Year**: Highlight the top manga by reading time with cover art theming.
+- **Slide 6: Summary and Share**: Show the full recap poster with a **"Share My Year"** button.
 
 ### 4.2 On-Device Infographic Rendering
-- Built with Jetpack Compose `rememberGraphicsLayer()` / `drawWithContent()` or Android `Canvas` to generate crisp bitmap cards at native resolution (1080x1920).
-- Applies Material You dynamic accent colors or the user's favorite manga's cover art palette.
+- Use Jetpack Compose `rememberGraphicsLayer()` / `drawWithContent()` or Android `Canvas` to render 1080x1920 bitmap cards.
+- Style cards with Material You dynamic colors or the top manga's cover color palette.
 
 ---
 
 ## 5. Technical Footprint & Integration
 
 1. **Stats Navigation**:
-   - Add a "Neko Wrapped" action card in [StatsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/StatsScreen.kt) with year picker.
+   - Add a "Neko Wrapped" action card with a year picker to [StatsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/StatsScreen.kt).
 2. **Presentation Package**:
    - Create `org.nekomanga.presentation.screens.stats.wrapped`:
      - `WrappedActivity.kt` / `WrappedScreen.kt`
      - `WrappedStoryCard.kt`
      - `WrappedInfographicExporter.kt`
 3. **Sharing System**:
-   - Use `FileProvider` to share generated images cleanly via Android `Intent.ACTION_SEND`.
+   - Use `FileProvider` to share generated PNG files with Android `Intent.ACTION_SEND`.
 
 ---
 
 ## 6. Implementation Plan & Milestones
 
-- [ ] **Step 1**: Implement `WrappedMetricsExtractor` with unit tests for historical edge cases.
-- [ ] **Step 2**: Build Compose animated story cards with swipe gesture and auto-advance timers.
-- [ ] **Step 3**: Implement canvas/graphics layer image capture for high-resolution PNG export.
-- [ ] **Step 4**: Add Neko Wrapped banner and yearly archive selector in [StatsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/StatsScreen.kt).
+- [ ] **Step 1**: Implement `WrappedMetricsExtractor` and write unit tests for date edge cases.
+- [ ] **Step 2**: Build Compose animated story cards with swipe gestures and auto-advance timers.
+- [ ] **Step 3**: Implement graphics-layer image capture for high-resolution PNG export.
+- [ ] **Step 4**: Add the Neko Wrapped banner and year selector to [StatsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/StatsScreen.kt).

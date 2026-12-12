@@ -22,33 +22,33 @@
 >   - In [`ThemeStep.kt:L27`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/onboarding/ThemeStep.kt#L27):  
 >     `private val preferences: PreferencesHelper = Injekt.get()`
 > - **Internal Mutable State & File Picker Launching**:
->   - `StorageStep` maintains mutable state inside the class instance (`private var _isComplete by mutableStateOf(false)`) and executes background collection directly via `LaunchedEffect`:
+>   - `StorageStep` holds mutable state (`private var _isComplete by mutableStateOf(false)`) and collects flows inside `LaunchedEffect`:
 >     ```kotlin
 >     LaunchedEffect(Unit) {
 >         storagePref.changes().collectLatest { _isComplete = storagePref.isSet() }
 >     }
 >     ```
 > - **Direct Preferences Mutation & Activity Recreation**:
->   - In [`ThemeStep.kt:L78-L96`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/onboarding/ThemeStep.kt#L78-L96), UI button clicks directly mutate `preferences.darkTheme().set(theme)`, `preferences.nightMode().set(nightMode)`, and invoke Activity recreation directly:
+>   - In [`ThemeStep.kt:L78-L96`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/onboarding/ThemeStep.kt#L78-L96), button clicks update `preferences.darkTheme().set(theme)` and `preferences.nightMode().set(nightMode)` directly. They also recreate the Activity directly:
 >     ```kotlin
 >     (context as? Activity)?.let { activity -> ActivityCompat.recreate(activity) }
 >     ```
 >
 > **What This Proposal Solves:**
-> Removes all `Injekt.get()` calls, internal mutable states, direct preference mutations, and inline `ActivityCompat.recreate()` calls from `StorageStep` and `ThemeStep`. Consolidates state and actions into an `OnboardingViewModel`, enabling stateless `@Preview`s and robust unit testing.
+> Remove all `Injekt.get()` calls, internal mutable state, preference writes, and `ActivityCompat.recreate()` calls from `StorageStep` and `ThemeStep`. Move state and actions into `OnboardingViewModel` to enable stateless `@Preview`s and unit tests.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-Onboarding steps are user-facing presentation screens that guide new users through setup. Coupling individual step classes directly to `Injekt`, `PreferencesHelper`, `StoragePreferences`, and `ActivityCompat` breaks separation of concerns and prevents step previews in isolation.
+Onboarding steps guide new users through app setup. Coupling step classes to `Injekt`, `PreferencesHelper`, `StoragePreferences`, and `ActivityCompat` breaks separation of concerns. It also prevents isolated `@Preview` rendering.
 
 ### The Objective
-Decouple [`StorageStep.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/onboarding/StorageStep.kt) and [`ThemeStep.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/onboarding/ThemeStep.kt) by:
-1. Removing all `Injekt.get()` dependencies from step classes.
-2. Hoisting storage validation and completion status to `OnboardingViewModel`.
-3. Hoisting theme selection mutations and activity recreation triggers to the ViewModel / host container.
-4. Defining immutable UI models (`StorageStepUiState`, `ThemeStepUiState`) and action callbacks.
+Decouple [`StorageStep.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/onboarding/StorageStep.kt) and [`ThemeStep.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/onboarding/ThemeStep.kt):
+1. Remove all `Injekt.get()` calls from step classes.
+2. Move storage validation and completion status to `OnboardingViewModel`.
+3. Move theme updates and Activity recreation triggers to the ViewModel and host container.
+4. Define immutable UI models (`StorageStepUiState`, `ThemeStepUiState`) and action callbacks.
 
 ---
 
@@ -204,11 +204,11 @@ fun ThemeStepContent(
    - Extract UI into stateless `StorageStepContent`.
 2. **[`ThemeStep.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/onboarding/ThemeStep.kt)**:
    - Remove `Injekt.get<PreferencesHelper>()`.
-   - Remove `ActivityCompat.recreate(activity)` from UI code; emit recreation event through ViewModel channel.
+   - Remove `ActivityCompat.recreate(activity)` from UI code. Emit a recreation event through the ViewModel channel.
    - Extract UI into stateless `ThemeStepContent`.
 3. **`OnboardingViewModel.kt`**:
    - Manage `StorageStepUiState` and `ThemeStepUiState` flows.
-   - Coordinate storage permission / picker callbacks and theme update persistence.
+   - Handle storage permission callbacks, picker callbacks, and theme updates.
 4. **New Previews**: Add `@Preview` for `StorageStepContent` and `ThemeStepContent` with mock light/dark themes.
 
 ---
@@ -221,7 +221,7 @@ fun ThemeStepContent(
 > **Prerequisites:** None (Self-Contained).  
 > **Unlocks:** None (Independent Leaf Flow).  
 >
-> Decoupling `StorageStep` and `ThemeStep` from `Injekt.get()`, `PreferencesHelper`, and `ActivityCompat.recreate()` modernizes the first-run onboarding sequence into pure stateless composables with zero blast radius on existing core workflows.
+> Decoupling `StorageStep` and `ThemeStep` from `Injekt.get()`, `PreferencesHelper`, and `ActivityCompat.recreate()` turns onboarding into stateless composables. This change has no impact on other core workflows.
 
 - [x] **Step 1**: Define `StorageStepUiState` and `ThemeStepUiState` models.
 - [x] **Step 2**: Add state flows and theme update handlers to `OnboardingViewModel`.

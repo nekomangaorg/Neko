@@ -1,6 +1,6 @@
 # Used Vector Icons
 
-This document tracks all Android Vector Drawables (`res/drawable*/*.xml`) that are currently referenced and active in the Neko codebase.
+This document lists all active Android Vector Drawables (`res/drawable*/*.xml`) used in Neko.
 
 Total referenced vector icons: **82**
 
@@ -8,7 +8,7 @@ Total referenced vector icons: **82**
 
 ## Composable-Only UI Icons (1)
 
-Vector icons used exclusively in Jetpack Compose (not attached to Android Views, XML menus, notifications, shortcuts, or system drawables):
+Vector icons used only in Jetpack Compose (not in Android Views, XML menus, notifications, shortcuts, or system drawables):
 
 - `ic_neko_yokai` *(brand/mascot logo)*
 
@@ -16,7 +16,7 @@ Vector icons used exclusively in Jetpack Compose (not attached to Android Views,
 
 ## Android Framework, View & System Icons (22)
 
-Icons attached to Android notifications, launcher/splash XML, app shortcuts, XML menus, or legacy View popups (icons also referenced in Compose are noted):
+Icons used in Android notifications, launcher or splash XML, app shortcuts, XML menus, or legacy View popups (Compose usages are noted):
 
 - `ic_blank_24dp` *(legacy `View.popupMenu`)*
 - `ic_book_24dp`

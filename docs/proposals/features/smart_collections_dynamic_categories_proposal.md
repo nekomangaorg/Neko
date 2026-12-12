@@ -12,32 +12,32 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko currently allows creating manual categories ([`Category.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/Category.kt), [`AddEditCategoriesScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AddEditCategoriesScreen.kt)), where users manually check/uncheck series to assign them to specific tabs in [`LibraryScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt).
+> Neko lets users create manual categories ([`Category.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/Category.kt), [`AddEditCategoriesScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AddEditCategoriesScreen.kt)). Users manually select series to assign them to tabs in [`LibraryScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt).
 >
 > **What This Proposal Adds:**
-> Dynamic rule-based "Smart Collections". Instead of manual tagging, users can define filter criteria (e.g., `Status == Ongoing AND Unread > 0`, `Downloaded == True`, `Tags contain 'Psychological'`, `Missing Chapters == True AND Rating >= 8.0`). These Smart Collections automatically compute their membership in real-time and display as dynamic tabs in the library.
+> This proposal adds rule-based "Smart Collections". Users define filter rules instead of manual tags (for example, `Status == Ongoing AND Unread > 0`, `Downloaded == True`, `Tags contain 'Psychological'`, `Missing Chapters == True AND Rating >= 8.0`). Smart Collections update membership automatically and appear as dynamic tabs in the library.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-As users build large libraries with hundreds or thousands of manga, manually sorting titles into static categories becomes tedious and frequently falls out of date. Users constantly want focused views like "All Ongoing series with unread chapters", "Recent updates with missing chapters", or "Completed favorites that are fully downloaded".
+Large libraries with hundreds or thousands of manga are hard to organize manually. Static categories become outdated quickly. Users need automatic views such as "Ongoing series with unread chapters", "Recent updates with missing chapters", or "Completed downloaded favorites".
 
 ### The Objective
-This proposal designs a **Smart Collections Engine** enabling users to create declarative, live-updating dynamic library tabs powered by saved compound queries and Room database triggers.
+This proposal adds a **Smart Collections Engine**. Users create live library tabs driven by saved compound queries and Room database triggers.
 
 ### Key Highlights:
-1. **Rule Builder UI**: An intuitive visual condition builder supporting `AND` / `OR` blocks matching:
+1. **Rule Builder UI**: Build conditions using `AND` / `OR` blocks for these fields:
    - Publication status (`Ongoing`, `Completed`, `Hiatus`, `Cancelled`).
    - Read status (`Unread > 0`, `Completed`, `Not Started`).
    - Download status (`Fully Downloaded`, `Partially Downloaded`, `Not Downloaded`).
    - Rating / Score thresholds (MangaDex Bayesian rating, User Tracker score).
    - Content ratings (`Safe`, `Suggestive`, `Erotica`, `Pornographic`).
-   - Tags & Genres (Inclusive and Exclusive matching).
+   - Tags & Genres (Include and exclude matching).
    - Missing chapter status (`Has Missing Gaps == true`).
-   - Last updated / Last read date intervals (e.g. `Updated within 7 days`).
-2. **First-Class Library Tabs**: Smart Collections sit seamlessly alongside manual category tabs in [`LibraryScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt) with a distinct sparkle icon ✨.
-3. **Reactive Real-Time Updates**: Evaluated dynamically using Room reactive queries without data duplication.
+   - Last updated / Last read date intervals (for example, `Updated within 7 days`).
+2. **First-Class Library Tabs**: Smart Collections appear alongside manual category tabs in [`LibraryScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt) with a sparkle icon ✨.
+3. **Reactive Real-Time Updates**: Reactive Room queries evaluate rules automatically without duplicating data.
 
 ---
 
@@ -117,13 +117,13 @@ data class SmartCollectionEntity(
 ## 4. UI / UX Design Specifications
 
 ### 4.1 Smart Collection Editor Sheet
-- Accessible from **Library Settings $\rightarrow$ Edit Categories $\rightarrow$ "Add Smart Collection"**.
-- Allows naming the collection and adding interactive rule chips (e.g. `[+ Status: Ongoing]` `[+ Unread > 0]` `[+ Tag: Action]`).
-- Includes a **"Test Query"** badge showing live preview of matching manga count.
+- Open the sheet from **Library Settings $\rightarrow$ Edit Categories $\rightarrow$ "Add Smart Collection"**.
+- Name the collection and add rule chips (for example, `[+ Status: Ongoing]` `[+ Unread > 0]` `[+ Tag: Action]`).
+- Use the **"Test Query"** badge to preview the matching manga count.
 
 ### 4.2 Library Tab Visual Differentiation
-- Smart collections feature a discreet sparkle badge ✨ next to their name in the library tab row.
-- Drag-and-drop ordering allows interleaving smart collections with traditional static categories.
+- Show a sparkle badge ✨ next to smart collection names in the library tab row.
+- Reorder smart collections and static categories together using drag-and-drop.
 
 ---
 
@@ -132,15 +132,15 @@ data class SmartCollectionEntity(
 1. **Persistence Layer**:
    - Add `SmartCollectionEntity` and `SmartCollectionDao.kt` to `AppDatabase.kt`.
 2. **Compiler Module**:
-   - Create `SmartCollectionSqlCompiler.kt` that parses `CollectionRuleGroup` into parameterized `SimpleSQLiteQuery` strings.
+   - Create `SmartCollectionSqlCompiler.kt` to convert `CollectionRuleGroup` into parameterized `SimpleSQLiteQuery` strings.
 3. **Library View Model**:
-   - Update [LibraryViewModel.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/library/LibraryViewModel.kt) to combine manual category flows with compiled dynamic collection flows.
+   - Update [LibraryViewModel.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/library/LibraryViewModel.kt) to combine manual category flows with dynamic collection flows.
 
 ---
 
 ## 6. Implementation Plan & Milestones
 
-- [ ] **Step 1**: Implement `SmartCollectionEntity` and SQLite rule compiler.
+- [ ] **Step 1**: Implement `SmartCollectionEntity` and the SQLite rule compiler.
 - [ ] **Step 2**: Add Room DAO methods and repository interfaces.
-- [ ] **Step 3**: Design Compose `SmartCollectionEditorSheet` with visual condition builder.
-- [ ] **Step 4**: Integrate dynamic collection streams into `LibraryViewModel` and `LibraryScreen`.
+- [ ] **Step 3**: Build the Compose `SmartCollectionEditorSheet` with a visual condition builder.
+- [ ] **Step 4**: Connect dynamic collection streams to `LibraryViewModel` and `LibraryScreen`.

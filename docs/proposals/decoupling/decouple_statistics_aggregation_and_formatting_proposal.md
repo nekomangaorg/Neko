@@ -15,36 +15,36 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`SimpleStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/SimpleStats.kt) and [`DetailedStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt), heavy statistical aggregations and number formatting are executed directly on the main UI thread during Compose recomposition:
+> In [`SimpleStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/SimpleStats.kt) and [`DetailedStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt), heavy statistics calculations and number formatting run on the main UI thread during recomposition:
 > - In **`SimpleStats.kt` (lines 43–100)**:
->   - Executes `remember { ... }` with no keys, causing stale cache bugs if `statsState` changes.
->   - Runs `NumberFormat.getInstance()`, fallback checks (`na`, `never`), string concatenations (`it.first.scanlatorName + " merged"`), and creates a 16-element tuple list inside the Composable.
+>   - Runs `remember { ... }` without keys. This causes stale cache bugs when `statsState` changes.
+>   - Calls `NumberFormat.getInstance()`, runs fallback checks (`na`, `never`), concatenates strings (`it.first.scanlatorName + " merged"`), and builds a 16-item list inside the Composable.
 > - In **`DetailedStats.kt` (lines 215–350)**:
->   - **`CategoryView` (lines 294–318)**: Executes an $O(M \times C)$ nested quadratic scan:
+>   - **`CategoryView` (lines 294–318)**: Runs an $O(M \times C)$ nested scan:
 >     ```kotlin
 >     detailedStats.categories.associateWith { category ->
 >         detailedStats.manga.filter { it.categories.contains(category) }
 >     }
 >     ```
->     followed by multiple `.sumOf { it.readDuration }` traversals inside `remember(sortType)`.
->   - **`ContentRatingView` (lines 255–266)**: Groups manga collections, calculates entry sums, duration sums, and builds Charty `PieData` inside Compose `remember` blocks.
->   - **`TagView` (lines 217–231)**: Re-sorts and aggregates large chapter and duration lists whenever sort chips are toggled.
+>     It then runs multiple `.sumOf { it.readDuration }` loops inside `remember(sortType)`.
+>   - **`ContentRatingView` (lines 255–266)**: Groups manga, sums entries and durations, and builds Charty `PieData` inside `remember` blocks.
+>   - **`TagView` (lines 217–231)**: Re-sorts and aggregates large chapter and duration lists when sort chips change.
 >
 > **What This Proposal Solves:**
-> Offloads all statistical calculations, groupings, sum aggregations, and chart data formatting to background coroutine dispatchers (`Dispatchers.Default`) in `StatsViewModel`. Composables become pure renderers of pre-calculated `SimpleStatMetric` and `ChartUiModel` instances.
+> Move all statistics calculations, groupings, sums, and chart formatting to `Dispatchers.Default` in `StatsViewModel`. Composables become pure renderers of `SimpleStatMetric` and `ChartUiModel` instances.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-Jetpack Compose recomposition should never execute heavy CPU-bound algorithms like filtering large collections of manga, grouping by metadata, or calculating durations. Doing so introduces noticeable frame drops and UI stutter, particularly on library collections exceeding thousands of titles.
+Jetpack Compose recomposition must not run heavy CPU work such as filtering large manga lists, grouping metadata, or summing durations. This work causes frame drops and UI stutter, especially on libraries with thousands of titles.
 
 ### The Objective
-Decouple [`SimpleStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/SimpleStats.kt) and [`DetailedStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt) by:
-1. Extracting data processing into domain UseCases executing on `Dispatchers.Default`.
-2. Calculating all chart data (`PieData`, `LineData`, `StatCardUiModel`) before reaching the UI state.
-3. Supplying pre-formatted strings and metrics directly in `SimpleState`.
-4. Removing all collection sorting and grouping logic from Composable functions.
+Decouple [`SimpleStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/SimpleStats.kt) and [`DetailedStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt):
+1. Move data processing into domain UseCases that run on `Dispatchers.Default`.
+2. Build all chart data (`PieData`, `LineData`, `StatCardUiModel`) before updating UI state.
+3. Pass formatted strings and metrics in `SimpleState`.
+4. Remove all collection sorting and grouping logic from composables.
 
 ---
 
@@ -146,14 +146,14 @@ fun SimpleStats(
 
 ### 4.2 Cleaning up `DetailedStats.kt`
 
-`CategoryView`, `ContentRatingView`, and `TagView` drop all `remember(sortType)` grouping and summing blocks. They directly feed pre-calculated `ChartDistributionItem` lists into chart composables.
+`CategoryView`, `ContentRatingView`, and `TagView` remove all `remember(sortType)` grouping and summing blocks. They pass `ChartDistributionItem` lists directly to chart composables.
 
 ---
 
 ## 5. Technical Footprint & Integration
 
 1. **[`SimpleStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/SimpleStats.kt)**: Remove lines 43–100; replace with plain metric model list.
-2. **[`DetailedStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt)**: Remove lines 215–350; eliminate in-composable calculations.
+2. **[`DetailedStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt)**: Remove lines 215–350 and delete all calculations from the composable.
 3. **[`StatsViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/StatsViewModel.kt)**: Inject `AggregateDetailedStatsUseCase` and perform transformations on `Dispatchers.Default`.
 
 ---
@@ -166,10 +166,10 @@ fun SimpleStats(
 > **Prerequisites:** None (Self-Contained).  
 > **Unlocks:** None (Standalone Feature).  
 >
-> Offloading heavy mathematical transformations and $O(M \times C)$ category aggregations to `AggregateDetailedStatsUseCase` on `Dispatchers.Default` provides an immediate frame-rate improvement for large libraries with zero blast radius or external dependencies on other screens.
+> Moving heavy math and $O(M \times C)$ category aggregations to `AggregateDetailedStatsUseCase` on `Dispatchers.Default` improves frame rates on large libraries. This change has no impact on other screens.
 
 - [x] **Step 1**: Implement `AggregateDetailedStatsUseCase` with optimized index mapping and unit tests.
 - [x] **Step 2**: Update `StatsViewModel` to output pre-computed `SimpleStatMetricUiModel` and `DetailedDistributionUiModel`.
 - [x] **Step 3**: Refactor `SimpleStats.kt` to consume the metric list and add `@Preview`.
 - [x] **Step 4**: Refactor `DetailedStats.kt` to eliminate UI thread aggregations.
-- [x] **Step 5**: Run `./gradlew ktfmtFormat` and verify silky-smooth 120Hz chart rendering.
+- [x] **Step 5**: Run `./gradlew ktfmtFormat` and verify smooth 120Hz chart rendering.

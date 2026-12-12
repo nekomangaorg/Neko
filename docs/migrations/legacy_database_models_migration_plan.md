@@ -2,15 +2,15 @@
 
 ## 1. Executive Summary & Objective
 
-The Neko codebase previously operated on legacy Tachiyomi/StorIO-based database models located in `eu.kanade.tachiyomi.data.database.models.*` ([Manga.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/Manga.kt), [Chapter.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/Chapter.kt), [Category.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/Category.kt), [Track.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/Track.kt), etc.).
+Neko previously used legacy Tachiyomi and StorIO database models in `eu.kanade.tachiyomi.data.database.models.*` ([Manga.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/Manga.kt), [Chapter.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/Chapter.kt), [Category.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/Category.kt), [Track.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/Track.kt)).
 
-Under this updated architecture, **Room entities (`org.nekomanga.data.database.entity.*`) will map directly to domain Item/Display models (`org.nekomanga.domain.*`)** such as [`MangaItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/manga/MangaItem.kt), [`DisplayManga`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/manga/Manga.kt), [`LibraryMangaItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/manga/Manga.kt), [`SimpleChapter`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/chapter/Chapter.kt) / [`ChapterItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/chapter/Chapter.kt), [`CategoryItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/category/CategoryItem.kt), [`TrackItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/track/Track.kt), and [`Artwork`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/manga/Manga.kt).
+In the updated architecture, **Room entities (`org.nekomanga.data.database.entity.*`) map directly to domain Item and Display models (`org.nekomanga.domain.*`)**. These models include [`MangaItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/manga/MangaItem.kt), [`DisplayManga`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/manga/Manga.kt), [`LibraryMangaItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/manga/Manga.kt), [`SimpleChapter`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/chapter/Chapter.kt) / [`ChapterItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/chapter/Chapter.kt), [`CategoryItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/category/CategoryItem.kt), [`TrackItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/track/Track.kt), and [`Artwork`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/manga/Manga.kt).
 
 ### Core Goals:
-1. **Total Eradication of Legacy Package**: Delete all **23 legacy files** in `app/src/main/java/eu/kanade/tachiyomi/data/database/models/`.
-2. **Entity-to-Item Mapping Contract**: Room DAOs emit Room Entities $\rightarrow$ Data Mappers convert Entities to Domain Items $\rightarrow$ Repositories expose Domain Items to Use Cases, ViewModels, Services, and UI.
-3. **Immutability & Compose Recomposition Stability**: All domain models are immutable Kotlin `data class`es with `val` properties and `@Immutable` annotations, eliminating mutable `var` state leaks.
-4. **Decoupled Source Models**: `SManga` and `SChapter` interfaces are decoupled from database persistence via explicit pure mappers.
+1. **Remove Legacy Package**: Delete all **23 legacy files** in `app/src/main/java/eu/kanade/tachiyomi/data/database/models/`.
+2. **Entity-to-Item Mapping Contract**: Room DAOs emit Room Entities. Data Mappers convert Entities to Domain Items. Repositories expose Domain Items to Use Cases, ViewModels, Services, and UI.
+3. **Immutability & Compose Recomposition Stability**: All domain models are immutable Kotlin `data class` types with `val` properties and `@Immutable` annotations. This prevents mutable `var` state leaks.
+4. **Decoupled Source Models**: Decouple `SManga` and `SChapter` interfaces from database persistence with pure mappers.
 
 ---
 
@@ -53,7 +53,7 @@ graph TD
 
 ## 3. Comprehensive Entity-to-Domain Item Mapping Inventory
 
-The table below specifies the direct mapping from Room entities to Domain Item models, replacing each of the **23 legacy files**:
+The table below maps Room entities directly to Domain Item models. It replaces all **23 legacy files**:
 
 | # | Legacy Model File | Room Entity / DAO POJO | Target Domain Item / Display Model | Direct Mapper Functions |
 |---|---|---|---|---|
@@ -73,13 +73,13 @@ The table below specifies the direct mapping from Room entities to Domain Item m
 | 14 | [MangaCategory.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/MangaCategory.kt) | [`MangaCategoryEntity`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/database/entity/MangaCategoryEntity.kt) | Handled directly via `categoryId` & `mangaId` pairings in `CategoryRepository` | Replaced |
 | 15 | [MangaChapter.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/MangaChapter.kt) | [`MangaChapter`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/database/model/MangaChapter.kt) | Pair/Tuple of (`DisplayManga`, `SimpleChapter`) | `MangaChapter.toDisplayPair()` |
 | 16 | [MangaChapterHistory.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/MangaChapterHistory.kt) | [`MangaChapterHistory`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/database/model/MangaChapterHistory.kt) | `org.nekomanga.domain.history.HistoryItem` | `MangaChapterHistory.toHistoryItem(): HistoryItem` |
-| 17 | [SearchMetadata.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/SearchMetadata.kt) | None | None | **Dead code** (0 references). Delete directly. |
+| 17 | [SearchMetadata.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/SearchMetadata.kt) | None | None | **Dead code** (0 references). Delete this file directly. |
 
 ---
 
 ## 4. Detailed Repository Boundary Signatures
 
-With the elimination of legacy models and the adoption of Domain Item return types, the repository interfaces in `org.nekomanga.data.database.repository.*` will have the following clean API contracts:
+After removing legacy models, repository interfaces in `org.nekomanga.data.database.repository.*` return Domain Item types and expose these API contracts:
 
 ### 4.1 `MangaRepository`
 ```kotlin
@@ -227,22 +227,22 @@ interface TrackRepository {
 ## 5. Subsystem Migration Specifications
 
 ### 5.1 Presentation Layer & ViewModels
-- [`LibraryViewModel`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/library/LibraryViewModel.kt): `libraryRepository.observeLibrary()` already yields `Flow<List<LibraryMangaItem>>`. Eliminates redundant `dbMangaList.map { it.toLibraryMangaItem() }` passes.
-- [`MangaViewModel`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt): Operates exclusively on [`MangaItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/manga/MangaItem.kt), [`SimpleChapter`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/chapter/Chapter.kt), and [`TrackItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/track/Track.kt).
+- [`LibraryViewModel`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/library/LibraryViewModel.kt): `libraryRepository.observeLibrary()` already emits `Flow<List<LibraryMangaItem>>`. Remove redundant `dbMangaList.map { it.toLibraryMangaItem() }` passes.
+- [`MangaViewModel`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt): Uses only [`MangaItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/manga/MangaItem.kt), [`SimpleChapter`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/chapter/Chapter.kt), and [`TrackItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/track/Track.kt).
 - [`BrowseViewModel`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/source/browse/BrowseViewModel.kt): Uses `BrowseFilterItem` and `DisplayManga`.
 
 ### 5.2 Reader Subsystem
-- [`ReaderChapter`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/model/ReaderChapter.kt): Wrapped around [`SimpleChapter`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/chapter/Chapter.kt).
-- [`ReaderViewModel`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderViewModel.kt): Receives `mangaId` and `chapterId`, fetches `MangaItem` and `SimpleChapter`, and emits reading updates via `chapterRepository.updateProgress(...)`.
+- [`ReaderChapter`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/model/ReaderChapter.kt): Wraps [`SimpleChapter`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/chapter/Chapter.kt).
+- [`ReaderViewModel`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderViewModel.kt): Receives `mangaId` and `chapterId`, fetches `MangaItem` and `SimpleChapter`, and sends reading updates via `chapterRepository.updateProgress(...)`.
 
 ### 5.3 Downloader & Cache
 - [`DownloadManager`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/download/DownloadManager.kt) & [`Downloader`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/download/Downloader.kt): `Download` model holds `manga: MangaItem` and `chapter: SimpleChapter`.
-- [`CoverCache`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/cache/CoverCache.kt): Caching keyed by `manga.id` / `Artwork`.
+- [`CoverCache`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/cache/CoverCache.kt): Keys cache entries by `manga.id` and `Artwork`.
 
 ### 5.4 Backup & Serialization
 - [`BackupManga`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/backup/models/BackupManga.kt), [`BackupChapter`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/backup/models/BackupChapter.kt), [`BackupCategory`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/backup/models/BackupCategory.kt), [`BackupTracking`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/backup/models/BackupTracking.kt):
-  - Serialization converts `MangaItem` $\rightarrow$ `BackupManga`, `SimpleChapter` $\rightarrow$ `BackupChapter`, `CategoryItem` $\rightarrow$ `BackupCategory`, `TrackItem` $\rightarrow$ `BackupTracking`.
-  - Deserialization restores directly to `MangaEntity`, `ChapterEntity`, `CategoryEntity`, `TrackEntity` for batch insertion into Room.
+  - Serialization converts `MangaItem` $\rightarrow$ `BackupManga`, `SimpleChapter` $\rightarrow$ `BackupChapter`, `CategoryItem` $\rightarrow$ `BackupCategory`, and `TrackItem` $\rightarrow$ `BackupTracking`.
+  - Deserialization restores directly to `MangaEntity`, `ChapterEntity`, `CategoryEntity`, and `TrackEntity` for batch insertion into Room.
 
 ### 5.5 Tracking System
 - [`TrackService`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/track/TrackService.kt): All tracker implementations ([`Anilist`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/track/anilist/Anilist.kt), `Mal`, `Kitsu`, `MangaUpdates`) accept and return [`TrackItem`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/track/Track.kt) and `TrackSearchItem`.
@@ -276,12 +276,12 @@ gantt
 
 ## 7. Verification Checklist
 
-- [ ] All 23 files in `eu/kanade/tachiyomi/data/database/models/` removed.
-- [ ] No references to `eu.kanade.tachiyomi.data.database.models.*` remaining in production or test code.
-- [ ] All repositories in `org.nekomanga.data.database.repository` return domain `*Item` / `Display*` models.
-- [ ] Zero changes to Room Database schema hash (Database v46 integrity preserved).
-- [ ] Backups create and restore cleanly with 100% backward compatibility.
-- [ ] Reader page loading, chapter transition, and reading progress updates operate correctly.
-- [ ] Library display, filtering, category reordering, and batch operations function smoothly.
+- [ ] All 23 files in `eu/kanade/tachiyomi/data/database/models/` are removed.
+- [ ] No references to `eu.kanade.tachiyomi.data.database.models.*` remain in production or test code.
+- [ ] All repositories in `org.nekomanga.data.database.repository` return domain `*Item` or `Display*` models.
+- [ ] Room Database schema hash is unchanged (Database v46 integrity preserved).
+- [ ] Backups create and restore cleanly with full backward compatibility.
+- [ ] Reader page loading, chapter transitions, and reading progress updates work correctly.
+- [ ] Library display, filtering, category reordering, and batch operations work correctly.
 - [ ] Unit tests pass (`./gradlew testDebugUnitTest`).
-- [ ] Repo passes code formatting checks (`./gradlew ktfmtCheck`).
+- [ ] Code formatting checks pass (`./gradlew ktfmtCheck`).

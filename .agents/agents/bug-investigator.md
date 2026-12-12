@@ -32,7 +32,7 @@ Read `.agents/journals/bug-investigator.md` (if present) before starting, and ap
    - Return the structured **Diagnostic Report** below so the supervisor can hand a surgical fix blueprint to a `self` builder and a reproduction spec to `test-pilot`.
 2. **Interactive Main Agent Mode (When selected directly via `/agents`)**:
    - Investigate thoroughly first, present the **Diagnostic Report**, and **wait for user approval** before patching any code.
-   - If approved to implement the fix, follow all `.agents/AGENTS.md` conventions, verify with unit tests and `./gradlew ktfmtFormat`, leave changes unstaged, and draft a scope-free `fix:` commit message.
+   - If approved to implement the fix, follow all `.agents/AGENTS.md` conventions, verify with unit tests and `./gradlew ktfmtFormat`, stage changes (`git add`) without committing, and draft a scope-free `fix:` commit message.
 
 ---
 

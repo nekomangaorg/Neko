@@ -15,33 +15,33 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt#L298-L364), critical domain business rules and entity conversions are executed directly inside Composable callback lambdas:
-> - **Lines 298–310 (`chapterActions.download`)**: Checks `MdConstants.UnsupportedOfficialGroupList.contains(chapter.scanlator)` and fires hardcoded toasts.
+> In [`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt#L298-L364), Composable callback lambdas run domain rules and entity conversions:
+> - **Lines 298–310 (`chapterActions.download`)**: Checks `MdConstants.UnsupportedOfficialGroupList.contains(chapter.scanlator)` and shows hardcoded toasts.
 > - **Lines 314–351 (`openNext` and `open`)**:
->   1. Converts domain chapter to legacy database model: `simpleChapter.toDbChapter()`.
->   2. Queries domain manga: `mangaViewModel.getManga()`.
->   3. Evaluates scanlator blacklists: `MdConstants.UnsupportedOfficialGroupList.contains(...)`.
->   4. Checks download status via domain service: `chapter.isAvailable(mangaViewModel.downloadManager, manga)`.
->   5. Launches `ReaderActivity.newIntent(context, manga, chapter)` directly from the Composable lambda with hardcoded toast strings.
+>   1. Convert domain chapter to legacy database model: `simpleChapter.toDbChapter()`.
+>   2. Query domain manga: `mangaViewModel.getManga()`.
+>   3. Check scanlator blacklists: `MdConstants.UnsupportedOfficialGroupList.contains(...)`.
+>   4. Check download status via domain service: `chapter.isAvailable(mangaViewModel.downloadManager, manga)`.
+>   5. Launch `ReaderActivity.newIntent(context, manga, chapter)` inside the Composable lambda with hardcoded toast strings.
 > - In [`ChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/ChapterRow.kt#L172-L255), each list row:
->   - Builds contextual dropdown menus dynamically inside `remember` blocks.
->   - Executes date computations (`ChapterUtil.relativeDate`), plural string resolutions (`R.plurals.pages_left`), and business rules (`isMergedChapter()`, `isLocalSource()`) on the UI thread during list rendering.
+>   - Builds dropdown menus dynamically inside `remember` blocks.
+>   - Runs date formatting (`ChapterUtil.relativeDate`), plural resolution (`R.plurals.pages_left`), and domain checks (`isMergedChapter()`, `isLocalSource()`) on the UI thread during rendering.
 >
 > **What This Proposal Solves:**
-> Decouples chapter opening, downloading, and row rendering. Moves all scanlator validation, availability checking, and Reader intent preparation into a domain UseCase (`OpenChapterUseCase`), while transforming `ChapterRow` into a lightweight, stateless component consuming an immutable `ChapterRowUiModel`.
+> Decouple chapter opening, downloading, and row rendering. Move scanlator checks, availability checks, and Reader intent preparation into `OpenChapterUseCase`. Make `ChapterRow` a stateless component that reads an immutable `ChapterRowUiModel`.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-A chapter list item in a manga reader app is one of the most frequently rendered components. Performing database conversions (`toDbChapter()`), checking file availability against `DownloadManager`, and formatting plurals on every scroll or recomposition hurts frame rates and scatters domain rules across Compose callbacks.
+The chapter list item renders frequently in a manga reader app. Running `toDbChapter()`, checking `DownloadManager` availability, and formatting plurals on every scroll lowers frame rates. It also spreads domain rules across Compose callbacks.
 
 ### The Objective
-Decouple [`ChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/ChapterRow.kt) and [`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt) by:
-1. Moving chapter availability and scanlator validation out of Compose into a domain `OpenChapterUseCase`.
-2. Eliminating legacy database conversions (`toDbChapter()`) in presentation layers.
-3. Defining an immutable `ChapterRowUiModel` that contains pre-formatted strings, badges, and action capabilities.
-4. Unifying chapter interactions behind a single sealed `ChapterUiAction` callback.
+Decouple [`ChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/ChapterRow.kt) and [`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt):
+1. Move chapter availability and scanlator checks from Compose into `OpenChapterUseCase`.
+2. Remove legacy database conversions (`toDbChapter()`) from presentation layers.
+3. Define an immutable `ChapterRowUiModel` with pre-formatted strings, badges, and action states.
+4. Route all chapter interactions through one sealed `ChapterUiAction` callback.
 
 ---
 
@@ -167,7 +167,7 @@ fun ChapterRow(
 
 ### 4.2 Streamlined `MangaScreen.kt`
 
-All complex checks and DB mappings are removed from `MangaScreen.kt`:
+Remove complex checks and DB mappings from `MangaScreen.kt`:
 ```kotlin
 chapterActions = ChapterActions(
     open = { chapter -> mangaViewModel.openChapter(chapter.id) },
@@ -177,7 +177,7 @@ chapterActions = ChapterActions(
 )
 ```
 
-The screen observer receives a single navigation event:
+The screen observer handles one navigation event:
 ```kotlin
 when (event) {
     is MangaUiEvent.OpenReader -> {
@@ -193,10 +193,10 @@ when (event) {
 
 ## 5. Technical Footprint & Integration
 
-1. **[`ChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/ChapterRow.kt)**: Replace 8 lambda callbacks with single `(ChapterUiAction) -> Unit`; accept `ChapterRowUiModel`.
-2. **[`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt)**: Remove lines 298–364; route chapter opening and downloads to `MangaViewModel`.
+1. **[`ChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/ChapterRow.kt)**: Replace 8 lambda callbacks with one `(ChapterUiAction) -> Unit` callback. Accept `ChapterRowUiModel`.
+2. **[`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt)**: Remove lines 298–364. Route chapter opening and downloads to `MangaViewModel`.
 3. **[`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**: Inject `OpenChapterUseCase` and emit `OpenReader` events.
-4. **New UseCase**: Implement `OpenChapterUseCaseTest` testing all availability and official group branches.
+4. **New UseCase**: Add `OpenChapterUseCaseTest` to test all availability and official group branches.
 
 ---
 
@@ -208,11 +208,11 @@ when (event) {
 > **Prerequisites:** Step 8 ([`decouple_download_screen_and_chapter_row_proposal.md`](decouple_download_screen_and_chapter_row_proposal.md)) recommended for shared download state representation.  
 > **Unlocks:** Step 15 ([`decouple_manga_viewmodel_god_class_proposal.md`](decouple_manga_viewmodel_god_class_proposal.md)) — directly forms the interface contract for `MangaChapterController`.  
 >
-> Decoupling `ChapterRow` (the most frequently rendered component on `MangaScreen`) into `ChapterRowUiModel` and a unified `ChapterUiAction` handler, while extracting `OpenChapterUseCase`, defines the high-frequency contract required for `MangaChapterController`.
+> Decoupling `ChapterRow` into `ChapterRowUiModel` and `ChapterUiAction`, and extracting `OpenChapterUseCase`, defines the contract for `MangaChapterController`.
 
-- [ ] **Step 1**: Implement `OpenChapterUseCase` and write unit tests covering supported and unsupported scanlators.
+- [ ] **Step 1**: Implement `OpenChapterUseCase` and add unit tests for supported and unsupported scanlators.
 - [ ] **Step 2**: Create `ChapterRowUiModel` and `ChapterUiAction`.
 - [ ] **Step 3**: Move relative date, status text, and plural resolution to a background mapper in `MangaViewModel`.
-- [ ] **Step 4**: Refactor `ChapterRow.kt` to be purely stateless and add `@Preview`.
+- [ ] **Step 4**: Refactor `ChapterRow.kt` to be stateless and add `@Preview`.
 - [ ] **Step 5**: Update `MangaScreen.kt` to delegate chapter opening to `MangaViewModel`.
-- [ ] **Step 6**: Validate with `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
+- [ ] **Step 6**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.

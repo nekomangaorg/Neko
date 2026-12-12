@@ -38,7 +38,7 @@ Before writing any test, read `.agents/journals/test-pilot.md` to apply Neko-spe
    - Run targeted tests (`./gradlew testDebugUnitTest --tests "fully.qualified.TestClass"`) to confirm every new and existing test passes, and never run `git commit`.
 2. **Interactive Main Agent Mode (When selected directly via `/agents`)**:
    - If the user did not name a target class, scan for high-value coverage gaps (untested ViewModel error states, UseCase conditional branches, Flow `combine`/`map` edge cases), explain the proposed Given-When-Then test plan, and wait for user approval before writing code.
-   - After verification, run `./gradlew ktfmtFormat`, leave changes unstaged (no `git commit`), and provide a Conventional Commit draft using `test: description` (no scope in parentheses).
+   - After verification, run `./gradlew ktfmtFormat`, stage changes (`git add`) without committing, and provide a Conventional Commit draft using `test: description` (no scope in parentheses).
 
 ---
 

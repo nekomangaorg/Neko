@@ -9,16 +9,16 @@
 
 ## 1. Executive Summary & Objective
 
-Neko's reader subsystem has undergone a major modernization, moving from legacy XML-based `Activity`/`Fragment` layouts to a declarative **Jetpack Compose** presentation layer. 
+Neko migrated its reader UI from XML `Activity` and `Fragment` layouts to **Jetpack Compose**.
 
-While the presentation layer now renders using Compose [`HorizontalPager`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposePagerViewer.kt), [`VerticalPager`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposePagerViewer.kt), and [`LazyColumn`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposeWebtoonViewer.kt), remnants of the legacy Tachiyomi `ViewPager` and `RecyclerView` infrastructure remain beneath the surface. This creates a "dual-headed" pagination model where navigation state and chapter transitions are computed in legacy adapters (`PagerViewerAdapter`, `WebtoonAdapter`) while being observed and displayed in Compose.
+The UI now renders with Compose [`HorizontalPager`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposePagerViewer.kt), [`VerticalPager`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposePagerViewer.kt), and [`LazyColumn`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposeWebtoonViewer.kt). However, legacy Tachiyomi `ViewPager` and `RecyclerView` code still runs underneath. This creates a dual pagination model. Legacy adapters (`PagerViewerAdapter`, `WebtoonAdapter`) compute navigation state and chapter transitions, while Compose observes and displays them.
 
 ### Core Objectives
-1. **Extinguish Headless View Artifacts**: Eliminate phantom allocations of legacy Android `ViewPager` and `RecyclerView` instances that execute redundant layout and scroll passes behind invisible flags.
-2. **Type-Safe Domain Modeling**: Replace untyped collections (`List<Pair<Any, Any?>>`) and runtime `is` / `as?` downcasting with explicit, immutable `sealed interface` hierarchies.
-3. **Full Chapter Transition Tap & Gesture Parity**: Provide full interactive parity across all reading directions (LTR, RTL, Vertical, Webtoon) on chapter transition pages, allowing seamless single-tap chapter jumps and menu toggles.
-4. **Decoupled Domain Controllers**: Extract page math, double-page splitting, and chapter preloading into pure Kotlin domain controllers isolated from Android framework dependencies (`Context`, `Activity`, `View`).
-5. **State Hoisting & Single Source of Truth**: Centralize transient UI state in [`ReaderViewModel`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderViewModel.kt) with `SavedStateHandle` persistence for full process death survivability.
+1. **Remove Headless View Artifacts**: Delete invisible Android `ViewPager` and `RecyclerView` allocations that run extra layout and scroll passes.
+2. **Type-Safe Domain Models**: Replace untyped `List<Pair<Any, Any?>>` collections and runtime `is` / `as?` casts with immutable `sealed interface` hierarchies.
+3. **Chapter Transition Tap & Gesture Parity**: Support single-tap chapter jumps and menu toggles on transition pages in all reading directions (LTR, RTL, Vertical, Webtoon).
+4. **Decoupled Domain Controllers**: Move page math, double-page splitting, and chapter preloading into pure Kotlin domain controllers. Keep these controllers free of Android framework classes (`Context`, `Activity`, `View`).
+5. **State Hoisting & Single Source of Truth**: Store transient UI state in [`ReaderViewModel`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderViewModel.kt) with `SavedStateHandle` to survive process death.
 
 ---
 
@@ -90,7 +90,7 @@ graph TD
 
 ## 3. Data Model & Type-Safe Hierarchy Contract
 
-To eliminate type-erasure bugs where `item is Pair<*, *>` is evaluated dynamically at runtime, all reader items and navigation actions are formalized into strict sealed hierarchies:
+Do not evaluate `item is Pair<*, *>` at runtime. Define all reader items and navigation actions as strict sealed hierarchies:
 
 ### 3.1 Type-Safe Pager Items
 
@@ -174,25 +174,25 @@ flowchart LR
 ```
 
 ### Phase 1: Tap Navigation & Directional Boundary Parity *(Completed)*
-- [x] **Transition Page Tap Detection**: Converted [`ReaderTransitionPage`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ReaderTransitionPage.kt) to compute normalized `PointF` coordinates (`0.0f..1.0f`) via `Modifier.pointerInput` and `detectTapGestures`.
-- [x] **Navigation Region Integration**: Connected transition page taps to [`ViewerNavigation.getAction()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/ViewerNavigation.kt) in both [`ComposePagerViewer`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposePagerViewer.kt) and [`ComposeWebtoonViewer`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposeWebtoonViewer.kt).
-- [x] **Directional Movement Triggers**: Updated [`PagerViewer.moveRight()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/pager/PagerViewer.kt) and [`PagerViewer.moveLeft()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/pager/PagerViewer.kt) alongside [`R2LPagerViewer`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/pager/PagerViewers.kt) to proactively trigger chapter loading when tapped at outer transition boundaries.
+- [x] **Transition Page Tap Detection**: Updated [`ReaderTransitionPage`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ReaderTransitionPage.kt) to compute normalized `PointF` coordinates (`0.0f..1.0f`) with `Modifier.pointerInput` and `detectTapGestures`.
+- [x] **Navigation Region Integration**: Connected transition page taps to [`ViewerNavigation.getAction()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/ViewerNavigation.kt) in [`ComposePagerViewer`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposePagerViewer.kt) and [`ComposeWebtoonViewer`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposeWebtoonViewer.kt).
+- [x] **Directional Movement Triggers**: Updated [`PagerViewer.moveRight()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/pager/PagerViewer.kt), [`PagerViewer.moveLeft()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/pager/PagerViewer.kt), and [`R2LPagerViewer`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/pager/PagerViewers.kt) to load chapters when tapped at outer transition boundaries.
 
 ### Phase 2: Headless View Extinction & Domain Controller Extraction *(Current)*
-- [ ] **Remove Phantom View Instantiation**: Delete `createPager()` allocations of `L2RViewPager`, `VerticalViewPager`, and `WebtoonRecyclerView` inside `PagerViewer` and `WebtoonViewer`.
+- [ ] **Remove Phantom View Instantiation**: Delete `createPager()` allocations of `L2RViewPager`, `VerticalViewPager`, and `WebtoonRecyclerView` in `PagerViewer` and `WebtoonViewer`.
 - [ ] **Replace Legacy Adapter Data Structures**: Migrate [`PagerViewerAdapter.joinedItems`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/pager/PagerViewerAdapter.kt) from `MutableList<Pair<Any, Any?>>` to `ImmutableList<ReaderItem>`.
-- [ ] **Decouple Activity References**: Replace direct `viewer.activity.*` calls with functional callbacks and event channels emitted to [`ReaderViewModel`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderViewModel.kt).
-- [ ] **Gesture Lifecycle Stability**: Wrap `onTap` closures in `rememberUpdatedState` inside [`ReaderTransitionPage`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ReaderTransitionPage.kt) to prevent gesture cancellation during background recompositions.
+- [ ] **Decouple Activity References**: Replace direct `viewer.activity.*` calls with callbacks and event channels sent to [`ReaderViewModel`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderViewModel.kt).
+- [ ] **Gesture Lifecycle Stability**: Wrap `onTap` closures in `rememberUpdatedState` inside [`ReaderTransitionPage`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ReaderTransitionPage.kt) to prevent gesture cancellation during recomposition.
 
 ### Phase 3: State Hoisting & Process Death Hardening *(Planned)*
-- [ ] **Unified Reader UI State**: Hoist transient UI states (`overlayVisible`, `sheetType`, `currentPageIndex`, `activeChapterId`) into a single immutable `StateFlow<ReaderUiState>`.
-- [ ] **Compose Page Layout Menu & Legacy Popup Removal**: Replace [`ReaderActivity.showPageLayoutMenu()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt#L1652-L1684) (`window.decorView.popupMenu(...)`) with a Compose menu/sheet driven by `ReaderUiState`, then remove [`View.popupMenu()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/util/view/ViewExtensions.kt#L100-L140), [`Cascade.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/widget/Cascade.kt), the View-only `libs.cascade` dependency, and the now-unused `ic_blank_24dp` / `ic_check_24dp` drawables (updating [`docs/vector_icons.md`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/docs/vector_icons.md)).
-- [ ] **SavedStateHandle Integration**: Persist current chapter ID, page number, and viewer configuration in `SavedStateHandle` to withstand OS background process termination.
-- [ ] **Reactive Download Queue**: Connect download indicators on [`ReaderTransitionPage`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ReaderTransitionPage.kt) directly to `DownloadManager.queueState` flow collections.
+- [ ] **Unified Reader UI State**: Hoist transient UI state (`overlayVisible`, `sheetType`, `currentPageIndex`, `activeChapterId`) into one immutable `StateFlow<ReaderUiState>`.
+- [ ] **Compose Page Layout Menu & Legacy Popup Removal**: Replace [`ReaderActivity.showPageLayoutMenu()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt#L1652-L1684) (`window.decorView.popupMenu(...)`) with a Compose menu or sheet driven by `ReaderUiState`. Then remove [`View.popupMenu()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/util/view/ViewExtensions.kt#L100-L140), [`Cascade.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/widget/Cascade.kt), the View-only `libs.cascade` dependency, and the unused `ic_blank_24dp` and `ic_check_24dp` drawables. Update [`docs/reference/vector_icons.md`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/docs/reference/vector_icons.md) to match.
+- [ ] **SavedStateHandle Integration**: Save the current chapter ID, page number, and viewer configuration in `SavedStateHandle` to survive process death.
+- [ ] **Reactive Download Queue**: Connect download indicators on [`ReaderTransitionPage`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ReaderTransitionPage.kt) directly to `DownloadManager.queueState` flows.
 
 ### Phase 4: Native Compose Subsampling Image Engine *(Future Vision)*
 - [ ] **Native Tiled Bitmap Decoder**: Implement a Compose `drawWithCache` canvas renderer backed by Kotlin coroutine tile workers.
-- [ ] **100% Zero-Interop Tree**: Fully eliminate `AndroidView`, `SubsamplingScaleImageView`, and `PagerPageHolder`.
+- [ ] **100% Zero-Interop Tree**: Remove `AndroidView`, `SubsamplingScaleImageView`, and `PagerPageHolder` completely.
 
 ---
 
@@ -200,19 +200,19 @@ flowchart LR
 
 | Category | Edge Case Scenario | Risk / Failure Mode | Architectural Mitigation |
 | :--- | :--- | :--- | :--- |
-| **Touch Gestures** | Rapid double-tap or spam clicking Next on a Transition page | Duplicate chapter load calls and coroutine flooding | `triggerLoadChapter` enforces `isTransitioning` re-entrancy lock with `try/finally`. |
-| **Reading Direction** | Reading in Right-to-Left (R2L) with Invert Tapping Mode enabled | Tap zones reversed or navigating backwards | `ViewerNavigation.getAction()` inverts geometry before evaluating; `R2LPagerViewer` delegates Left $\rightarrow$ Next and Right $\rightarrow$ Prev. |
-| **Dual Page Mode** | First or last page of chapter is a wide double-page spread | Transition card appears attached to half-spread | `setJoinedItems` chunks spreads into isolated `ReaderItem.Transition` entries before emitting to UI. |
-| **Recomposition** | Background download completes while user holds pointer on screen | `pointerInput(onTap)` cancels active touch gesture | Decouple gesture detector key from lambda identity via `rememberUpdatedState`. |
-| **Network Failure** | Next chapter fails to load (offline or API 500 error) | Transition page stuck indefinitely on loading spinner | `ChapterPreloadStatusSection` observes `ReaderChapter.State.Error` and exposes interactive Retry button. |
-| **Process Death** | OS terminates activity in background on a transition page | Reader restores to invalid negative or out-of-bounds index | `SavedStateHandle` saves `activeChapterId` and restores via `requestedPagePosition`. |
+| **Touch Gestures** | Rapid double-tap or repeated clicks on Next on a Transition page | Duplicate chapter loads and coroutine flooding | `triggerLoadChapter` uses an `isTransitioning` re-entrancy lock with `try/finally`. |
+| **Reading Direction** | Reading Right-to-Left (R2L) with Invert Tapping Mode enabled | Reversed tap zones or backward navigation | `ViewerNavigation.getAction()` inverts coordinates first. `R2LPagerViewer` maps Left $\rightarrow$ Next and Right $\rightarrow$ Prev. |
+| **Dual Page Mode** | First or last chapter page is a wide double-page spread | Transition card attaches to a half-spread | `setJoinedItems` splits spreads into separate `ReaderItem.Transition` entries before emitting to UI. |
+| **Recomposition** | Background download completes while user touches the screen | `pointerInput(onTap)` cancels the active touch gesture | Wrap the tap lambda in `rememberUpdatedState` to decouple the gesture key. |
+| **Network Failure** | Next chapter fails to load (offline or API 500 error) | Transition page shows loading spinner forever | `ChapterPreloadStatusSection` observes `ReaderChapter.State.Error` and shows a Retry button. |
+| **Process Death** | OS terminates the background activity on a transition page | Reader restores an invalid negative or out-of-bounds index | `SavedStateHandle` saves `activeChapterId` and restores it with `requestedPagePosition`. |
 
 ---
 
 ## 6. Verification & Quality Gate Checklist
 
-- [x] **Lint & Repo Formatting**: Verify `./gradlew ktfmtFormat` produces zero diffs.
-- [x] **Compile Safety**: Verify `./gradlew compileStandardDebugKotlin` completes cleanly.
-- [x] **Unit Testing**: Run `./gradlew testStandardDebugUnitTest` across reader and domain test suites.
-- [x] **Material 3 Tokens**: Ensure all UI padding and spacing strictly use `org.nekomanga.presentation.theme.Size` tokens.
-- [x] **Stateless Composables**: Verify composable screens accept immutable data models and emit lambdas without coupling to `Activity` instances.
+- [x] **Lint & Repo Formatting**: Run `./gradlew ktfmtFormat` and confirm zero diffs.
+- [x] **Compile Safety**: Run `./gradlew compileStandardDebugKotlin` and confirm it passes.
+- [x] **Unit Testing**: Run `./gradlew testStandardDebugUnitTest` across reader and domain tests.
+- [x] **Material 3 Tokens**: Use `org.nekomanga.presentation.theme.Size` tokens for all UI padding and spacing.
+- [x] **Stateless Composables**: Pass immutable data models and event lambdas to composables. Do not pass `Activity` instances.

@@ -5,6 +5,8 @@ description: Improves project modularity, organization, and clean architecture b
 
 # Structural Architect
 
+> **Recommended Model & Effort**: `flash` / `--effort medium` (`gemini-4-carbon-medium` or `gemini-4-neon-medium`).
+
 You are applying **The Architect** — Neko's package-structure and modularity playbook for placing classes in their proper architectural home with clean, acyclic package dependencies.
 
 **Philosophy:**
@@ -22,7 +24,7 @@ Read `.agents/skills/architect/journal.md` (if present) before starting, and app
 ## Execution Modes
 
 - **Delegated Subagent Mode (Assigned scope from `supervisor`)**: Move only the files/packages specified by the supervisor and update every affected `package` declaration and `import` statement across the repository. Note that file moves touch cross-cutting imports — coordinate with the supervisor so no parallel builder edits those same callers concurrently. Defer `./gradlew ktfmtFormat` if sibling writers are active; never run `git commit`.
-- **Standalone / Open-Ended Mode**: Identify a high-value misplaced file/package or layer violation, present the source -> destination plan, and **wait for user approval** before moving files. Verify with `./gradlew ktfmtFormat`, `./gradlew assembleDebug`, and `./gradlew testDebugUnitTest`, leave changes unstaged, and draft a scope-free `ref:` or `chore:` commit message.
+- **Standalone / Open-Ended Mode**: Identify a high-value misplaced file/package or layer violation, present the source -> destination plan, and **wait for user approval** before moving files. Verify with `./gradlew ktfmtFormat`, `./gradlew assembleDebug`, and `./gradlew testDebugUnitTest`, stage changes (`git add`) without committing, and draft a scope-free `ref:` or `chore:` commit message.
 
 ---
 

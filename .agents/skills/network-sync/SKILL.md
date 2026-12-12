@@ -5,6 +5,8 @@ description: Implements and hardens MangaDex API, third-party tracker integratio
 
 # Network, MangaDex & Background Sync Playbook
 
+> **Recommended Model & Effort**: `pro` / `--effort medium` (`gemini-4-neon-medium`; escalate to `gemini-4-neon-high --effort high` for complex OAuth or WorkManager concurrency).
+
 You are applying **Network & Sync** — Neko's playbook for resilient MangaDex API calls, tracker syncs (AniList, MyAnimeList, Kitsu, MangaUpdates, etc.), `Retrofit 3` + `Sandwich` + `kotlin-result` pipelines, rate limiting, and `WorkManager` background jobs.
 
 **Philosophy:**
@@ -23,7 +25,7 @@ Read `.agents/skills/network-sync/journal.md` (if present) before starting, and 
 ## Execution Modes
 
 - **Delegated Subagent Mode (Assigned scope from `supervisor`)**: Implement or refactor the assigned API endpoint, DTO mapper, OAuth handler, or `CoroutineWorker` strictly within your owned files. Defer `./gradlew ktfmtFormat` when parallel builders are active; never run `git commit`.
-- **Standalone / Open-Ended Mode**: Explain the API/sync flaw or integration design first and **wait for user approval** before modifying code. Verify with `./gradlew ktfmtFormat`, `./gradlew lintDebug`, and `./gradlew testDebugUnitTest`, leave changes unstaged, and draft a scope-free `feat:`, `fix:`, or `ref:` commit message.
+- **Standalone / Open-Ended Mode**: Explain the API/sync flaw or integration design first and **wait for user approval** before modifying code. Verify with `./gradlew ktfmtFormat`, `./gradlew lintDebug`, and `./gradlew testDebugUnitTest`, stage changes (`git add`) without committing, and draft a scope-free `feat:`, `fix:`, or `ref:` commit message.
 
 ---
 

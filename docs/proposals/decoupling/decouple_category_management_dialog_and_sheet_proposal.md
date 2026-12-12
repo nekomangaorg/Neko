@@ -15,36 +15,36 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`AddEditCategoryDialog.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/dialog/AddEditCategoryDialog.kt) and [`EditCategorySheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/EditCategorySheet.kt), UI composables embed business validation rules, set mathematics, and plural resource resolution:
+> In [`AddEditCategoryDialog.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/dialog/AddEditCategoryDialog.kt) and [`EditCategorySheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/EditCategorySheet.kt), UI composables hold validation rules, set math, and plural string logic:
 > - In **`AddEditCategoryDialog.kt` (lines 62–100)**:
->   - The dialog takes `currentCategories: List<CategoryItem>`.
->   - Computes duplicate name checks on the fly inside `onValueChange`:
+>   - Receives `currentCategories: List<CategoryItem>`.
+>   - Runs duplicate name checks inside `onValueChange`:
 >     `validCategory = currentCategories.none { it.name.equals(categoryText.text, true) }`.
->   - Re-evaluates complex boolean validation logic repeatedly across `isError`, `supportingText`, and `confirmButton.enabled`:
+>   - Evaluates complex boolean validation logic across `isError`, `supportingText`, and `confirmButton.enabled`:
 >     `!categoryText.text.isBlank() && (!validCategory && categorySelected.isBlank() || (!validCategory && categoryText.text != categorySelected))`.
 > - In **`EditCategorySheet.kt` (lines 176–228)**:
->   - Embeds an extensive domain helper `calculateText(...)` directly in the UI file.
->   - Performs set algebra (`initialIds.contains`, differences, intersections) to determine if categories are being added, removed, kept, or moved.
->   - Dynamically resolves quantity strings (`R.plurals.category_plural`) and updates mutable UI state (`acceptText.value`) on every checkbox toggle.
+>   - Embeds the domain helper `calculateText(...)` in the UI file.
+>   - Runs set operations (`initialIds.contains`, differences, intersections) to detect added, removed, kept, or moved categories.
+>   - Resolves plural strings (`R.plurals.category_plural`) and updates mutable UI state (`acceptText.value`) on each checkbox toggle.
 > - In **[`AddEditCategoriesScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AddEditCategoriesScreen.kt#L97-L120)**:
->   - Uses category names as ephemeral keys and resolves category IDs via linear name scans:
+>   - Uses category names as keys and finds category IDs with linear name scans:
 >     `val id = nonSystemCategories.first { it.name.equals(editCategoryName, true) }.id`.
 >
 > **What This Proposal Solves:**
-> Extracts pure domain UseCases (`ValidateCategoryNameUseCase` and `CalculateCategoryDiffUseCase`), decouples dialogs and sheets from domain entity lists, and converts `AddEditCategoryDialog` and `EditCategorySheet` into stateless, previewable UI components.
+> Extract pure domain UseCases (`ValidateCategoryNameUseCase` and `CalculateCategoryDiffUseCase`). Decouple dialogs and sheets from domain entity lists. Make `AddEditCategoryDialog` and `EditCategorySheet` stateless, previewable UI components.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-UI dialogs and bottom sheets should focus exclusively on layout, input capture, and visual feedback. Embedding string normalization, case-insensitive uniqueness validation, set diffing, and plural formatting directly inside Composable functions violates the Single Responsibility Principle and creates brittle, untestable UI code.
+UI dialogs and bottom sheets must handle only layout, input capture, and visual feedback. Putting string normalization, uniqueness checks, set diffing, and plural formatting in Composable functions breaks the Single Responsibility Principle. It also creates hard-to-test UI code.
 
 ### The Objective
-Decouple category editing components by:
-1. Extracting a pure, unit-tested `ValidateCategoryNameUseCase` for duplicate checking and validation errors.
-2. Extracting a `CalculateCategoryDiffUseCase` that computes whether an operation is Add, Move, Remove, or Keep, and outputs localized button labels.
-3. Making `AddEditCategoryDialog` completely stateless (receiving `text`, `errorText`, and `canConfirm`).
-4. Making `AddEditCategoriesScreen` reference categories by unique ID rather than name-lookup heuristics.
+Decouple category editing components:
+1. Extract a unit-tested `ValidateCategoryNameUseCase` for duplicate checks and validation errors.
+2. Extract a `CalculateCategoryDiffUseCase` that determines Add, Move, Remove, or Keep and outputs localized button labels.
+3. Make `AddEditCategoryDialog` stateless by passing `text`, `errorText`, and `canConfirm`.
+4. Update `AddEditCategoriesScreen` to reference categories by ID instead of name lookups.
 
 ---
 
@@ -166,23 +166,23 @@ fun AddEditCategoryDialog(
     onConfirm: () -> Unit,
 )
 ```
-- No longer receives `currentCategories: List<CategoryItem>`.
-- Does not compute boolean validation expressions internally.
-- Can be previewed with `@Preview` for default, error, and editing states.
+- Does not receive `currentCategories: List<CategoryItem>`.
+- Does not evaluate boolean validation expressions internally.
+- Supports `@Preview` for default, error, and editing states.
 
 ### 4.2 Streamlining `EditCategorySheet`
 - Remove lines 176–228 (`calculateText(...)`).
-- Pass the resolved button label string `confirmButtonText: String` directly into `EditCategorySheet`.
-- Checkbox toggle emits `onCategoryToggled(categoryId: Int, isChecked: Boolean)`.
+- Pass `confirmButtonText: String` directly into `EditCategorySheet`.
+- Emit `onCategoryToggled(categoryId: Int, isChecked: Boolean)` on checkbox toggle.
 
 ---
 
 ## 5. Technical Footprint & Integration
 
-1. **[`AddEditCategoryDialog.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/dialog/AddEditCategoryDialog.kt)**: Hoist state up to caller; remove `currentCategories`.
-2. **[`EditCategorySheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/EditCategorySheet.kt)**: Remove internal `calculateText` and `acceptText` mutable state.
-3. **[`AddEditCategoriesScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AddEditCategoriesScreen.kt)**: Switch dialog trigger state from `editCategoryName: String` to `selectedCategoryId: Int?`.
-4. **New Unit Tests**: Exhaustive unit tests for `ValidateCategoryNameUseCase` and `CalculateCategoryDiffUseCase`.
+1. **[`AddEditCategoryDialog.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/dialog/AddEditCategoryDialog.kt)**: Hoist state to the caller and remove `currentCategories`.
+2. **[`EditCategorySheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/EditCategorySheet.kt)**: Remove `calculateText` and `acceptText` mutable state.
+3. **[`AddEditCategoriesScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AddEditCategoriesScreen.kt)**: Replace `editCategoryName: String` with `selectedCategoryId: Int?` as dialog trigger state.
+4. **New Unit Tests**: Add unit tests for `ValidateCategoryNameUseCase` and `CalculateCategoryDiffUseCase`.
 
 ---
 
@@ -194,11 +194,11 @@ fun AddEditCategoryDialog(
 > **Prerequisites:** None.  
 > **Unlocks:** Step 6 ([`decouple_library_screen_job_dispatching_proposal.md`](decouple_library_screen_job_dispatching_proposal.md)).  
 >
-> Extracting pure domain UseCases (`ValidateCategoryNameUseCase`, `CalculateCategoryDiffUseCase`) and making category dialogs/sheets purely stateless establishes clean category domain contracts that can be safely consumed by both Category Settings and the Library Screen.
+> Extracting pure domain UseCases (`ValidateCategoryNameUseCase`, `CalculateCategoryDiffUseCase`) and making category dialogs and sheets stateless defines clean category contracts. Both Category Settings and the Library Screen can reuse these contracts.
 
 - [x] **Step 1**: Implement `ValidateCategoryNameUseCase` and unit tests.
 - [x] **Step 2**: Implement `CalculateCategoryDiffUseCase` and unit tests.
-- [x] **Step 3**: Refactor `AddEditCategoryDialog` to be 100% stateless and add `@Preview`.
+- [x] **Step 3**: Refactor `AddEditCategoryDialog` to be stateless and add `@Preview`.
 - [x] **Step 4**: Remove `calculateText` from `EditCategorySheet.kt` and hoist button string to ViewModel.
 - [x] **Step 5**: Update `AddEditCategoriesScreen.kt` to identify categories by ID.
-- [x] **Step 6**: Validate with `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
+- [x] **Step 6**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.

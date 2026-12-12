@@ -15,34 +15,34 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`TrackingSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/TrackingSheet.kt), the sheet composable couples heavily with domain structures and multiplexes multiple dialog states internally:
-> - **Lines 64–65**: Accepts functional lambda providers instead of stable evaluated data models:
+> In [`TrackingSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/TrackingSheet.kt), the sheet composable couples directly to domain models and manages multiple dialog states internally:
+> - **Lines 64–65**: Accepts lambda providers instead of immutable data models:
 >   `servicesProvider: () -> List<TrackServiceItem>`, `tracksProvider: () -> List<TrackItem>`.
-> - **Lines 150–157**: Executes item matching and domain object instantiation inside the Composable rendering loop:
+> - **Lines 150–157**: Matches items and creates domain objects inside the Composable rendering loop:
 >   ```kotlin
 >   servicesProvider().forEach { service ->
 >       val track = tracksProvider().firstOrNull { it.trackServiceId == service.id }
 >       val trackAndService = if (track != null) TrackAndService(track, service) else null
 >   ```
-> - **Lines 76–82**: Manages 6 independent mutable dialog states inside the sheet (`statusDialog`, `scoreDialog`, `removeTrackDialog`, `chapterTrackDialog`, `calendarStartTrackDialog`, `calendarFinishedTrackDialog`).
-> - **Lines 124–144**: Instantiates domain objects (`TrackingDate`, `ReadingDate`) inside UI click handlers.
-> - Directly depends on `java.text.DateFormat` and delegates date formatting to child composables.
+> - **Lines 76–82**: Holds 6 separate mutable dialog states inside the sheet: `statusDialog`, `scoreDialog`, `removeTrackDialog`, `chapterTrackDialog`, `calendarStartTrackDialog`, and `calendarFinishedTrackDialog`.
+> - **Lines 124–144**: Creates domain objects (`TrackingDate`, `ReadingDate`) inside UI click handlers.
+> - Depends on `java.text.DateFormat` and passes date formatting to child composables.
 >
 > **What This Proposal Solves:**
-> Decouples `TrackingSheet` by replacing lambda providers with an evaluated `List<TrackServiceCardUiModel>`, pre-formatting dates and score labels in the ViewModel, and consolidating dialog management into a single hoisted UI state model.
+> Replace lambda providers in `TrackingSheet` with `List<TrackServiceCardUiModel>`. Format dates and score labels in the ViewModel, and move dialog state into a single hoisted UI state model.
 
 ---
 
 ## 1. Executive Summary & Vision
 
-Bottom sheets in Jetpack Compose should be simple presentation components that receive an immutable list of cards to display and emit user gestures upward. When a sheet manages multiple internal dialog sub-states, performs cross-list searching, and instantiates domain models (`TrackAndService`, `TrackingDate`), it becomes difficult to maintain, impossible to preview, and prone to recomposition glitches.
+Bottom sheets in Jetpack Compose must receive an immutable list of cards and emit user events upward. Managing internal dialog states, searching across lists, and creating domain models (`TrackAndService`, `TrackingDate`) makes the sheet hard to maintain. It also prevents previews and causes recomposition bugs.
 
 ### The Objective
-Decouple [`TrackingSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/TrackingSheet.kt) by:
-1. Eliminating functional providers (`servicesProvider`, `tracksProvider`) in favor of an evaluated UI model list.
-2. Pre-calculating track statuses, scores, and formatted date strings in `MangaViewModel`.
-3. Consolidating the six separate dialog states into a single hoisted `ActiveTrackingDialog` sealed model.
-4. Making `TrackingSheet` purely stateless and previewable.
+Decouple [`TrackingSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/TrackingSheet.kt):
+1. Replace `servicesProvider` and `tracksProvider` with an evaluated UI model list.
+2. Format track statuses, scores, and dates in `MangaViewModel`.
+3. Combine the 6 dialog states into one hoisted `ActiveTrackingDialog` sealed model.
+4. Make `TrackingSheet` stateless and support `@Preview`.
 
 ---
 
@@ -157,7 +157,7 @@ fun TrackingSheet(
 
 ## 5. Technical Footprint & Integration
 
-1. **[`TrackingSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/TrackingSheet.kt)**: Remove lines 60–194; replace with clean declarative renderer.
+1. **[`TrackingSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/TrackingSheet.kt)**: Remove lines 60–194 and replace them with a declarative renderer.
 2. **[`MangaConstants.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaConstants.kt)**: Integrate `TrackingSheetUiState` into `MangaScreenTrackState`.
 3. **[`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**: Map `TrackItem` and `TrackServiceItem` to `TrackServiceCardUiModel`.
 
@@ -171,7 +171,7 @@ fun TrackingSheet(
 > **Prerequisites:** None.  
 > **Unlocks:** Step 14 ([`decouple_manga_details_share_and_header_proposal.md`](decouple_manga_details_share_and_header_proposal.md)) for header tracking count badge and Step 15 ([`decouple_manga_viewmodel_god_class_proposal.md`](decouple_manga_viewmodel_god_class_proposal.md)) — directly forms the interface contract for `MangaTrackingController`.  
 >
-> Decoupling `TrackingSheet` replaces 6 internal mutable dialog states, functional lambda providers, and in-composable domain conversions with `TrackingSheetUiState` and `TrackingUiAction`, defining the contract for `MangaTrackingController`.
+> Decoupling `TrackingSheet` replaces 6 mutable dialog states, lambda providers, and domain conversions with `TrackingSheetUiState` and `TrackingUiAction`. This defines the contract for `MangaTrackingController`.
 
 - [ ] **Step 1**: Define `TrackingSheetUiState`, `TrackServiceCardUiModel`, and `TrackingUiAction`.
 - [ ] **Step 2**: Move tracking status formatting and date formatting to `MangaViewModel`.
