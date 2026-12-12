@@ -3,6 +3,7 @@ package org.nekomanga.presentation.screens
 import androidx.navigation3.runtime.NavKey
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.nekomanga.presentation.components.AppBar
 
 class MainBackStackTest {
 
@@ -70,5 +71,47 @@ class MainBackStackTest {
 
         assertEquals(listOf(Screens.Feed, manga, similar), backStack)
         assertEquals(0, exits)
+    }
+
+    @Test
+    fun `given the top screen when it opens another then that one goes on top`() {
+        val backStack = mutableListOf<NavKey>(Screens.Feed, manga)
+
+        openScreen(backStack, manga, similar)
+
+        assertEquals(listOf(Screens.Feed, manga, similar), backStack)
+    }
+
+    @Test
+    fun `given a button tapped twice when the first tap opened its screen then the second opens nothing`() {
+        val backStack = mutableListOf<NavKey>(Screens.Feed, manga)
+
+        repeat(2) { openScreen(backStack, manga, similar) }
+
+        assertEquals(listOf(Screens.Feed, manga, similar), backStack)
+    }
+
+    @Test
+    fun `given the More menu when an item is tapped twice then its screen opens once`() {
+        assertEquals(
+            listOf(Screens.Feed, Screens.Settings.Main()),
+            tapMoreItemTwice { settingsClick() },
+        )
+        assertEquals(listOf(Screens.Feed, Screens.Stats), tapMoreItemTwice { statsClick() })
+        assertEquals(listOf(Screens.Feed, Screens.About), tapMoreItemTwice { aboutClick() })
+    }
+
+    private fun tapMoreItemTwice(item: AppBar.MainDropdown.() -> Unit): List<NavKey> {
+        val backStack = mutableListOf<NavKey>(Screens.Feed)
+        val menu =
+            mainDropdown(
+                backStack,
+                from = Screens.Feed,
+                incognitoMode = false,
+                incognitoModeClick = {},
+                menuShowing = {},
+            )
+        repeat(2) { menu.item() }
+        return backStack
     }
 }

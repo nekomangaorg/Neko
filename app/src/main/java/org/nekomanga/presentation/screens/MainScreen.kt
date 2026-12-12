@@ -53,15 +53,9 @@ fun MainScreen(
 
     var mainDropdownShowing by remember { mutableStateOf(false) }
 
-    val mainDropDown =
-        AppBar.MainDropdown(
-            incognitoMode = incognitoMode,
-            incognitoModeClick = incognitoClick,
-            settingsClick = { backStack.add(Screens.Settings.Main()) },
-            statsClick = { backStack.add(Screens.Stats) },
-            aboutClick = { backStack.add(Screens.About) },
-            menuShowing = { mainDropdownShowing = it },
-        )
+    val mainDropdownFor = { from: NavKey ->
+        mainDropdown(backStack, from, incognitoMode, incognitoClick) { mainDropdownShowing = it }
+    }
 
     val animationSpec = tween<IntOffset>(durationMillis = 300)
     val fadeSpec = tween<Float>(durationMillis = 300)
@@ -161,9 +155,11 @@ fun MainScreen(
                         }
                         LibraryScreen(
                             libraryViewModel = libraryViewModel,
-                            mainDropdown = mainDropDown,
+                            mainDropdown = mainDropdownFor(screen),
                             mainDropdownShowing = mainDropdownShowing,
-                            openManga = { mangaId -> backStack.add(Screens.Manga(mangaId)) },
+                            openManga = { mangaId ->
+                                openScreen(backStack, screen, Screens.Manga(mangaId))
+                            },
                             onSearchMangaDex = { search ->
                                 backStack.clear()
                                 backStack.add(Screens.Browse(search))
@@ -173,13 +169,15 @@ fun MainScreen(
                             bottomBar = bottomBar,
                         )
                     }
-                    entry<Screens.Feed> {
+                    entry<Screens.Feed> { screen ->
                         val feedViewModel: FeedViewModel = viewModel()
                         FeedScreen(
                             feedViewModel = feedViewModel,
-                            mainDropdown = mainDropDown,
+                            mainDropdown = mainDropdownFor(screen),
                             mainDropdownShowing = mainDropdownShowing,
-                            openManga = { mangaId -> backStack.add(Screens.Manga(mangaId)) },
+                            openManga = { mangaId ->
+                                openScreen(backStack, screen, Screens.Manga(mangaId))
+                            },
                             windowSizeClass = windowSizeClass,
                             navigationRail = navigationRail,
                             bottomBar = bottomBar,
@@ -192,9 +190,9 @@ fun MainScreen(
                         }
                         BrowseScreen(
                             browseViewModel = browseViewModel,
-                            mainDropdown = mainDropDown,
+                            mainDropdown = mainDropdownFor(screen),
                             mainDropdownShowing = mainDropdownShowing,
-                            onNavigateTo = { screen -> backStack.add(screen) },
+                            onNavigateTo = { openScreen(backStack, screen, it) },
                             windowSizeClass = windowSizeClass,
                             navigationRail = navigationRail,
                             bottomBar = bottomBar,
@@ -209,13 +207,17 @@ fun MainScreen(
                             mangaViewModel = mangaViewModel,
                             windowSizeClass = windowSizeClass,
                             onBackPressed = { goBack(screen) },
-                            onNavigate = { screen -> backStack.add(screen) },
+                            onNavigate = { openScreen(backStack, screen, it) },
                             onSearchLibrary = { tag ->
                                 backStack.clear()
                                 backStack.add(Screens.Library(initialSearch = tag))
                             },
                             onSearchMangaDex = { displayType ->
-                                backStack.add(Screens.Display(displayType.toSerializable()))
+                                openScreen(
+                                    backStack,
+                                    screen,
+                                    Screens.Display(displayType.toSerializable()),
+                                )
                             },
                         )
                     }
@@ -236,7 +238,7 @@ fun MainScreen(
                             viewModel = displayViewModel,
                             windowSizeClass = windowSizeClass,
                             onBackPressed = { goBack(screen) },
-                            onNavigateTo = { screen -> backStack.add(screen) },
+                            onNavigateTo = { openScreen(backStack, screen, it) },
                         )
                     }
 
@@ -248,7 +250,7 @@ fun MainScreen(
                             viewModel = similarViewModel,
                             windowSizeClass = windowSizeClass,
                             onBackPressed = { goBack(screen) },
-                            onNavigateTo = { screen -> backStack.add(screen) },
+                            onNavigateTo = { openScreen(backStack, screen, it) },
                         )
                     }
 
@@ -275,7 +277,7 @@ fun MainScreen(
                             aboutViewModel = aboutView,
                             windowSizeClass = windowSizeClass,
                             onBackPressed = { goBack(screen) },
-                            onNavigateTo = { backStack.add(Screens.License) },
+                            onNavigateTo = { openScreen(backStack, screen, Screens.License) },
                         )
                     }
 
@@ -326,3 +328,33 @@ internal fun closeScreen(
         onLastScreen()
     }
 }
+
+/**
+ * Opens [screen] on top of [from]. Does nothing when another screen is already there, because
+ * [from] still takes taps while that screen slides in and a double tap would open it twice.
+ */
+internal fun openScreen(backStack: MutableList<NavKey>, from: NavKey, screen: NavKey) {
+    if (backStack.lastOrNull() == from) {
+        backStack.add(screen)
+    }
+}
+
+/**
+ * The More menu of the tab [from]. Its items open their screen only while [from] is on top, see
+ * [openScreen].
+ */
+internal fun mainDropdown(
+    backStack: MutableList<NavKey>,
+    from: NavKey,
+    incognitoMode: Boolean,
+    incognitoModeClick: () -> Unit,
+    menuShowing: (Boolean) -> Unit,
+): AppBar.MainDropdown =
+    AppBar.MainDropdown(
+        incognitoMode = incognitoMode,
+        incognitoModeClick = incognitoModeClick,
+        settingsClick = { openScreen(backStack, from, Screens.Settings.Main()) },
+        statsClick = { openScreen(backStack, from, Screens.Stats) },
+        aboutClick = { openScreen(backStack, from, Screens.About) },
+        menuShowing = menuShowing,
+    )
