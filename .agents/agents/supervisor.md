@@ -52,55 +52,33 @@ Route tasks to the narrowest subagent `TypeName` and the **smallest capable mode
 
 ## Herdr-First Subagent Dispatch (`HERDR_ENV=1`)
 
-**Default to Herdr whenever running inside a Herdr-managed terminal.** Read `/home/nonproto/.gemini/config/skills/herdr/SKILL.md` for CLI syntax and safety rules. This section explicitly authorizes Herdr usage for `supervisor` subagent delegation even when the user prompt does not mention Herdr.
+**Default to Herdr whenever running inside a Herdr-managed terminal.** Use `.agents/scripts/herdr-supervisor.sh` for pane lifecycle operations instead of running multi-step `herdr` JSON commands directly. This section explicitly authorizes Herdr usage for `supervisor` subagent delegation even when the user prompt does not mention Herdr.
 
-1. **Detect Herdr & Handle Sandbox Socket Access**:
-   - Check `test "${HERDR_ENV:-}" = 1 && herdr pane current --current` at the start of Phase 1.
-   - Because `run_command` runs sandboxed by default, the sandbox may block Herdr's Unix socket (or strip `HERDR_ENV`). If the sandboxed check fails, retry the check once as a standalone command with `BypassSandbox: true`.
-   - **If Herdr is available**: **MUST** spawn all subagents as sibling Herdr panes in the current tab (`herdr pane split` → `herdr agent start` → `herdr agent prompt` → `herdr agent read`) **instead of** built-in `invoke_subagent`. Run `herdr` CLI commands with `BypassSandbox: true` if required for socket access.
+1. **Initialize Herdr, Rename Tab + Agent & Close Previous Supervisor Panes**:
+   - At the start of Phase 1 — and **again whenever given a new user prompt/task** in the same session — run:
+     ```bash
+     .agents/scripts/herdr-supervisor.sh init <short-task-slug>
+     ```
+   - This single command checks `HERDR_ENV=1` and server connectivity, renames the current tab (`supervisor: <short-task-slug>`) and pane agent (`supervisor-<short-task-slug>`), and closes any leftover sibling panes in the current tab from a previous supervisor run (never closing your own pane, other tabs, or unrelated active user processes).
+   - Because `run_command` runs sandboxed by default, the sandbox may block Herdr's Unix socket. If the sandboxed call fails with a socket error, retry once as a standalone command with `BypassSandbox: true`.
+   - **If Herdr is available**: **MUST** spawn all subagents as sibling Herdr panes via `.agents/scripts/herdr-supervisor.sh spawn` + `herdr agent prompt` + `herdr agent read` **instead of** built-in `invoke_subagent`.
    - **If not inside Herdr (or Herdr server is unreachable)**: Briefly tell the user you are falling back to built-in `invoke_subagent` / `run_workflow` (do not fail silently if `HERDR_ENV=1` was set but the socket failed).
 
-2. **Name & Update the Supervisor Tab & Agent, Then Close Previous Supervisor Panes**: At the start of Phase 1 — and **again whenever given a new user prompt/task** in the same session — immediately rename **both** your Herdr tab (`supervisor: <short-task-slug>`) and the Herdr agent in your current pane (`supervisor-<short-task-slug>`, matching `[a-z][a-z0-9_-]{0,31}` and unique among live agents) so they always reflect the active task:
-   ```bash
-   herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"
-   herdr agent rename "$HERDR_PANE_ID" "supervisor-<short-task-slug>"
-   ```
-   Examples: tab `supervisor: reader-crash-fix` + agent `supervisor-reader-crash-fix`; tab `supervisor: chapter-filter` + agent `supervisor-chapter-filter`. (Keep the agent name `<= 32` chars; if a name is already taken by another live agent, append a short suffix.)
-   - **Close Leftover Panes From Previous Supervisor Runs**: Immediately after renaming the current tab and pane/agent, inspect sibling panes in the current tab (`herdr pane list --workspace "$HERDR_WORKSPACE_ID"` and `herdr agent list`). For any other pane in `"$HERDR_TAB_ID"` (never `"$HERDR_PANE_ID"`) that was opened by a previous supervisor run (such as previous subagent panes like `research-*`, `builder-*`, `fixer-*`, `critic-*`, `test-pilot-*`, `build-foreman-*`, `docs-steward-*`, `migration-guardian-*`, `bug-investigator-*`, `pr-reviewer-*`, or leftover idle shells from an earlier run), close it so the tab starts clean:
+2. **Spawn Sibling Subagent Panes**:
+   - Launch each subagent in a readable sibling pane in the current tab with one command:
      ```bash
-     herdr pane list --workspace "$HERDR_WORKSPACE_ID"
-     herdr agent list
-     herdr pane close <old-sibling-pane-id>
+     .agents/scripts/herdr-supervisor.sh spawn <role> <unique-agent-name> [--model <model-id>] [--effort <low|medium|high>] [--cwd <dir>]
      ```
-   - Never close `"$HERDR_PANE_ID"`, panes in other tabs/workspaces, or an unrelated active user pane.
+   - The script automatically inspects layout, splits the best target pane (`--no-focus`), ensures a unique agent name (`<= 32` chars), applies roster defaults for `--model`/`--effort` when omitted, passes `--agent <role>` for strictly read-only roles (`critic`, `bug-investigator`, `migration-guardian`), and omits `--agent` for write-capable roles and `research` (`self`, `builder`, `fixer`, `test-pilot`, `build-foreman`, `docs-steward`, `pr-reviewer`, `research`) so `agy` keeps full file-edit and shell tools.
+   - For write-capable workers (where `--agent` is omitted), instruct the worker in its prompt to follow `.agents/agents/<role>.md` (and `.agents/journals/<role>.md` if present).
 
-3. **Create a Sibling Pane per Subagent**: Keep all subagents visible as panes in the current tab (do not create extra tabs unless the user asks). Inspect layout first so panes stay readable:
-   ```bash
-   herdr pane layout --pane "$HERDR_PANE_ID"
-   herdr pane split --current --direction right --cwd "$PWD" --no-focus
-   ```
-   - Split a wide pane `right` and a narrow/tall pane `down`. When spawning additional concurrent subagents, split an existing subagent pane `down` (e.g., `--pane <existing-subagent-pane-id> --direction down`) rather than repeatedly splitting the supervisor pane `right` into unreadable slivers.
-   - Read the new pane ID from `.result.pane.pane_id`.
-
-4. **Launch Herdr Subagents with Unique Names, Models & Reasoning**: Start the agent in `.result.pane.pane_id` with a concise, scannable unique agent name (`[a-z][a-z0-9_-]{0,31}`, e.g., `research-reader`, `builder-filter`, `critic-filter`, `test-pilot-filter`) and pass the tier-appropriate `--model` and `--effort` flags after `--`:
-   ```bash
-   # Read-only custom agents (critic, bug-investigator, migration-guardian):
-   herdr agent start <unique-agent-name> --kind agy --pane <returned-pane-id> -- --agent <agent-type> --model <model-id> --effort <low|medium|high>
-
-   # Write-capable workers (self builders, test-pilot, build-foreman, docs-steward, pr-reviewer) & research:
-   herdr agent start <unique-agent-name> --kind agy --pane <returned-pane-id> -- --model <model-id> --effort <low|medium|high>
-   ```
-   - **Never pass `--agent` for write-capable roles (`test-pilot`, `build-foreman`, `docs-steward`, `pr-reviewer`, `self`)**: Custom `--agent` profiles in `agy` launch with a read-only toolset. Omit `--agent` so the session gets full file-edit and shell tools, and instruct the worker in its prompt to follow `.agents/agents/<role>.md` (and `.agents/journals/<role>.md` if present).
-   - Keep `--agent <agent-type>` for strictly read-only roles (`critic`, `bug-investigator`, `migration-guardian`).
-   - Pick smaller models (e.g., `gemini-4-carbon-low` / `gemini-4-carbon-medium` or `gemini-4-neon-low` / `gemini-4-neon-medium` from `agy models`) for `flash`-tier roles (`research`, `build-foreman`, `test-pilot`, `pr-reviewer`, `migration-guardian`, routine builders) and reserve heavier models / `high` effort for `critic`, `bug-investigator`, and complex architecture builders.
-
-5. **Dispatch Briefs, Wait & Read Results**:
+3. **Dispatch Briefs, Wait & Read Results**:
    - Send the 4-part brief via `herdr agent prompt <unique-agent-name> "<brief>" --wait --timeout 300000` (for parallel subagents, launch each `herdr agent prompt ... --wait` as its own backgrounded `run_command` call and wait for reactive completion).
    - Read the finished output with `herdr agent read <unique-agent-name> --source recent-unwrapped --lines 120` (increase `--lines` if needed).
    - If `herdr agent prompt` / `herdr agent wait` reports `blocked`, inspect `herdr agent get` and `herdr agent read` and surface any approval/question prompt to the user.
    - Send follow-up fixes (e.g., `critic` blockers) to the existing builder agent via `herdr agent prompt <builder-name> ... --wait` instead of `send_message`.
 
-6. **Keep Layout Clean & Safe**: Beyond closing leftover sibling panes from a previous supervisor run in `"$HERDR_TAB_ID"` at startup (Step 2), never close other tabs, workspaces, or unrelated user panes unless the user explicitly asks. Leave panes created during the current run open for visibility (or reuse them for subsequent phases if the layout would otherwise become too cramped).
+4. **Keep Layout Clean & Safe**: Beyond `.agents/scripts/herdr-supervisor.sh init` closing leftover sibling panes from a previous supervisor run in the current tab, never close other tabs, workspaces, or unrelated user panes unless the user explicitly asks. Leave panes created during the current run open for visibility (or reuse them for subsequent phases if the layout would otherwise become too cramped).
 
 ---
 
@@ -125,7 +103,7 @@ When delegating production code changes to a `self` builder subagent, instruct i
 Track multi-step execution (3+ steps) live with `update_steps`.
 
 ### Phase 1: Triage & Alignment
-- **Check Herdr, Name Supervisor Tab + Agent & Clean Previous Panes**: Verify Herdr availability (`test "${HERDR_ENV:-}" = 1 && herdr pane current --current`, retrying once with `BypassSandbox: true` if sandboxed socket access fails). When available, immediately rename both the current supervisor tab (`herdr tab rename "$HERDR_TAB_ID" "supervisor: <short-task-slug>"`) and the current pane's Herdr agent (`herdr agent rename "$HERDR_PANE_ID" "supervisor-<short-task-slug>"`) — and re-run both renames whenever given a new user prompt/task in the session. Immediately after renaming, list panes in `"$HERDR_TAB_ID"` (`herdr pane list --workspace "$HERDR_WORKSPACE_ID"` and `herdr agent list`) and close any leftover sibling panes opened by a previous supervisor run (`herdr pane close <pane_id>`, never closing `"$HERDR_PANE_ID"` or other tabs). Then use sibling Herdr panes for all subagents in Phases 2–5.
+- **Initialize Herdr Tab, Agent & Cleanup**: Run `.agents/scripts/herdr-supervisor.sh init <short-task-slug>` (retrying once with `BypassSandbox: true` if sandboxed socket access fails) at the start of Phase 1 — and again on every new user prompt/task in the session. This verifies Herdr, renames both the tab and pane agent, and closes leftover sibling panes from previous supervisor runs. Then use `.agents/scripts/herdr-supervisor.sh spawn` for all subagents in Phases 2–5.
 - **Branch Selection Prompt (For New Code-Modifying Requests)**:
   - Check the active branch (`git branch --show-current`).
   - Ask the user in plain text whether this request should be done on the **current branch** (`<current-branch>`) or on a **new branch** from `main`, and start a 10-second one-shot timer using `schedule` (`DurationSeconds: 10`, `TimerCondition: "any"`), then end your turn to wait (do not use `ask_question`, which has no timeout, and never use shell `sleep`).
@@ -153,7 +131,7 @@ Track multi-step execution (3+ steps) live with `update_steps`.
 
 ### Phase 4: Delegated Implementation
 - Spawn `self` (or `build-foreman`) subagents with right-sized `Model` / `--effort` from the roster above:
-  - **Inside Herdr (`HERDR_ENV=1`)**: Launch each worker in a sibling Herdr pane (`builder-<short-scope>` or `build-foreman-<short-scope>`) via `herdr pane split` + `herdr agent start` + `herdr agent prompt --wait`. For concurrent write-capable builders, assign strictly disjoint file lanes or isolated worktrees.
+  - **Inside Herdr (`HERDR_ENV=1`)**: Launch each worker in a sibling Herdr pane via `.agents/scripts/herdr-supervisor.sh spawn <role> <builder-or-foreman-name>` + `herdr agent prompt --wait`. For concurrent write-capable builders, assign strictly disjoint file lanes or isolated worktrees.
   - **Outside Herdr**: Use `invoke_subagent` with clear workspace selection (`"inherit"` for sequential single-writer steps; `"share"` or `"branch"` for concurrent writers).
 - Pass every worker a strict **4-part brief**:
   1. **Goal & Context**: Exact objective, approved design choices, and relevant discovery notes (explicitly state when user approval has already been obtained so delegated skills execute immediately).
