@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalDensity
 import eu.kanade.tachiyomi.ui.reader.model.ChapterNavTarget
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
@@ -401,13 +402,17 @@ private fun PagerItemContent(
     isActive: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    // The pager keeps the pages next to the current page composed off screen. If a control on
+    // one of these pages gets focus, the pager scrolls to that page, so they must not take focus.
+    // Do not set canFocus = true on the current page. That lets a Button take focus in touch mode.
+    val itemModifier = modifier.focusProperties { if (!isActive) canFocus = false }
     when (item) {
         is ReaderUiItem.Page -> {
             PagerPageItem(
                 page = item.page,
                 config = config,
                 extraPage = item.extraPage,
-                modifier = modifier,
+                modifier = itemModifier,
                 isActive = isActive,
             )
         }
@@ -415,7 +420,7 @@ private fun PagerItemContent(
             PagerPageItem(
                 page = item.page,
                 config = config,
-                modifier = modifier,
+                modifier = itemModifier,
                 isActive = isActive,
             )
         }
@@ -454,7 +459,7 @@ private fun PagerItemContent(
                         }
                     }
                 },
-                modifier = modifier.fillMaxSize(),
+                modifier = itemModifier.fillMaxSize(),
             )
         }
     }
