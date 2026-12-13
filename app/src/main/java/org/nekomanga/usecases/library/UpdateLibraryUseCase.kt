@@ -15,6 +15,7 @@ class UpdateLibraryUseCase(
         { ctx, category, mangaIds ->
             LibraryUpdateJob.startNow(ctx, category, mangaIds)
         },
+    private val stop: suspend (Context) -> Unit = { ctx -> LibraryUpdateJob.stop(ctx) },
 ) {
     private val appContext: Context = context.applicationContext ?: context
 
@@ -31,5 +32,9 @@ class UpdateLibraryUseCase(
             return startLibraryUpdate(appContext, null, mangaIds)
         }
         return startLibraryUpdate(appContext, categoryItem.toDbCategory(), null)
+    }
+
+    suspend fun stop() {
+        stop.invoke(appContext)
     }
 }

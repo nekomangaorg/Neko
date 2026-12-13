@@ -1,13 +1,13 @@
 # Technical Proposal: Decoupling FeedScreen from Background Job Orchestration, Duplicate Rules & Flow Propagation
 
-**Status:** Proposed / Under Review  
+**Status:** Implemented  
 **Author:** Neko Development Team  
 **Date:** September 2026  
 **Target Milestone:** Neko 3.x Compose & Domain Decoupling  
 **Execution Order:** Phase 2 (Screen Jobs & Workflow Decoupling) — Step 7 (Priority: High / Screen Architecture)  
 **Prerequisites:** Step 1 ([`decouple_presentation_repositories_proposal.md`](decouple_presentation_repositories_proposal.md))  
 **Downstream Dependents:** None  
-**Implementation State:** 🟡 Coupled Baseline (WorkManager lifecycle management, duplicate business rules, and StateFlow prop-drilling)  
+**Implementation State:** 🟢 Implemented (`ValidateChapterDownloadUseCase` extracted, `FeedViewModel` manages library updates and download validation, and `FeedScreen` collects state lifecycle-safely before passing immutable models to `FeedWrapper`)  
 
 ---
 
@@ -172,8 +172,8 @@ No `StateFlow` types pass into `FeedWrapper`. The child composable becomes state
 >
 > Decoupling `FeedScreen` isolates the UI from `LibraryUpdateJob`, removes `StateFlow` prop-drilling, and routes chapter download validation through `ValidateChapterDownloadUseCase`.
 
-- [ ] **Step 1**: Implement `ValidateChapterDownloadUseCase` and add unit tests.
-- [ ] **Step 2**: Add `toggleLibraryUpdate()` to `FeedViewModel`.
-- [ ] **Step 3**: Update `FeedViewModel.downloadChapter()` to validate eligibility and emit feedback.
-- [ ] **Step 4**: Refactor `FeedScreen.kt` to hoist `collectAsStateWithLifecycle()` calls and pass plain models to `FeedWrapper`.
-- [ ] **Step 5**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
+- [x] **Step 1**: Implement `ValidateChapterDownloadUseCase` and add unit tests.
+- [x] **Step 2**: Add `toggleLibraryUpdate()` to `FeedViewModel`.
+- [x] **Step 3**: Update `FeedViewModel.downloadChapter()` to validate eligibility and emit feedback.
+- [x] **Step 4**: Refactor `FeedScreen.kt` to hoist `collectAsStateWithLifecycle()` calls and pass plain models to `FeedWrapper`.
+- [x] **Step 5**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
