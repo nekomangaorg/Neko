@@ -150,12 +150,9 @@ fun FeedScreen(
     val downloadScreenActions =
         remember(feedViewModel) {
             DownloadScreenActions(
-                downloadSwiped = feedViewModel::removeDownload,
+                onRowAction = feedViewModel::onDownloadRowAction,
+                clearSourceClick = feedViewModel::cancelDownloadSource,
                 fabClick = feedViewModel::toggleDownloader,
-                moveDownloadClick = feedViewModel::moveDownload,
-                moveSeriesClick = feedViewModel::moveDownloadSeries,
-                cancelSeriesClick = feedViewModel::cancelDownloadSeries,
-                cancelSourceClick = feedViewModel::cancelDownloadSource,
             )
         }
 
@@ -214,9 +211,13 @@ private fun FeedWrapper(
     var showClearDownloadsDialog by remember { mutableStateOf(false) }
 
     var downloadScreenVisible by
-        remember(feedScreenState.showingDownloads, feedScreenState.downloads.size) {
+        remember(
+            feedScreenState.showingDownloads,
+            feedScreenState.downloadScreenUiModel.totalDownloadsCount,
+        ) {
             mutableStateOf(
-                feedScreenState.showingDownloads && feedScreenState.downloads.isNotEmpty(),
+                feedScreenState.showingDownloads &&
+                    feedScreenState.downloadScreenUiModel.totalDownloadsCount > 0,
             )
         }
 
@@ -331,7 +332,7 @@ private fun FeedWrapper(
 
                     val downloadButton = "downloads"
                     val items: List<Any> =
-                        if (feedScreenState.downloads.isNotEmpty()) {
+                        if (feedScreenState.downloadScreenUiModel.totalDownloadsCount > 0) {
                             buttonItems + downloadButton
                         } else {
                             buttonItems

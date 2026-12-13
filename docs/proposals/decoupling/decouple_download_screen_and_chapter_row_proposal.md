@@ -1,13 +1,13 @@
 # Technical Proposal: Decoupling DownloadScreen and DownloadChapterRow from Domain Grouping & Legacy Download States
 
-**Status:** Proposed / Under Review  
+**Status:** Implemented  
 **Author:** Neko Development Team  
 **Date:** September 2026  
 **Target Milestone:** Neko 3.x UI Decoupling  
 **Execution Order:** Phase 2 (Screen Jobs & Workflow Decoupling) — Step 8 (Priority: Medium / UI Row Decoupling)  
 **Prerequisites:** None  
 **Downstream Dependents:** Step 13 ([`decouple_chapter_row_and_actions_proposal.md`](decouple_chapter_row_and_actions_proposal.md))  
-**Implementation State:** 🟡 Coupled Baseline (In-composable scanlator grouping, direct coupling to legacy `Download.State` enum, and inline dropdown allocations)  
+**Implementation State:** 🟢 Implemented (Scanlator grouping hoisted out of `DownloadScreen`, `DownloadScreenUiModel` and `DownloadRowUiModel` with `DownloadDisplayState` decouple rows from `Download.State`, dropdown items memoized, and Compose `@Preview`s added)  
 
 ---
 
@@ -217,9 +217,9 @@ fun DownloadChapterRow(
 >
 > Decoupling `DownloadScreen` and `DownloadChapterRow` moves scanlator grouping to the ViewModel layer. It isolates composables from `Download.State` and defines clean UI models for `ChapterRow` decoupling.
 
-- [ ] **Step 1**: Define `DownloadScreenUiModel`, `DownloadRowUiModel`, and `DownloadDisplayState`.
-- [ ] **Step 2**: Implement mapping and grouping logic in the ViewModel layer.
-- [ ] **Step 3**: Refactor `DownloadScreen.kt` to read the pre-grouped UI model.
-- [ ] **Step 4**: Refactor `DownloadChapterRow.kt` to read `DownloadRowUiModel` and remove the `Download.State` import.
-- [ ] **Step 5**: Add `@Preview`s for download rows in each state.
-- [ ] **Step 6**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
+- [x] **Step 1**: Define `DownloadScreenUiModel`, `DownloadRowUiModel`, and `DownloadDisplayState`.
+- [x] **Step 2**: Implement mapping and grouping logic in the ViewModel layer.
+- [x] **Step 3**: Refactor `DownloadScreen.kt` to read the pre-grouped UI model.
+- [x] **Step 4**: Refactor `DownloadChapterRow.kt` to read `DownloadRowUiModel` and remove the `Download.State` import.
+- [x] **Step 5**: Add `@Preview`s for download rows in each state.
+- [x] **Step 6**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
