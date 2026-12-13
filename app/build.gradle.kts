@@ -1,3 +1,11 @@
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
+import com.android.build.api.variant.BuildConfigField
+import com.android.build.api.variant.VariantOutputConfiguration.OutputType
+import java.io.File
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
@@ -15,6 +23,12 @@ plugins {
 if (gradle.startParameter.taskRequests.toString().contains("Standard")) {
     apply(mapOf("plugin" to "com.google.gms.google-services"))
     apply(mapOf("plugin" to "com.google.firebase.crashlytics"))
+}
+
+class RoomSchemaArgProvider(
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) val schemaDir: File,
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> = listOf("room.schemaLocation=${schemaDir.path}")
 }
 
 val supportedAbis = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
@@ -35,18 +49,7 @@ android {
         versionCode = 3808
         versionName = "3.8.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        multiDexEnabled = true
-        buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
-        buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
-        buildConfigField(
-            "String",
-            "BUILD_TIME",
-            if (providers.environmentVariable("CI").orNull == "true") "\"${getBuildTime()}\""
-            else "\"1970-01-01T00:00:00\"",
-        )
         buildConfigField("Boolean", "INCLUDE_UPDATER", "false")
-
-        ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 
         ndk { abiFilters += supportedAbis }
     }
@@ -63,6 +66,9 @@ android {
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".debug"
+            buildConfigField("String", "COMMIT_COUNT", "\"0\"")
+            buildConfigField("String", "COMMIT_SHA", "\"debug\"")
+            buildConfigField("String", "BUILD_TIME", "\"1970-01-01T00:00:00.000\"")
             buildConfigField("Boolean", "INCLUDE_UPDATER", "false")
             manifestPlaceholders["mangadexAuthRedirectUri"] = "mangadex-auth-debug"
             proguardFiles("proguard-android-optimize.txt", "proguard-rules.pro")
@@ -87,6 +93,34 @@ android {
     flavorDimensions.add("default")
 
     productFlavors { create("standard") { buildConfigField("Boolean", "INCLUDE_UPDATER", "true") } }
+}
+
+ksp { arg(RoomSchemaArgProvider(File(projectDir, "schemas"))) }
+
+extensions.configure<ApplicationAndroidComponentsExtension> {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.outputs
+            .filter { it.outputType == OutputType.ONE_OF_MANY }
+            .forEach { it.enabled.set(false) }
+    }
+    onVariants(selector().withBuildType("release")) { variant ->
+        val commitCountProvider = providers.of(GitCommitCount::class) {}
+        val gitShaProvider = providers.of(GitSha::class) {}
+        val buildTimeProvider = providers.provider { getBuildTime() }
+
+        variant.buildConfigFields?.put(
+            "COMMIT_COUNT",
+            commitCountProvider.map { count -> BuildConfigField("String", "\"$count\"", null) },
+        )
+        variant.buildConfigFields?.put(
+            "COMMIT_SHA",
+            gitShaProvider.map { sha -> BuildConfigField("String", "\"$sha\"", null) },
+        )
+        variant.buildConfigFields?.put(
+            "BUILD_TIME",
+            buildTimeProvider.map { time -> BuildConfigField("String", "\"$time\"", null) },
+        )
+    }
 }
 
 base { archivesName.set("Neko") }
@@ -192,7 +226,15 @@ dependencies {
     testImplementation(androidx.room.testing)
 }
 
-tasks.withType<Test> { useJUnit() }
+val isCi = providers.environmentVariable("CI").orNull == "true"
+
+tasks.withType<Test>().configureEach {
+    useJUnit()
+    maxParallelForks =
+        if (isCi) 2 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
+    maxHeapSize = "1024m"
+    jvmArgs("-XX:+UseParallelGC")
+}
 
 open class UnitTestForwarderTask : DefaultTask() {
     @set:Option(
@@ -218,7 +260,7 @@ tasks.register<UnitTestForwarderTask>("testDebugUnitTest") {
     group = "verification"
 }
 
-tasks.withType<KotlinCompile> {
+tasks.withType<KotlinCompile>().configureEach {
     compilerOptions {
         freeCompilerArgs.addAll(
             listOf(

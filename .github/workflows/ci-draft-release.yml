@@ -34,7 +34,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up JDK 21
+      - name: Set up JDK 25
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
@@ -45,8 +45,6 @@ jobs:
 
       - name: Setup Gradle and Enable Caching
         uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-disabled: true
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest

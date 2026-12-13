@@ -24,7 +24,7 @@ jobs:
       - name: clone repo
         uses: actions/checkout@v7
 
-      - name: Set up JDK 21
+      - name: Set up JDK 25
         uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -35,13 +35,8 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-disabled: true
 
-      - name: Run unit tests
-        run: ./gradlew testDebugUnitTest
-
-      - name: Build app
-        run: ./gradlew assembleDebug
+      - name: Run unit tests and build debug app
+        run: ./gradlew testDebugUnitTest :app:assembleDebug
 
 
