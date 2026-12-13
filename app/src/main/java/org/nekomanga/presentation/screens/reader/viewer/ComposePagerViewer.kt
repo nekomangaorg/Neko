@@ -102,6 +102,18 @@ internal class PagerLayoutSyncAnchor(
         } else {
             reanchorTarget(currentPage, isRtl, activeChapterId)
         }
+
+    /**
+     * True when the pager keeps its place in the new list without a re-anchor. A scroll runs, and
+     * the page at [currentPage] in [previousItems] has the same key in [lastProcessedItems]. When
+     * the pager measures the new list, it finds that page by its key and keeps the scroll offset. A
+     * page request here would stop the scroll, for example a page turn before it ends.
+     */
+    fun pagerKeepsScroll(currentPage: Int, isScrollInProgress: Boolean): Boolean {
+        if (!isScrollInProgress) return false
+        val key = previousItems?.getOrNull(currentPage)?.key("pager") ?: return false
+        return lastProcessedItems.any { it.key("pager") == key }
+    }
 }
 
 /**
@@ -191,6 +203,11 @@ fun ComposePagerViewer(
                     ?: 0
             pagerState.requestScrollToPage(chapterInitialIndex)
             items.getOrNull(chapterInitialIndex)?.let { layoutAnchor.lastActiveItem = it }
+        } else if (
+            layoutAnchor.pagerKeepsScroll(pagerState.currentPage, pagerState.isScrollInProgress)
+        ) {
+            // The fallback below must not stop the scroll either
+            layoutAnchor.preMeasureHandled = true
         } else {
             val target =
                 layoutAnchor.reanchorTarget(

@@ -1891,4 +1891,102 @@ class ComposePagerViewerResolutionTest {
             )
         }
     }
+
+    /** [pages] as double pages, then the card to [next] and the first two pages of [next]. */
+    private fun itemsWithNextPreview(
+        pages: List<ReaderPage>,
+        next: ReaderChapter,
+        isRtl: Boolean,
+    ): List<ReaderUiItem> =
+        BuildPagerItemsUseCase()
+            .joinItems(
+                items =
+                    pages.map { ReaderUiItem.Page(it) } +
+                        ReaderUiItem.Transition(ChapterTransition.Next(pages[0].chapter, next)) +
+                        next.pages!!.take(2).map { ReaderUiItem.Page(it) },
+                doublePages = true,
+                splitPages = false,
+                shiftDoublePage = false,
+                isRtl = isRtl,
+            )
+
+    @Test
+    fun `PagerLayoutSyncAnchor keeps a page turn when the next chapter's first page turns out wide`() {
+        listOf(false, true).forEach { isRtl ->
+            val pages = createChapter(1L, pageCount = 20).pages!!
+            val next = createChapter(2L, pageCount = 4)
+            val oldItems = itemsWithNextPreview(pages, next, isRtl)
+            val leaving = ReaderUiItem.Page(pages[16], pages[17])
+            val turningTo = ReaderUiItem.Page(pages[18], pages[19])
+            // The pager shows the page it leaves, then the page it turns to. lastActiveItem still
+            // names the page it leaves.
+            listOf(leaving, turningTo).forEach { shown ->
+                val anchor =
+                    PagerLayoutSyncAnchor(
+                        lastProcessedItems = oldItems,
+                        lastProcessedChapterId = 1L,
+                        lastActiveItem = leaving,
+                    )
+
+                next.pages!!.first().fullPage = true
+                anchor.markProcessed(itemsWithNextPreview(pages, next, isRtl), createConfig())
+
+                assertTrue(
+                    anchor.pagerKeepsScroll(
+                        currentPage = oldItems.indexOf(shown),
+                        isScrollInProgress = true,
+                    ),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `PagerLayoutSyncAnchor re-anchors a list change when no scroll runs`() {
+        val pages = createChapter(1L, pageCount = 20).pages!!
+        val next = createChapter(2L, pageCount = 4)
+        val oldItems = itemsWithNextPreview(pages, next, isRtl = true)
+        val anchor =
+            PagerLayoutSyncAnchor(
+                lastProcessedItems = oldItems,
+                lastProcessedChapterId = 1L,
+                lastActiveItem = ReaderUiItem.Page(pages[18], pages[19]),
+            )
+
+        next.pages!!.first().fullPage = true
+        anchor.markProcessed(itemsWithNextPreview(pages, next, isRtl = true), createConfig())
+
+        assertFalse(
+            anchor.pagerKeepsScroll(
+                currentPage = oldItems.indexOf(ReaderUiItem.Page(pages[18], pages[19])),
+                isScrollInProgress = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `PagerLayoutSyncAnchor re-anchors a page turn when the shown spread changes`() {
+        listOf(false, true).forEach { isRtl ->
+            val pages = createChapter(1L, pageCount = 20).pages!!
+            val next = createChapter(2L, pageCount = 4)
+            val oldItems = itemsWithNextPreview(pages, next, isRtl)
+            val anchor =
+                PagerLayoutSyncAnchor(
+                    lastProcessedItems = oldItems,
+                    lastProcessedChapterId = 1L,
+                    lastActiveItem = ReaderUiItem.Page(pages[16], pages[17]),
+                )
+
+            // The spread the pager shows breaks up, so the pager cannot find it by its key
+            pages[19].fullPage = true
+            anchor.markProcessed(itemsWithNextPreview(pages, next, isRtl), createConfig())
+
+            assertFalse(
+                anchor.pagerKeepsScroll(
+                    currentPage = oldItems.indexOf(ReaderUiItem.Page(pages[18], pages[19])),
+                    isScrollInProgress = true,
+                ),
+            )
+        }
+    }
 }
