@@ -1,28 +1,41 @@
 package org.nekomanga.presentation.screens.feed
 
 import android.app.Application
+import android.util.Log
+import androidx.lifecycle.viewModelScope
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
+import eu.kanade.tachiyomi.ui.manga.MangaConstants.DownloadAction
 import eu.kanade.tachiyomi.util.system.NetworkState
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.runs
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -30,21 +43,28 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import org.nekomanga.R
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.repository.FeedRepository
+import org.nekomanga.domain.chapter.ChapterItem
+import org.nekomanga.domain.chapter.SimpleChapter
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.feed.FeedHistoryGroup
 import org.nekomanga.domain.feed.FeedItem
 import org.nekomanga.domain.feed.FeedPage
 import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.network.ResultError
+import org.nekomanga.presentation.components.UiText
+import org.nekomanga.usecases.chapters.ValidateChapterDownloadUseCase
+import org.nekomanga.usecases.library.UpdateLibraryUseCase
 import tachiyomi.core.preference.Preference
+import timber.log.Timber
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class FeedViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
@@ -56,6 +76,22 @@ class FeedViewModelTest {
     private lateinit var mockMangaDetailsPreferences: MangaDetailsPreferences
     private lateinit var mockFeedRepository: FeedRepository
     private lateinit var mockDownloadManager: DownloadManager
+    private lateinit var mockUpdateLibraryUseCase: UpdateLibraryUseCase
+    private lateinit var validateChapterDownloadUseCase: ValidateChapterDownloadUseCase
+
+    private data class RecordedLog(
+        val priority: Int,
+        val message: String,
+        val throwable: Throwable?,
+    )
+
+    private class RecordingTree : Timber.Tree() {
+        val logs = mutableListOf<RecordedLog>()
+
+        override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+            logs += RecordedLog(priority = priority, message = message, throwable = t)
+        }
+    }
 
     private val feedViewTypeFlow = MutableStateFlow(FeedScreenType.History)
     private val downloadQueueState = MutableStateFlow<List<Download>>(emptyList())
@@ -69,18 +105,56 @@ class FeedViewModelTest {
         return pref
     }
 
-    private fun createFeedItem(mangaId: Long, title: String): FeedItem {
+    private fun createFeedItem(
+        mangaId: Long,
+        title: String,
+        chapters: List<ChapterItem> = emptyList(),
+    ): FeedItem {
         return FeedItem(
             mangaId = mangaId,
             mangaTitle = title,
             date = 1000L,
-            artwork = mockk(relaxed = true),
-            chapters = emptyList(),
+            artwork = Artwork(mangaId = mangaId),
+            chapters = chapters,
+        )
+    }
+
+    private fun createChapterItem(
+        chapterId: Long = 10L,
+        mangaId: Long = 1L,
+        scanlator: String = "Fan Group",
+        isUnavailable: Boolean = false,
+        downloadState: Download.State = Download.State.NOT_DOWNLOADED,
+        downloadProgress: Int = 0,
+    ): ChapterItem {
+        return SimpleChapter.create()
+            .copy(
+                id = chapterId,
+                mangaId = mangaId,
+                name = "Chapter 1",
+                scanlator = scanlator,
+                isUnavailable = isUnavailable,
+            )
+            .toChapterItem(downloadState = downloadState, downloadProgress = downloadProgress)
+    }
+
+    private fun createFeedManga(
+        mangaId: Long = 1L,
+        title: String = "Manga 1",
+        chapters: List<ChapterItem> = emptyList(),
+    ): FeedManga {
+        return FeedManga(
+            mangaTitle = title,
+            date = 1000L,
+            mangaId = mangaId,
+            artwork = Artwork(mangaId = mangaId),
+            chapters = chapters,
         )
     }
 
     @Before
     fun setup() {
+        Timber.uprootAll()
         mockkStatic(Dispatchers::class)
         every { Dispatchers.IO } returns testDispatcher
 
@@ -97,6 +171,8 @@ class FeedViewModelTest {
         mockMangaDetailsPreferences = mockk()
         mockFeedRepository = mockk()
         mockDownloadManager = mockk()
+        mockUpdateLibraryUseCase = mockk()
+        validateChapterDownloadUseCase = ValidateChapterDownloadUseCase()
 
         // Feed view type preference with reactive changes flow
         val feedViewTypePref = mockk<Preference<FeedScreenType>>()
@@ -149,6 +225,10 @@ class FeedViewModelTest {
                 seenMangaIds = any(),
             )
         } returns Ok(FeedPage(hasNextPage = false, items = emptyList()))
+        coEvery { mockFeedRepository.downloadChapter(any(), any(), any()) } just runs
+
+        coEvery { mockUpdateLibraryUseCase() } returns true
+        coEvery { mockUpdateLibraryUseCase.stop() } just runs
 
         Injekt.addSingleton(mockApplication)
         Injekt.addSingleton(mockPreferences)
@@ -157,10 +237,13 @@ class FeedViewModelTest {
         Injekt.addSingleton(mockMangaDetailsPreferences)
         Injekt.addSingleton(mockFeedRepository)
         Injekt.addSingleton(mockDownloadManager)
+        Injekt.addSingleton(mockUpdateLibraryUseCase)
+        Injekt.addSingleton(validateChapterDownloadUseCase)
     }
 
     @After
     fun tearDown() {
+        Timber.uprootAll()
         FeedViewModel.onLowMemory()
         Dispatchers.resetMain()
         unmockkAll()
@@ -486,5 +569,481 @@ class FeedViewModelTest {
 
             // hasMoreResults must be updated to false
             viewModel.historyScreenPagingState.value.hasMoreResults shouldBe false
+        }
+
+    @Test
+    fun `given unavailable and unsupported-group chapters when downloadChapter called with Remove then bypasses eligibility and invokes repository without emitting uiEvents`() =
+        runTest {
+            // Given
+            val unsupportedChapter =
+                createChapterItem(
+                    chapterId = 101L,
+                    mangaId = 1L,
+                    scanlator = "Tapas",
+                    isUnavailable = false,
+                    downloadState = Download.State.DOWNLOADED,
+                    downloadProgress = 100,
+                )
+            val unavailableChapter =
+                createChapterItem(
+                    chapterId = 102L,
+                    mangaId = 1L,
+                    scanlator = "Fan Group",
+                    isUnavailable = true,
+                    downloadState = Download.State.DOWNLOADED,
+                    downloadProgress = 100,
+                )
+            val bothChapter =
+                createChapterItem(
+                    chapterId = 103L,
+                    mangaId = 1L,
+                    scanlator = "Kodansha USA",
+                    isUnavailable = true,
+                    downloadState = Download.State.DOWNLOADED,
+                    downloadProgress = 100,
+                )
+            val chapters = listOf(unsupportedChapter, unavailableChapter, bothChapter)
+            val feedItem = createFeedItem(mangaId = 1L, title = "Manga 1", chapters = chapters)
+            val feedManga = feedItem.toFeedManga()
+
+            coEvery {
+                mockFeedRepository.getHistoryPage(
+                    offset = 0,
+                    limit = any(),
+                    group = FeedHistoryGroup.Series,
+                    seenMangaIds = any(),
+                )
+            } returns Ok(FeedPage(hasNextPage = false, items = listOf(feedItem)))
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            val collectedEvents = mutableListOf<UiText>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiEvents.collect { collectedEvents += it }
+            }
+
+            // When
+            viewModel.downloadChapter(unsupportedChapter, feedManga, DownloadAction.Remove)
+            viewModel.downloadChapter(unavailableChapter, feedManga, DownloadAction.Remove)
+            viewModel.downloadChapter(bothChapter, feedManga, DownloadAction.Remove)
+            advanceUntilIdle()
+
+            // Then
+            collectedEvents.shouldBeEmpty()
+            coVerify(exactly = 1) {
+                mockFeedRepository.downloadChapter(
+                    feedItem,
+                    unsupportedChapter,
+                    DownloadAction.Remove,
+                )
+            }
+            coVerify(exactly = 1) {
+                mockFeedRepository.downloadChapter(
+                    feedItem,
+                    unavailableChapter,
+                    DownloadAction.Remove,
+                )
+            }
+            coVerify(exactly = 1) {
+                mockFeedRepository.downloadChapter(feedItem, bothChapter, DownloadAction.Remove)
+            }
+            val updatedChapters =
+                viewModel.historyScreenPagingState.value.historyFeedMangaList.single().chapters
+            updatedChapters.all { it.downloadState == Download.State.NOT_DOWNLOADED } shouldBe true
+        }
+
+    @Test
+    fun `given unavailable and unsupported-group chapters when downloadChapter called with Cancel then bypasses eligibility and invokes repository without emitting uiEvents`() =
+        runTest {
+            // Given
+            val unsupportedChapter =
+                createChapterItem(
+                    chapterId = 201L,
+                    mangaId = 1L,
+                    scanlator = "Tapas",
+                    isUnavailable = false,
+                    downloadState = Download.State.QUEUE,
+                )
+            val unavailableChapter =
+                createChapterItem(
+                    chapterId = 202L,
+                    mangaId = 1L,
+                    scanlator = "Fan Group",
+                    isUnavailable = true,
+                    downloadState = Download.State.DOWNLOADING,
+                )
+            val bothChapter =
+                createChapterItem(
+                    chapterId = 203L,
+                    mangaId = 1L,
+                    scanlator = "Kodansha USA",
+                    isUnavailable = true,
+                    downloadState = Download.State.QUEUE,
+                )
+            val chapters = listOf(unsupportedChapter, unavailableChapter, bothChapter)
+            val feedManga = createFeedManga(mangaId = 1L, title = "Manga 1", chapters = chapters)
+            val expectedFeedItem = feedManga.toFeedItem()
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            val collectedEvents = mutableListOf<UiText>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiEvents.collect { collectedEvents += it }
+            }
+
+            // When
+            viewModel.downloadChapter(unsupportedChapter, feedManga, DownloadAction.Cancel)
+            viewModel.downloadChapter(unavailableChapter, feedManga, DownloadAction.Cancel)
+            viewModel.downloadChapter(bothChapter, feedManga, DownloadAction.Cancel)
+            advanceUntilIdle()
+
+            // Then
+            collectedEvents.shouldBeEmpty()
+            coVerify(exactly = 1) {
+                mockFeedRepository.downloadChapter(
+                    expectedFeedItem,
+                    unsupportedChapter,
+                    DownloadAction.Cancel,
+                )
+            }
+            coVerify(exactly = 1) {
+                mockFeedRepository.downloadChapter(
+                    expectedFeedItem,
+                    unavailableChapter,
+                    DownloadAction.Cancel,
+                )
+            }
+            coVerify(exactly = 1) {
+                mockFeedRepository.downloadChapter(
+                    expectedFeedItem,
+                    bothChapter,
+                    DownloadAction.Cancel,
+                )
+            }
+        }
+
+    @Test
+    fun `given unsupported official group chapter when downloadChapter called with Download or ImmediateDownload then emits scanlator not supported uiEvent and skips repository`() =
+        runTest {
+            // Given
+            val tapasChapter =
+                createChapterItem(
+                    chapterId = 301L,
+                    mangaId = 1L,
+                    scanlator = "Tapas",
+                    isUnavailable = false,
+                )
+            val kodanshaChapter =
+                createChapterItem(
+                    chapterId = 302L,
+                    mangaId = 1L,
+                    scanlator = "Kodansha USA",
+                    isUnavailable = true,
+                )
+            val feedManga =
+                createFeedManga(
+                    mangaId = 1L,
+                    title = "Manga 1",
+                    chapters = listOf(tapasChapter, kodanshaChapter),
+                )
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            val collectedEvents = mutableListOf<UiText>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiEvents.collect { collectedEvents += it }
+            }
+
+            // When
+            viewModel.downloadChapter(tapasChapter, feedManga, DownloadAction.Download)
+            viewModel.downloadChapter(
+                kodanshaChapter,
+                feedManga,
+                DownloadAction.ImmediateDownload,
+            )
+            advanceUntilIdle()
+
+            // Then
+            collectedEvents shouldContainExactly
+                listOf(
+                    UiText.StringResource(R.string.scanlator_not_supported_try_webview, "Tapas"),
+                    UiText.StringResource(
+                        R.string.scanlator_not_supported_try_webview,
+                        "Kodansha USA",
+                    ),
+                )
+            coVerify(exactly = 0) { mockFeedRepository.downloadChapter(any(), any(), any()) }
+        }
+
+    @Test
+    fun `given unavailable chapter when downloadChapter called with Download or ImmediateDownload then emits chapter not available uiEvent and skips repository`() =
+        runTest {
+            // Given
+            val unavailableChapter1 =
+                createChapterItem(
+                    chapterId = 401L,
+                    mangaId = 1L,
+                    scanlator = "Fan Group",
+                    isUnavailable = true,
+                )
+            val unavailableChapter2 =
+                createChapterItem(
+                    chapterId = 402L,
+                    mangaId = 1L,
+                    scanlator = "",
+                    isUnavailable = true,
+                )
+            val feedManga =
+                createFeedManga(
+                    mangaId = 1L,
+                    title = "Manga 1",
+                    chapters = listOf(unavailableChapter1, unavailableChapter2),
+                )
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            val collectedEvents = mutableListOf<UiText>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiEvents.collect { collectedEvents += it }
+            }
+
+            // When
+            viewModel.downloadChapter(unavailableChapter1, feedManga, DownloadAction.Download)
+            viewModel.downloadChapter(
+                unavailableChapter2,
+                feedManga,
+                DownloadAction.ImmediateDownload,
+            )
+            advanceUntilIdle()
+
+            // Then
+            collectedEvents shouldContainExactly
+                listOf(
+                    UiText.StringResource(R.string.chapter_not_available),
+                    UiText.StringResource(R.string.chapter_not_available),
+                )
+            coVerify(exactly = 0) { mockFeedRepository.downloadChapter(any(), any(), any()) }
+        }
+
+    @Test
+    fun `given eligible chapter when downloadChapter called with Download or ImmediateDownload then invokes repository without emitting uiEvents`() =
+        runTest {
+            // Given
+            val chapter1 =
+                createChapterItem(
+                    chapterId = 501L,
+                    mangaId = 1L,
+                    scanlator = "Fan Group",
+                    isUnavailable = false,
+                )
+            val chapter2 =
+                createChapterItem(
+                    chapterId = 502L,
+                    mangaId = 1L,
+                    scanlator = "",
+                    isUnavailable = false,
+                )
+            val feedManga =
+                createFeedManga(
+                    mangaId = 1L,
+                    title = "Manga 1",
+                    chapters = listOf(chapter1, chapter2),
+                )
+            val expectedFeedItem = feedManga.toFeedItem()
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            val collectedEvents = mutableListOf<UiText>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiEvents.collect { collectedEvents += it }
+            }
+
+            // When
+            viewModel.downloadChapter(chapter1, feedManga, DownloadAction.Download)
+            viewModel.downloadChapter(chapter2, feedManga, DownloadAction.ImmediateDownload)
+            advanceUntilIdle()
+
+            // Then
+            collectedEvents.shouldBeEmpty()
+            coVerify(exactly = 1) {
+                mockFeedRepository.downloadChapter(
+                    expectedFeedItem,
+                    chapter1,
+                    DownloadAction.Download,
+                )
+            }
+            coVerify(exactly = 1) {
+                mockFeedRepository.downloadChapter(
+                    expectedFeedItem,
+                    chapter2,
+                    DownloadAction.ImmediateDownload,
+                )
+            }
+        }
+
+    @Test
+    fun `given start true when toggleLibraryUpdate called then invokes updateLibraryUseCase start without calling stop`() =
+        runTest {
+            // Given
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.toggleLibraryUpdate(start = true)
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 1) { mockUpdateLibraryUseCase() }
+            coVerify(exactly = 0) { mockUpdateLibraryUseCase.stop() }
+        }
+
+    @Test
+    fun `given start false when toggleLibraryUpdate called then invokes updateLibraryUseCase stop without calling start`() =
+        runTest {
+            // Given
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.toggleLibraryUpdate(start = false)
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 1) { mockUpdateLibraryUseCase.stop() }
+            coVerify(exactly = 0) { mockUpdateLibraryUseCase() }
+        }
+
+    @Test
+    fun `given updateLibraryUseCase throws CancellationException when toggleLibraryUpdate called then rethrows CancellationException without logging error or cancelling viewModelScope`() =
+        runTest {
+            // Given
+            val recordingTree = RecordingTree()
+            Timber.plant(recordingTree)
+            val startCancellation = CancellationException("Start cancelled")
+            val stopCancellation = CancellationException("Stop cancelled")
+            coEvery { mockUpdateLibraryUseCase() } throws startCancellation
+            coEvery { mockUpdateLibraryUseCase.stop() } throws stopCancellation
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            val scopeJob = viewModel.viewModelScope.coroutineContext[Job]!!
+            val jobsBeforeStart = scopeJob.children.toSet()
+
+            // When
+            viewModel.toggleLibraryUpdate(start = true)
+            val startJob = (scopeJob.children.toSet() - jobsBeforeStart).single()
+            advanceUntilIdle()
+
+            val jobsBeforeStop = scopeJob.children.toSet()
+            viewModel.toggleLibraryUpdate(start = false)
+            val stopJob = (scopeJob.children.toSet() - jobsBeforeStop).single()
+            advanceUntilIdle()
+
+            // Then
+            startJob.isCancelled shouldBe true
+            stopJob.isCancelled shouldBe true
+            recordingTree.logs.filter { it.priority == Log.ERROR }.shouldBeEmpty()
+            viewModel.viewModelScope.isActive shouldBe true
+        }
+
+    @Test
+    fun `given updateLibraryUseCase throws RuntimeException when toggleLibraryUpdate called then catches and logs error without cancelling viewModelScope`() =
+        runTest {
+            // Given
+            val recordingTree = RecordingTree()
+            Timber.plant(recordingTree)
+            val startFailure = IllegalStateException("WorkManager start failure")
+            val stopFailure = RuntimeException("WorkManager stop failure")
+            coEvery { mockUpdateLibraryUseCase() } throws startFailure andThen true
+            coEvery { mockUpdateLibraryUseCase.stop() } throws stopFailure
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            val scopeJob = viewModel.viewModelScope.coroutineContext[Job]!!
+            val jobsBeforeStart = scopeJob.children.toSet()
+
+            // When
+            viewModel.toggleLibraryUpdate(start = true)
+            val failedStartJob = (scopeJob.children.toSet() - jobsBeforeStart).single()
+            advanceUntilIdle()
+
+            val jobsBeforeStop = scopeJob.children.toSet()
+            viewModel.toggleLibraryUpdate(start = false)
+            val failedStopJob = (scopeJob.children.toSet() - jobsBeforeStop).single()
+            advanceUntilIdle()
+
+            // Subsequent call verifies viewModelScope remains active and healthy
+            viewModel.toggleLibraryUpdate(start = true)
+            advanceUntilIdle()
+
+            // Then
+            failedStartJob.isCompleted shouldBe true
+            failedStartJob.isCancelled shouldBe false
+            failedStopJob.isCompleted shouldBe true
+            failedStopJob.isCancelled shouldBe false
+            viewModel.viewModelScope.isActive shouldBe true
+
+            val errorLogs = recordingTree.logs.filter { it.priority == Log.ERROR }
+            errorLogs shouldHaveSize 2
+            errorLogs[0].throwable shouldBe startFailure
+            errorLogs[0].message shouldContain "Failed to toggle library update"
+            errorLogs[1].throwable shouldBe stopFailure
+            errorLogs[1].message shouldContain "Failed to toggle library update"
+            coVerify(exactly = 2) { mockUpdateLibraryUseCase() }
+            coVerify(exactly = 1) { mockUpdateLibraryUseCase.stop() }
+        }
+
+    @Test
+    fun `given buffered uiEvent emitted before collector attaches when first collector consumes event then second collector does not receive replayed event`() =
+        runTest {
+            // Given
+            val unavailableChapter =
+                createChapterItem(
+                    chapterId = 601L,
+                    mangaId = 1L,
+                    scanlator = "Fan Group",
+                    isUnavailable = true,
+                )
+            val feedManga =
+                createFeedManga(
+                    mangaId = 1L,
+                    title = "Manga 1",
+                    chapters = listOf(unavailableChapter),
+                )
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            // Emit event before any collector is attached (tests Channel.BUFFERED capacity)
+            viewModel.downloadChapter(unavailableChapter, feedManga, DownloadAction.Download)
+            advanceUntilIdle()
+
+            // When: first collector attaches, consumes the buffered event, and cancels
+            val firstCollectorEvents = mutableListOf<UiText>()
+            val firstCollectorJob =
+                backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                    viewModel.uiEvents.collect { firstCollectorEvents += it }
+                }
+            advanceUntilIdle()
+            firstCollectorJob.cancel()
+
+            // And a second collector attaches afterwards
+            val secondCollectorEvents = mutableListOf<UiText>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiEvents.collect { secondCollectorEvents += it }
+            }
+            advanceUntilIdle()
+
+            // Then
+            firstCollectorEvents shouldContainExactly
+                listOf(UiText.StringResource(R.string.chapter_not_available))
+            secondCollectorEvents.shouldBeEmpty()
         }
 }

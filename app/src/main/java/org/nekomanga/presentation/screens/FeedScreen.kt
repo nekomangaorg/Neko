@@ -23,7 +23,6 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,13 +39,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import eu.kanade.tachiyomi.ui.main.ObserveAsEvents
 import eu.kanade.tachiyomi.ui.main.states.RefreshState
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.toast
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.nekomanga.R
-import org.nekomanga.constants.MdConstants
 import org.nekomanga.presentation.components.AppBar
 import org.nekomanga.presentation.components.ButtonGroup
 import org.nekomanga.presentation.components.scaffold.RootScaffold
@@ -106,18 +105,17 @@ fun FeedScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    FeedWrapper(
-        navigationRail = navigationRail,
-        bottomBar = bottomBar,
-        feedScreenFlow = feedViewModel.feedScreenState,
-        updateScreenFlow = feedViewModel.updatesScreenPagingState,
-        historyScreenFlow = feedViewModel.historyScreenPagingState,
-        summaryScreenFlow = feedViewModel.summaryScreenPagingState,
-        windowSizeClass = windowSizeClass,
-        mainDropdown = mainDropdown,
-        mainDropdownShowing = mainDropdownShowing,
-        loadNextPage = feedViewModel::loadNextPage,
-        feedSettingActions =
+    val feedScreenState by feedViewModel.feedScreenState.collectAsStateWithLifecycle()
+    val updatesScreenState by feedViewModel.updatesScreenPagingState.collectAsStateWithLifecycle()
+    val historyScreenState by feedViewModel.historyScreenPagingState.collectAsStateWithLifecycle()
+    val summaryScreenState by feedViewModel.summaryScreenPagingState.collectAsStateWithLifecycle()
+
+    ObserveAsEvents(flow = feedViewModel.uiEvents, key1 = context) { uiText ->
+        context.toast(uiText)
+    }
+
+    val feedSettingActions =
+        remember(feedViewModel) {
             FeedSettingActions(
                 groupHistoryClick = feedViewModel::toggleGroupHistoryType,
                 clearHistoryClick = feedViewModel::deleteAllHistoryForAllManga,
@@ -128,8 +126,11 @@ fun FeedScreen(
                 toggleDownloadOnUnmetered = feedViewModel::toggleDownloadOnUnmetered,
                 toggleGroupUpdateChapters = feedViewModel::togglerGroupUpdateChapters,
                 toggleSwipeRefresh = feedViewModel::toggleSwipeRefresh,
-            ),
-        feedScreenActions =
+            )
+        }
+
+    val feedScreenActions =
+        remember(feedViewModel, openManga, context) {
             FeedScreenActions(
                 mangaClick = openManga,
                 chapterClick = { mangaId, chapterId ->
@@ -140,23 +141,14 @@ fun FeedScreen(
                 deleteAllHistoryClick = feedViewModel::deleteAllHistory,
                 deleteHistoryClick = feedViewModel::deleteHistory,
                 search = feedViewModel::search,
-                downloadClick = { chapterItem, feedManga, downloadAction ->
-                    if (
-                        MdConstants.UnsupportedOfficialGroupList.contains(
-                            chapterItem.chapter.scanlator,
-                        )
-                    ) {
-                        context.toast("${chapterItem.chapter.scanlator} not supported, try WebView")
-                    } else if (chapterItem.chapter.isUnavailable) {
-                        context.toast("Chapter is not available")
-                    } else {
-                        feedViewModel.downloadChapter(chapterItem, feedManga, downloadAction)
-                    }
-                },
+                downloadClick = feedViewModel::downloadChapter,
                 toggleShowingDownloads = feedViewModel::toggleShowingDownloads,
                 updateLibrary = feedViewModel::toggleLibraryUpdate,
-            ),
-        downloadScreenActions =
+            )
+        }
+
+    val downloadScreenActions =
+        remember(feedViewModel) {
             DownloadScreenActions(
                 downloadSwiped = feedViewModel::removeDownload,
                 fabClick = feedViewModel::toggleDownloader,
@@ -164,7 +156,23 @@ fun FeedScreen(
                 moveSeriesClick = feedViewModel::moveDownloadSeries,
                 cancelSeriesClick = feedViewModel::cancelDownloadSeries,
                 cancelSourceClick = feedViewModel::cancelDownloadSource,
-            ),
+            )
+        }
+
+    FeedWrapper(
+        navigationRail = navigationRail,
+        bottomBar = bottomBar,
+        feedScreenState = feedScreenState,
+        updatesScreenState = updatesScreenState,
+        historyScreenState = historyScreenState,
+        summaryScreenState = summaryScreenState,
+        windowSizeClass = windowSizeClass,
+        mainDropdown = mainDropdown,
+        mainDropdownShowing = mainDropdownShowing,
+        loadNextPage = feedViewModel::loadNextPage,
+        feedSettingActions = feedSettingActions,
+        feedScreenActions = feedScreenActions,
+        downloadScreenActions = downloadScreenActions,
     )
 }
 
@@ -172,10 +180,10 @@ fun FeedScreen(
 private fun FeedWrapper(
     navigationRail: @Composable () -> Unit,
     bottomBar: @Composable () -> Unit,
-    feedScreenFlow: StateFlow<FeedScreenState>,
-    updateScreenFlow: StateFlow<UpdatesScreenPagingState>,
-    historyScreenFlow: StateFlow<HistoryScreenPagingState>,
-    summaryScreenFlow: StateFlow<SummaryScreenPagingState>,
+    feedScreenState: FeedScreenState,
+    updatesScreenState: UpdatesScreenPagingState,
+    historyScreenState: HistoryScreenPagingState,
+    summaryScreenState: SummaryScreenPagingState,
     windowSizeClass: WindowSizeClass,
     mainDropdown: AppBar.MainDropdown,
     mainDropdownShowing: Boolean,
@@ -184,11 +192,6 @@ private fun FeedWrapper(
     feedScreenActions: FeedScreenActions,
     downloadScreenActions: DownloadScreenActions,
 ) {
-    val feedScreenState by feedScreenFlow.collectAsState()
-    val updatesPagingScreenState by updateScreenFlow.collectAsState()
-    val historyPagingScreenState by historyScreenFlow.collectAsState()
-    val summaryScreenPagingState by summaryScreenFlow.collectAsState()
-
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -228,8 +231,8 @@ private fun FeedWrapper(
                             feedScreenType = feedScreenState.feedScreenType,
                             downloadScreenVisible = downloadScreenVisible,
                             downloadOnlyOnUnmetered = feedScreenState.downloadOnlyOnUnmetered,
-                            historyGrouping = historyPagingScreenState.historyGrouping,
-                            sortByFetched = updatesPagingScreenState.updatesSortedByFetch,
+                            historyGrouping = historyScreenState.historyGrouping,
+                            sortByFetched = updatesScreenState.updatesSortedByFetch,
                             outlineCovers = feedScreenState.outlineCovers,
                             outlineCards = feedScreenState.outlineCards,
                             swipeRefreshEnabled = feedScreenState.swipeRefreshEnabled,
@@ -309,9 +312,9 @@ private fun FeedWrapper(
                     downloadScreenVisible = downloadScreenVisible,
                     contentPadding = recyclerPadding,
                     feedScreenState = feedScreenState,
-                    summaryScreenPagingState = summaryScreenPagingState,
-                    historyPagingScreenState = historyPagingScreenState,
-                    updatesPagingScreenState = updatesPagingScreenState,
+                    summaryScreenPagingState = summaryScreenState,
+                    historyPagingScreenState = historyScreenState,
+                    updatesPagingScreenState = updatesScreenState,
                     downloadScreenActions = downloadScreenActions,
                     feedScreenActions = feedScreenActions,
                     loadNextPage = loadNextPage,

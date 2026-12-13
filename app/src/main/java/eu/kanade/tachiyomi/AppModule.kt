@@ -90,6 +90,7 @@ import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.chapters.CalculateChapterFilterUseCase
 import org.nekomanga.usecases.chapters.ChapterUseCases
 import org.nekomanga.usecases.chapters.ParseChapterNameUseCase
+import org.nekomanga.usecases.chapters.ValidateChapterDownloadUseCase
 import org.nekomanga.usecases.filter.CalculateDexFilterUseCase
 import org.nekomanga.usecases.library.FilterLibraryMangaUseCase
 import org.nekomanga.usecases.library.ShouldUpdateMangaUseCase
@@ -268,6 +269,7 @@ class AppModule(val app: Application) : InjektModule {
 
         addSingleton(CalculateChapterFilterUseCase())
         addSingleton(ParseChapterNameUseCase())
+        addSingleton(ValidateChapterDownloadUseCase())
         addSingleton(ChapterUseCases())
 
         addSingleton(CalculateDexFilterUseCase())

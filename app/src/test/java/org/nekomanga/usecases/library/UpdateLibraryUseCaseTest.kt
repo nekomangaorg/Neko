@@ -10,7 +10,9 @@ import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.runs
 import io.mockk.slot
 import io.mockk.unmockkAll
 import kotlinx.coroutines.test.runTest
@@ -30,6 +32,7 @@ class UpdateLibraryUseCaseTest {
     private lateinit var mockAppContext: Context
     private lateinit var mockStartLibraryUpdate:
         suspend (Context, Category?, List<Long>?) -> Boolean
+    private lateinit var mockStopLibraryUpdate: suspend (Context) -> Unit
 
     @Before
     fun setup() {
@@ -38,6 +41,7 @@ class UpdateLibraryUseCaseTest {
         mockContext = mockk()
         every { mockContext.applicationContext } returns mockAppContext
         mockStartLibraryUpdate = mockk()
+        mockStopLibraryUpdate = mockk()
     }
 
     @After
@@ -266,6 +270,75 @@ class UpdateLibraryUseCaseTest {
 
             // Then
             result shouldBe true
+            capturedContext.captured shouldBeSameInstanceAs mockApplication
+        }
+
+    @Test
+    fun `given context with non-null applicationContext when stopping library update then forwards applicationContext to stop lambda`() =
+        runTest {
+            // Given
+            val capturedContext = slot<Context>()
+            coEvery { mockStopLibraryUpdate(capture(capturedContext)) } just runs
+            val useCase =
+                UpdateLibraryUseCase(
+                    context = mockContext,
+                    startLibraryUpdate = mockStartLibraryUpdate,
+                    stop = mockStopLibraryUpdate,
+                )
+
+            // When
+            useCase.stop()
+
+            // Then
+            coVerify(exactly = 1) { mockStopLibraryUpdate(mockAppContext) }
+            coVerify(exactly = 0) { mockStartLibraryUpdate(any(), any(), any()) }
+            capturedContext.captured shouldBeSameInstanceAs mockAppContext
+        }
+
+    @Test
+    fun `given context with null applicationContext when stopping library update then falls back to original context`() =
+        runTest {
+            // Given
+            val standaloneContext = mockk<Context>()
+            every { standaloneContext.applicationContext } returns null
+            val capturedContext = slot<Context>()
+            coEvery { mockStopLibraryUpdate(capture(capturedContext)) } just runs
+            val useCase =
+                UpdateLibraryUseCase(
+                    context = standaloneContext,
+                    startLibraryUpdate = mockStartLibraryUpdate,
+                    stop = mockStopLibraryUpdate,
+                )
+
+            // When
+            useCase.stop()
+
+            // Then
+            coVerify(exactly = 1) { mockStopLibraryUpdate(standaloneContext) }
+            coVerify(exactly = 0) { mockStartLibraryUpdate(any(), any(), any()) }
+            capturedContext.captured shouldBeSameInstanceAs standaloneContext
+        }
+
+    @Test
+    fun `given Application registered in Injekt when constructed with default context and stopping library update then forwards Application context to stop lambda`() =
+        runTest {
+            // Given
+            val mockApplication = mockk<Application>()
+            every { mockApplication.applicationContext } returns mockApplication
+            Injekt.addSingleton(mockApplication)
+            val capturedContext = slot<Context>()
+            coEvery { mockStopLibraryUpdate(capture(capturedContext)) } just runs
+            val useCase =
+                UpdateLibraryUseCase(
+                    startLibraryUpdate = mockStartLibraryUpdate,
+                    stop = mockStopLibraryUpdate,
+                )
+
+            // When
+            useCase.stop()
+
+            // Then
+            coVerify(exactly = 1) { mockStopLibraryUpdate(mockApplication) }
             capturedContext.captured shouldBeSameInstanceAs mockApplication
         }
 }

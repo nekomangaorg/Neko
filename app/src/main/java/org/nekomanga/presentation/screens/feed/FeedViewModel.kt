@@ -1,6 +1,5 @@
 package org.nekomanga.presentation.screens.feed
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.michaelbull.result.map
@@ -13,8 +12,11 @@ import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchNonCancellable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,8 +28,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.nekomanga.R
 import org.nekomanga.core.preferences.observeAndUpdate
 import org.nekomanga.core.preferences.toggle
 import org.nekomanga.core.security.SecurityPreferences
@@ -40,18 +44,28 @@ import org.nekomanga.domain.download.DownloadItem
 import org.nekomanga.domain.feed.FeedHistoryGroup
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.logging.TimberKt
+import org.nekomanga.presentation.components.UiText
+import org.nekomanga.usecases.chapters.ValidateChapterDownloadUseCase
+import org.nekomanga.usecases.chapters.ValidateChapterDownloadUseCase.DownloadEligibility
+import org.nekomanga.usecases.library.UpdateLibraryUseCase
 import org.nekomanga.util.paging.DefaultPaginator
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class FeedViewModel() : ViewModel() {
+class FeedViewModel
+@JvmOverloads
+constructor(
+    private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(),
+    private val validateChapterDownloadUseCase: ValidateChapterDownloadUseCase = Injekt.get(),
+) : ViewModel() {
     val preferences: PreferencesHelper = Injekt.get()
     val libraryPreferences: LibraryPreferences = Injekt.get()
     val securityPreferences: SecurityPreferences = Injekt.get()
     val mangaDetailsPreferences: MangaDetailsPreferences = Injekt.get()
     private val feedRepository: FeedRepository = Injekt.get()
     private val downloadManager: DownloadManager = Injekt.get()
-    private val application: Application = Injekt.get()
+    private val _uiEvents = Channel<UiText>(Channel.BUFFERED)
+    val uiEvents: Flow<UiText> = _uiEvents.receiveAsFlow()
     private val _feedScreenState =
         MutableStateFlow(
             FeedScreenState(
@@ -414,11 +428,12 @@ class FeedViewModel() : ViewModel() {
         viewModelScope.launchNonCancellable {
             try {
                 if (start) {
-                    LibraryUpdateJob.startNow(application)
+                    updateLibraryUseCase()
                 } else {
-                    LibraryUpdateJob.stop(application)
+                    updateLibraryUseCase.stop()
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 TimberKt.e(e) { "Failed to toggle library update" }
             }
         }
@@ -615,11 +630,36 @@ class FeedViewModel() : ViewModel() {
         downloadAction: MangaConstants.DownloadAction,
     ) {
         viewModelScope.launchIO {
+            val isRemovalOrCancel =
+                downloadAction == MangaConstants.DownloadAction.Remove ||
+                    downloadAction == MangaConstants.DownloadAction.Cancel
+            if (!isRemovalOrCancel) {
+                when (
+                    val eligibility =
+                        validateChapterDownloadUseCase(
+                            chapterItem.chapter.scanlator,
+                            chapterItem.chapter.isUnavailable,
+                        )
+                ) {
+                    is DownloadEligibility.UnsupportedGroup -> {
+                        _uiEvents.send(
+                            UiText.StringResource(
+                                R.string.scanlator_not_supported_try_webview,
+                                eligibility.groupName,
+                            ),
+                        )
+                        return@launchIO
+                    }
+                    DownloadEligibility.Unavailable -> {
+                        _uiEvents.send(UiText.StringResource(R.string.chapter_not_available))
+                        return@launchIO
+                    }
+                    DownloadEligibility.Eligible -> Unit
+                }
+            }
+
             feedRepository.downloadChapter(feedManga.toFeedItem(), chapterItem, downloadAction)
-            if (
-                downloadAction == MangaConstants.DownloadAction.Cancel ||
-                    downloadAction == MangaConstants.DownloadAction.Remove
-            ) {
+            if (isRemovalOrCancel) {
                 updateDownloadOnFeed(chapterItem.chapter.id, feedManga.mangaId, null)
             }
         }
