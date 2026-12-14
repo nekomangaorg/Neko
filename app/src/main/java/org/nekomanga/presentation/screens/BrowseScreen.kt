@@ -20,7 +20,6 @@ import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,11 +36,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
+import eu.kanade.tachiyomi.ui.main.ObserveAsEvents
 import eu.kanade.tachiyomi.ui.source.latest.SerializableDisplayScreenType
 import eu.kanade.tachiyomi.ui.source.latest.toSerializable
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.nekomanga.R
 import org.nekomanga.domain.category.CategoryItem
@@ -73,9 +73,10 @@ fun BrowseScreen(
     onNavigateTo: (NavKey) -> Unit,
     windowSizeClass: WindowSizeClass,
 ) {
-    val deepLinkManga by browseViewModel.deepLinkMangaFlow.collectAsState()
+    val browseScreenState by browseViewModel.browseScreenState.collectAsStateWithLifecycle()
+    val deepLinkManga by browseViewModel.deepLinkMangaFlow.collectAsStateWithLifecycle()
 
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val currentUpdateMangaForChanges by rememberUpdatedState(browseViewModel::updateMangaForChanges)
 
     DisposableEffect(lifecycleOwner) {
@@ -95,29 +96,17 @@ fun BrowseScreen(
         }
     }
 
-    LaunchedEffect(browseViewModel.navigateEvent, lifecycleOwner) {
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            browseViewModel.navigateEvent.collect { event ->
-                if (event is NavigationEvent.NavigateToDisplay) {
-                    val serializableDisplayScreenType = event.displayScreenType.toSerializable()
-                    onNavigateTo(Screens.Display(serializableDisplayScreenType))
-                }
+    ObserveAsEvents(flow = browseViewModel.navigateEvent, key1 = onNavigateTo) { event ->
+        when (event) {
+            is NavigationEvent.NavigateToDisplay -> {
+                val serializableDisplayScreenType = event.displayScreenType.toSerializable()
+                onNavigateTo(Screens.Display(serializableDisplayScreenType))
             }
         }
     }
 
-    BrowseWrapper(
-        navigationRail = navigationRail,
-        bottomBar = bottomBar,
-        browseScreenFlow = browseViewModel.browseScreenState,
-        mainDropdown = mainDropdown,
-        mainDropdownShowing = mainDropdownShowing,
-        switchDisplayClick = browseViewModel::switchDisplayMode,
-        libraryEntryVisibilityClick = browseViewModel::switchLibraryEntryVisibility,
-        windowSizeClass = windowSizeClass,
-        homeScreenTitleClick = { type -> onNavigateTo(Screens.Display(type)) },
-        openManga = { mangaId -> onNavigateTo(Screens.Manga(mangaId)) },
-        filterActions =
+    val filterActions =
+        remember(browseViewModel) {
             FilterActions(
                 filterClick = browseViewModel::getSearchPage,
                 filterChanged = browseViewModel::filterChanged,
@@ -126,7 +115,21 @@ fun BrowseScreen(
                 deleteFilterClick = browseViewModel::deleteFilter,
                 filterDefaultClick = browseViewModel::markFilterAsDefault,
                 loadFilter = browseViewModel::loadFilter,
-            ),
+            )
+        }
+
+    BrowseWrapper(
+        navigationRail = navigationRail,
+        bottomBar = bottomBar,
+        browseScreenState = browseScreenState,
+        mainDropdown = mainDropdown,
+        mainDropdownShowing = mainDropdownShowing,
+        switchDisplayClick = browseViewModel::switchDisplayMode,
+        libraryEntryVisibilityClick = browseViewModel::switchLibraryEntryVisibility,
+        windowSizeClass = windowSizeClass,
+        homeScreenTitleClick = { type -> onNavigateTo(Screens.Display(type)) },
+        openManga = { mangaId -> onNavigateTo(Screens.Manga(mangaId)) },
+        filterActions = filterActions,
         addNewCategory = browseViewModel::addNewCategory,
         toggleFavorite = browseViewModel::toggleFavorite,
         loadNextPage = browseViewModel::loadNextItems,
@@ -141,7 +144,7 @@ fun BrowseScreen(
 private fun BrowseWrapper(
     navigationRail: @Composable () -> Unit,
     bottomBar: @Composable () -> Unit,
-    browseScreenFlow: StateFlow<BrowseScreenState>,
+    browseScreenState: BrowseScreenState,
     mainDropdown: AppBar.MainDropdown,
     mainDropdownShowing: Boolean,
     switchDisplayClick: () -> Unit,
@@ -158,9 +161,6 @@ private fun BrowseWrapper(
     homeScreenTitleClick: (SerializableDisplayScreenType) -> Unit,
     randomClick: () -> Unit,
 ) {
-
-    val browseScreenState by browseScreenFlow.collectAsState()
-
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 

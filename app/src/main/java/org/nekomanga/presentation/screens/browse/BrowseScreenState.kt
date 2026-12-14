@@ -1,7 +1,6 @@
 package org.nekomanga.presentation.screens.browse
 
 import androidx.compose.runtime.Immutable
-import eu.kanade.tachiyomi.data.database.models.BrowseFilterImpl
 import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import org.nekomanga.R
 import org.nekomanga.domain.DisplayResult
@@ -38,8 +37,16 @@ data class BrowseScreenState(
     val filters: DexFilters,
     val defaultContentRatings: Set<String>,
     val firstLoad: Boolean = true,
-    val savedFilters: List<BrowseFilterImpl> = listOf(),
+    val savedFilters: List<SavedFilterUiModel> = listOf(),
     val categories: List<CategoryItem> = listOf(),
+)
+
+@Immutable
+data class SavedFilterUiModel(
+    val id: Long,
+    val name: String,
+    val isDefault: Boolean,
+    val isSelected: Boolean = false,
 )
 
 @Immutable
@@ -69,12 +76,13 @@ enum class BrowseScreenType {
     None,
 }
 
+@Immutable
 data class FilterActions(
     val filterClick: () -> Unit,
     val saveFilterClick: (String) -> Unit,
     val deleteFilterClick: (String) -> Unit,
     val filterDefaultClick: (String, Boolean) -> Unit,
-    val loadFilter: (BrowseFilterImpl) -> Unit,
+    val loadFilter: (String) -> Unit,
     val resetClick: () -> Unit,
     val filterChanged: (Filter) -> Unit,
 )
