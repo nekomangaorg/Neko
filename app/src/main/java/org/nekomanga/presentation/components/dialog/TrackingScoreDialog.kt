@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import eu.kanade.tachiyomi.ui.manga.TrackingConstants
 import org.nekomanga.R
 import org.nekomanga.presentation.components.ExpressivePicker
 import org.nekomanga.presentation.components.theme.ThemeColorState
@@ -28,7 +27,8 @@ import org.nekomanga.presentation.theme.Size
 @Composable
 fun TrackingScoreDialog(
     themeColorState: ThemeColorState,
-    trackAndService: TrackingConstants.TrackAndService,
+    currentScore: String,
+    scoreList: List<String>,
     onDismiss: () -> Unit,
     trackScoreChange: (Int) -> Unit,
 ) {
@@ -36,16 +36,14 @@ fun TrackingScoreDialog(
         LocalRippleConfiguration provides themeColorState.rippleConfiguration,
         LocalTextSelectionColors provides themeColorState.textSelectionColors,
     ) {
-        val displayedScore = trackAndService.service.displayScore(trackAndService.track)
-        val index =
+        val initialIndex =
             when {
-                displayedScore == "-" -> 0
-                trackAndService.service.scoreList.indexOf(displayedScore) != -1 ->
-                    trackAndService.service.scoreList.indexOf(displayedScore)
+                currentScore == "-" -> 0
+                scoreList.indexOf(currentScore) != -1 -> scoreList.indexOf(currentScore)
                 else -> 0
             }
 
-        var currentIndex by remember { mutableStateOf(index) }
+        var currentIndex by remember(currentScore, scoreList) { mutableStateOf(initialIndex) }
 
         AlertDialog(
             title = {
@@ -60,15 +58,20 @@ fun TrackingScoreDialog(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.padding(Size.medium).fillMaxWidth(),
                 ) {
-                    ExpressivePicker(
-                        modifier = Modifier.fillMaxWidth(.4f),
-                        themeColorState = themeColorState,
-                        items = trackAndService.service.scoreList,
-                        value = trackAndService.service.scoreList[currentIndex],
-                        onValueChange = { newScore ->
-                            currentIndex = trackAndService.service.scoreList.indexOf(newScore)
-                        },
-                    )
+                    if (scoreList.isNotEmpty()) {
+                        ExpressivePicker(
+                            modifier = Modifier.fillMaxWidth(.4f),
+                            themeColorState = themeColorState,
+                            items = scoreList,
+                            value = scoreList[currentIndex.coerceIn(0, scoreList.lastIndex)],
+                            onValueChange = { newScore ->
+                                val newIndex = scoreList.indexOf(newScore)
+                                if (newIndex >= 0) {
+                                    currentIndex = newIndex
+                                }
+                            },
+                        )
+                    }
                 }
             },
             onDismissRequest = onDismiss,

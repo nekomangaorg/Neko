@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import org.nekomanga.R
-import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.presentation.components.ExpressivePicker
 import org.nekomanga.presentation.components.theme.ThemeColorState
 import org.nekomanga.presentation.theme.Size
@@ -28,7 +27,8 @@ import org.nekomanga.presentation.theme.Size
 @Composable
 fun TrackingChapterDialog(
     themeColorState: ThemeColorState,
-    track: TrackItem,
+    currentChapter: Int,
+    totalChapters: Int,
     onDismiss: () -> Unit,
     trackChapterChanged: (Int) -> Unit,
 ) {
@@ -36,13 +36,11 @@ fun TrackingChapterDialog(
         LocalRippleConfiguration provides themeColorState.rippleConfiguration,
         LocalTextSelectionColors provides themeColorState.textSelectionColors,
     ) {
-        var currentChapter by remember { mutableStateOf(track.lastChapterRead.toInt()) }
+        var selectedChapter by remember(currentChapter) { mutableStateOf(currentChapter) }
 
         val range =
-            when (track.totalChapters > 0) {
-                true -> track.totalChapters
-                false -> 10000
-            }
+            maxOf(if (totalChapters > 0) totalChapters else 10000, currentChapter.coerceAtLeast(0))
+        val items = remember(range) { (0..range).toList() }
 
         AlertDialog(
             title = {
@@ -58,10 +56,10 @@ fun TrackingChapterDialog(
                     modifier = Modifier.padding(Size.medium).fillMaxWidth(),
                 ) {
                     ExpressivePicker(
-                        value = currentChapter,
+                        value = selectedChapter,
                         themeColorState = themeColorState,
-                        items = (0..range).toList(),
-                        onValueChange = { newChapter -> currentChapter = newChapter },
+                        items = items,
+                        onValueChange = { newChapter -> selectedChapter = newChapter },
                         modifier = Modifier.fillMaxWidth(.4f),
                     )
                 }
@@ -81,7 +79,7 @@ fun TrackingChapterDialog(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        trackChapterChanged(currentChapter)
+                        trackChapterChanged(selectedChapter)
                         onDismiss()
                     },
                     colors =

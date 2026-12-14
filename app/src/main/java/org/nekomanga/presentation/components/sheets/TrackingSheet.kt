@@ -25,10 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,14 +34,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
-import eu.kanade.tachiyomi.ui.manga.TrackingConstants.ReadingDate
-import eu.kanade.tachiyomi.ui.manga.TrackingConstants.TrackAndService
-import eu.kanade.tachiyomi.ui.manga.TrackingConstants.TrackingDate
-import java.text.DateFormat
 import org.nekomanga.R
-import org.nekomanga.domain.track.TrackItem
-import org.nekomanga.domain.track.TrackServiceItem
 import org.nekomanga.presentation.components.Divider
 import org.nekomanga.presentation.components.NekoColors
 import org.nekomanga.presentation.components.VerticalDivider
@@ -53,173 +46,122 @@ import org.nekomanga.presentation.components.dialog.TrackingChapterDialog
 import org.nekomanga.presentation.components.dialog.TrackingScoreDialog
 import org.nekomanga.presentation.components.dialog.TrackingStatusDialog
 import org.nekomanga.presentation.components.theme.ThemeColorState
+import org.nekomanga.presentation.components.theme.defaultThemeColorState
 import org.nekomanga.presentation.extensions.conditional
 import org.nekomanga.presentation.theme.Shapes
 import org.nekomanga.presentation.theme.Size
+import org.nekomanga.presentation.theme.ThemeConfig
+import org.nekomanga.presentation.theme.ThemeConfigProvider
+import org.nekomanga.presentation.theme.ThemedPreviews
 
 @Composable
 fun TrackingSheet(
     themeColor: ThemeColorState,
-    inLibrary: Boolean,
-    servicesProvider: () -> List<TrackServiceItem>,
-    tracksProvider: () -> List<TrackItem>,
-    dateFormat: DateFormat,
-    onLogoClick: (String, String) -> Unit,
-    onSearchTrackClick: (TrackServiceItem, TrackItem?) -> Unit,
-    trackStatusChanged: (Int, TrackAndService) -> Unit,
-    trackScoreChanged: (Int, TrackAndService) -> Unit,
-    trackChapterChanged: (Int, TrackAndService) -> Unit,
-    trackingRemoved: (Boolean, TrackServiceItem) -> Unit,
-    trackingStartDateClick: (TrackAndService, TrackingDate) -> Unit,
-    trackingFinishDateClick: (TrackAndService, TrackingDate) -> Unit,
+    uiState: TrackingSheetUiState,
+    onAction: (TrackingUiAction) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var statusDialog by remember { mutableStateOf<Dialog>(HideDialog) }
-    var scoreDialog by remember { mutableStateOf<Dialog>(HideDialog) }
-    var removeTrackDialog by remember { mutableStateOf<Dialog>(HideDialog) }
-    var chapterTrackDialog by remember { mutableStateOf<Dialog>(HideDialog) }
-    var calendarStartTrackDialog by remember { mutableStateOf<Dialog>(HideDialog) }
-    var calendarFinishedTrackDialog by remember { mutableStateOf<Dialog>(HideDialog) }
-
     BaseSheet(themeColor = themeColor) {
-        if (statusDialog is ShowDialog) {
-            val trackAndService = (statusDialog as ShowDialog).trackAndService
-            TrackingStatusDialog(
-                themeColorState = themeColor,
-                initialStatus = trackAndService.track.status,
-                service = trackAndService.service,
-                onDismiss = { statusDialog = HideDialog },
-                trackStatusChange = { statusIndex ->
-                    trackStatusChanged(statusIndex, trackAndService)
-                },
-            )
-        } else if (scoreDialog is ShowDialog) {
-            val trackAndService = (scoreDialog as ShowDialog).trackAndService
-            TrackingScoreDialog(
-                themeColorState = themeColor,
-                trackAndService = trackAndService,
-                onDismiss = { scoreDialog = HideDialog },
-                trackScoreChange = { scorePosition ->
-                    trackScoreChanged(scorePosition, trackAndService)
-                },
-            )
-        } else if (removeTrackDialog is ShowDialog) {
-            val trackAndService = (removeTrackDialog as ShowDialog).trackAndService
-            RemoveTrackingDialog(
-                themeColorState = themeColor,
-                name = stringResource(id = trackAndService.service.nameRes),
-                canRemoveFromTracker = trackAndService.service.canRemoveFromService,
-                onConfirm = { alsoRemoveFromTracker ->
-                    trackingRemoved(alsoRemoveFromTracker, trackAndService.service)
-                },
-                onDismiss = { removeTrackDialog = HideDialog },
-            )
-        } else if (chapterTrackDialog is ShowDialog) {
-            val trackAndService = (chapterTrackDialog as ShowDialog).trackAndService
-            TrackingChapterDialog(
-                themeColorState = themeColor,
-                track = trackAndService.track,
-                onDismiss = { chapterTrackDialog = HideDialog },
-                trackChapterChanged = { trackChapterChanged(it, trackAndService) },
-            )
-        } else if (calendarStartTrackDialog is ShowDialog) {
-            val trackAndService = (calendarStartTrackDialog as ShowDialog).trackAndService
-            trackingStartDateClick(
-                trackAndService,
-                TrackingDate(
-                    readingDate = ReadingDate.Start,
-                    currentDate = trackAndService.track.startedReadingDate,
-                    dateFormat = dateFormat,
-                ),
-            )
-        } else if (calendarFinishedTrackDialog is ShowDialog) {
-            val trackAndService = (calendarFinishedTrackDialog as ShowDialog).trackAndService
-            trackingFinishDateClick(
-                trackAndService,
-                TrackingDate(
-                    readingDate = ReadingDate.Finish,
-                    trackAndService.track.finishedReadingDate,
-                    dateFormat = dateFormat,
-                ),
-            )
+        uiState.activeDialog?.let { dialog ->
+            when (dialog) {
+                is TrackingDialogUiState.Status -> {
+                    TrackingStatusDialog(
+                        themeColorState = themeColor,
+                        currentStatusIndex = dialog.currentStatusIndex,
+                        statusOptions = dialog.statusOptions,
+                        onDismiss = { onAction(TrackingUiAction.DismissDialog) },
+                        trackStatusChange = { statusIndex ->
+                            onAction(
+                                TrackingUiAction.UpdateStatus(
+                                    serviceId = dialog.serviceId,
+                                    statusIndex = statusIndex,
+                                ),
+                            )
+                        },
+                    )
+                }
+
+                is TrackingDialogUiState.Score -> {
+                    TrackingScoreDialog(
+                        themeColorState = themeColor,
+                        currentScore = dialog.currentScore,
+                        scoreList = dialog.scoreList,
+                        onDismiss = { onAction(TrackingUiAction.DismissDialog) },
+                        trackScoreChange = { scoreIndex ->
+                            onAction(
+                                TrackingUiAction.UpdateScore(
+                                    serviceId = dialog.serviceId,
+                                    scoreIndex = scoreIndex,
+                                ),
+                            )
+                        },
+                    )
+                }
+
+                is TrackingDialogUiState.Chapter -> {
+                    TrackingChapterDialog(
+                        themeColorState = themeColor,
+                        currentChapter = dialog.currentChapter,
+                        totalChapters = dialog.totalChapters,
+                        onDismiss = { onAction(TrackingUiAction.DismissDialog) },
+                        trackChapterChanged = { newChapter ->
+                            onAction(
+                                TrackingUiAction.UpdateChapter(
+                                    serviceId = dialog.serviceId,
+                                    newChapter = newChapter,
+                                ),
+                            )
+                        },
+                    )
+                }
+
+                is TrackingDialogUiState.Remove -> {
+                    RemoveTrackingDialog(
+                        themeColorState = themeColor,
+                        name = stringResource(id = dialog.nameRes),
+                        canRemoveFromTracker = dialog.canRemoveFromService,
+                        onConfirm = { alsoRemoveFromTracker ->
+                            onAction(
+                                TrackingUiAction.RemoveTracking(
+                                    serviceId = dialog.serviceId,
+                                    alsoRemoveFromTracker = alsoRemoveFromTracker,
+                                ),
+                            )
+                        },
+                        onDismiss = { onAction(TrackingUiAction.DismissDialog) },
+                    )
+                }
+            }
         }
 
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(Size.small),
         ) {
-            servicesProvider().forEach { service ->
-                val track = tracksProvider().firstOrNull { it.trackServiceId == service.id }
-
-                val trackAndService =
-                    when (track != null) {
-                        true -> TrackAndService(track, service)
-                        false -> null
-                    }
-                TrackingServiceItem(
-                    themeColor = themeColor,
-                    inLibrary = inLibrary,
-                    service = service,
-                    trackAndService = trackAndService,
-                    dateFormat = dateFormat,
-                    onLogoClick = onLogoClick,
-                    onSearchTrackClick = { clickTracked ->
-                        onSearchTrackClick(service, clickTracked)
-                    },
-                    onRemoveTrackClick = {
-                        trackAndService?.run { removeTrackDialog = ShowDialog(trackAndService) }
-                    },
-                    statusClick = {
-                        trackAndService?.run { statusDialog = ShowDialog(trackAndService) }
-                    },
-                    scoreClick = {
-                        trackAndService?.run { scoreDialog = ShowDialog(trackAndService) }
-                    },
-                    chapterClick = {
-                        trackAndService?.run { chapterTrackDialog = ShowDialog(trackAndService) }
-                    },
-                    startDateClick = {
-                        trackAndService?.run {
-                            calendarStartTrackDialog = ShowDialog(trackAndService)
-                        }
-                    },
-                    finishDateClick = {
-                        trackAndService?.run {
-                            calendarFinishedTrackDialog = ShowDialog(trackAndService)
-                        }
-                    },
-                )
+            uiState.services.forEach { card ->
+                key(card.serviceId) {
+                    TrackingServiceCard(
+                        themeColor = themeColor,
+                        card = card,
+                        onAction = onAction,
+                    )
+                }
             }
         }
     }
 }
 
-private sealed class Dialog
-
-private object HideDialog : Dialog()
-
-private class ShowDialog(val trackAndService: TrackAndService) : Dialog()
-
 @Composable
-private fun TrackingServiceItem(
+private fun TrackingServiceCard(
     themeColor: ThemeColorState,
-    inLibrary: Boolean,
-    service: TrackServiceItem,
-    trackAndService: TrackAndService?,
-    dateFormat: DateFormat,
-    onLogoClick: (String, String) -> Unit,
-    onSearchTrackClick: (TrackItem?) -> Unit,
-    onRemoveTrackClick: () -> Unit,
-    statusClick: () -> Unit,
-    scoreClick: () -> Unit,
-    chapterClick: () -> Unit,
-    startDateClick: () -> Unit,
-    finishDateClick: () -> Unit,
+    card: TrackServiceCardUiModel,
+    onAction: (TrackingUiAction) -> Unit,
 ) {
     OutlinedCard(
         shape = RoundedCornerShape(Shapes.sheetRadius),
         border =
             BorderStroke(
-                1.dp,
+                Size.extraExtraTiny,
                 MaterialTheme.colorScheme.onSurface.copy(
                     alpha = NekoColors.disabledAlphaLowContrast,
                 ),
@@ -227,35 +169,53 @@ private fun TrackingServiceItem(
         modifier = Modifier.padding(horizontal = Size.small),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            if (trackAndService == null) {
-                NoTrack(themeColor = themeColor, service = service, onLogoClick) {
-                    onSearchTrackClick(null)
-                }
+            if (!card.isTracked) {
+                NoTrack(
+                    themeColor = themeColor,
+                    card = card,
+                    onLogoClick = { url, title -> onAction(TrackingUiAction.OpenLink(url, title)) },
+                    searchTrackerClick = {
+                        onAction(TrackingUiAction.SearchTracker(card.serviceId))
+                    },
+                )
             } else {
                 TrackRowOne(
                     themeColor = themeColor,
-                    inLibrary = inLibrary,
-                    track = trackAndService.track,
-                    service = trackAndService.service,
-                    onLogoClick = onLogoClick,
-                    searchTrackerClick = onSearchTrackClick,
-                    onRemoveClick = onRemoveTrackClick,
+                    card = card,
+                    onLogoClick = { url, title -> onAction(TrackingUiAction.OpenLink(url, title)) },
+                    searchTrackerClick = {
+                        onAction(TrackingUiAction.SearchTracker(card.serviceId))
+                    },
+                    onRemoveClick = { onAction(TrackingUiAction.OpenRemoveDialog(card.serviceId)) },
                 )
                 Divider()
                 TrackRowTwo(
-                    track = trackAndService.track,
-                    service = trackAndService.service,
-                    statusClick,
-                    scoreClick,
-                    chapterClick,
+                    card = card,
+                    statusClick = { onAction(TrackingUiAction.OpenStatusDialog(card.serviceId)) },
+                    scoreClick = { onAction(TrackingUiAction.OpenScoreDialog(card.serviceId)) },
+                    chapterClick = { onAction(TrackingUiAction.OpenChapterDialog(card.serviceId)) },
                 )
-                if (service.supportsReadingDates) {
+                if (card.supportsReadingDates) {
                     Divider()
                     TrackRowThree(
-                        track = trackAndService.track,
-                        dateFormat = dateFormat,
-                        startDateClick = startDateClick,
-                        finishDateClick = finishDateClick,
+                        startDateText = card.startDateText,
+                        finishDateText = card.finishDateText,
+                        startDateClick = {
+                            onAction(
+                                TrackingUiAction.OpenDateSheet(
+                                    serviceId = card.serviceId,
+                                    isStartDate = true,
+                                ),
+                            )
+                        },
+                        finishDateClick = {
+                            onAction(
+                                TrackingUiAction.OpenDateSheet(
+                                    serviceId = card.serviceId,
+                                    isStartDate = false,
+                                ),
+                            )
+                        },
                     )
                 }
             }
@@ -266,7 +226,7 @@ private fun TrackingServiceItem(
 @Composable
 private fun NoTrack(
     themeColor: ThemeColorState,
-    service: TrackServiceItem,
+    card: TrackServiceCardUiModel,
     onLogoClick: (String, String) -> Unit,
     searchTrackerClick: () -> Unit,
 ) {
@@ -275,7 +235,7 @@ private fun NoTrack(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Logo(service = service, track = null, onClick = onLogoClick)
+        Logo(card = card, onClick = onLogoClick)
         Text(
             text = stringResource(id = R.string.add_tracking),
             color = themeColor.primaryColor,
@@ -288,25 +248,23 @@ private fun NoTrack(
 @Composable
 private fun TrackRowOne(
     themeColor: ThemeColorState,
-    inLibrary: Boolean,
-    track: TrackItem,
-    service: TrackServiceItem,
+    card: TrackServiceCardUiModel,
     onLogoClick: (String, String) -> Unit,
-    searchTrackerClick: (TrackItem) -> Unit,
+    searchTrackerClick: () -> Unit,
     onRemoveClick: () -> Unit,
 ) {
     Row(
         modifier =
-            Modifier.fillMaxWidth().height(IntrinsicSize.Max).conditional(!service.isMdList) {
-                clickable { searchTrackerClick(track) }
+            Modifier.fillMaxWidth().height(IntrinsicSize.Max).conditional(!card.isMdList) {
+                clickable { searchTrackerClick() }
             },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Logo(service = service, track = track, onClick = onLogoClick)
-        if (service.isAutoAddTracker && inLibrary) {
+        Logo(card = card, onClick = onLogoClick)
+        if (!card.showRemoveButton) {
             Text(
-                text = track.title,
+                text = card.trackTitle,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Start,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Size.small),
@@ -315,7 +273,7 @@ private fun TrackRowOne(
             )
         } else {
             Text(
-                text = track.title,
+                text = card.trackTitle,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(Size.small).fillMaxWidth(.85f),
                 maxLines = 1,
@@ -325,7 +283,7 @@ private fun TrackRowOne(
                 Icon(
                     imageVector = Icons.Default.Cancel,
                     contentDescription = stringResource(id = R.string.remove),
-                    modifier = Modifier.padding(end = Size.small).size(24.dp),
+                    modifier = Modifier.padding(end = Size.small).size(Size.large),
                     tint = themeColor.primaryColor,
                 )
             }
@@ -335,8 +293,7 @@ private fun TrackRowOne(
 
 @Composable
 private fun TrackRowTwo(
-    track: TrackItem,
-    service: TrackServiceItem,
+    card: TrackServiceCardUiModel,
     statusClick: () -> Unit,
     scoreClick: () -> Unit,
     chapterClick: () -> Unit,
@@ -348,7 +305,7 @@ private fun TrackRowTwo(
     ) {
         TrackingBox(clickable = statusClick) {
             Text(
-                service.status(track.status),
+                text = card.statusText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -356,25 +313,20 @@ private fun TrackRowTwo(
 
         VerticalDivider()
 
-        if (!service.isMdList) {
+        if (!card.isMdList) {
             TrackingBox(clickable = chapterClick) {
                 val chapterText =
                     when {
-                        (track.totalChapters > 0 &&
-                            track.lastChapterRead.toInt() == track.totalChapters) ||
-                            service.isCompletedStatus(track.status) ->
-                            stringResource(R.string.all_chapters_read)
-                        track.totalChapters > 0 ->
+                        (card.totalChapters > 0 && card.lastChapterRead == card.totalChapters) ||
+                            card.isCompletedStatus -> stringResource(R.string.all_chapters_read)
+                        card.totalChapters > 0 ->
                             stringResource(
                                 R.string.chapter_x_of_y,
-                                track.lastChapterRead.toInt(),
-                                track.totalChapters,
+                                card.lastChapterRead,
+                                card.totalChapters,
                             )
-                        track.lastChapterRead > 0 ->
-                            stringResource(
-                                R.string.chapter_,
-                                track.lastChapterRead.toInt().toString(),
-                            )
+                        card.lastChapterRead > 0 ->
+                            stringResource(R.string.chapter_, card.lastChapterRead.toString())
                         else -> stringResource(R.string.not_started)
                     }
 
@@ -388,39 +340,37 @@ private fun TrackRowTwo(
         }
 
         TrackingBox(clickable = scoreClick) {
-            when (track.score == 0f) {
-                true -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            stringResource(id = R.string.score),
-                            color =
-                                MaterialTheme.colorScheme.onSurface.copy(
-                                    alpha = NekoColors.disabledAlphaHighContrast,
-                                ),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            modifier = Modifier.size(12.dp),
-                            tint =
-                                MaterialTheme.colorScheme.onSurface.copy(
-                                    alpha = NekoColors.disabledAlphaHighContrast,
-                                ),
-                        )
-                    }
+            if (!card.hasScore) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(id = R.string.score),
+                        color =
+                            MaterialTheme.colorScheme.onSurface.copy(
+                                alpha = NekoColors.disabledAlphaHighContrast,
+                            ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        modifier = Modifier.size(Size.smedium),
+                        tint =
+                            MaterialTheme.colorScheme.onSurface.copy(
+                                alpha = NekoColors.disabledAlphaHighContrast,
+                            ),
+                    )
                 }
-                else ->
-                    Text(service.displayScore(track), color = MaterialTheme.colorScheme.onSurface)
+            } else {
+                Text(text = card.scoreText, color = MaterialTheme.colorScheme.onSurface)
             }
         }
     }
 }
 
 @Composable
-fun TrackRowThree(
-    track: TrackItem,
-    dateFormat: DateFormat,
+private fun TrackRowThree(
+    startDateText: String?,
+    finishDateText: String?,
     startDateClick: () -> Unit = {},
     finishDateClick: () -> Unit = {},
 ) {
@@ -431,15 +381,13 @@ fun TrackRowThree(
     ) {
         TrackingBox(clickable = startDateClick) {
             val (startText, startColor) =
-                when (track.startedReadingDate != 0L) {
-                    true ->
-                        dateFormat.format(track.startedReadingDate) to
-                            MaterialTheme.colorScheme.onSurface
-                    false ->
-                        stringResource(id = R.string.started_reading_date) to
-                            MaterialTheme.colorScheme.onSurface.copy(
-                                alpha = NekoColors.disabledAlphaHighContrast,
-                            )
+                if (startDateText != null) {
+                    startDateText to MaterialTheme.colorScheme.onSurface
+                } else {
+                    stringResource(id = R.string.started_reading_date) to
+                        MaterialTheme.colorScheme.onSurface.copy(
+                            alpha = NekoColors.disabledAlphaHighContrast,
+                        )
                 }
             Text(text = startText, color = startColor, style = MaterialTheme.typography.bodyMedium)
         }
@@ -448,15 +396,13 @@ fun TrackRowThree(
 
         TrackingBox(clickable = finishDateClick) {
             val (endText, endColor) =
-                when (track.finishedReadingDate != 0L) {
-                    true ->
-                        dateFormat.format(track.finishedReadingDate) to
-                            MaterialTheme.colorScheme.onSurface
-                    false ->
-                        stringResource(id = R.string.finished_reading_date) to
-                            MaterialTheme.colorScheme.onSurface.copy(
-                                alpha = NekoColors.disabledAlphaHighContrast,
-                            )
+                if (finishDateText != null) {
+                    finishDateText to MaterialTheme.colorScheme.onSurface
+                } else {
+                    stringResource(id = R.string.finished_reading_date) to
+                        MaterialTheme.colorScheme.onSurface.copy(
+                            alpha = NekoColors.disabledAlphaHighContrast,
+                        )
                 }
             Text(text = endText, color = endColor, style = MaterialTheme.typography.bodyMedium)
         }
@@ -464,28 +410,29 @@ fun TrackRowThree(
 }
 
 @Composable
-private fun Logo(service: TrackServiceItem, track: TrackItem?, onClick: (String, String) -> Unit) {
+private fun Logo(card: TrackServiceCardUiModel, onClick: (String, String) -> Unit) {
+    val trackingUrl = card.trackingUrl
     Box(
         modifier =
-            Modifier.size(56.dp)
-                .padding(start = 1.dp, top = 1.dp)
+            Modifier.size(Size.extraHuge)
+                .padding(start = Size.extraExtraTiny, top = Size.extraExtraTiny)
                 .clip(RoundedCornerShape(topStart = 15.dp))
-                .background(color = Color(service.logoColor))
-                .conditional(track != null) {
-                    clickable { onClick(track!!.trackingUrl, track.title) }
+                .background(color = Color(card.logoColor))
+                .conditional(card.isTracked && !trackingUrl.isNullOrBlank()) {
+                    clickable { onClick(trackingUrl!!, card.trackTitle) }
                 },
     ) {
-        val logoVector = service.logoVector
+        val logoVector = card.logoVector
         if (logoVector != null) {
             Image(
                 imageVector = logoVector,
-                contentDescription = stringResource(id = service.nameRes),
+                contentDescription = stringResource(id = card.nameRes),
                 modifier = Modifier.align(Alignment.Center),
             )
-        } else if (service.logoRes != 0) {
+        } else if (card.logoRes != 0) {
             Image(
-                painter = painterResource(id = service.logoRes),
-                contentDescription = stringResource(id = service.nameRes),
+                painter = painterResource(id = card.logoRes),
+                contentDescription = stringResource(id = card.nameRes),
                 modifier = Modifier.align(Alignment.Center),
             )
         }
@@ -501,5 +448,67 @@ private fun RowScope.TrackingBox(clickable: () -> Unit, content: @Composable () 
         contentAlignment = Alignment.Center,
     ) {
         content()
+    }
+}
+
+@Preview
+@Composable
+private fun TrackingSheetPreview(
+    @PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig,
+) {
+    ThemedPreviews(themeConfig) {
+        TrackingSheet(
+            themeColor = defaultThemeColorState(),
+            uiState =
+                TrackingSheetUiState(
+                    services =
+                        listOf(
+                            TrackServiceCardUiModel(
+                                serviceId = 1,
+                                nameRes = R.string.mdlist,
+                                logoRes = 0,
+                                logoColor = 0xFFFF6740.toInt(),
+                                isTracked = true,
+                                trackTitle = "Frieren: Beyond Journey's End",
+                                trackingUrl = "https://mangadex.org/title/example",
+                                isMdList = true,
+                                showRemoveButton = false,
+                                supportsReadingDates = false,
+                                statusText = "Reading",
+                                scoreText = "9",
+                                hasScore = true,
+                            ),
+                            TrackServiceCardUiModel(
+                                serviceId = 2,
+                                nameRes = R.string.anilist,
+                                logoRes = 0,
+                                logoColor = 0xFF02A9FF.toInt(),
+                                isTracked = true,
+                                trackTitle = "Sousou no Frieren",
+                                trackingUrl = "https://anilist.co/manga/118586",
+                                isMdList = false,
+                                showRemoveButton = true,
+                                supportsReadingDates = true,
+                                statusText = "Reading",
+                                lastChapterRead = 120,
+                                totalChapters = 135,
+                                scoreText = "",
+                                hasScore = false,
+                                startDateText = "2024-01-15",
+                                finishDateText = null,
+                            ),
+                            TrackServiceCardUiModel(
+                                serviceId = 3,
+                                nameRes = R.string.myanimelist,
+                                logoRes = 0,
+                                logoColor = 0xFF2E51A2.toInt(),
+                                isTracked = false,
+                                isMdList = false,
+                                supportsReadingDates = true,
+                            ),
+                        ),
+                ),
+            onAction = {},
+        )
     }
 }

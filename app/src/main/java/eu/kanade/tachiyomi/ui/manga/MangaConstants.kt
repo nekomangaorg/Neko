@@ -20,6 +20,8 @@ import org.nekomanga.domain.snackbar.SnackbarColor
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.presentation.components.sheets.TrackingSheetUiState
+import org.nekomanga.presentation.components.sheets.TrackingUiAction
 
 object MangaConstants {
 
@@ -104,6 +106,7 @@ object MangaConstants {
         val trackingSuggestedDates: TrackingConstants.TrackingSuggestedDates? = null,
         val trackSearchResult: TrackingConstants.TrackSearchResult =
             TrackingConstants.TrackSearchResult.Loading,
+        val trackingSheetUiState: TrackingSheetUiState = TrackingSheetUiState(),
     )
 
     @Immutable
@@ -316,6 +319,7 @@ object MangaConstants {
         val search: (String, TrackServiceItem) -> Unit,
         val searchItemClick: (TrackingConstants.TrackAndService) -> Unit,
         val remove: (Boolean, TrackServiceItem) -> Unit,
+        val onAction: (TrackingUiAction) -> Unit = {},
     )
 
     @Immutable

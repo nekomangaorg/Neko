@@ -76,9 +76,11 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
@@ -122,6 +124,9 @@ import org.nekomanga.domain.track.toTrackItem
 import org.nekomanga.domain.track.toTrackServiceItem
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.presentation.components.sheets.TrackingDialogUiState
+import org.nekomanga.presentation.components.sheets.TrackingSheetUiStateMapper
+import org.nekomanga.presentation.components.sheets.TrackingUiAction
 import org.nekomanga.presentation.screens.Screens
 import org.nekomanga.presentation.screens.settings.needsLocalNetworkHint
 import org.nekomanga.usecases.category.CategoryUseCases
@@ -212,6 +217,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     )
 
     private val _mangaFilterState = MutableStateFlow<MangaFilterState?>(null)
+    private val _activeTrackingDialog = MutableStateFlow<TrackingDialogUiState?>(null)
 
     // Channel to debounce DB writes for filters
     private val _persistFilterChannel = Channel<Unit>(Channel.CONFLATED)
@@ -430,6 +436,34 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
 
     init {
+        combine(
+                _mangaDetailScreenState
+                    .map {
+                        Triple(
+                            it.track.loggedInTrackService,
+                            it.track.tracks,
+                            it.manga.inLibrary,
+                        )
+                    }
+                    .distinctUntilChanged(),
+                _activeTrackingDialog,
+            ) { (services, tracks, inLibrary), activeDialog ->
+                TrackingSheetUiStateMapper.map(
+                    services = services,
+                    tracks = tracks,
+                    inLibrary = inLibrary,
+                    dateFormat = getDateFormat(),
+                    activeDialog = activeDialog,
+                )
+            }
+            .distinctUntilChanged()
+            .onEach { trackingSheetUiState ->
+                _mangaDetailScreenState.update {
+                    it.copy(track = it.track.copy(trackingSheetUiState = trackingSheetUiState))
+                }
+            }
+            .launchIn(viewModelScope)
+
         viewModelScope.launchIO {
             if (!mangaRepository.getMangaById(mangaId)!!.initialized) {
                 onRefresh()
@@ -680,6 +714,14 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                                     tracks = allInfo.tracks,
                                     loggedInTrackService = allInfo.loggedInTrackerService,
                                     trackServiceCount = allInfo.trackServiceCount,
+                                    trackingSheetUiState =
+                                        TrackingSheetUiStateMapper.map(
+                                            services = allInfo.loggedInTrackerService,
+                                            tracks = allInfo.tracks,
+                                            inLibrary = allInfo.mangaItem.favorite,
+                                            dateFormat = getDateFormat(),
+                                            activeDialog = _activeTrackingDialog.value,
+                                        ),
                                 ),
                         )
                     }
@@ -1480,6 +1522,74 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                     ?.let { updateMangaCategories(listOf(it)) }
             }
         }
+    }
+
+    fun onTrackingUiAction(action: TrackingUiAction) {
+        val trackState = _mangaDetailScreenState.value.track
+        val services = trackState.loggedInTrackService
+        val tracks = trackState.tracks
+        when (action) {
+            is TrackingUiAction.OpenStatusDialog -> {
+                _activeTrackingDialog.value =
+                    TrackingSheetUiStateMapper.buildStatusDialog(action.serviceId, services, tracks)
+            }
+            is TrackingUiAction.OpenScoreDialog -> {
+                _activeTrackingDialog.value =
+                    TrackingSheetUiStateMapper.buildScoreDialog(action.serviceId, services, tracks)
+            }
+            is TrackingUiAction.OpenChapterDialog -> {
+                _activeTrackingDialog.value =
+                    TrackingSheetUiStateMapper.buildChapterDialog(
+                        action.serviceId,
+                        services,
+                        tracks,
+                    )
+            }
+            is TrackingUiAction.OpenRemoveDialog -> {
+                _activeTrackingDialog.value =
+                    TrackingSheetUiStateMapper.buildRemoveDialog(action.serviceId, services, tracks)
+            }
+            TrackingUiAction.DismissDialog,
+            is TrackingUiAction.SearchTracker,
+            is TrackingUiAction.OpenDateSheet -> {
+                _activeTrackingDialog.value = null
+            }
+            is TrackingUiAction.UpdateStatus -> {
+                _activeTrackingDialog.value = null
+                resolveTrackAndService(action.serviceId, services, tracks)?.let {
+                    updateTrackStatus(action.statusIndex, it)
+                }
+            }
+            is TrackingUiAction.UpdateScore -> {
+                _activeTrackingDialog.value = null
+                resolveTrackAndService(action.serviceId, services, tracks)?.let {
+                    updateTrackScore(action.scoreIndex, it)
+                }
+            }
+            is TrackingUiAction.UpdateChapter -> {
+                _activeTrackingDialog.value = null
+                resolveTrackAndService(action.serviceId, services, tracks)?.let {
+                    updateTrackChapter(action.newChapter, it)
+                }
+            }
+            is TrackingUiAction.RemoveTracking -> {
+                _activeTrackingDialog.value = null
+                services
+                    .firstOrNull { it.id == action.serviceId }
+                    ?.let { service -> removeTracking(action.alsoRemoveFromTracker, service) }
+            }
+            is TrackingUiAction.OpenLink -> Unit
+        }
+    }
+
+    private fun resolveTrackAndService(
+        serviceId: Int,
+        services: List<TrackServiceItem>,
+        tracks: List<TrackItem>,
+    ): TrackAndService? {
+        val service = services.firstOrNull { it.id == serviceId } ?: return null
+        val track = tracks.firstOrNull { it.trackServiceId == serviceId } ?: return null
+        return TrackAndService(track, service)
     }
 
     /** Update tracker with new status */

@@ -1,13 +1,13 @@
 # Technical Proposal: Decoupling TrackingSheet from Domain Models, Functional Providers & Dialog State Multiplexing
 
-**Status:** Proposed / Under Review  
+**Status:** Implemented  
 **Author:** Neko Development Team  
 **Date:** September 2026  
 **Target Milestone:** Neko 3.x Compose & Domain Decoupling  
 **Execution Order:** Phase 3 (Manga Subdomain Components & Modal Sheets Decoupling) — Step 11 (Priority: High / Subdomain Controller Contract)  
 **Prerequisites:** None  
 **Downstream Dependents:** Step 14 ([`decouple_manga_details_share_and_header_proposal.md`](decouple_manga_details_share_and_header_proposal.md)), Step 15 ([`decouple_manga_viewmodel_god_class_proposal.md`](decouple_manga_viewmodel_god_class_proposal.md))  
-**Implementation State:** 🟡 Coupled Baseline (Functional lambda providers, domain object construction, and 6 mutable dialog states inside Composable)  
+**Implementation State:** 🟢 Implemented (Lambda providers and domain object matching replaced by `TrackingSheetUiState` and `TrackServiceCardUiModel`, status/score/date formatting and dialog state hoisted to `MangaViewModel`, `TrackingUiAction` wired, and Compose `@Preview`s added)  
 
 ---
 
@@ -173,8 +173,8 @@ fun TrackingSheet(
 >
 > Decoupling `TrackingSheet` replaces 6 mutable dialog states, lambda providers, and domain conversions with `TrackingSheetUiState` and `TrackingUiAction`. This defines the contract for `MangaTrackingController`.
 
-- [ ] **Step 1**: Define `TrackingSheetUiState`, `TrackServiceCardUiModel`, and `TrackingUiAction`.
-- [ ] **Step 2**: Move tracking status formatting and date formatting to `MangaViewModel`.
-- [ ] **Step 3**: Consolidate dialog visibility into `TrackingDialogUiState` hoisted in `MangaViewModel`.
-- [ ] **Step 4**: Refactor `TrackingSheet.kt` into a stateless component and add `@Preview`.
-- [ ] **Step 5**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
+- [x] **Step 1**: Define `TrackingSheetUiState`, `TrackServiceCardUiModel`, and `TrackingUiAction`.
+- [x] **Step 2**: Move tracking status formatting and date formatting to `MangaViewModel`.
+- [x] **Step 3**: Consolidate dialog visibility into `TrackingDialogUiState` hoisted in `MangaViewModel`.
+- [x] **Step 4**: Refactor `TrackingSheet.kt` into a stateless component and add `@Preview`.
+- [x] **Step 5**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.

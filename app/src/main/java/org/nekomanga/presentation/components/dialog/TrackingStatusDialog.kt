@@ -28,15 +28,14 @@ import jp.wasabeef.gap.Gap
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.nekomanga.R
-import org.nekomanga.domain.track.TrackServiceItem
 import org.nekomanga.presentation.components.theme.ThemeColorState
 import org.nekomanga.presentation.theme.Size
 
 @Composable
 fun TrackingStatusDialog(
     themeColorState: ThemeColorState,
-    initialStatus: Int,
-    service: TrackServiceItem,
+    currentStatusIndex: Int,
+    statusOptions: List<String>,
     onDismiss: () -> Unit,
     trackStatusChange: (Int) -> Unit,
 ) {
@@ -44,7 +43,7 @@ fun TrackingStatusDialog(
         LocalRippleConfiguration provides themeColorState.rippleConfiguration,
         LocalTextSelectionColors provides themeColorState.textSelectionColors,
     ) {
-        var selectedStatus by remember { mutableStateOf(initialStatus) }
+        var selectedIndex by remember(currentStatusIndex) { mutableStateOf(currentStatusIndex) }
         val scope = rememberCoroutineScope()
         AlertDialog(
             title = {
@@ -56,9 +55,9 @@ fun TrackingStatusDialog(
             },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    service.statusList.forEachIndexed { index, status ->
+                    statusOptions.forEachIndexed { index, statusLabel ->
                         val clicked = {
-                            selectedStatus = status
+                            selectedIndex = index
                             scope.launch {
                                 delay(100L)
                                 trackStatusChange(index)
@@ -70,13 +69,13 @@ fun TrackingStatusDialog(
                             modifier =
                                 Modifier.fillMaxWidth()
                                     .selectable(
-                                        selected = (status == selectedStatus),
+                                        selected = (index == selectedIndex),
                                         onClick = { clicked() },
                                     ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(
-                                selected = (status == selectedStatus),
+                                selected = (index == selectedIndex),
                                 onClick = { clicked() },
                                 colors =
                                     RadioButtonDefaults.colors(
@@ -85,7 +84,7 @@ fun TrackingStatusDialog(
                             )
                             Gap(Size.small)
                             Text(
-                                text = service.status(status),
+                                text = statusLabel,
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
