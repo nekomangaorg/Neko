@@ -3,6 +3,8 @@ import com.android.build.api.dsl.LibraryExtension
 import com.android.build.gradle.BasePlugin
 import com.ncorti.ktfmt.gradle.tasks.KtfmtCheckTask
 import com.ncorti.ktfmt.gradle.tasks.KtfmtFormatTask
+import io.gitlab.arturbosch.detekt.Detekt
+import io.gitlab.arturbosch.detekt.DetektPlugin
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
@@ -23,11 +25,12 @@ plugins {
 }
 
 subprojects {
-  configurations.all {
+  configurations.configureEach {
     exclude(group = "org.jetbrains.kotlin", module = "kotlin-android-extensions-runtime")
   }
+  val isCi = providers.environmentVariable("CI").orNull == "true"
   tasks {
-    withType<KotlinCompile> {
+    withType<KotlinCompile>().configureEach {
       compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
         freeCompilerArgs.addAll(
@@ -43,17 +46,19 @@ subprojects {
         )
       }
 
-      this.dependsOn("ktfmtFormat")
+      if (!isCi) {
+        this.dependsOn("ktfmtFormat")
+      }
     }
 
-    withType<Test> {
+    withType<Test>().configureEach {
       useJUnitPlatform()
-      testLogging { events(TestLogEvent.PASSED, TestLogEvent.SKIPPED, TestLogEvent.FAILED) }
+      testLogging { events(TestLogEvent.SKIPPED, TestLogEvent.FAILED) }
     }
   }
 
-  plugins.withType<io.gitlab.arturbosch.detekt.DetektPlugin> {
-    tasks.withType<io.gitlab.arturbosch.detekt.Detekt> {
+  plugins.withType<DetektPlugin> {
+    tasks.withType<Detekt>().configureEach {
       reports {
         html.required.set(true)
         xml.required.set(true)
@@ -124,16 +129,15 @@ subprojects {
   }
 }
 
-tasks.register("clean", Delete::class) { delete(rootProject.layout.buildDirectory) }
+val installGitHook =
+    tasks.register<Copy>("installGitHook") {
+      from("pre-commit")
+      into(layout.projectDirectory.dir(".git/hooks"))
+    }
 
-tasks.register<Copy>("installGitHook") {
-  from("pre-commit")
-  into(layout.projectDirectory.dir(".git/hooks"))
-}
-
-afterEvaluate {
-  // We install the hook at the first occasion
-  tasks["clean"].dependsOn(tasks.getByName("installGitHook"))
+tasks.register("clean", Delete::class) {
+  delete(rootProject.layout.buildDirectory)
+  dependsOn(installGitHook)
 }
 
 tasks.register<KtfmtFormatTask>("ktfmtPrecommit")
