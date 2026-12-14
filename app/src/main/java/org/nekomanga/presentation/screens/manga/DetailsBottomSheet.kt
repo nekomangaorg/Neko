@@ -10,6 +10,7 @@ import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
 import org.nekomanga.presentation.components.sheets.ArtworkSheet
+import org.nekomanga.presentation.components.sheets.ArtworkSheetAction
 import org.nekomanga.presentation.components.sheets.EditCategorySheet
 import org.nekomanga.presentation.components.sheets.ExternalLinksSheet
 import org.nekomanga.presentation.components.sheets.FilterChapterSheet
@@ -197,21 +198,28 @@ fun DetailsBottomSheet(
         }
         is DetailsBottomSheetScreen.ArtworkSheet -> {
             ArtworkSheet(
+                uiModel = mangaDetailScreenState.manga.artworkSheetUiModel,
                 themeColorState = themeColorState,
-                alternativeArtwork = mangaDetailScreenState.manga.alternativeArtwork,
-                inLibrary = mangaDetailScreenState.manga.inLibrary,
-                saveClick = { artwork ->
-                    onNavigate(null)
-                    coverActions.save(artwork)
-                },
-                shareClick = { url -> coverActions.share(context, url) },
-                setClick = { url ->
-                    onNavigate(null)
-                    coverActions.set(url)
-                },
-                resetClick = {
-                    onNavigate(null)
-                    coverActions.reset()
+                onAction = { action ->
+                    when (action) {
+                        is ArtworkSheetAction.SelectArtwork -> coverActions.select(action.artworkId)
+                        is ArtworkSheetAction.SaveArtwork -> {
+                            onNavigate(null)
+                            coverActions.save(action.artworkId)
+                        }
+                        is ArtworkSheetAction.SetAsCover -> {
+                            onNavigate(null)
+                            coverActions.set(action.artworkId)
+                        }
+                        is ArtworkSheetAction.ShareArtwork -> {
+                            coverActions.share(context, action.artworkId)
+                        }
+                        ArtworkSheetAction.ResetCover -> {
+                            onNavigate(null)
+                            coverActions.reset()
+                        }
+                        ArtworkSheetAction.Dismiss -> onNavigate(null)
+                    }
                 },
             )
         }

@@ -1,13 +1,13 @@
 # Technical Proposal: Decoupling ArtworkSheet from Internal Selection State, Inline Coil Builders & Domain Entities
 
-**Status:** Proposed / Under Review  
+**Status:** Implemented  
 **Author:** Neko Development Team  
 **Date:** September 2026  
 **Target Milestone:** Neko 3.x UI Decoupling  
 **Execution Order:** Phase 3 (Manga Subdomain Components & Modal Sheets Decoupling) — Step 10 (Priority: High / Subdomain Controller Contract)  
 **Prerequisites:** None  
 **Downstream Dependents:** Step 15 ([`decouple_manga_viewmodel_god_class_proposal.md`](decouple_manga_viewmodel_god_class_proposal.md))  
-**Implementation State:** 🟡 Coupled Baseline (Internal mutable state for selection, inline Coil `ImageRequest.Builder` calls, and direct domain entity coupling)  
+**Implementation State:** 🟢 Implemented (Selection state hoisted out of `ArtworkSheet`, inline `ImageRequest.Builder` calls removed, immutable `ArtworkSheetUiModel` and `ArtworkSheetAction` wired, and Compose `@Preview`s added)  
 
 ---
 
@@ -228,9 +228,9 @@ private fun ArtworkSheetContent(
 >
 > `ArtworkSheet` is a simple sheet in the Manga screen flow. Decoupling `ArtworkSheet` into `ArtworkSheetUiModel` and `ArtworkSheetAction` defines the first modular controller contract for breaking up `MangaViewModel`.
 
-- [ ] **Step 1**: Define `ArtworkSheetUiModel`, `ArtworkItemUiModel`, and `ArtworkSheetAction`.
-- [ ] **Step 2**: Hoist active cover selection to `MangaViewModel` or `MangaArtworkController`.
-- [ ] **Step 3**: Refactor `ArtworkSheet.kt` to be stateless.
-- [ ] **Step 4**: Pass the URL directly to the `AsyncImage` model.
-- [ ] **Step 5**: Add Compose previews for `ArtworkSheet`.
-- [ ] **Step 6**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
+- [x] **Step 1**: Define `ArtworkSheetUiModel`, `ArtworkItemUiModel`, and `ArtworkSheetAction`.
+- [x] **Step 2**: Hoist active cover selection to `MangaViewModel` or `MangaArtworkController`.
+- [x] **Step 3**: Refactor `ArtworkSheet.kt` to be stateless.
+- [x] **Step 4**: Pass the URL directly to the `AsyncImage` model.
+- [x] **Step 5**: Add Compose previews for `ArtworkSheet`.
+- [x] **Step 6**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
