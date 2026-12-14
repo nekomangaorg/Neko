@@ -71,6 +71,31 @@ class WebtoonZoomState(
         offsetX = (offsetX + deltaX * scale).coerceIn(-maxOffsetX, maxOffsetX)
     }
 
+    /**
+     * Applies one event of a two-finger gesture. Scales the page by [zoomChange] within
+     * [minScale]..[maxScale] and moves it sideways by [panX], the movement of the fingers as seen
+     * inside the zoomed layer. As in [panBy], [panX] is multiplied by the scale to keep the page
+     * under the fingers. The layer measured the event before this scale change, so the old scale
+     * applies.
+     */
+    fun pinchBy(
+        zoomChange: Float,
+        panX: Float,
+        viewportWidth: Float,
+        minScale: Float,
+        maxScale: Float,
+    ) {
+        val layerScale = scale
+        scale = (scale * zoomChange).coerceIn(minScale, maxScale)
+        offsetX =
+            if (scale > 1f) {
+                val maxOffsetX = (viewportWidth * (scale - 1f)) / 2f
+                (offsetX + panX * layerScale).coerceIn(-maxOffsetX, maxOffsetX)
+            } else {
+                0f
+            }
+    }
+
     fun flingHorizontal(
         coroutineScope: CoroutineScope,
         velocityX: Float,
@@ -160,22 +185,13 @@ fun Modifier.webtoonZoomable(
                     val activePointers = event.changes.filter { it.pressed }
 
                     if (activePointers.size >= 2) {
-                        val zoomChange = event.calculateZoom()
-                        val panChange = event.calculatePan()
-
-                        val newScale = (state.scale * zoomChange).coerceIn(minScale, maxScale)
-                        state.scale = newScale
-
-                        if (newScale > 1f) {
-                            val maxOffsetX = (size.width * (newScale - 1f)) / 2f
-                            state.offsetX =
-                                (state.offsetX + panChange.x).coerceIn(
-                                    -maxOffsetX,
-                                    maxOffsetX,
-                                )
-                        } else {
-                            state.offsetX = 0f
-                        }
+                        state.pinchBy(
+                            zoomChange = event.calculateZoom(),
+                            panX = event.calculatePan().x,
+                            viewportWidth = size.width.toFloat(),
+                            minScale = minScale,
+                            maxScale = maxScale,
+                        )
 
                         event.changes.forEach {
                             if (it.positionChanged()) {
