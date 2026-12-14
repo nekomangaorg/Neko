@@ -76,9 +76,11 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
@@ -122,6 +124,7 @@ import org.nekomanga.domain.track.toTrackItem
 import org.nekomanga.domain.track.toTrackServiceItem
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.presentation.components.sheets.ArtworkSheetUiModelMapper
 import org.nekomanga.presentation.screens.Screens
 import org.nekomanga.presentation.screens.settings.needsLocalNetworkHint
 import org.nekomanga.usecases.category.CategoryUseCases
@@ -212,6 +215,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     )
 
     private val _mangaFilterState = MutableStateFlow<MangaFilterState?>(null)
+    private val _selectedArtworkId = MutableStateFlow<String?>(null)
 
     // Channel to debounce DB writes for filters
     private val _persistFilterChannel = Channel<Unit>(Channel.CONFLATED)
@@ -430,6 +434,26 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
 
     init {
+        combine(
+                _mangaDetailScreenState
+                    .map { it.manga.alternativeArtwork to it.manga.inLibrary }
+                    .distinctUntilChanged(),
+                _selectedArtworkId,
+            ) { (alternativeArtwork, inLibrary), selectedId ->
+                ArtworkSheetUiModelMapper.map(
+                    alternativeArtwork = alternativeArtwork,
+                    selectedArtworkId = selectedId,
+                    inLibrary = inLibrary,
+                )
+            }
+            .distinctUntilChanged()
+            .onEach { artworkSheetUiModel ->
+                _mangaDetailScreenState.update {
+                    it.copy(manga = it.manga.copy(artworkSheetUiModel = artworkSheetUiModel))
+                }
+            }
+            .launchIn(viewModelScope)
+
         viewModelScope.launchIO {
             if (!mangaRepository.getMangaById(mangaId)!!.initialized) {
                 onRefresh()
@@ -622,6 +646,12 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                                     artist = allInfo.mangaItem.artist,
                                     author = allInfo.mangaItem.author,
                                     alternativeArtwork = allInfo.altArtwork,
+                                    artworkSheetUiModel =
+                                        ArtworkSheetUiModelMapper.map(
+                                            alternativeArtwork = allInfo.altArtwork,
+                                            selectedArtworkId = _selectedArtworkId.value,
+                                            inLibrary = allInfo.mangaItem.favorite,
+                                        ),
                                     currentArtwork = allInfo.artwork,
                                     currentDescription = allInfo.mangaItem.getDescription(),
                                     currentTitle =
@@ -1851,6 +1881,32 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         }
     }
 
+    fun selectArtwork(artworkId: String) {
+        _selectedArtworkId.value = artworkId
+    }
+
+    private fun resolveArtworkById(artworkId: String): Artwork? {
+        return _mangaDetailScreenState.value.manga.alternativeArtwork.firstOrNull {
+            it.cover == artworkId
+        }
+    }
+
+    fun saveCoverById(artworkId: String, destDir: UniFile? = null) {
+        resolveArtworkById(artworkId)?.let { saveCover(it, destDir) }
+    }
+
+    fun setCoverById(artworkId: String) {
+        resolveArtworkById(artworkId)?.let { artwork ->
+            _selectedArtworkId.value = null
+            setCover(artwork)
+        }
+    }
+
+    suspend fun shareCoverById(destDir: UniFile, artworkId: String): Uri? {
+        val artwork = resolveArtworkById(artworkId) ?: return null
+        return shareCover(destDir, artwork)
+    }
+
     /** Save the given url cover to file */
     fun saveCover(artwork: Artwork, destDir: UniFile? = null) {
         viewModelScope.launchIO {
@@ -1923,6 +1979,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
 
     /** Reset cover */
     fun resetCover() {
+        _selectedArtworkId.value = null
         viewModelScope.launchIO {
             val dbManga = mangaRepository.getMangaById(mangaId)!!
             coverCache.deleteCustomCover(dbManga)
