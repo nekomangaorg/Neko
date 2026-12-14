@@ -36,6 +36,7 @@ fun coilImageLoader(context: Context) =
                 }
                 add(SvgDecoder.Factory())
                 add(TachiyomiImageDecoder.Factory())
+                add(ArtworkItemUiModelMapper())
                 add(MangaCoverFactory(lazy(diskCacheInit)))
                 add(ArtworkFactory(lazy(diskCacheInit)))
                 add(MergeArtworkFactory())

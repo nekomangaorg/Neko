@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import me.saket.telephoto.zoomable.DoubleClickToZoomListener
+import me.saket.telephoto.zoomable.HardwareShortcutsSpec
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.ZoomableImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
@@ -207,7 +208,13 @@ fun PagerPageItem(
         val zoomSpec = remember { ZoomSpec(maxZoomFactor = 5f) }
         val zoomableState =
             key(constraints.maxWidth, constraints.maxHeight) {
-                rememberZoomableState(zoomSpec = zoomSpec)
+                rememberZoomableState(
+                    zoomSpec = zoomSpec,
+                    // Telephoto makes a page focusable for its keyboard shortcuts.
+                    // A page that gets focus scrolls the pager to itself. Focus can move to a page
+                    // off the screen, for example when a chapter change removes the focused page.
+                    hardwareShortcutsSpec = HardwareShortcutsSpec.Disabled,
+                )
             }
 
         val coroutineScope = rememberCoroutineScope()

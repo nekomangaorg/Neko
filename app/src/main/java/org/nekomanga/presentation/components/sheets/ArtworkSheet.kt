@@ -30,10 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,82 +39,73 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
 import com.zedlabs.pastelplaceholder.Pastel
 import jp.wasabeef.gap.Gap
 import org.nekomanga.R
-import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.presentation.components.theme.ThemeColorState
+import org.nekomanga.presentation.components.theme.defaultThemeColorState
 import org.nekomanga.presentation.theme.Shapes
 import org.nekomanga.presentation.theme.Size
+import org.nekomanga.presentation.theme.ThemeConfig
+import org.nekomanga.presentation.theme.ThemeConfigProvider
+import org.nekomanga.presentation.theme.ThemedPreviews
 
 @Composable
 fun ArtworkSheet(
+    uiModel: ArtworkSheetUiModel,
     themeColorState: ThemeColorState,
-    alternativeArtwork: List<Artwork>,
-    inLibrary: Boolean,
-    saveClick: (Artwork) -> Unit,
-    setClick: (Artwork) -> Unit,
-    shareClick: (Artwork) -> Unit,
-    resetClick: () -> Unit,
+    onAction: (ArtworkSheetAction) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     CompositionLocalProvider(
         LocalRippleConfiguration provides themeColorState.rippleConfiguration,
         LocalTextSelectionColors provides themeColorState.textSelectionColors,
     ) {
-        var currentImage by
-            remember(alternativeArtwork) {
-                mutableStateOf(
-                    alternativeArtwork.firstOrNull { it.active }
-                        ?: alternativeArtwork.firstOrNull(),
-                )
-            }
-
         val screenHeight = LocalConfiguration.current.screenHeightDp.dp
         val (imageHeight, thumbnailSize, gradientHeight) =
             remember(screenHeight) {
                 Triple(screenHeight * 0.7f, Size.squareCoverLarge, Size.squareCoverLarge / 2f)
             }
 
-        BaseSheet(themeColor = themeColorState, maxSheetHeightPercentage = .9f) {
-            if (alternativeArtwork.isEmpty() || currentImage == null) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        BaseSheet(
+            themeColor = themeColorState,
+            maxSheetHeightPercentage = .9f,
+        ) {
+            val selectedArtwork = uiModel.selectedArtwork
+            if (uiModel.artworks.isEmpty() || selectedArtwork == null) {
+                Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = stringResource(R.string.no_artwork_found),
                         textAlign = TextAlign.Center,
                     )
                 }
             } else {
-                val context = LocalContext.current
-
                 Text(
-                    text = currentImage!!.description,
+                    text = selectedArtwork.description,
                     modifier = Modifier.padding(horizontal = Size.small),
                     color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.labelLarge,
                 )
 
-                val mainImageRequest =
-                    remember(currentImage) {
-                        ImageRequest.Builder(context).data(currentImage).build()
-                    }
                 Box(
                     modifier =
-                        Modifier.fillMaxWidth()
+                        modifier
+                            .fillMaxWidth()
                             .padding(horizontal = Size.small)
                             .heightIn(imageHeight / 2, imageHeight),
                     contentAlignment = Alignment.Center,
                 ) {
                     AsyncImage(
-                        model = mainImageRequest,
+                        model = selectedArtwork,
                         contentDescription = stringResource(R.string.artwork),
                         contentScale = ContentScale.Fit,
                     )
@@ -126,24 +114,26 @@ fun ArtworkSheet(
                 Column(verticalArrangement = Arrangement.Bottom) {
                     Gap(Size.tiny)
                     ActionButtons(
-                        inLibrary = inLibrary,
+                        inLibrary = uiModel.isInLibrary,
                         themeColorState = themeColorState,
-                        onSave = { currentImage?.let(saveClick) },
-                        onSet = { currentImage?.let(setClick) },
-                        onReset = resetClick,
-                        onShare = { currentImage?.let(shareClick) },
+                        onSave = { onAction(ArtworkSheetAction.SaveArtwork(selectedArtwork.id)) },
+                        onSet = { onAction(ArtworkSheetAction.SetAsCover(selectedArtwork.id)) },
+                        onReset = { onAction(ArtworkSheetAction.ResetCover) },
+                        onShare = { onAction(ArtworkSheetAction.ShareArtwork(selectedArtwork.id)) },
                     )
-                    if (alternativeArtwork.size > 1) {
+                    if (uiModel.artworks.size > 1) {
                         Gap(Size.small)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(Size.tiny)) {
                             item { Gap(Size.tiny) }
-                            items(alternativeArtwork, key = { it.cover }) { artwork ->
+                            items(uiModel.artworks, key = { it.id }) { artwork ->
                                 ArtworkThumbnail(
                                     artwork = artwork,
                                     themeColorState = themeColorState,
                                     thumbnailSize = thumbnailSize,
                                     gradientHeight = gradientHeight,
-                                    onClick = { currentImage = artwork },
+                                    onClick = {
+                                        onAction(ArtworkSheetAction.SelectArtwork(artwork.id))
+                                    },
                                 )
                             }
                             item { Gap(Size.tiny) }
@@ -216,14 +206,12 @@ private fun ArtworkButton(text: String, color: Color, modifier: Modifier, onClic
 
 @Composable
 private fun ArtworkThumbnail(
-    artwork: Artwork,
+    artwork: ArtworkItemUiModel,
     themeColorState: ThemeColorState,
     thumbnailSize: Dp,
     gradientHeight: Dp,
     onClick: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val request = remember(artwork) { ImageRequest.Builder(context).data(artwork).build() }
     Box(
         modifier =
             Modifier.size(thumbnailSize)
@@ -231,13 +219,13 @@ private fun ArtworkThumbnail(
                 .clickable(onClick = onClick),
     ) {
         AsyncImage(
-            model = request,
+            model = artwork,
             placeholder = ColorPainter(colorResource(Pastel.getColorLight())),
             contentDescription = stringResource(id = R.string.artwork),
             contentScale = ContentScale.Crop,
             modifier = Modifier.aspectRatio(1f / 1f),
         )
-        if (artwork.active) {
+        if (artwork.isActive) {
             ActiveIndicator(themeColorState = themeColorState)
         }
         if (artwork.volume.isNotBlank()) {
@@ -284,6 +272,88 @@ private fun ActiveIndicator(themeColorState: ThemeColorState) {
             modifier = Modifier.padding(Size.tiny),
             contentDescription = null,
             tint = themeColorState.primaryColor,
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun ArtworkSheetSingleCoverPreview(
+    @PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig,
+) {
+    ThemedPreviews(themeConfig) {
+        val cover =
+            ArtworkItemUiModel(
+                id = "cover-1",
+                mangaId = 1L,
+                imageUrl = "cover-1",
+                description = "Volume 1 Cover",
+                volume = "Vol. 1",
+                isActive = true,
+                inLibrary = true,
+            )
+        ArtworkSheet(
+            uiModel =
+                ArtworkSheetUiModel(
+                    selectedArtwork = cover,
+                    artworks = listOf(cover),
+                    isInLibrary = true,
+                ),
+            themeColorState = defaultThemeColorState(),
+            onAction = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun ArtworkSheetMultiCoverPreview(
+    @PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig,
+) {
+    ThemedPreviews(themeConfig) {
+        val cover1 =
+            ArtworkItemUiModel(
+                id = "cover-1",
+                mangaId = 1L,
+                imageUrl = "cover-1",
+                description = "Volume 1 Cover",
+                volume = "Vol. 1",
+                isActive = true,
+                inLibrary = true,
+            )
+        val cover2 =
+            ArtworkItemUiModel(
+                id = "cover-2",
+                mangaId = 1L,
+                imageUrl = "cover-2",
+                description = "Volume 2 Cover",
+                volume = "Vol. 2",
+                isActive = false,
+                inLibrary = true,
+            )
+        ArtworkSheet(
+            uiModel =
+                ArtworkSheetUiModel(
+                    selectedArtwork = cover2,
+                    artworks = listOf(cover1, cover2),
+                    isInLibrary = true,
+                ),
+            themeColorState = defaultThemeColorState(),
+            onAction = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun ArtworkSheetEmptyPreview(
+    @PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig,
+) {
+    ThemedPreviews(themeConfig) {
+        ArtworkSheet(
+            uiModel = ArtworkSheetUiModel(),
+            themeColorState = defaultThemeColorState(),
+            onAction = {},
         )
     }
 }

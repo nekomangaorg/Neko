@@ -20,6 +20,7 @@ import org.nekomanga.domain.snackbar.SnackbarColor
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.presentation.components.sheets.ArtworkSheetUiModel
 import org.nekomanga.presentation.components.sheets.TrackingSheetUiState
 import org.nekomanga.presentation.components.sheets.TrackingUiAction
 
@@ -78,6 +79,7 @@ object MangaConstants {
         val externalLinks: List<ExternalLink> = listOf(),
         val currentArtwork: Artwork,
         val alternativeArtwork: List<Artwork> = listOf(),
+        val artworkSheetUiModel: ArtworkSheetUiModel = ArtworkSheetUiModel(),
         val dynamicCovers: Boolean = false,
     )
 
@@ -324,9 +326,10 @@ object MangaConstants {
 
     @Immutable
     class CoverActions(
-        val share: (Context, Artwork) -> Unit,
-        val set: (Artwork) -> Unit,
-        val save: (Artwork) -> Unit,
+        val select: (String) -> Unit,
+        val share: (Context, String) -> Unit,
+        val set: (String) -> Unit,
+        val save: (String) -> Unit,
         val reset: () -> Unit,
     )
 

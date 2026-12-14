@@ -259,11 +259,12 @@ fun MangaScreen(
         },
         coverActions =
             CoverActions(
-                share = { _, artwork ->
+                select = mangaViewModel::selectArtwork,
+                share = { _, artworkId ->
                     scope.launch {
                         val dir =
                             context.sharedCacheDir() ?: throw Exception("Error accessing cache dir")
-                        val cover = mangaViewModel.shareCover(dir, artwork)
+                        val cover = mangaViewModel.shareCoverById(dir, artworkId)
                         val sharableCover = cover?.getUriWithAuthority(context)
                         withUIContext {
                             try {
@@ -285,8 +286,8 @@ fun MangaScreen(
                         }
                     }
                 },
-                set = mangaViewModel::setCover,
-                save = mangaViewModel::saveCover,
+                set = mangaViewModel::setCoverById,
+                save = mangaViewModel::saveCoverById,
                 reset = mangaViewModel::resetCover,
             ),
         chapterFilterActions =
