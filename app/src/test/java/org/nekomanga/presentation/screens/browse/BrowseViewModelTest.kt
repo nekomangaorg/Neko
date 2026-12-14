@@ -1,0 +1,511 @@
+package org.nekomanga.presentation.screens.browse
+
+import android.content.Context
+import com.github.michaelbull.result.Ok
+import eu.kanade.tachiyomi.data.database.models.BrowseFilterImpl
+import eu.kanade.tachiyomi.data.preference.PreferencesHelper
+import eu.kanade.tachiyomi.util.system.NetworkState
+import eu.kanade.tachiyomi.util.system.activeNetworkState
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.slot
+import io.mockk.unmockkAll
+import io.mockk.unmockkStatic
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.nekomanga.constants.MdConstants
+import org.nekomanga.core.security.SecurityPreferences
+import org.nekomanga.data.database.repository.BrowseFilterRepository
+import org.nekomanga.data.database.repository.CategoryRepository
+import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.data.repository.BrowseRepository
+import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.domain.filter.DexFilters
+import org.nekomanga.domain.filter.Filter
+import org.nekomanga.domain.filter.QueryType
+import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.domain.manga.MangaContentRating
+import org.nekomanga.domain.site.MangaDexPreferences
+import org.nekomanga.presentation.screens.library.LibraryDisplayMode
+import org.nekomanga.usecases.category.CategoryUseCases
+import org.nekomanga.usecases.filter.CalculateDexFilterUseCase
+import org.nekomanga.usecases.manga.MangaUseCases
+import tachiyomi.core.preference.Preference
+import timber.log.Timber
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.InjektScope
+import uy.kohesive.injekt.api.addSingleton
+import uy.kohesive.injekt.registry.default.DefaultRegistrar
+
+class BrowseViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+
+    private lateinit var mockContext: Context
+    private lateinit var mockBrowseRepository: BrowseRepository
+    private lateinit var mockPreferences: PreferencesHelper
+    private lateinit var mockLibraryPreferences: LibraryPreferences
+    private lateinit var mockMangaDetailsPreferences: MangaDetailsPreferences
+    private lateinit var mockMangaDexPreferences: MangaDexPreferences
+    private lateinit var mockSecurityPreferences: SecurityPreferences
+    private lateinit var mockBrowseFilterRepository: BrowseFilterRepository
+    private lateinit var mockMangaRepository: MangaRepository
+    private lateinit var mockCategoryRepository: CategoryRepository
+    private lateinit var mockMangaUseCases: MangaUseCases
+    private lateinit var calculateDexFilterUseCase: CalculateDexFilterUseCase
+
+    private val savedFilterStore = mutableListOf<BrowseFilterImpl>()
+
+    private val defaultVisibleRatings =
+        setOf(MdConstants.ContentRating.safe, MdConstants.ContentRating.suggestive)
+
+    private fun <T> mockPreference(defaultValue: T): Preference<T> {
+        val pref = mockk<Preference<T>>()
+        every { pref.get() } returns defaultValue
+        every { pref.changes() } returns flowOf(defaultValue)
+        return pref
+    }
+
+    private fun buildDexFilters(
+        queryText: String = "",
+        hasAvailableChapters: Boolean = false,
+    ): DexFilters {
+        val contentRatings =
+            MangaContentRating.getOrdered()
+                .map { Filter.ContentRating(it, defaultVisibleRatings.contains(it.key)) }
+                .toList()
+        return DexFilters(
+            query = Filter.Query(queryText, QueryType.Title),
+            contentRatings = contentRatings,
+            contentRatingVisible = true,
+            hasAvailableChapters = Filter.HasAvailableChapters(hasAvailableChapters),
+        )
+    }
+
+    @Before
+    fun setup() {
+        Timber.uprootAll()
+        mockkStatic(Dispatchers::class)
+        every { Dispatchers.IO } returns testDispatcher
+        Dispatchers.setMain(testDispatcher)
+
+        mockkStatic(Context::activeNetworkState)
+        every { any<Context>().activeNetworkState() } returns
+            NetworkState(isConnected = true, isValidated = true, isUnmetered = true)
+
+        Injekt = InjektScope(DefaultRegistrar())
+        savedFilterStore.clear()
+
+        mockContext = mockk(relaxed = true)
+        mockBrowseRepository = mockk()
+        mockPreferences = mockk()
+        mockLibraryPreferences = mockk()
+        mockMangaDetailsPreferences = mockk()
+        mockMangaDexPreferences = mockk()
+        mockSecurityPreferences = mockk()
+        mockBrowseFilterRepository = mockk()
+        mockMangaRepository = mockk()
+        mockCategoryRepository = mockk()
+        mockMangaUseCases = mockk(relaxed = true)
+        calculateDexFilterUseCase = CalculateDexFilterUseCase()
+
+        every { mockPreferences.context } returns mockContext
+        every { mockPreferences.browseAsList() } returns mockPreference(false)
+        every { mockPreferences.browseDisplayMode() } returns mockPreference(0)
+        every { mockPreferences.useVividColorHeaders() } returns mockPreference(true)
+
+        every { mockLibraryPreferences.outlineOnCovers() } returns mockPreference(false)
+        every { mockLibraryPreferences.layout() } returns
+            mockPreference(LibraryDisplayMode.ComfortableGrid)
+        every { mockLibraryPreferences.gridSize() } returns mockPreference(2f)
+        every { mockLibraryPreferences.defaultCategory() } returns mockPreference(-1)
+
+        every { mockMangaDetailsPreferences.dynamicCovers() } returns mockPreference(false)
+
+        every { mockMangaDexPreferences.visibleContentRatings() } returns
+            mockPreference(defaultVisibleRatings)
+        every { mockMangaDexPreferences.showContentRatingFilter() } returns mockPreference(true)
+
+        every { mockSecurityPreferences.incognitoMode() } returns mockPreference(false)
+
+        every { mockBrowseRepository.isLoggedInFlow() } returns flowOf(false)
+        coEvery { mockBrowseRepository.getHomePage() } returns Ok(emptyList())
+        coEvery { mockBrowseRepository.getSearchPage(any(), any()) } returns
+            Ok(false to emptyList())
+
+        coEvery { mockCategoryRepository.getCategories() } returns emptyList()
+
+        coEvery { mockBrowseFilterRepository.getBrowseFilters() } answers
+            {
+                savedFilterStore.toList()
+            }
+        coEvery { mockBrowseFilterRepository.insertBrowseFilter(any()) } answers
+            {
+                val filter = firstArg<BrowseFilterImpl>()
+                savedFilterStore.removeAll { it.name == filter.name }
+                savedFilterStore.add(filter.copy(id = filter.id ?: (savedFilterStore.size + 1L)))
+            }
+        coEvery { mockBrowseFilterRepository.insertBrowseFilters(any()) } answers
+            {
+                val filters = firstArg<List<BrowseFilterImpl>>()
+                savedFilterStore.clear()
+                savedFilterStore.addAll(filters)
+            }
+        coEvery { mockBrowseFilterRepository.deleteBrowseFilterByName(any()) } answers
+            {
+                val targetName = firstArg<String>()
+                savedFilterStore.removeAll { it.name == targetName }
+            }
+
+        val categoryUseCases =
+            CategoryUseCases(
+                mangaRepository = mockMangaRepository,
+                categoryRepository = mockCategoryRepository,
+                libraryPreferences = mockLibraryPreferences,
+            )
+
+        Injekt.addSingleton(mockBrowseRepository)
+        Injekt.addSingleton(mockPreferences)
+        Injekt.addSingleton(mockLibraryPreferences)
+        Injekt.addSingleton(mockMangaDetailsPreferences)
+        Injekt.addSingleton(mockMangaDexPreferences)
+        Injekt.addSingleton(mockSecurityPreferences)
+        Injekt.addSingleton(mockBrowseFilterRepository)
+        Injekt.addSingleton(mockMangaRepository)
+        Injekt.addSingleton(categoryUseCases)
+        Injekt.addSingleton(mockMangaUseCases)
+        Injekt.addSingleton(calculateDexFilterUseCase)
+    }
+
+    @After
+    fun tearDown() {
+        Timber.uprootAll()
+        Dispatchers.resetMain()
+        unmockkAll()
+        unmockkStatic(Dispatchers::class)
+        Injekt = InjektScope(DefaultRegistrar())
+    }
+
+    @Test
+    fun `given saved filters when loaded reset and modified then maps SavedFilterUiModel and toggles isSelected accurately`() =
+        runTest {
+            // Given
+            val actionFilters = buildDexFilters(queryText = "Dungeon", hasAvailableChapters = true)
+            val romanceFilters =
+                buildDexFilters(queryText = "Romance", hasAvailableChapters = false)
+            savedFilterStore.addAll(
+                listOf(
+                    BrowseFilterImpl(
+                        id = 11L,
+                        name = "Dungeon Filter",
+                        default = false,
+                        dexFilters = Json.encodeToString(actionFilters),
+                    ),
+                    BrowseFilterImpl(
+                        id = null,
+                        name = "Romance Filter",
+                        default = false,
+                        dexFilters = Json.encodeToString(romanceFilters),
+                    ),
+                ),
+            )
+
+            val viewModel = BrowseViewModel()
+            advanceUntilIdle()
+
+            viewModel.browseScreenState.value.savedFilters shouldContainExactly
+                listOf(
+                    SavedFilterUiModel(
+                        id = 11L,
+                        name = "Dungeon Filter",
+                        isDefault = false,
+                        isSelected = false,
+                    ),
+                    SavedFilterUiModel(
+                        id = 0L,
+                        name = "Romance Filter",
+                        isDefault = false,
+                        isSelected = false,
+                    ),
+                )
+
+            // When 1: loadFilter selects "Dungeon Filter"
+            viewModel.loadFilter("Dungeon Filter")
+            advanceUntilIdle()
+
+            // Then 1: filters adopt actionFilters and isSelected flips to true
+            viewModel.browseScreenState.value.filters shouldBe actionFilters
+            viewModel.browseScreenState.value.savedFilters.map {
+                it.name to it.isSelected
+            } shouldContainExactly listOf("Dungeon Filter" to true, "Romance Filter" to false)
+
+            // When 2: resetFilter restores initial blank filters
+            viewModel.resetFilter()
+            advanceUntilIdle()
+
+            // Then 2: isSelected flips back to false
+            viewModel.browseScreenState.value.filters shouldBe buildDexFilters()
+            viewModel.browseScreenState.value.savedFilters.all { !it.isSelected } shouldBe true
+
+            // When 3: loadFilter again, then filterChanged mutates active filters
+            viewModel.loadFilter("Romance Filter")
+            advanceUntilIdle()
+            viewModel.browseScreenState.value.savedFilters.map {
+                it.name to it.isSelected
+            } shouldContainExactly listOf("Dungeon Filter" to false, "Romance Filter" to true)
+
+            viewModel.filterChanged(Filter.HasAvailableChapters(true))
+            advanceUntilIdle()
+
+            // Then 3: mutated filters no longer match saved filter so isSelected flips to false
+            viewModel.browseScreenState.value.filters.hasAvailableChapters.state shouldBe true
+            viewModel.browseScreenState.value.savedFilters.all { !it.isSelected } shouldBe true
+        }
+
+    @Test
+    fun `given default saved filter in repository when BrowseViewModel initializes then adopts default DexFilters and marks isDefault and isSelected true`() =
+        runTest {
+            // Given
+            val defaultDexFilters =
+                buildDexFilters(queryText = "Slice of Life", hasAvailableChapters = true)
+            val otherDexFilters = buildDexFilters(queryText = "Sci-Fi")
+            savedFilterStore.addAll(
+                listOf(
+                    BrowseFilterImpl(
+                        id = 1L,
+                        name = "Sci-Fi",
+                        default = false,
+                        dexFilters = Json.encodeToString(otherDexFilters),
+                    ),
+                    BrowseFilterImpl(
+                        id = 2L,
+                        name = "Daily Default",
+                        default = true,
+                        dexFilters = Json.encodeToString(defaultDexFilters),
+                    ),
+                ),
+            )
+
+            // When
+            val viewModel = BrowseViewModel()
+            advanceUntilIdle()
+
+            // Then
+            viewModel.browseScreenState.value.filters shouldBe defaultDexFilters
+            viewModel.browseScreenState.value.savedFilters shouldContainExactly
+                listOf(
+                    SavedFilterUiModel(
+                        id = 1L,
+                        name = "Sci-Fi",
+                        isDefault = false,
+                        isSelected = false,
+                    ),
+                    SavedFilterUiModel(
+                        id = 2L,
+                        name = "Daily Default",
+                        isDefault = true,
+                        isSelected = true,
+                    ),
+                )
+        }
+
+    @Test
+    fun `given saved filter with malformed JSON when initialized and loaded then does not crash renders isSelected false and leaves current filters untouched`() =
+        runTest {
+            // Given
+            val validDexFilters = buildDexFilters(queryText = "Valid Query")
+            savedFilterStore.addAll(
+                listOf(
+                    BrowseFilterImpl(
+                        id = 1L,
+                        name = "Corrupted Default",
+                        default = true,
+                        dexFilters = "{ malformed-json: [[[",
+                    ),
+                    BrowseFilterImpl(
+                        id = 2L,
+                        name = "Valid Filter",
+                        default = false,
+                        dexFilters = Json.encodeToString(validDexFilters),
+                    ),
+                ),
+            )
+
+            // When 1: ViewModel initializes with corrupted default filter
+            val viewModel = BrowseViewModel()
+            advanceUntilIdle()
+
+            // Then 1: Does not crash, keeps initial filters, and renders corrupted entry unselected
+            viewModel.browseScreenState.value.filters shouldBe buildDexFilters()
+            viewModel.browseScreenState.value.savedFilters shouldContainExactly
+                listOf(
+                    SavedFilterUiModel(
+                        id = 1L,
+                        name = "Corrupted Default",
+                        isDefault = true,
+                        isSelected = false,
+                    ),
+                    SavedFilterUiModel(
+                        id = 2L,
+                        name = "Valid Filter",
+                        isDefault = false,
+                        isSelected = false,
+                    ),
+                )
+
+            // Select valid filter first to establish non-initial active filters
+            viewModel.loadFilter("Valid Filter")
+            advanceUntilIdle()
+            viewModel.browseScreenState.value.filters shouldBe validDexFilters
+
+            // When 2: Attempting to load corrupted filter
+            viewModel.loadFilter("Corrupted Default")
+            advanceUntilIdle()
+
+            // Then 2: Current filters and selection remain untouched
+            viewModel.browseScreenState.value.filters shouldBe validDexFilters
+            viewModel.browseScreenState.value.savedFilters.map {
+                it.name to it.isSelected
+            } shouldContainExactly listOf("Corrupted Default" to false, "Valid Filter" to true)
+        }
+
+    @Test
+    fun `given saved filter when loadFilter called with unknown name or uppercase name then unknown no-ops and case-insensitive match loads DexFilters`() =
+        runTest {
+            // Given
+            val myDexFilters = buildDexFilters(queryText = "Frieren", hasAvailableChapters = true)
+            savedFilterStore.add(
+                BrowseFilterImpl(
+                    id = 5L,
+                    name = "My Filter",
+                    default = false,
+                    dexFilters = Json.encodeToString(myDexFilters),
+                ),
+            )
+
+            val viewModel = BrowseViewModel()
+            advanceUntilIdle()
+            val initialFilters = viewModel.browseScreenState.value.filters
+
+            // When 1: Unknown filter name
+            viewModel.loadFilter("NonExistent Filter")
+            advanceUntilIdle()
+
+            // Then 1: No-op
+            viewModel.browseScreenState.value.filters shouldBe initialFilters
+            viewModel.browseScreenState.value.savedFilters.single().isSelected shouldBe false
+
+            // When 2: Case-insensitive filter name
+            viewModel.loadFilter("MY FILTER")
+            advanceUntilIdle()
+
+            // Then 2: Loads matching DexFilters and marks saved filter selected
+            viewModel.browseScreenState.value.filters shouldBe myDexFilters
+            viewModel.browseScreenState.value.savedFilters.single().isSelected shouldBe true
+        }
+
+    @Test
+    fun `given BrowseViewModel when saveFilter markFilterAsDefault and deleteFilter called then delegates to browseFilterRepository and refreshes savedFilters`() =
+        runTest {
+            // Given
+            val firstFilters = buildDexFilters(queryText = "First")
+            savedFilterStore.add(
+                BrowseFilterImpl(
+                    id = 1L,
+                    name = "First",
+                    default = true,
+                    dexFilters = Json.encodeToString(firstFilters),
+                ),
+            )
+
+            val viewModel = BrowseViewModel()
+            advanceUntilIdle()
+
+            // Mutate current filters and save as "Second"
+            viewModel.filterChanged(Filter.Query("Second", QueryType.Title))
+            advanceUntilIdle()
+            val secondFilters = viewModel.browseScreenState.value.filters
+
+            // When 1: saveFilter("Second")
+            val insertedSlot = slot<BrowseFilterImpl>()
+            viewModel.saveFilter("Second")
+            advanceUntilIdle()
+
+            // Then 1: Inserts encoded filter and refreshes savedFilters with "Second" selected
+            coVerify(exactly = 1) {
+                mockBrowseFilterRepository.insertBrowseFilter(capture(insertedSlot))
+            }
+            insertedSlot.captured.name shouldBe "Second"
+            insertedSlot.captured.default shouldBe false
+            Json.decodeFromString<DexFilters>(insertedSlot.captured.dexFilters) shouldBe
+                secondFilters
+            viewModel.browseScreenState.value.savedFilters shouldHaveSize 2
+            viewModel.browseScreenState.value.savedFilters.map {
+                Triple(it.name, it.isDefault, it.isSelected)
+            } shouldContainExactly
+                listOf(
+                    Triple("First", true, false),
+                    Triple("Second", false, true),
+                )
+
+            // When 2: markFilterAsDefault("Second", true) switches default exclusively to "Second"
+            viewModel.markFilterAsDefault("Second", makeDefault = true)
+            advanceUntilIdle()
+
+            // Then 2
+            coVerify(exactly = 1) {
+                mockBrowseFilterRepository.insertBrowseFilters(
+                    match { list ->
+                        list.size == 2 &&
+                            list.first { it.name == "First" }.default == false &&
+                            list.first { it.name == "Second" }.default == true
+                    },
+                )
+            }
+            viewModel.browseScreenState.value.savedFilters.map {
+                it.name to it.isDefault
+            } shouldContainExactly listOf("First" to false, "Second" to true)
+
+            // When 3: markFilterAsDefault("Second", false) clears default flag
+            viewModel.markFilterAsDefault("Second", makeDefault = false)
+            advanceUntilIdle()
+
+            // Then 3
+            coVerify(exactly = 1) {
+                mockBrowseFilterRepository.insertBrowseFilters(
+                    match { list -> list.size == 2 && list.none { it.default } },
+                )
+            }
+            viewModel.browseScreenState.value.savedFilters.none { it.isDefault } shouldBe true
+
+            // When 4: deleteFilter("First")
+            viewModel.deleteFilter("First")
+            advanceUntilIdle()
+
+            // Then 4: Deletes by name and refreshes savedFilters
+            coVerify(exactly = 1) { mockBrowseFilterRepository.deleteBrowseFilterByName("First") }
+            viewModel.browseScreenState.value.savedFilters.map { it.name } shouldContainExactly
+                listOf("Second")
+
+            // Delete remaining filter -> empty list
+            viewModel.deleteFilter("Second")
+            advanceUntilIdle()
+            viewModel.browseScreenState.value.savedFilters.shouldBeEmpty()
+        }
+}

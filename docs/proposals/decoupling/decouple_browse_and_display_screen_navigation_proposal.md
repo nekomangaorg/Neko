@@ -1,13 +1,13 @@
 # Technical Proposal: Decoupling Browse & Display Screens from Database Entities and In-UI Navigation Resolvers
 
-**Status:** Proposed / Under Review  
+**Status:** Implemented  
 **Author:** Neko Development Team  
 **Date:** September 2026  
 **Target Milestone:** Neko 3.x Compose & Domain Decoupling  
 **Execution Order:** Phase 2 (Screen Jobs & Workflow Decoupling) — Step 9 (Priority: High / Screen Architecture)  
 **Prerequisites:** Step 1 ([`decouple_presentation_repositories_proposal.md`](decouple_presentation_repositories_proposal.md))  
 **Downstream Dependents:** None  
-**Implementation State:** 🟡 Coupled Baseline (Database models in UI state, in-composable navigation logic, and StateFlow prop-drilling)  
+**Implementation State:** 🟢 Implemented (`SavedFilterUiModel` replaces `BrowseFilterImpl` in `BrowseScreenState` and filter composables, `DisplayViewModel` resolves result item navigation events, and `BrowseScreen` collects state lifecycle-safely before passing immutable state to `BrowseWrapper`)  
 
 ---
 
@@ -179,8 +179,8 @@ ObserveAsEvents(viewModel.navigationEvent) { event ->
 >
 > Removing `BrowseFilterImpl` Room entities and UI navigation branches from `BrowseScreen` and `DisplayScreen` completes browse decoupling. All routing moves into `DisplayViewModel` event channels.
 
-- [ ] **Step 1**: Create `SavedFilterUiModel` and update `BrowseScreenState` and `FilterActions`.
-- [ ] **Step 2**: Update `BrowseViewModel` to map Room entities to `SavedFilterUiModel`.
-- [ ] **Step 3**: Move navigation destination resolution from `DisplayScreen.kt` to `DisplayViewModel`.
-- [ ] **Step 4**: Refactor `BrowseScreen.kt` to hoist state collection with `collectAsStateWithLifecycle()`.
-- [ ] **Step 5**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
+- [x] **Step 1**: Create `SavedFilterUiModel` and update `BrowseScreenState` and `FilterActions`.
+- [x] **Step 2**: Update `BrowseViewModel` to map Room entities to `SavedFilterUiModel`.
+- [x] **Step 3**: Move navigation destination resolution from `DisplayScreen.kt` to `DisplayViewModel`.
+- [x] **Step 4**: Refactor `BrowseScreen.kt` to hoist state collection with `collectAsStateWithLifecycle()`.
+- [x] **Step 5**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.

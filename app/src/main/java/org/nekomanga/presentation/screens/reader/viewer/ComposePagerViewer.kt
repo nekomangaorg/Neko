@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalDensity
 import eu.kanade.tachiyomi.ui.reader.model.ChapterNavTarget
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
@@ -102,6 +103,27 @@ internal class PagerLayoutSyncAnchor(
         } else {
             reanchorTarget(currentPage, isRtl, activeChapterId)
         }
+
+    /**
+     * True when the pager keeps its place in the new list without a re-anchor. A scroll runs, and
+     * the page at [currentPage] in [previousItems] has the same key in [lastProcessedItems]. When
+     * the pager measures the new list, it finds that page by its key and keeps the scroll offset. A
+     * page request here would stop the scroll, for example a page turn before it ends.
+     *
+     * While a scroll runs, this also sets [lastActiveItem] to the page at [currentPage]. Past half
+     * of a turn, the pager shows the page it turns to, but the collector that follows the pager
+     * sets [lastActiveItem] only later. A page of another chapter does not change [lastActiveItem],
+     * because [reanchorTarget] moves to the start of the active chapter for such a page.
+     */
+    fun pagerKeepsScroll(currentPage: Int, isScrollInProgress: Boolean): Boolean {
+        if (!isScrollInProgress) return false
+        val shown = previousItems?.getOrNull(currentPage) ?: return false
+        if (shown.chapterId == null || shown.chapterId == lastProcessedChapterId) {
+            lastActiveItem = shown
+        }
+        val key = shown.key("pager")
+        return lastProcessedItems.any { it.key("pager") == key }
+    }
 }
 
 /**
@@ -191,6 +213,11 @@ fun ComposePagerViewer(
                     ?: 0
             pagerState.requestScrollToPage(chapterInitialIndex)
             items.getOrNull(chapterInitialIndex)?.let { layoutAnchor.lastActiveItem = it }
+        } else if (
+            layoutAnchor.pagerKeepsScroll(pagerState.currentPage, pagerState.isScrollInProgress)
+        ) {
+            // The fallback below must not stop the scroll either
+            layoutAnchor.preMeasureHandled = true
         } else {
             val target =
                 layoutAnchor.reanchorTarget(
@@ -401,13 +428,17 @@ private fun PagerItemContent(
     isActive: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    // The pager keeps the pages next to the current page composed off screen. If a control on
+    // one of these pages gets focus, the pager scrolls to that page, so they must not take focus.
+    // Do not set canFocus = true on the current page. That lets a Button take focus in touch mode.
+    val itemModifier = modifier.focusProperties { if (!isActive) canFocus = false }
     when (item) {
         is ReaderUiItem.Page -> {
             PagerPageItem(
                 page = item.page,
                 config = config,
                 extraPage = item.extraPage,
-                modifier = modifier,
+                modifier = itemModifier,
                 isActive = isActive,
             )
         }
@@ -415,7 +446,7 @@ private fun PagerItemContent(
             PagerPageItem(
                 page = item.page,
                 config = config,
-                modifier = modifier,
+                modifier = itemModifier,
                 isActive = isActive,
             )
         }
@@ -454,7 +485,7 @@ private fun PagerItemContent(
                         }
                     }
                 },
-                modifier = modifier.fillMaxSize(),
+                modifier = itemModifier.fillMaxSize(),
             )
         }
     }

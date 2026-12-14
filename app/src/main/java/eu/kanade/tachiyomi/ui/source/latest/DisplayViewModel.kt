@@ -10,10 +10,14 @@ import eu.kanade.tachiyomi.util.manga.filterVisibility
 import eu.kanade.tachiyomi.util.manga.resyncDisplayManga
 import eu.kanade.tachiyomi.util.manga.unique
 import eu.kanade.tachiyomi.util.system.launchIO
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.nekomanga.core.preferences.observeAndUpdate
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.MangaRepository
@@ -65,6 +69,9 @@ class DisplayViewModel(val displayScreenType: DisplayScreenType) : ViewModel() {
             ),
         )
     val displayScreenState: StateFlow<DisplayScreenState> = _displayScreenState.asStateFlow()
+
+    private val _navigationEvent = Channel<DisplayNavigationEvent>(Channel.BUFFERED)
+    val navigationEvent: Flow<DisplayNavigationEvent> = _navigationEvent.receiveAsFlow()
 
     private val paginator =
         DefaultPaginator(
@@ -157,6 +164,23 @@ class DisplayViewModel(val displayScreenType: DisplayScreenType) : ViewModel() {
 
     fun loadNextItems() {
         viewModelScope.launchIO { paginator.loadNextItems() }
+    }
+
+    fun onResultItemClick(uuid: String) {
+        val nextScreen =
+            when (val type = displayScreenType) {
+                is DisplayScreenType.AuthorByName ->
+                    DisplayScreenType.AuthorWithUuid(title = type.title, authorUUID = uuid)
+                is DisplayScreenType.GroupByName ->
+                    DisplayScreenType.GroupByUuid(title = type.title, groupUUID = uuid)
+                else -> null
+            } ?: return
+
+        viewModelScope.launch {
+            _navigationEvent.send(
+                DisplayNavigationEvent.NavigateToDisplay(nextScreen.toSerializable()),
+            )
+        }
     }
 
     fun toggleFavorite(mangaId: Long, categoryItems: List<CategoryItem>) {
