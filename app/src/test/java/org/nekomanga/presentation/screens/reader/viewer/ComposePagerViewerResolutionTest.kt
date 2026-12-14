@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.ui.reader.model.ReaderNavCommand
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPageSplit
 import eu.kanade.tachiyomi.ui.reader.model.ReaderUiItem
+import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.model.isEquivalentTo
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerPanDelegate
 import io.mockk.coEvery
@@ -1929,7 +1930,10 @@ class ComposePagerViewerResolutionTest {
                     )
 
                 next.pages!!.first().fullPage = true
-                anchor.markProcessed(itemsWithNextPreview(pages, next, isRtl), createConfig())
+                anchor.markProcessed(
+                    itemsWithNextPreview(pages, next, isRtl),
+                    createConfig(isRtl = isRtl).copy(doublePages = true),
+                )
 
                 assertTrue(
                     anchor.pagerKeepsScroll(
@@ -1952,20 +1956,20 @@ class ComposePagerViewerResolutionTest {
                 lastProcessedChapterId = 1L,
                 lastActiveItem = ReaderUiItem.Page(pages[18], pages[19]),
             )
+        val currentPage = oldItems.indexOf(ReaderUiItem.Page(pages[18], pages[19]))
+        assertTrue(currentPage >= 0)
 
         next.pages!!.first().fullPage = true
-        anchor.markProcessed(itemsWithNextPreview(pages, next, isRtl = true), createConfig())
-
-        assertFalse(
-            anchor.pagerKeepsScroll(
-                currentPage = oldItems.indexOf(ReaderUiItem.Page(pages[18], pages[19])),
-                isScrollInProgress = false,
-            ),
+        anchor.markProcessed(
+            itemsWithNextPreview(pages, next, isRtl = true),
+            createConfig(isRtl = true).copy(doublePages = true),
         )
+
+        assertFalse(anchor.pagerKeepsScroll(currentPage = currentPage, isScrollInProgress = false))
     }
 
     @Test
-    fun `PagerLayoutSyncAnchor re-anchors a page turn when the shown spread changes`() {
+    fun `PagerLayoutSyncAnchor re-anchors a page turn to the page it turns to when that spread breaks up`() {
         listOf(false, true).forEach { isRtl ->
             val pages = createChapter(1L, pageCount = 20).pages!!
             val next = createChapter(2L, pageCount = 4)
@@ -1976,16 +1980,96 @@ class ComposePagerViewerResolutionTest {
                     lastProcessedChapterId = 1L,
                     lastActiveItem = ReaderUiItem.Page(pages[16], pages[17]),
                 )
+            val currentPage = oldItems.indexOf(ReaderUiItem.Page(pages[18], pages[19]))
+            assertTrue(currentPage >= 0)
 
-            // The spread the pager shows breaks up, so the pager cannot find it by its key
+            // The pager is past half of the turn. The spread it turns to breaks up, so the pager
+            // cannot find that spread by its key. lastActiveItem still names the spread it leaves.
             pages[19].fullPage = true
-            anchor.markProcessed(itemsWithNextPreview(pages, next, isRtl), createConfig())
+            val newItems = itemsWithNextPreview(pages, next, isRtl)
+            anchor.markProcessed(newItems, createConfig(isRtl = isRtl).copy(doublePages = true))
 
             assertFalse(
-                anchor.pagerKeepsScroll(
-                    currentPage = oldItems.indexOf(ReaderUiItem.Page(pages[18], pages[19])),
-                    isScrollInProgress = true,
-                ),
+                anchor.pagerKeepsScroll(currentPage = currentPage, isScrollInProgress = true),
+            )
+            val target = anchor.reanchorTarget(currentPage, isRtl = isRtl, activeChapterId = 1L)
+            assertEquals(ReaderUiItem.Page(pages[18]), newItems[target?.index ?: currentPage])
+        }
+    }
+
+    @Test
+    fun `PagerLayoutSyncAnchor stays in the active chapter when a turn into the next chapter re-anchors`() {
+        listOf(false, true).forEach { isRtl ->
+            val pages = createChapter(1L, pageCount = 20).pages!!
+            val next = createChapter(2L, pageCount = 4)
+            val oldItems = itemsWithNextPreview(pages, next, isRtl)
+            val card = oldItems.first { it is ReaderUiItem.Transition }
+            val anchor =
+                PagerLayoutSyncAnchor(
+                    lastProcessedItems = oldItems,
+                    lastProcessedChapterId = 1L,
+                    lastActiveItem = card,
+                )
+            val currentPage = oldItems.indexOf(ReaderUiItem.Page(next.pages!![0], next.pages!![1]))
+            assertTrue(currentPage >= 0)
+
+            // The pager turns from the card to the next chapter's first spread, which breaks up.
+            // That spread is not in the active chapter, so the re-anchor does not follow it.
+            next.pages!!.first().fullPage = true
+            val newItems = itemsWithNextPreview(pages, next, isRtl)
+            anchor.markProcessed(newItems, createConfig(isRtl = isRtl).copy(doublePages = true))
+
+            assertFalse(
+                anchor.pagerKeepsScroll(currentPage = currentPage, isScrollInProgress = true),
+            )
+            val target = anchor.reanchorTarget(currentPage, isRtl = isRtl, activeChapterId = 1L)
+            assertEquals(card.key("pager"), newItems[target?.index ?: currentPage].key("pager"))
+        }
+    }
+
+    @Test
+    fun `PagerLayoutSyncAnchor goes on to the next chapter when its pages replace the card a turn moves to`() {
+        listOf(false, true).forEach { isRtl ->
+            val current = createChapter(1L, pageCount = 20)
+            val pages = current.pages!!
+            val next = createChapter(2L, pageCount = 4)
+            val nextPages = next.pages!!
+            next.state = ReaderChapter.State.Loading
+            fun pagerItems() =
+                BuildPagerItemsUseCase()(
+                    chapters = ViewerChapters(current, prevChapter = null, nextChapter = next),
+                    doublePages = true,
+                    splitPages = false,
+                    shiftDoublePage = false,
+                    isRtl = isRtl,
+                )
+            val oldItems = pagerItems()
+            val card = oldItems.first {
+                it is ReaderUiItem.Transition && it.transition is ChapterTransition.Next
+            }
+            val anchor =
+                PagerLayoutSyncAnchor(
+                    lastProcessedItems = oldItems,
+                    lastProcessedChapterId = 1L,
+                    lastActiveItem = ReaderUiItem.Page(pages[18], pages[19]),
+                )
+            val currentPage = oldItems.indexOf(card)
+            assertTrue(currentPage >= 0)
+
+            // The pager is past half of the turn to the card. The next chapter loads, and without
+            // "Always show chapter transition" its pages replace the card. The pager cannot find
+            // the card by its key.
+            next.state = ReaderChapter.State.Loaded(nextPages)
+            val newItems = pagerItems()
+            anchor.markProcessed(newItems, createConfig(isRtl = isRtl).copy(doublePages = true))
+
+            assertFalse(
+                anchor.pagerKeepsScroll(currentPage = currentPage, isScrollInProgress = true),
+            )
+            val target = anchor.reanchorTarget(currentPage, isRtl = isRtl, activeChapterId = 1L)
+            assertEquals(
+                ReaderUiItem.Page(nextPages[0], nextPages[1]),
+                newItems[target?.index ?: currentPage],
             )
         }
     }
