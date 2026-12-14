@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchNonCancellable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -26,7 +27,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -45,6 +48,8 @@ import org.nekomanga.domain.feed.FeedHistoryGroup
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.presentation.screens.download.DownloadRowAction
+import org.nekomanga.presentation.screens.download.DownloadUiModelMapper
 import org.nekomanga.usecases.chapters.ValidateChapterDownloadUseCase
 import org.nekomanga.usecases.chapters.ValidateChapterDownloadUseCase.DownloadEligibility
 import org.nekomanga.usecases.library.UpdateLibraryUseCase
@@ -66,6 +71,7 @@ constructor(
     private val downloadManager: DownloadManager = Injekt.get()
     private val _uiEvents = Channel<UiText>(Channel.BUFFERED)
     val uiEvents: Flow<UiText> = _uiEvents.receiveAsFlow()
+    private val _rawDownloads = MutableStateFlow<List<DownloadItem>>(emptyList())
     private val _feedScreenState =
         MutableStateFlow(
             FeedScreenState(
@@ -227,7 +233,7 @@ constructor(
                     }
                     .toList()
 
-            _feedScreenState.update { it.copy(downloads = downloads) }
+            _rawDownloads.value = downloads
         }
 
         if (_feedScreenState.value.firstLoad) {
@@ -665,33 +671,44 @@ constructor(
         }
     }
 
-    fun removeDownload(download: DownloadItem) {
-        viewModelScope.launchIO { downloadManager.deletePendingDownloadsItems(listOf(download)) }
-    }
-
-    fun moveDownload(downloadItem: DownloadItem, direction: MoveDownloadDirection) {
+    fun onDownloadRowAction(action: DownloadRowAction) {
         viewModelScope.launchIO {
-            downloadManager.reorderQueue { queue ->
-                queue.withChapterMoved(downloadItem.chapterItem.chapter.id, direction)
-            }
-        }
-    }
-
-    fun moveDownloadSeries(downloadItem: DownloadItem, direction: MoveDownloadDirection) {
-        viewModelScope.launchIO {
-            downloadManager.reorderQueue { queue ->
-                queue.withSeriesMoved(downloadItem.mangaItem.id, direction)
-            }
-        }
-    }
-
-    fun cancelDownloadSeries(downloadItem: DownloadItem) {
-        viewModelScope.launchIO {
-            val downloadsToDelete =
-                downloadManager.queueState.value.filter { download ->
-                    download.mangaItem.id == downloadItem.mangaItem.id
+            when (action) {
+                is DownloadRowAction.DeleteDownload -> {
+                    val downloadItem =
+                        _rawDownloads.value.firstOrNull {
+                            it.chapterItem.chapter.id == action.chapterId
+                        }
+                    if (downloadItem != null) {
+                        downloadManager.deletePendingDownloadsItems(listOf(downloadItem))
+                    } else {
+                        val downloadsToDelete =
+                            downloadManager.queueState.value.filter { download ->
+                                download.chapterItem.id == action.chapterId
+                            }
+                        if (downloadsToDelete.isNotEmpty()) {
+                            downloadManager.deletePendingDownloads(downloadsToDelete)
+                        }
+                    }
                 }
-            downloadManager.deletePendingDownloads(downloadsToDelete)
+                is DownloadRowAction.MoveDownload -> {
+                    downloadManager.reorderQueue { queue ->
+                        queue.withChapterMoved(action.chapterId, action.direction)
+                    }
+                }
+                is DownloadRowAction.MoveSeries -> {
+                    downloadManager.reorderQueue { queue ->
+                        queue.withSeriesMoved(action.mangaId, action.direction)
+                    }
+                }
+                is DownloadRowAction.CancelSeries -> {
+                    val downloadsToDelete =
+                        downloadManager.queueState.value.filter { download ->
+                            download.mangaItem.id == action.mangaId
+                        }
+                    downloadManager.deletePendingDownloads(downloadsToDelete)
+                }
+            }
         }
     }
 
@@ -1132,26 +1149,39 @@ constructor(
     }
 
     private fun updateDownloadQueue(download: Download) {
-        val mutableList = _feedScreenState.value.downloads.toMutableList()
-        val indexOfDownload = mutableList.indexOfFirst {
-            it.chapterItem.chapter.id == download.chapterItem.id
-        }
-        if (indexOfDownload >= 0) {
-            if (download.status == Download.State.DOWNLOADED) {
-                mutableList.removeAt(indexOfDownload)
-            } else {
-                mutableList[indexOfDownload] =
-                    mutableList[indexOfDownload].copy(
-                        chapterItem =
-                            download.chapterItem.toChapterItem(download.status, download.progress),
-                    )
+        _rawDownloads.update { current ->
+            val indexOfDownload = current.indexOfFirst {
+                it.chapterItem.chapter.id == download.chapterItem.id
             }
-
-            _feedScreenState.update { it.copy(downloads = mutableList.toList()) }
+            if (indexOfDownload < 0) {
+                current
+            } else {
+                current.toMutableList().apply {
+                    if (download.status == Download.State.DOWNLOADED) {
+                        removeAt(indexOfDownload)
+                    } else {
+                        this[indexOfDownload] =
+                            this[indexOfDownload].copy(
+                                chapterItem =
+                                    download.chapterItem.toChapterItem(
+                                        download.status,
+                                        download.progress,
+                                    ),
+                            )
+                    }
+                }
+            }
         }
     }
 
     private fun observeDownloads() {
+        _rawDownloads
+            .map(DownloadUiModelMapper::map)
+            .flowOn(Dispatchers.Default)
+            .onEach { uiModel ->
+                _feedScreenState.update { it.copy(downloadScreenUiModel = uiModel) }
+            }
+            .launchIn(viewModelScope)
 
         viewModelScope.launchIO {
             downloadManager.queueState.debounce(100).collectLatest { queueDownloads ->
@@ -1169,7 +1199,7 @@ constructor(
                         }
                         .toList()
 
-                _feedScreenState.update { it.copy(downloads = downloads) }
+                _rawDownloads.value = downloads
             }
         }
 

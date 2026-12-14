@@ -4,10 +4,11 @@ import androidx.compose.runtime.Immutable
 import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.SimpleChapter
-import org.nekomanga.domain.download.DownloadItem
 import org.nekomanga.domain.feed.FeedHistoryGroup
 import org.nekomanga.domain.feed.FeedItem
 import org.nekomanga.domain.manga.Artwork
+import org.nekomanga.presentation.screens.download.DownloadRowAction
+import org.nekomanga.presentation.screens.download.DownloadScreenUiModel
 
 @Immutable
 data class FeedScreenState(
@@ -22,7 +23,7 @@ data class FeedScreenState(
     val incognitoMode: Boolean = false,
     val useVividColorHeaders: Boolean = true,
     val swipeRefreshEnabled: Boolean = true,
-    val downloads: List<DownloadItem> = listOf(),
+    val downloadScreenUiModel: DownloadScreenUiModel = DownloadScreenUiModel(),
     val downloaderStatus: DownloaderStatus = DownloaderStatus.Paused,
     val downloadOnlyOnUnmetered: Boolean,
 )
@@ -100,12 +101,9 @@ data class FeedScreenActions(
 
 @Immutable
 data class DownloadScreenActions(
-    val downloadSwiped: (DownloadItem) -> Unit,
+    val onRowAction: (DownloadRowAction) -> Unit,
+    val clearSourceClick: (String) -> Unit,
     val fabClick: () -> Unit,
-    val moveDownloadClick: (DownloadItem, MoveDownloadDirection) -> Unit,
-    val moveSeriesClick: (DownloadItem, MoveDownloadDirection) -> Unit,
-    val cancelSeriesClick: (DownloadItem) -> Unit,
-    val cancelSourceClick: (String) -> Unit,
 )
 
 enum class MoveDownloadDirection {

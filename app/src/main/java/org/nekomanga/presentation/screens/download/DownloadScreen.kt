@@ -24,19 +24,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import eu.kanade.tachiyomi.data.database.models.MergeType
 import jp.wasabeef.gap.Gap
 import org.nekomanga.R
-import org.nekomanga.constants.MdConstants
-import org.nekomanga.domain.download.DownloadItem
 import org.nekomanga.presentation.components.ToolTipButton
 import org.nekomanga.presentation.components.dialog.ConfirmationDialog
 import org.nekomanga.presentation.screens.feed.DownloadScreenActions
@@ -46,21 +43,12 @@ import soup.compose.material.motion.MaterialFade
 
 @Composable
 fun DownloadScreen(
-    contentPadding: PaddingValues,
-    downloads: List<DownloadItem>,
+    uiModel: DownloadScreenUiModel,
     downloaderStatus: DownloaderStatus,
+    contentPadding: PaddingValues,
     downloadScreenActions: DownloadScreenActions,
 ) {
-
     val scrollState = rememberLazyListState()
-
-    val downloadGroup =
-        remember(downloads) {
-            downloads.groupBy {
-                MergeType.getMergeTypeFromName(it.chapterItem.chapter.scanlator)?.scanlatorName
-                    ?: MdConstants.name
-            }
-        }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -72,8 +60,8 @@ fun DownloadScreen(
                     bottom = contentPadding.calculateBottomPadding() + Size.huge,
                 ),
         ) {
-            downloadGroup.entries.forEach { entry ->
-                item(entry.key) {
+            uiModel.sections.forEach { section ->
+                item(section.sourceName) {
                     var expanded by rememberSaveable { mutableStateOf(true) }
 
                     ElevatedCard(
@@ -94,7 +82,7 @@ fun DownloadScreen(
                             Gap(Size.small)
 
                             Text(
-                                text = "${entry.key} (${entry.value.size})",
+                                text = "${section.sourceName} (${section.items.size})",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -111,7 +99,7 @@ fun DownloadScreen(
                                     onDismiss = { showClearSourceDialog = false },
                                     onConfirm = {
                                         showClearSourceDialog = false
-                                        downloadScreenActions.cancelSourceClick(entry.key)
+                                        downloadScreenActions.clearSourceClick(section.sourceName)
                                     },
                                 )
                             }
@@ -124,28 +112,13 @@ fun DownloadScreen(
                         }
 
                         if (expanded) {
-
-                            entry.value.forEachIndexed { index, download ->
-                                val first = index == 0
-                                val last = index == downloads.lastIndex
-
-                                DownloadChapterRow(
-                                    first = first,
-                                    last = last,
-                                    chapter = download,
-                                    downloadSwiped = {
-                                        downloadScreenActions.downloadSwiped(download)
-                                    },
-                                    moveDownloadClicked = { direction ->
-                                        downloadScreenActions.moveDownloadClick(download, direction)
-                                    },
-                                    moveSeriesClicked = { direction ->
-                                        downloadScreenActions.moveSeriesClick(download, direction)
-                                    },
-                                    cancelSeriesClicked = {
-                                        downloadScreenActions.cancelSeriesClick(download)
-                                    },
-                                )
+                            section.items.forEach { rowModel ->
+                                key(rowModel.chapterId) {
+                                    DownloadChapterRow(
+                                        model = rowModel,
+                                        onAction = downloadScreenActions.onRowAction,
+                                    )
+                                }
                             }
                             Gap(Size.small)
                         }

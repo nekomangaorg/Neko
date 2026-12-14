@@ -109,16 +109,19 @@ fun FeedScreenContent(
                 }
             }
 
-        if (feedScreenState.showingDownloads && feedScreenState.downloads.isEmpty()) {
+        if (
+            feedScreenState.showingDownloads &&
+                feedScreenState.downloadScreenUiModel.totalDownloadsCount == 0
+        ) {
             feedScreenActions.toggleShowingDownloads()
         }
 
         when (downloadScreenVisible) {
             true ->
                 DownloadScreen(
-                    contentPadding = contentPadding,
-                    downloads = feedScreenState.downloads,
+                    uiModel = feedScreenState.downloadScreenUiModel,
                     downloaderStatus = feedScreenState.downloaderStatus,
+                    contentPadding = contentPadding,
                     downloadScreenActions = downloadScreenActions,
                 )
             false -> {

@@ -5,9 +5,12 @@ import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
+import eu.kanade.tachiyomi.data.database.models.MergeType
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
+import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.DownloadAction
 import eu.kanade.tachiyomi.util.system.NetworkState
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -26,11 +29,12 @@ import io.mockk.runs
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -44,18 +48,24 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.nekomanga.R
+import org.nekomanga.constants.MdConstants
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.repository.FeedRepository
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.SimpleChapter
 import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.domain.download.DownloadItem
 import org.nekomanga.domain.feed.FeedHistoryGroup
 import org.nekomanga.domain.feed.FeedItem
 import org.nekomanga.domain.feed.FeedPage
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.Artwork
+import org.nekomanga.domain.manga.SimpleManga
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.presentation.screens.download.DownloadDisplayState
+import org.nekomanga.presentation.screens.download.DownloadRowAction
+import org.nekomanga.presentation.screens.download.DownloadRowUiModel
 import org.nekomanga.usecases.chapters.ValidateChapterDownloadUseCase
 import org.nekomanga.usecases.library.UpdateLibraryUseCase
 import tachiyomi.core.preference.Preference
@@ -97,6 +107,8 @@ class FeedViewModelTest {
     private val downloadQueueState = MutableStateFlow<List<Download>>(emptyList())
     private val downloadNetworkState = MutableStateFlow<NetworkState>(mockk(relaxed = true))
     private val downloaderRunning = MutableStateFlow(false)
+    private val downloadStatusFlow = MutableSharedFlow<Download>()
+    private val downloadProgressFlow = MutableSharedFlow<Download>()
 
     private fun <T> mockPreference(defaultValue: T): Preference<T> {
         val pref = mockk<Preference<T>>()
@@ -152,17 +164,53 @@ class FeedViewModelTest {
         )
     }
 
+    private fun createDownload(
+        chapterId: Long,
+        mangaId: Long = 1L,
+        mangaTitle: String = "Manga $mangaId",
+        chapterName: String = "Chapter $chapterId",
+        scanlator: String = "Fan Group",
+        sourceName: String = MdConstants.name,
+        status: Download.State = Download.State.QUEUE,
+        progress: Int = 0,
+    ): Download {
+        val mockSource = mockk<HttpSource>()
+        every { mockSource.name } returns sourceName
+        val simpleManga = SimpleManga(title = mangaTitle, id = mangaId)
+        val simpleChapter =
+            SimpleChapter.create()
+                .copy(
+                    id = chapterId,
+                    mangaId = mangaId,
+                    name = chapterName,
+                    scanlator = scanlator,
+                )
+        return Download(
+                source = mockSource,
+                mangaItem = simpleManga,
+                chapterItem = simpleChapter,
+            )
+            .apply {
+                this.status = status
+                if (progress != 0) {
+                    this.pages = listOf(Page(index = 0).apply { this.progress = progress })
+                }
+            }
+    }
+
     @Before
     fun setup() {
         Timber.uprootAll()
         mockkStatic(Dispatchers::class)
         every { Dispatchers.IO } returns testDispatcher
+        every { Dispatchers.Default } returns testDispatcher
 
         Injekt = InjektScope(DefaultRegistrar())
         Dispatchers.setMain(testDispatcher)
         FeedViewModel.onLowMemory()
 
         feedViewTypeFlow.value = FeedScreenType.History
+        downloadQueueState.value = emptyList()
 
         mockApplication = mockk(relaxed = true)
         mockPreferences = mockk()
@@ -203,8 +251,17 @@ class FeedViewModelTest {
         every { mockDownloadManager.queueState } returns downloadQueueState
         every { mockDownloadManager.isDownloaderRunning } returns downloaderRunning
         every { mockDownloadManager.networkStateFlow() } returns downloadNetworkState
-        every { mockDownloadManager.statusFlow() } returns emptyFlow()
-        every { mockDownloadManager.progressFlow() } returns emptyFlow()
+        every { mockDownloadManager.statusFlow() } returns downloadStatusFlow
+        every { mockDownloadManager.progressFlow() } returns downloadProgressFlow
+        coEvery { mockDownloadManager.deletePendingDownloadsItems(any()) } just runs
+        coEvery { mockDownloadManager.deletePendingDownloads(any()) } just runs
+        every { mockDownloadManager.reorderQueue(any()) } answers
+            {
+                val reorder = firstArg<(List<Download>) -> List<Download>?>()
+                reorder(downloadQueueState.value)?.let { reordered ->
+                    downloadQueueState.value = reordered
+                }
+            }
 
         // FeedRepository defaults
         coEvery { mockFeedRepository.getSummaryUpdatesList() } returns Ok(emptyList())
@@ -1045,5 +1102,335 @@ class FeedViewModelTest {
             firstCollectorEvents shouldContainExactly
                 listOf(UiText.StringResource(R.string.chapter_not_available))
             secondCollectorEvents.shouldBeEmpty()
+        }
+
+    @Test
+    fun `given chapter present in rawDownloads when DeleteDownload action dispatched then calls deletePendingDownloadsItems without fallback`() =
+        runTest {
+            // Given
+            val targetDownload = createDownload(chapterId = 701L, mangaId = 10L)
+            val otherDownload = createDownload(chapterId = 702L, mangaId = 10L)
+            downloadQueueState.value = listOf(targetDownload, otherDownload)
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            val expectedDownloadItem =
+                DownloadItem(
+                    mangaItem = targetDownload.mangaItem,
+                    chapterItem =
+                        targetDownload.chapterItem.toChapterItem(
+                            targetDownload.status,
+                            targetDownload.progress,
+                        ),
+                )
+
+            // When
+            viewModel.onDownloadRowAction(DownloadRowAction.DeleteDownload(chapterId = 701L))
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 1) {
+                mockDownloadManager.deletePendingDownloadsItems(listOf(expectedDownloadItem))
+            }
+            coVerify(exactly = 0) { mockDownloadManager.deletePendingDownloads(any()) }
+        }
+
+    @Test
+    fun `given chapter not yet in rawDownloads during debounce window when DeleteDownload action dispatched then falls back to queueState and calls deletePendingDownloads`() =
+        runTest {
+            // Given: ViewModel initialized with empty queue so _rawDownloads is empty
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            val newlyQueuedDownload = createDownload(chapterId = 711L, mangaId = 10L)
+            val otherQueuedDownload = createDownload(chapterId = 712L, mangaId = 20L)
+            // Update queueState without advancing past debounce(100) yet
+            downloadQueueState.value = listOf(newlyQueuedDownload, otherQueuedDownload)
+
+            // When: DeleteDownload runs immediately before 100ms debounce populates _rawDownloads
+            viewModel.onDownloadRowAction(DownloadRowAction.DeleteDownload(chapterId = 711L))
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 0) { mockDownloadManager.deletePendingDownloadsItems(any()) }
+            coVerify(exactly = 1) {
+                mockDownloadManager.deletePendingDownloads(listOf(newlyQueuedDownload))
+            }
+        }
+
+    @Test
+    fun `given chapter absent from both rawDownloads and queueState when DeleteDownload action dispatched then performs no deletion`() =
+        runTest {
+            // Given
+            val existingDownload = createDownload(chapterId = 721L, mangaId = 10L)
+            downloadQueueState.value = listOf(existingDownload)
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.onDownloadRowAction(DownloadRowAction.DeleteDownload(chapterId = 999L))
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 0) { mockDownloadManager.deletePendingDownloadsItems(any()) }
+            coVerify(exactly = 0) { mockDownloadManager.deletePendingDownloads(any()) }
+        }
+
+    @Test
+    fun `given queued downloads when MoveDownload Top and Bottom actions dispatched then reorders chapter to top and bottom and updates downloadScreenUiModel`() =
+        runTest {
+            // Given
+            val d1 = createDownload(chapterId = 801L, mangaId = 1L)
+            val d2 = createDownload(chapterId = 802L, mangaId = 1L)
+            val d3 = createDownload(chapterId = 803L, mangaId = 2L)
+            downloadQueueState.value = listOf(d1, d2, d3)
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            // When: Move 803L to Top
+            viewModel.onDownloadRowAction(
+                DownloadRowAction.MoveDownload(
+                    chapterId = 803L,
+                    direction = MoveDownloadDirection.Top,
+                ),
+            )
+            advanceUntilIdle()
+
+            // Then: 803L is first
+            val afterTopIds =
+                viewModel.feedScreenState.value.downloadScreenUiModel.sections.single().items.map {
+                    it.chapterId
+                }
+            afterTopIds shouldContainExactly listOf(803L, 801L, 802L)
+
+            // When: Move 803L to Bottom
+            viewModel.onDownloadRowAction(
+                DownloadRowAction.MoveDownload(
+                    chapterId = 803L,
+                    direction = MoveDownloadDirection.Bottom,
+                ),
+            )
+            advanceUntilIdle()
+
+            // Then: 803L is last
+            val afterBottomItems =
+                viewModel.feedScreenState.value.downloadScreenUiModel.sections.single().items
+            afterBottomItems.map { it.chapterId } shouldContainExactly listOf(801L, 802L, 803L)
+            afterBottomItems.first().isFirst shouldBe true
+            afterBottomItems.last().isLast shouldBe true
+            verify(exactly = 2) { mockDownloadManager.reorderQueue(any()) }
+        }
+
+    @Test
+    fun `given queued downloads across series when MoveSeries Top and Bottom actions dispatched then moves all chapters of target series together`() =
+        runTest {
+            // Given
+            val m1Ch1 = createDownload(chapterId = 811L, mangaId = 1L)
+            val m2Ch1 = createDownload(chapterId = 821L, mangaId = 2L)
+            val m3Ch1 = createDownload(chapterId = 831L, mangaId = 3L)
+            val m2Ch2 = createDownload(chapterId = 822L, mangaId = 2L)
+            downloadQueueState.value = listOf(m1Ch1, m2Ch1, m3Ch1, m2Ch2)
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            // When: Move series 2L to Top
+            viewModel.onDownloadRowAction(
+                DownloadRowAction.MoveSeries(mangaId = 2L, direction = MoveDownloadDirection.Top),
+            )
+            advanceUntilIdle()
+
+            // Then: Series 2L chapters lead in relative order
+            val afterTopIds =
+                viewModel.feedScreenState.value.downloadScreenUiModel.sections.single().items.map {
+                    it.chapterId
+                }
+            afterTopIds shouldContainExactly listOf(821L, 822L, 811L, 831L)
+
+            // When: Move series 2L to Bottom
+            viewModel.onDownloadRowAction(
+                DownloadRowAction.MoveSeries(
+                    mangaId = 2L,
+                    direction = MoveDownloadDirection.Bottom,
+                ),
+            )
+            advanceUntilIdle()
+
+            // Then: Series 2L chapters trail in relative order
+            val afterBottomIds =
+                viewModel.feedScreenState.value.downloadScreenUiModel.sections.single().items.map {
+                    it.chapterId
+                }
+            afterBottomIds shouldContainExactly listOf(811L, 831L, 821L, 822L)
+            verify(exactly = 2) { mockDownloadManager.reorderQueue(any()) }
+        }
+
+    @Test
+    fun `given queued downloads across series when CancelSeries action dispatched then deletes only downloads matching mangaId`() =
+        runTest {
+            // Given
+            val m1Ch1 = createDownload(chapterId = 841L, mangaId = 1L)
+            val m2Ch1 = createDownload(chapterId = 842L, mangaId = 2L)
+            val m1Ch2 = createDownload(chapterId = 843L, mangaId = 1L)
+            downloadQueueState.value = listOf(m1Ch1, m2Ch1, m1Ch2)
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.onDownloadRowAction(DownloadRowAction.CancelSeries(mangaId = 1L))
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 1) {
+                mockDownloadManager.deletePendingDownloads(listOf(m1Ch1, m1Ch2))
+            }
+        }
+
+    @Test
+    fun `given queued downloads across sources when cancelDownloadSource called then deletes only downloads matching sourceName`() =
+        runTest {
+            // Given
+            val mdDownload1 =
+                createDownload(
+                    chapterId = 851L,
+                    mangaId = 1L,
+                    sourceName = MdConstants.name,
+                )
+            val komgaDownload =
+                createDownload(
+                    chapterId = 852L,
+                    mangaId = 2L,
+                    scanlator = MergeType.Komga.scanlatorName,
+                    sourceName = MergeType.Komga.scanlatorName,
+                )
+            val mdDownload2 =
+                createDownload(
+                    chapterId = 853L,
+                    mangaId = 3L,
+                    sourceName = MdConstants.name,
+                )
+            downloadQueueState.value = listOf(mdDownload1, komgaDownload, mdDownload2)
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            // When
+            viewModel.cancelDownloadSource(MdConstants.name)
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 1) {
+                mockDownloadManager.deletePendingDownloads(listOf(mdDownload1, mdDownload2))
+            }
+        }
+
+    @Test
+    fun `given queueState emission followed by progressFlow and statusFlow DOWNLOADED updates when drained then feedScreenState downloadScreenUiModel reflects final snapshot`() =
+        runTest {
+            // Given
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+            viewModel.feedScreenState.value.downloadScreenUiModel.totalDownloadsCount shouldBe 0
+
+            val ch1Queued =
+                createDownload(
+                    chapterId = 901L,
+                    mangaId = 10L,
+                    mangaTitle = "Series Alpha",
+                    chapterName = "Ch. 1",
+                    status = Download.State.QUEUE,
+                    progress = 0,
+                )
+            val ch2Queued =
+                createDownload(
+                    chapterId = 902L,
+                    mangaId = 10L,
+                    mangaTitle = "Series Alpha",
+                    chapterName = "Ch. 2",
+                    status = Download.State.QUEUE,
+                    progress = 0,
+                )
+
+            // When 1: queueState emits 2 queued chapters (past 100ms debounce + Default mapper)
+            downloadQueueState.value = listOf(ch1Queued, ch2Queued)
+            advanceUntilIdle()
+
+            val afterQueueModel = viewModel.feedScreenState.value.downloadScreenUiModel
+            afterQueueModel.totalDownloadsCount shouldBe 2
+            afterQueueModel.sections shouldHaveSize 1
+            afterQueueModel.sections.single().items shouldContainExactly
+                listOf(
+                    DownloadRowUiModel(
+                        chapterId = 901L,
+                        mangaId = 10L,
+                        mangaTitle = "Series Alpha",
+                        chapterName = "Ch. 1",
+                        displayState = DownloadDisplayState.Queued,
+                        isFirst = true,
+                        isLast = false,
+                    ),
+                    DownloadRowUiModel(
+                        chapterId = 902L,
+                        mangaId = 10L,
+                        mangaTitle = "Series Alpha",
+                        chapterName = "Ch. 2",
+                        displayState = DownloadDisplayState.Queued,
+                        isFirst = false,
+                        isLast = true,
+                    ),
+                )
+
+            // When 2: progressFlow reports chapter 901L is DOWNLOADING at 65%
+            val ch1Downloading =
+                createDownload(
+                    chapterId = 901L,
+                    mangaId = 10L,
+                    mangaTitle = "Series Alpha",
+                    chapterName = "Ch. 1",
+                    status = Download.State.DOWNLOADING,
+                    progress = 65,
+                )
+            downloadProgressFlow.emit(ch1Downloading)
+            advanceUntilIdle()
+
+            val afterProgressModel = viewModel.feedScreenState.value.downloadScreenUiModel
+            afterProgressModel.totalDownloadsCount shouldBe 2
+            afterProgressModel.sections.single().items.first().displayState shouldBe
+                DownloadDisplayState.Downloading(progress = 0.65f)
+
+            // When 3: statusFlow reports chapter 901L completed (DOWNLOADED)
+            val ch1Completed =
+                createDownload(
+                    chapterId = 901L,
+                    mangaId = 10L,
+                    mangaTitle = "Series Alpha",
+                    chapterName = "Ch. 1",
+                    status = Download.State.DOWNLOADED,
+                    progress = 100,
+                )
+            downloadStatusFlow.emit(ch1Completed)
+            advanceUntilIdle()
+
+            // Then: chapter 901L is removed and remaining chapter 902L becomes both first and last
+            val finalModel = viewModel.feedScreenState.value.downloadScreenUiModel
+            finalModel.totalDownloadsCount shouldBe 1
+            finalModel.sections shouldHaveSize 1
+            finalModel.sections.single().sourceName shouldBe MdConstants.name
+            finalModel.sections.single().items shouldContainExactly
+                listOf(
+                    DownloadRowUiModel(
+                        chapterId = 902L,
+                        mangaId = 10L,
+                        mangaTitle = "Series Alpha",
+                        chapterName = "Ch. 2",
+                        displayState = DownloadDisplayState.Queued,
+                        isFirst = true,
+                        isLast = true,
+                    ),
+                )
         }
 }
