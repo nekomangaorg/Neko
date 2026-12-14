@@ -40,12 +40,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
+import eu.kanade.tachiyomi.ui.main.ObserveAsEvents
+import eu.kanade.tachiyomi.ui.source.latest.DisplayNavigationEvent
 import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenState
-import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import eu.kanade.tachiyomi.ui.source.latest.DisplayViewModel
-import eu.kanade.tachiyomi.ui.source.latest.toSerializable
 import kotlinx.coroutines.launch
 import org.nekomanga.R
 import org.nekomanga.domain.category.CategoryItem
@@ -83,7 +84,7 @@ fun DisplayScreen(
 ) {
     val screenState by viewModel.displayScreenState.collectAsStateWithLifecycle()
 
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val currentUpdateMangaForChanges by rememberUpdatedState(viewModel::updateMangaForChanges)
 
     DisposableEffect(lifecycleOwner) {
@@ -96,6 +97,14 @@ fun DisplayScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    ObserveAsEvents(flow = viewModel.navigationEvent, key1 = onNavigateTo) { event ->
+        when (event) {
+            is DisplayNavigationEvent.NavigateToDisplay -> {
+                onNavigateTo(Screens.Display(event.displayScreenType))
+            }
+        }
+    }
+
     DisplayWrapper(
         displayScreenState = screenState,
         windowSizeClass = windowSizeClass,
@@ -103,22 +112,7 @@ fun DisplayScreen(
         libraryEntryVisibilityClick = viewModel::switchLibraryEntryVisibility,
         onBackPress = onBackPressed,
         openManga = { mangaId: Long -> onNavigateTo(Screens.Manga(mangaId)) },
-        resultItemClick = { uuid: String ->
-            val result =
-                if (viewModel.displayScreenType is DisplayScreenType.AuthorByName) {
-                    DisplayScreenType.AuthorWithUuid(
-                        title = viewModel.displayScreenType.title,
-                        uuid,
-                    )
-                } else if (viewModel.displayScreenType is DisplayScreenType.GroupByName) {
-                    DisplayScreenType.GroupByUuid(title = viewModel.displayScreenType.title, uuid)
-                } else {
-                    null
-                }
-            if (result != null) {
-                onNavigateTo(Screens.Display(result.toSerializable()))
-            }
-        },
+        resultItemClick = viewModel::onResultItemClick,
         addNewCategory = viewModel::addNewCategory,
         toggleFavorite = viewModel::toggleFavorite,
         loadNextPage = viewModel::loadNextItems,

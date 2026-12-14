@@ -70,3 +70,8 @@ sealed interface DisplayScreenType {
     data class GroupByUuid(override val title: UiText.String, val groupUUID: String) :
         DisplayScreenType
 }
+
+sealed interface DisplayNavigationEvent {
+    data class NavigateToDisplay(val displayScreenType: SerializableDisplayScreenType) :
+        DisplayNavigationEvent
+}

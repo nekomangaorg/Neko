@@ -19,6 +19,11 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
@@ -39,6 +44,7 @@ import org.nekomanga.domain.manga.MangaContentRating
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.network.message
 import org.nekomanga.domain.site.MangaDexPreferences
+import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.screens.library.LibraryDisplayMode
 import org.nekomanga.usecases.category.CategoryUseCases
@@ -83,10 +89,17 @@ class BrowseViewModel : ViewModel() {
         )
     val browseScreenState: StateFlow<BrowseScreenState> = _browseScreenState.asStateFlow()
 
+    private data class RawSavedFilter(
+        val entity: BrowseFilterImpl,
+        val parsedFilters: DexFilters?,
+    )
+
+    private val _rawSavedFilters = MutableStateFlow<List<RawSavedFilter>>(emptyList())
+
     private val _deepLinkManga = MutableStateFlow<Long?>(null)
     val deepLinkMangaFlow = _deepLinkManga.asStateFlow()
 
-    private val _navigateEvent = Channel<NavigationEvent>()
+    private val _navigateEvent = Channel<NavigationEvent>(Channel.BUFFERED)
     val navigateEvent = _navigateEvent.receiveAsFlow()
 
     fun initSearch(titleQuery: String) {
@@ -177,6 +190,26 @@ class BrowseViewModel : ViewModel() {
 
         updateBrowseFilters(_browseScreenState.value.firstLoad)
         _browseScreenState.update { it.copy(firstLoad = false) }
+
+        combine(
+                _rawSavedFilters,
+                _browseScreenState.map { it.filters }.distinctUntilChanged(),
+            ) { rawFilters, currentFilters ->
+                rawFilters.map { raw ->
+                    SavedFilterUiModel(
+                        id = raw.entity.id ?: 0L,
+                        name = raw.entity.name,
+                        isDefault = raw.entity.default,
+                        isSelected =
+                            raw.parsedFilters != null && raw.parsedFilters == currentFilters,
+                    )
+                }
+            }
+            .distinctUntilChanged()
+            .onEach { savedFilters ->
+                _browseScreenState.update { it.copy(savedFilters = savedFilters) }
+            }
+            .launchIn(viewModelScope)
 
         viewModelScope.launchIO {
             val categories = categoryUseCases.getCategories.get()
@@ -504,9 +537,18 @@ class BrowseViewModel : ViewModel() {
         }
     }
 
-    fun loadFilter(browseFilterImpl: BrowseFilterImpl) {
+    fun loadFilter(name: String) {
         viewModelScope.launchIO {
-            val dexFilters = Json.decodeFromString<DexFilters>(browseFilterImpl.dexFilters)
+            val matching =
+                _rawSavedFilters.value.firstOrNull {
+                    it.entity.name.equals(name, ignoreCase = true)
+                } ?: return@launchIO
+            val dexFilters =
+                matching.parsedFilters
+                    ?: runCatching { Json.decodeFromString<DexFilters>(matching.entity.dexFilters) }
+                        .onFailure { TimberKt.e(it) { "Failed to decode saved filter $name" } }
+                        .getOrNull()
+                    ?: return@launchIO
             _browseScreenState.update { it.copy(filters = dexFilters) }
         }
     }
@@ -514,11 +556,12 @@ class BrowseViewModel : ViewModel() {
     fun markFilterAsDefault(name: String, makeDefault: Boolean) {
         viewModelScope.launchIO {
             val updatedFilters =
-                browseScreenState.value.savedFilters.map {
-                    if (it.name == name) {
-                        it.copy(default = makeDefault)
+                _rawSavedFilters.value.map { raw ->
+                    val entity = raw.entity
+                    if (entity.name == name) {
+                        entity.copy(default = makeDefault)
                     } else {
-                        it.copy(default = false)
+                        entity.copy(default = false)
                     }
                 }
             browseFilterRepository.insertBrowseFilters(updatedFilters)
@@ -577,13 +620,26 @@ class BrowseViewModel : ViewModel() {
 
     private fun updateBrowseFilters(initialLoad: Boolean = false) {
         viewModelScope.launchIO {
-            val filters = browseFilterRepository.getBrowseFilters().toList()
-            _browseScreenState.update { it.copy(savedFilters = filters) }
+            val rawFilters =
+                browseFilterRepository.getBrowseFilters().map { entity ->
+                    RawSavedFilter(
+                        entity = entity,
+                        parsedFilters =
+                            runCatching { Json.decodeFromString<DexFilters>(entity.dexFilters) }
+                                .onFailure {
+                                    TimberKt.e(it) {
+                                        "Failed to decode saved filter ${entity.name}"
+                                    }
+                                }
+                                .getOrNull(),
+                    )
+                }
+            _rawSavedFilters.value = rawFilters
             if (initialLoad) {
-                filters
-                    .firstOrNull { it.default }
-                    ?.let { filter ->
-                        val dexFilters = Json.decodeFromString<DexFilters>(filter.dexFilters)
+                rawFilters
+                    .firstOrNull { it.entity.default }
+                    ?.parsedFilters
+                    ?.let { dexFilters ->
                         _browseScreenState.update { it.copy(filters = dexFilters) }
                     }
             }

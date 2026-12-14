@@ -20,18 +20,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import eu.kanade.tachiyomi.data.database.models.BrowseFilterImpl
 import jp.wasabeef.gap.Gap
 import org.nekomanga.R
 import org.nekomanga.presentation.components.theme.ThemeColorState
 import org.nekomanga.presentation.extensions.runOnEnterKeyPressed
+import org.nekomanga.presentation.screens.browse.SavedFilterUiModel
 import org.nekomanga.presentation.theme.Size
 
 /** Simple Dialog to save a filter */
 @Composable
 fun SaveFilterDialog(
     themeColorState: ThemeColorState,
-    currentSavedFilters: List<BrowseFilterImpl>,
+    currentSavedFilters: List<SavedFilterUiModel>,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {

@@ -44,7 +44,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,12 +52,10 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import eu.kanade.tachiyomi.data.database.models.BrowseFilterImpl
 import eu.kanade.tachiyomi.source.online.utils.MdSort
 import eu.kanade.tachiyomi.util.lang.isUUID
 import jp.wasabeef.gap.Gap
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 import org.nekomanga.R
 import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter
@@ -74,6 +71,7 @@ import org.nekomanga.presentation.components.TriStateFilterChip
 import org.nekomanga.presentation.components.dialog.SaveFilterDialog
 import org.nekomanga.presentation.components.theme.ThemeColorState
 import org.nekomanga.presentation.components.theme.defaultThemeColorState
+import org.nekomanga.presentation.screens.browse.SavedFilterUiModel
 import org.nekomanga.presentation.theme.Size
 
 @Composable
@@ -84,10 +82,10 @@ fun FilterBrowseSheet(
     resetClick: () -> Unit,
     deleteFilterClick: (String) -> Unit,
     filterDefaultClick: (String, Boolean) -> Unit,
-    loadFilter: (BrowseFilterImpl) -> Unit,
+    loadFilter: (String) -> Unit,
     filterChanged: (Filter) -> Unit,
     defaultContentRatings: Set<String>,
-    savedFilters: List<BrowseFilterImpl>,
+    savedFilters: List<SavedFilterUiModel>,
     bottomContentPadding: Dp = Size.medium,
     themeColorState: ThemeColorState = defaultThemeColorState(),
 ) {
@@ -104,14 +102,8 @@ fun FilterBrowseSheet(
 
         var showSaveFilterDialog by remember { mutableStateOf(false) }
 
-        val nameOfEnabledFilter by
-            rememberSaveable(filters, savedFilters) {
-                mutableStateOf(
-                    savedFilters
-                        .firstOrNull { Json.decodeFromString<DexFilters>(it.dexFilters) == filters }
-                        ?.name ?: "",
-                )
-            }
+        val nameOfEnabledFilter =
+            remember(savedFilters) { savedFilters.firstOrNull { it.isSelected }?.name ?: "" }
 
         val disabled by
             remember(filters.queryMode) { mutableStateOf(filters.queryMode != QueryType.Title) }
@@ -627,25 +619,25 @@ fun OtherRow(
 @Composable
 fun SavedFilters(
     visible: Boolean,
-    savedFilters: List<BrowseFilterImpl>,
+    savedFilters: List<SavedFilterUiModel>,
     nameOfEnabledFilter: String,
-    loadFilter: (BrowseFilterImpl) -> Unit,
+    loadFilter: (String) -> Unit,
     deleteFilterClick: (String) -> Unit,
     filterDefaultClick: (String, Boolean) -> Unit,
 ) {
     AnimatedVisibility(visible = visible, enter = slideEnter(), exit = slideExit()) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            val sortedFilters by
-                remember(nameOfEnabledFilter) {
+            val sortedFilters =
+                remember(savedFilters, nameOfEnabledFilter) {
                     val enabledFilterIndex = savedFilters.indexOfFirst {
                         nameOfEnabledFilter.equals(it.name, true)
                     }
                     if (enabledFilterIndex == -1) {
-                        mutableStateOf(savedFilters)
+                        savedFilters
                     } else {
                         val mutableFilters = savedFilters.toMutableList()
                         val enabledFilter = mutableFilters.removeAt(enabledFilterIndex)
-                        mutableStateOf(listOf(enabledFilter) + mutableFilters.toList())
+                        listOf(enabledFilter) + mutableFilters.toList()
                     }
                 }
             val listState: LazyListState = rememberLazyListState()
@@ -663,7 +655,7 @@ fun SavedFilters(
                             selected = isEnabled,
                             onClick = {
                                 scope.launch { listState.animateScrollToItem(0) }
-                                loadFilter(filter)
+                                loadFilter(filter.name)
                             },
                             name = filter.name,
                         )
@@ -674,12 +666,8 @@ fun SavedFilters(
                                     icon = Icons.Outlined.Delete,
                                     onClick = { deleteFilterClick(nameOfEnabledFilter) },
                                 )
-                                val isDefault =
-                                    savedFilters
-                                        .firstOrNull { nameOfEnabledFilter.equals(it.name, true) }
-                                        ?.default ?: false
                                 val (textRes, makeDefault, icon) =
-                                    when (isDefault) {
+                                    when (filter.isDefault) {
                                         true ->
                                             Triple(
                                                 R.string.remove_default,
