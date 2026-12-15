@@ -18,6 +18,7 @@ import org.nekomanga.presentation.components.sheets.MergeSheet
 import org.nekomanga.presentation.components.sheets.TrackingDateSheet
 import org.nekomanga.presentation.components.sheets.TrackingSearchSheet
 import org.nekomanga.presentation.components.sheets.TrackingSheet
+import org.nekomanga.presentation.components.sheets.TrackingUiAction
 import org.nekomanga.presentation.components.theme.ThemeColorState
 
 /** Sealed class that holds the types of bottom sheets the details screen can show */
@@ -80,35 +81,65 @@ fun DetailsBottomSheet(
         is DetailsBottomSheetScreen.TrackingSheet ->
             TrackingSheet(
                 themeColor = themeColorState,
-                inLibrary = mangaDetailScreenState.manga.inLibrary,
-                servicesProvider = { mangaDetailScreenState.track.loggedInTrackService },
-                tracksProvider = { mangaDetailScreenState.track.tracks },
-                dateFormat = dateFormat,
-                onLogoClick = openInWebView,
-                onSearchTrackClick = { service, track ->
-                    onNavigate(DetailsBottomSheetScreen.TrackingSearchSheet(service, track))
-                },
-                trackStatusChanged = trackActions.statusChange,
-                trackScoreChanged = trackActions.scoreChange,
-                trackingRemoved = trackActions.remove,
-                trackChapterChanged = trackActions.chapterChange,
-                trackingStartDateClick = { trackAndService, trackingDate ->
-                    onNavigate(
-                        DetailsBottomSheetScreen.TrackingDateSheet(
-                            trackAndService,
-                            trackingDate,
-                            mangaDetailScreenState.track.trackingSuggestedDates,
-                        ),
-                    )
-                },
-                trackingFinishDateClick = { trackAndService, trackingDate ->
-                    onNavigate(
-                        DetailsBottomSheetScreen.TrackingDateSheet(
-                            trackAndService,
-                            trackingDate,
-                            mangaDetailScreenState.track.trackingSuggestedDates,
-                        ),
-                    )
+                uiState = mangaDetailScreenState.track.trackingSheetUiState,
+                onAction = { action ->
+                    when (action) {
+                        is TrackingUiAction.OpenLink -> openInWebView(action.url, action.title)
+                        is TrackingUiAction.SearchTracker -> {
+                            val service =
+                                mangaDetailScreenState.track.loggedInTrackService.firstOrNull {
+                                    it.id == action.serviceId
+                                } ?: return@TrackingSheet
+                            val existingTrack =
+                                mangaDetailScreenState.track.tracks.firstOrNull {
+                                    it.trackServiceId == action.serviceId
+                                }
+                            trackActions.onAction(TrackingUiAction.DismissDialog)
+                            onNavigate(
+                                DetailsBottomSheetScreen.TrackingSearchSheet(
+                                    trackingService = service,
+                                    alreadySelectedTrack = existingTrack,
+                                ),
+                            )
+                        }
+                        is TrackingUiAction.OpenDateSheet -> {
+                            val service =
+                                mangaDetailScreenState.track.loggedInTrackService.firstOrNull {
+                                    it.id == action.serviceId
+                                } ?: return@TrackingSheet
+                            val track =
+                                mangaDetailScreenState.track.tracks.firstOrNull {
+                                    it.trackServiceId == action.serviceId
+                                } ?: return@TrackingSheet
+                            val trackingDate =
+                                TrackingConstants.TrackingDate(
+                                    readingDate =
+                                        if (action.isStartDate) {
+                                            TrackingConstants.ReadingDate.Start
+                                        } else {
+                                            TrackingConstants.ReadingDate.Finish
+                                        },
+                                    currentDate =
+                                        if (action.isStartDate) {
+                                            track.startedReadingDate
+                                        } else {
+                                            track.finishedReadingDate
+                                        },
+                                    dateFormat = dateFormat,
+                                )
+                            trackActions.onAction(TrackingUiAction.DismissDialog)
+                            onNavigate(
+                                DetailsBottomSheetScreen.TrackingDateSheet(
+                                    trackAndService =
+                                        TrackingConstants.TrackAndService(track, service),
+                                    trackingDate = trackingDate,
+                                    trackSuggestedDates =
+                                        mangaDetailScreenState.track.trackingSuggestedDates,
+                                ),
+                            )
+                        }
+                        else -> trackActions.onAction(action)
+                    }
                 },
             )
         is DetailsBottomSheetScreen.TrackingSearchSheet -> {

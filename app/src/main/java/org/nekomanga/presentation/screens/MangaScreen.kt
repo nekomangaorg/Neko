@@ -209,6 +209,7 @@ fun MangaScreen(
                     mangaViewModel.removeTracking(alsoRemoveFromTracker, service)
                 },
                 dateChange = { trackDateChange -> mangaViewModel.updateTrackDate(trackDateChange) },
+                onAction = mangaViewModel::onTrackingUiAction,
             ),
         mergeActions =
             MergeActions(
