@@ -326,7 +326,9 @@ fun ComposeWebtoonViewer(
         val pageGapModifier = remember { Modifier.padding(bottom = Size.medium) }
 
         // A new view configuration object cancels the gestures in progress in the list, so keep
-        // one object. It reads the zoom scale each time a gesture reads the touch slop.
+        // one object. It reads the zoom scale each time a gesture reads the touch slop. Read the
+        // slop only in gesture code. In composition or measure, the read would subscribe to the
+        // scale state and run again at each zoom change.
         val viewConfiguration = LocalViewConfiguration.current
         val zoomedViewConfiguration =
             remember(viewConfiguration, zoomState) {

@@ -201,7 +201,8 @@ private fun WebtoonPageContent(
                     val down =
                         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
                     // Read the slop for each gesture. In the zoomed webtoon list, the slop
-                    // changes with the zoom.
+                    // changes with the zoom. A pinch during the press does not change the slop
+                    // of that press.
                     val touchSlop = viewConfiguration.touchSlop
                     var triggered = false
                     // Summed from each event's own movement. A zoomed page pans with the finger,
