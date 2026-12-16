@@ -386,6 +386,57 @@ class DownloadCacheTest {
             cache.scope.cancel()
         }
 
+    @Test
+    fun `forceRenewCache before a cancelled renew renews at the next lookup`() =
+        runTest(testDispatcher) {
+            val releaseFirstRead = CompletableDeferred<Unit>()
+            val secondReadStarted = CompletableDeferred<Unit>()
+            val rowReads = AtomicInteger(0)
+            // The second read stops only at a cancel
+            coEvery { mangaRepository.getMangaList() } coAnswers
+                {
+                    when (rowReads.incrementAndGet()) {
+                        1 -> releaseFirstRead.await()
+                        2 -> {
+                            secondReadStarted.complete(Unit)
+                            awaitCancellation()
+                        }
+                    }
+                    listOf(renamedManga)
+                }
+            mockDownloadsDir(mangaDirWithFiles("Ch. 1 - $FINISHED_UUID.cbz"))
+
+            val cache = DownloadCache(provider, sourceManager, storageManager)
+            val renewsDone = Channel<Unit>(Channel.UNLIMITED)
+            val changesJob =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    cache.changes.collect { renewsDone.trySend(Unit) }
+                }
+            releaseFirstRead.complete(Unit)
+            // After this renew, the hourly check does not start a renew at the lookup below
+            assertNotNull(awaitReal { renewsDone.receive() })
+
+            cache.forceRenewCache()
+            awaitReal { secondReadStarted.await() }
+            cache.forceRenewCache()
+            // A cancel outside a reindex, so the reindex flag does not stop a new renew
+            cache.cancelRenewJob()
+
+            assertNull(
+                "A renew started when the renew was cancelled",
+                awaitReal(timeoutMillis = 500) { renewsDone.receive() },
+            )
+            assertEquals(2, rowReads.get())
+
+            cache.getDownloadCount(renamedManga)
+
+            assertNotNull("No renew ran at the lookup", awaitReal { renewsDone.receive() })
+            assertEquals(3, rowReads.get())
+
+            changesJob.cancel()
+            cache.scope.cancel()
+        }
+
     /**
      * Makes the first read of the manga rows signal [started], wait for [release] and return the
      * row with its old title. Later reads return [renamedManga], whose title matches the folder of
@@ -421,11 +472,11 @@ class DownloadCacheTest {
     }
 
     /**
-     * Waits up to 5 seconds of real time for [block] and returns null at the timeout. The cache
-     * renews on Dispatchers.IO, so the virtual time of runTest does not wait for it.
+     * Waits up to [timeoutMillis] of real time for [block] and returns null at the timeout. The
+     * cache renews on Dispatchers.IO, so the virtual time of runTest does not wait for it.
      */
-    private suspend fun <T> awaitReal(block: suspend () -> T): T? =
-        withContext(Dispatchers.Default) { withTimeoutOrNull(5_000) { block() } }
+    private suspend fun <T> awaitReal(timeoutMillis: Long = 5_000, block: suspend () -> T): T? =
+        withContext(Dispatchers.Default) { withTimeoutOrNull(timeoutMillis) { block() } }
 
     /**
      * A manga folder with one finished cbz and the leftovers of a download whose zip step did not

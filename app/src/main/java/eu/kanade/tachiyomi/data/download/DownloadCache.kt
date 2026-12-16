@@ -165,13 +165,18 @@ class DownloadCache(
     @Synchronized
     private fun checkRenew() {
         if (isReindexing.get()) return
-        // A forced renew that came during a reindex starts at the first lookup after it
+        // After a reindex or a cancelled renew, a pending forced renew starts at the first lookup
         if (renewPending || lastRenew + renewInterval < System.currentTimeMillis()) {
             renew()
         }
     }
 
-    /** Renews the cache. When a renew or a reindex runs, the cache renews again after it. */
+    /**
+     * Renews the cache. When a renew runs, the cache renews again after it.
+     *
+     * When a reindex runs, or the running renew is cancelled, the cache renews at the next lookup.
+     * Until that lookup, the cache keeps its old data.
+     */
     @Synchronized
     fun forceRenewCache() {
         renewPending = true
@@ -199,8 +204,9 @@ class DownloadCache(
             }
         }
         renewJob = job
-        // Start the forced renew that came while this renew ran
-        job.invokeOnCompletion { renewIfPending() }
+        // Start the forced renew that came while this renew ran. After a cancel, the next lookup
+        // starts it.
+        job.invokeOnCompletion { cause -> if (cause !is CancellationException) renewIfPending() }
     }
 
     @Synchronized
