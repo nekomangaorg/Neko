@@ -227,7 +227,8 @@ class AdvancedSettingsViewModel(
 
     /**
      * Counts what a repair would do and asks for confirmation, or says why it can't start. A tap
-     * while the count runs gets the check in progress, so the result shows once.
+     * while the count runs gets the check in progress, so the result shows once. Call it on the
+     * main thread only, since [libraryRepairCheck] has no lock.
      */
     fun checkLibraryRepair(): Job =
         libraryRepairCheck?.takeIf { it.isActive }
@@ -262,6 +263,7 @@ class AdvancedSettingsViewModel(
                 TimberKt.e(e) { "Library repair check failed" }
                 UiText.StringResource(R.string.library_repair_error)
             }
+        // Emit inside the job, so that a tap until the toast is sent gets this check
         toast?.let { _toastEvent.emit(it) }
     }
 
