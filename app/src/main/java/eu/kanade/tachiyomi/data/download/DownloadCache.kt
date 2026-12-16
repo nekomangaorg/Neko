@@ -65,6 +65,12 @@ class DownloadCache(
     private var renewJob: Job? = null
     val isReindexing = AtomicBoolean(false)
 
+    /**
+     * Set when [forceRenewCache] is called during a renew or a reindex. That scan can have read the
+     * manga rows before the change that asked for the renew, so the cache renews again after it.
+     */
+    private var renewPending = false
+
     private val _changes: MutableSharedFlow<Unit> =
         MutableSharedFlow(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val changes: SharedFlow<Unit> = _changes.asSharedFlow()
@@ -159,13 +165,16 @@ class DownloadCache(
     @Synchronized
     private fun checkRenew() {
         if (isReindexing.get()) return
-        if (lastRenew + renewInterval < System.currentTimeMillis()) {
+        // A forced renew that came during a reindex starts at the first lookup after it
+        if (renewPending || lastRenew + renewInterval < System.currentTimeMillis()) {
             renew()
         }
     }
 
+    /** Renews the cache. When a renew or a reindex runs, the cache renews again after it. */
+    @Synchronized
     fun forceRenewCache() {
-        if (isReindexing.get()) return
+        renewPending = true
         renew()
     }
 
@@ -179,7 +188,8 @@ class DownloadCache(
     private fun renew() {
         if (isReindexing.get() || renewJob?.isActive == true) return
 
-        renewJob = scope.launch {
+        renewPending = false
+        val job = scope.launch {
             try {
                 renewCache()
             } catch (e: CancellationException) {
@@ -188,6 +198,14 @@ class DownloadCache(
                 TimberKt.e(e) { "Failed to renew cache" }
             }
         }
+        renewJob = job
+        // Start the forced renew that came while this renew ran
+        job.invokeOnCompletion { renewIfPending() }
+    }
+
+    @Synchronized
+    private fun renewIfPending() {
+        if (renewPending) renew()
     }
 
     suspend fun renewCache(

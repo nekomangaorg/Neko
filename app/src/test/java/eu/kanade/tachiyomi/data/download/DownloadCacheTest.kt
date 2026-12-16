@@ -9,12 +9,14 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import io.mockk.verify
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -22,9 +24,12 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -46,6 +51,9 @@ class DownloadCacheTest {
     private lateinit var sourceManager: SourceManager
     private lateinit var storageManager: StorageManager
     private lateinit var mangaRepository: MangaRepository
+
+    /** The row after a change gave it the name of its download folder as its title. */
+    private val renamedManga = Manga.create("/manga/123", "Sample Manga").apply { id = 123L }
 
     @Before
     fun setup() {
@@ -316,6 +324,108 @@ class DownloadCacheTest {
         assertFalse(cache.isChapterDownloaded(chapter(UNFINISHED_UUID), manga, skipCache = false))
         cache.scope.cancel()
     }
+
+    @Test
+    fun `forceRenewCache during a renew renews again when that renew ends`() =
+        runTest(testDispatcher) {
+            val firstReadStarted = CompletableDeferred<Unit>()
+            val releaseFirstRead = CompletableDeferred<Unit>()
+            val rowReads = titleChangesAfterFirstRead(releaseFirstRead, firstReadStarted)
+            mockDownloadsDir(mangaDirWithFiles("Ch. 1 - $FINISHED_UUID.cbz"))
+
+            val cache = DownloadCache(provider, sourceManager, storageManager)
+            val renewsDone = Channel<Unit>(Channel.UNLIMITED)
+            val changesJob =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    cache.changes.collect { renewsDone.trySend(Unit) }
+                }
+            awaitReal { firstReadStarted.await() }
+
+            // The renew in progress read the rows before the change that asks for this renew
+            cache.forceRenewCache()
+            releaseFirstRead.complete(Unit)
+
+            assertNotNull(
+                "No renew ran after the forced one",
+                awaitReal { repeat(2) { renewsDone.receive() } },
+            )
+            assertEquals(1, cache.getDownloadCount(renamedManga))
+            assertEquals(2, rowReads.get())
+
+            changesJob.cancel()
+            cache.scope.cancel()
+        }
+
+    @Test
+    fun `forceRenewCache during a reindex renews at the first lookup after it`() =
+        runTest(testDispatcher) {
+            val releaseFirstRead = CompletableDeferred<Unit>()
+            val rowReads = titleChangesAfterFirstRead(releaseFirstRead)
+            mockDownloadsDir(mangaDirWithFiles("Ch. 1 - $FINISHED_UUID.cbz"))
+
+            val cache = DownloadCache(provider, sourceManager, storageManager)
+            val renewsDone = Channel<Unit>(Channel.UNLIMITED)
+            val changesJob =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    cache.changes.collect { renewsDone.trySend(Unit) }
+                }
+            releaseFirstRead.complete(Unit)
+            assertNotNull(awaitReal { renewsDone.receive() })
+
+            // DownloadManager.reindexDownloads sets the flag around its own scan
+            cache.isReindexing.set(true)
+            cache.forceRenewCache()
+            cache.isReindexing.set(false)
+            cache.getDownloadCount(renamedManga)
+
+            assertNotNull("No renew ran after the reindex", awaitReal { renewsDone.receive() })
+            assertEquals(1, cache.getDownloadCount(renamedManga))
+            assertEquals(2, rowReads.get())
+
+            changesJob.cancel()
+            cache.scope.cancel()
+        }
+
+    /**
+     * Makes the first read of the manga rows signal [started], wait for [release] and return the
+     * row with its old title. Later reads return [renamedManga], whose title matches the folder of
+     * [mockDownloadsDir]. Returns the count of reads.
+     */
+    private fun titleChangesAfterFirstRead(
+        release: CompletableDeferred<Unit>,
+        started: CompletableDeferred<Unit> = CompletableDeferred(),
+    ): AtomicInteger {
+        val reads = AtomicInteger(0)
+        coEvery { mangaRepository.getMangaList() } coAnswers
+            {
+                if (reads.incrementAndGet() == 1) {
+                    started.complete(Unit)
+                    release.await()
+                    listOf(Manga.create("/manga/123", "Old Title").apply { id = 123L })
+                } else {
+                    listOf(renamedManga)
+                }
+            }
+        return reads
+    }
+
+    /** Puts [mangaDir] in the MangaDex folder of the downloads directory. */
+    private fun mockDownloadsDir(mangaDir: UniFile) {
+        val rootDownloadsDir = mockk<UniFile>(relaxed = true)
+        val sourceDir = mockk<UniFile>(relaxed = true)
+        every { provider.getSourceDirName() } returns "MangaDex"
+        every { rootDownloadsDir.listFiles() } returns arrayOf(sourceDir)
+        every { sourceDir.name } returns "MangaDex"
+        every { sourceDir.listFiles() } returns arrayOf(mangaDir)
+        every { storageManager.getDownloadsDirectory() } returns rootDownloadsDir
+    }
+
+    /**
+     * Waits up to 5 seconds of real time for [block] and returns null at the timeout. The cache
+     * renews on Dispatchers.IO, so the virtual time of runTest does not wait for it.
+     */
+    private suspend fun <T> awaitReal(block: suspend () -> T): T? =
+        withContext(Dispatchers.Default) { withTimeoutOrNull(5_000) { block() } }
 
     /**
      * A manga folder with one finished cbz and the leftovers of a download whose zip step did not
