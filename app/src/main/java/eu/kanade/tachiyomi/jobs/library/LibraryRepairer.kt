@@ -1,10 +1,12 @@
 package eu.kanade.tachiyomi.jobs.library
 
 import androidx.room.withTransaction
+import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackManager
 import eu.kanade.tachiyomi.data.track.trackStatuses
 import eu.kanade.tachiyomi.source.SourceManager
+import eu.kanade.tachiyomi.util.manga.MangaCoverMetadata
 import eu.kanade.tachiyomi.util.system.withIOContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -20,6 +22,7 @@ import org.nekomanga.data.database.dao.MangaDao
 import org.nekomanga.data.database.dao.MergeMangaDao
 import org.nekomanga.data.database.dao.TrackDao
 import org.nekomanga.domain.track.store.DelayedTrackingStore
+import org.nekomanga.logging.TimberKt
 import tachiyomi.core.util.storage.DiskUtil
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -55,6 +58,7 @@ class LibraryRepairer(
     private val folderNames: () -> Set<String>,
     private val delayedTrackingStore: DelayedTrackingStore,
     private val refreshDownloadCache: () -> Unit,
+    private val moveCustomCover: (fromId: Long, toId: Long) -> Unit,
 ) {
 
     suspend fun inventory(): RepairInventory = withIOContext { inventory(folderNames()) }
@@ -158,7 +162,18 @@ class LibraryRepairer(
                 changes.trackConflictServices.forEach {
                     result.trackingConflicts += TrackingConflict(group.title, it)
                 }
+                changes.customCoverFrom?.let { moveCover(it, changes.keeper.id, group.title) }
             }
+        }
+    }
+
+    // The title is already written, so a failed move only loses the custom cover and does not
+    // count the title as failed
+    private fun moveCover(fromId: Long, toId: Long, title: String) {
+        try {
+            moveCustomCover(fromId, toId)
+        } catch (e: Exception) {
+            TimberKt.e(e) { "Library repair could not move the custom cover of $title" }
         }
     }
 
@@ -180,6 +195,7 @@ class LibraryRepairer(
             val sourceManager = Injekt.get<SourceManager>()
             val downloadManager = Injekt.get<DownloadManager>()
             val trackManager = Injekt.get<TrackManager>()
+            val coverCache = Injekt.get<CoverCache>()
             return LibraryRepairer(
                 appDatabase = appDatabase,
                 mangaDao = appDatabase.mangaDao(),
@@ -200,6 +216,10 @@ class LibraryRepairer(
                 folderNames = { downloadManager.getMangaFolders().mapNotNull { it.name }.toSet() },
                 delayedTrackingStore = Injekt.get(),
                 refreshDownloadCache = downloadManager::refreshCache,
+                moveCustomCover = { fromId, toId ->
+                    // Clear the cover colors, so the details screen takes them from the new cover
+                    if (coverCache.moveCustomCover(fromId, toId)) MangaCoverMetadata.remove(toId)
+                },
             )
         }
     }

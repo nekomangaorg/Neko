@@ -183,6 +183,43 @@ class LibraryRepairPlannerTest {
     }
 
     @Test
+    fun `given a user cover only on the copy when planGroup then the copy's cover file moves to the keeper`() {
+        val rows =
+            listOf(
+                manga(1, source = -1L).copy(userCover = " "),
+                manga(2, "/manga/$U").copy(userCover = "file://chapterPage-7"),
+            )
+
+        val changes = changes(rows = rows)
+
+        changes.keeper.userCover shouldBe "file://chapterPage-7"
+        changes.customCoverFrom shouldBe 2L
+    }
+
+    @Test
+    fun `given user covers on the keeper and the copy when planGroup then no cover file moves`() {
+        val rows =
+            listOf(
+                manga(1, source = -1L).copy(userCover = "https://example.org/cover.jpg"),
+                manga(2, "/manga/$U").copy(userCover = "file://chapterPage-7"),
+            )
+
+        changes(rows = rows).customCoverFrom shouldBe null
+    }
+
+    @Test
+    fun `given user covers on two copies when planGroup then the lower copy's cover file moves`() {
+        val rows =
+            listOf(
+                manga(1, source = -1L),
+                manga(3, "/title/$U/").copy(userCover = "file://chapterPage-9"),
+                manga(2, "/manga/$U").copy(userCover = "file://chapterPage-7"),
+            )
+
+        changes(rows = rows).customCoverFrom shouldBe 2L
+    }
+
+    @Test
     fun `given only the final folder exists when planGroup then it applies with the merged title`() {
         val data =
             group(manga(1, source = -1L, title = "Old"), manga(2, "/manga/$U", title = "New"))

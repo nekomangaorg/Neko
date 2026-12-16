@@ -13,6 +13,7 @@ import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verifyOrder
+import java.io.IOException
 import java.util.Collections
 import kotlin.concurrent.thread
 import kotlin.coroutines.ContinuationInterceptor
@@ -60,6 +61,10 @@ class LibraryRepairerTest {
     private var inTransaction = false
     private val readsInTransaction = mutableListOf<Boolean>()
     private var cacheRefreshes = 0
+
+    /** Each custom cover move as (from id, to id, called inside a transaction). */
+    private val coverMoves = mutableListOf<Triple<Long, Long, Boolean>>()
+    private var coverMoveFailure: Exception? = null
 
     private val appDatabase = mockk<AppDatabase>()
 
@@ -233,6 +238,10 @@ class LibraryRepairerTest {
             folderNames = { folders },
             delayedTrackingStore = store,
             refreshDownloadCache = { cacheRefreshes++ },
+            moveCustomCover = { fromId, toId ->
+                coverMoves += Triple(fromId, toId, inTransaction)
+                coverMoveFailure?.let { throw it }
+            },
         )
 
     @Before
@@ -474,6 +483,32 @@ class LibraryRepairerTest {
                 store.remove(8L)
             }
             cacheRefreshes shouldBe 1
+        }
+
+    @Test
+    fun `given a user cover only on the copy when repair then its cover file moves to the keeper after the commit`() =
+        runTest {
+            manga += manga(1, "/title/$U", source = -1L)
+            manga += manga(2, "/manga/$U", title = "Real").copy(userCover = "file://chapterPage-7")
+
+            repairer.repair(RepairResult()) { _, _ -> }
+
+            coverMoves shouldBe listOf(Triple(2L, 1L, false))
+        }
+
+    @Test
+    fun `given the cover file move fails when repair then the title still counts as merged`() =
+        runTest {
+            manga += manga(1, "/title/$U", source = -1L)
+            manga += manga(2, "/manga/$U", title = "Real").copy(userCover = "file://chapterPage-7")
+            coverMoveFailure = IOException("disk full")
+            val result = RepairResult()
+
+            repairer.repair(result) { _, _ -> }
+
+            manga.map { it.id } shouldBe listOf(1L)
+            result.merged shouldBe 1
+            result.failed shouldBe emptyList()
         }
 
     @Test

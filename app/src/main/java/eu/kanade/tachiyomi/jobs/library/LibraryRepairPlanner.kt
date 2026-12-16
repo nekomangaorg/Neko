@@ -239,6 +239,9 @@ class LibraryRepairPlanner(
                 else aggregates.firstOrNull()?.copy(mangaId = keeper.id),
             trackIdMoves = tracks.moves,
             trackConflictServices = tracks.conflicts,
+            // The row that mergeRows took the user cover from
+            customCoverFrom =
+                rows.firstOrNull { !it.userCover.isNullOrBlank() }?.id?.takeIf { it != keeper.id },
         )
     }
 
