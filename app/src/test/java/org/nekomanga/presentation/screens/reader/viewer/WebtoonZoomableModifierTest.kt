@@ -124,6 +124,16 @@ class WebtoonZoomableModifierTest {
     }
 
     @Test
+    fun `panBy leaves the page centered when the scale is below 1x`() {
+        // Below 1x the page is narrower than the view, so it has no room to move sideways
+        val state = WebtoonZoomState(initialScale = 0.6f)
+
+        state.panBy(deltaX = 100f, viewportWidth = 1080f)
+
+        assertEquals(0f, state.offsetX, 0.001f)
+    }
+
+    @Test
     fun `pinchBy moves the page as far as the fingers moved on screen`() {
         // At 2.5x fingers that move 250 px on screen report 100 px inside the zoomed layer
         val state = WebtoonZoomState(initialScale = 2.5f)
@@ -175,18 +185,27 @@ class WebtoonZoomableModifierTest {
 
     @Test
     fun `pinchBy centers the page when it zooms out to 1x or below`() {
-        val state = WebtoonZoomState(initialScale = 1.2f, initialOffsetX = 50f)
+        val atOneState = WebtoonZoomState(initialScale = 1.2f, initialOffsetX = 50f)
+        atOneState.pinchBy(
+            zoomChange = 0.5f,
+            panX = 20f,
+            viewportWidth = 1080f,
+            minScale = 1f,
+            maxScale = 3f,
+        )
+        assertEquals(1f, atOneState.scale, 0.001f)
+        assertEquals(0f, atOneState.offsetX, 0.001f)
 
-        state.pinchBy(
+        val belowOneState = WebtoonZoomState(initialScale = 1.2f, initialOffsetX = 50f)
+        belowOneState.pinchBy(
             zoomChange = 0.5f,
             panX = 20f,
             viewportWidth = 1080f,
             minScale = 0.5f,
             maxScale = 3f,
         )
-
-        assertEquals(0.6f, state.scale, 0.001f)
-        assertEquals(0f, state.offsetX, 0.001f)
+        assertEquals(0.6f, belowOneState.scale, 0.001f)
+        assertEquals(0f, belowOneState.offsetX, 0.001f)
     }
 
     @Test

@@ -67,16 +67,14 @@ class WebtoonZoomState(
      * page under the finger.
      */
     fun panBy(deltaX: Float, viewportWidth: Float) {
-        val maxOffsetX = (viewportWidth * (scale - 1f)) / 2f
+        val maxOffsetX = maxHorizontalOffset(viewportWidth, scale)
         offsetX = (offsetX + deltaX * scale).coerceIn(-maxOffsetX, maxOffsetX)
     }
 
     /**
-     * Applies one event of a two-finger gesture. Scales the page by [zoomChange] within
-     * [minScale]..[maxScale] and moves it sideways by [panX], the movement of the fingers as seen
-     * inside the zoomed layer. As in [panBy], [panX] is multiplied by the scale to keep the page
-     * under the fingers. The layer measured the event before this scale change, so the old scale
-     * applies.
+     * Applies one event from a two-finger pinch gesture. Scales the page by [zoomChange] within
+     * [minScale]..[maxScale]. Multiplies [panX] by the pre-event layer scale so the page tracks the
+     * fingers in screen pixels.
      */
     fun pinchBy(
         zoomChange: Float,
@@ -89,7 +87,7 @@ class WebtoonZoomState(
         scale = (scale * zoomChange).coerceIn(minScale, maxScale)
         offsetX =
             if (scale > 1f) {
-                val maxOffsetX = (viewportWidth * (scale - 1f)) / 2f
+                val maxOffsetX = maxHorizontalOffset(viewportWidth, scale)
                 (offsetX + panX * layerScale).coerceIn(-maxOffsetX, maxOffsetX)
             } else {
                 0f
@@ -135,7 +133,7 @@ class WebtoonZoomState(
         } else {
             val targetScale = 2.5f
             val targetX = ((viewportWidth / 2f) - tapPos.x) * (targetScale - 1f)
-            val maxOffsetX = (viewportWidth * (targetScale - 1f)) / 2f
+            val maxOffsetX = maxHorizontalOffset(viewportWidth, targetScale)
             val boundedX = targetX.coerceIn(-maxOffsetX, maxOffsetX)
 
             coroutineScope {
@@ -230,7 +228,7 @@ fun Modifier.webtoonZoomable(
                     val velocity = velocityTracker.calculateVelocity()
                     val velocityX = velocity.x
                     if (abs(velocityX) > 100f) {
-                        val maxOffsetX = (size.width * (state.scale - 1f)) / 2f
+                        val maxOffsetX = maxHorizontalOffset(size.width.toFloat(), state.scale)
                         state.flingHorizontal(coroutineScope, velocityX, maxOffsetX)
                     }
                 }
@@ -263,3 +261,10 @@ internal class WebtoonZoomScrollConnection(
  */
 internal fun calculateZoomScrollConsumption(availableDelta: Float, scale: Float): Float =
     if (scale > ZOOM_INTERACTION_THRESHOLD) availableDelta * (1f - 1f / scale) else 0f
+
+/**
+ * Returns how far, in screen pixels, a page at [scale] can move sideways from the center of a view
+ * [viewportWidth] wide before one of its edges comes into view. Returns 0 at 1x and below.
+ */
+private fun maxHorizontalOffset(viewportWidth: Float, scale: Float): Float =
+    ((viewportWidth * (scale - 1f)) / 2f).coerceAtLeast(0f)
