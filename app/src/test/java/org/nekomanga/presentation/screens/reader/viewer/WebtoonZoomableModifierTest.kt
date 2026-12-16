@@ -124,6 +124,114 @@ class WebtoonZoomableModifierTest {
     }
 
     @Test
+    fun `panBy leaves the page centered when the scale is below 1x`() {
+        // Below 1x the page is narrower than the view, so it has no room to move sideways
+        val state = WebtoonZoomState(initialScale = 0.6f)
+
+        state.panBy(deltaX = 100f, viewportWidth = 1080f)
+
+        assertEquals(0f, state.offsetX, 0.001f)
+    }
+
+    @Test
+    fun `pinchBy moves the page as far as the fingers moved on screen`() {
+        // At 2.5x fingers that move 250 px on screen report 100 px inside the zoomed layer
+        val state = WebtoonZoomState(initialScale = 2.5f)
+
+        state.pinchBy(
+            zoomChange = 1f,
+            panX = -100f,
+            viewportWidth = 1080f,
+            minScale = 1f,
+            maxScale = 3f,
+        )
+
+        assertEquals(-250f, state.offsetX, 0.001f)
+    }
+
+    @Test
+    fun `pinchBy takes the pan at the scale the event was measured in`() {
+        // The layer was at 2x when it measured this event, so 50 px inside it is 100 px on screen.
+        // The same event zooms to 2.4x.
+        val state = WebtoonZoomState(initialScale = 2f)
+
+        state.pinchBy(
+            zoomChange = 1.2f,
+            panX = 50f,
+            viewportWidth = 1080f,
+            minScale = 1f,
+            maxScale = 3f,
+        )
+
+        assertEquals(2.4f, state.scale, 0.001f)
+        assertEquals(100f, state.offsetX, 0.001f)
+    }
+
+    @Test
+    fun `pinchBy stops at the page edge for the new scale`() {
+        // Zooming out from 2.5x to 2x leaves 1080 * 1 / 2 = 540 px to each side
+        val state = WebtoonZoomState(initialScale = 2.5f, initialOffsetX = 800f)
+
+        state.pinchBy(
+            zoomChange = 0.8f,
+            panX = 0f,
+            viewportWidth = 1080f,
+            minScale = 1f,
+            maxScale = 3f,
+        )
+
+        assertEquals(540f, state.offsetX, 0.001f)
+    }
+
+    @Test
+    fun `pinchBy centers the page when it zooms out to 1x or below`() {
+        val atOneState = WebtoonZoomState(initialScale = 1.2f, initialOffsetX = 50f)
+        atOneState.pinchBy(
+            zoomChange = 0.5f,
+            panX = 20f,
+            viewportWidth = 1080f,
+            minScale = 1f,
+            maxScale = 3f,
+        )
+        assertEquals(1f, atOneState.scale, 0.001f)
+        assertEquals(0f, atOneState.offsetX, 0.001f)
+
+        val belowOneState = WebtoonZoomState(initialScale = 1.2f, initialOffsetX = 50f)
+        belowOneState.pinchBy(
+            zoomChange = 0.5f,
+            panX = 20f,
+            viewportWidth = 1080f,
+            minScale = 0.5f,
+            maxScale = 3f,
+        )
+        assertEquals(0.6f, belowOneState.scale, 0.001f)
+        assertEquals(0f, belowOneState.offsetX, 0.001f)
+    }
+
+    @Test
+    fun `pinchBy keeps the scale between minScale and maxScale`() {
+        val state = WebtoonZoomState(initialScale = 2.8f)
+
+        state.pinchBy(
+            zoomChange = 1.5f,
+            panX = 0f,
+            viewportWidth = 1080f,
+            minScale = 1f,
+            maxScale = 3f,
+        )
+        assertEquals(3f, state.scale, 0.001f)
+
+        state.pinchBy(
+            zoomChange = 0.2f,
+            panX = 0f,
+            viewportWidth = 1080f,
+            minScale = 1f,
+            maxScale = 3f,
+        )
+        assertEquals(1f, state.scale, 0.001f)
+    }
+
+    @Test
     fun `WebtoonZoomState flingHorizontal animates offset and cancelFling arrests animation`() =
         runTest {
             withContext(TestFrameClock()) {
