@@ -12,6 +12,8 @@ import eu.kanade.tachiyomi.util.system.withUIContext
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -252,6 +254,36 @@ class CoverCache(
             ?.forEach { context.imageLoader.memoryCache?.remove(it) }
         return result
     }
+
+    /**
+     * Moves the custom cover of the manga with [fromId] to the manga with [toId], in place of the
+     * custom cover [toId] had. Both files are in one folder, so the move is a rename and no reader
+     * sees a part-written file.
+     *
+     * @return false when the manga with [fromId] has no custom cover. Then the custom cover of
+     *   [toId] stays as it is.
+     * @throws IOException if the move fails.
+     */
+    @Throws(IOException::class)
+    fun moveCustomCover(fromId: Long, toId: Long): Boolean {
+        val from = getCustomCoverFile(fromId)
+        if (!from.exists()) return false
+        Files.move(
+            from.toPath(),
+            getCustomCoverFile(toId).toPath(),
+            StandardCopyOption.REPLACE_EXISTING,
+        )
+        return true
+    }
+
+    /**
+     * Deletes the custom cover file of the manga with [mangaId]. This does not clear the image
+     * loader's memory cache, so use it only for a manga that is deleted.
+     *
+     * @return whether the file was deleted.
+     */
+    fun deleteCustomCoverFile(mangaId: Long): Boolean =
+        getCustomCoverFile(mangaId).let { it.exists() && it.delete() }
 
     /**
      * Returns the cover from cache.

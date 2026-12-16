@@ -131,7 +131,7 @@ class LibraryRepairPlanner(
             dynamicCover = donor.dynamicCover,
             initialized = donor.initialized,
             userTitle = rows.firstSet(keeper) { it.userTitle },
-            userCover = rows.firstSet(keeper) { it.userCover },
+            userCover = coverRow(rows)?.userCover ?: keeper.userCover,
             filteredScanlators = rows.firstSet(keeper) { it.filteredScanlators },
             filteredLanguage = rows.firstSet(keeper) { it.filteredLanguage },
             mergeMangaUrl = rows.firstSet(keeper) { it.mergeMangaUrl },
@@ -166,6 +166,14 @@ class LibraryRepairPlanner(
         field: (MangaEntity) -> String?,
     ): String? =
         firstNotNullOfOrNull { row -> field(row)?.takeIf { it.isNotBlank() } } ?: field(keeper)
+
+    /**
+     * The first row with a user cover, in id order. mergeRows takes its user cover and foldRecords
+     * moves its custom cover file to the keeper, so both use this one rule.
+     */
+    private fun coverRow(rows: List<MangaEntity>): MangaEntity? = rows.firstOrNull {
+        !it.userCover.isNullOrBlank()
+    }
 
     private fun donorOf(rows: List<MangaEntity>): MangaEntity =
         rows.firstOrNull { isMangadex(it.source) } ?: rows.first()
@@ -239,6 +247,7 @@ class LibraryRepairPlanner(
                 else aggregates.firstOrNull()?.copy(mangaId = keeper.id),
             trackIdMoves = tracks.moves,
             trackConflictServices = tracks.conflicts,
+            customCoverFrom = coverRow(rows)?.id?.takeIf { it != keeper.id },
         )
     }
 

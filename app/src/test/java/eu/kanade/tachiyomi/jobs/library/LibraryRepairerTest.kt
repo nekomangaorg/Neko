@@ -13,6 +13,7 @@ import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verifyOrder
+import java.io.IOException
 import java.util.Collections
 import kotlin.concurrent.thread
 import kotlin.coroutines.ContinuationInterceptor
@@ -60,6 +61,14 @@ class LibraryRepairerTest {
     private var inTransaction = false
     private val readsInTransaction = mutableListOf<Boolean>()
     private var cacheRefreshes = 0
+
+    /** Each custom cover move as (from id, to id, called inside a transaction). */
+    private val coverMoves = mutableListOf<Triple<Long, Long, Boolean>>()
+    private var coverMoveFailure: Exception? = null
+
+    /** Each custom cover move and delete in call order, marked when it ran inside a transaction. */
+    private val coverCalls = mutableListOf<String>()
+    private var coverDeleteFailure: Exception? = null
 
     private val appDatabase = mockk<AppDatabase>()
 
@@ -233,7 +242,18 @@ class LibraryRepairerTest {
             folderNames = { folders },
             delayedTrackingStore = store,
             refreshDownloadCache = { cacheRefreshes++ },
+            moveCustomCover = { fromId, toId ->
+                coverMoves += Triple(fromId, toId, inTransaction)
+                coverCalls += coverCall("move $fromId to $toId")
+                coverMoveFailure?.let { throw it }
+            },
+            deleteCustomCover = { mangaId ->
+                coverCalls += coverCall("delete $mangaId")
+                coverDeleteFailure?.let { throw it }
+            },
         )
+
+    private fun coverCall(name: String) = if (inTransaction) "$name in transaction" else name
 
     @Before
     fun setup() {
@@ -474,6 +494,60 @@ class LibraryRepairerTest {
                 store.remove(8L)
             }
             cacheRefreshes shouldBe 1
+        }
+
+    @Test
+    fun `given a user cover only on the copy when repair then its cover file moves to the keeper after the commit`() =
+        runTest {
+            manga += manga(1, "/title/$U", source = -1L)
+            manga += manga(2, "/manga/$U", title = "Real").copy(userCover = "file://chapterPage-7")
+
+            repairer.repair(RepairResult()) { _, _ -> }
+
+            coverMoves shouldBe listOf(Triple(2L, 1L, false))
+        }
+
+    @Test
+    fun `given the cover file move fails when repair then the title still counts as merged`() =
+        runTest {
+            manga += manga(1, "/title/$U", source = -1L)
+            manga += manga(2, "/manga/$U", title = "Real").copy(userCover = "file://chapterPage-7")
+            coverMoveFailure = IOException("disk full")
+            val result = RepairResult()
+
+            repairer.repair(result) { _, _ -> }
+
+            manga.map { it.id } shouldBe listOf(1L)
+            result.merged shouldBe 1
+            result.failed shouldBe emptyList()
+        }
+
+    @Test
+    fun `given three rows when repair then the custom cover of each deleted row is deleted after the move`() =
+        runTest {
+            manga += manga(1, "/title/$U", source = -1L)
+            manga += manga(2, "/manga/$U", title = "Real").copy(userCover = "file://chapterPage-7")
+            manga += manga(3, "/title/$U/", title = "Real")
+
+            repairer.repair(RepairResult()) { _, _ -> }
+
+            coverCalls shouldBe listOf("move 2 to 1", "delete 2", "delete 3")
+        }
+
+    @Test
+    fun `given custom cover deletes fail when repair then each delete is tried and the title counts as merged`() =
+        runTest {
+            manga += manga(1, "/title/$U", source = -1L)
+            manga += manga(2, "/manga/$U", title = "Real")
+            manga += manga(3, "/title/$U/", title = "Real")
+            coverDeleteFailure = IOException("read-only")
+            val result = RepairResult()
+
+            repairer.repair(result) { _, _ -> }
+
+            coverCalls shouldBe listOf("delete 2", "delete 3")
+            result.merged shouldBe 1
+            result.failed shouldBe emptyList()
         }
 
     @Test
