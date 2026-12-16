@@ -260,7 +260,8 @@ class CoverCache(
      * custom cover [toId] had. Both files are in one folder, so the move is a rename and no reader
      * sees a part-written file.
      *
-     * @return false when the manga with [fromId] has no custom cover.
+     * @return false when the manga with [fromId] has no custom cover. Then the custom cover of
+     *   [toId] stays as it is.
      * @throws IOException if the move fails.
      */
     @Throws(IOException::class)
@@ -274,6 +275,15 @@ class CoverCache(
         )
         return true
     }
+
+    /**
+     * Deletes the custom cover file of the manga with [mangaId]. This does not clear the image
+     * loader's memory cache, so use it only for a manga that is deleted.
+     *
+     * @return whether the file was deleted.
+     */
+    fun deleteCustomCoverFile(mangaId: Long): Boolean =
+        getCustomCoverFile(mangaId).let { it.exists() && it.delete() }
 
     /**
      * Returns the cover from cache.

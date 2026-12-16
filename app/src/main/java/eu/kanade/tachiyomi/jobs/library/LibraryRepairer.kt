@@ -59,6 +59,7 @@ class LibraryRepairer(
     private val delayedTrackingStore: DelayedTrackingStore,
     private val refreshDownloadCache: () -> Unit,
     private val moveCustomCover: (fromId: Long, toId: Long) -> Unit,
+    private val deleteCustomCover: (mangaId: Long) -> Unit,
 ) {
 
     suspend fun inventory(): RepairInventory = withIOContext { inventory(folderNames()) }
@@ -163,17 +164,28 @@ class LibraryRepairer(
                     result.trackingConflicts += TrackingConflict(group.title, it)
                 }
                 changes.customCoverFrom?.let { moveCover(it, changes.keeper.id, group.title) }
+                // After the move, so that the cover the keeper takes is not deleted
+                changes.deletedRows.forEach { deleteCover(it.id, group.title) }
             }
         }
     }
 
     // The title is already written, so a failed move only loses the custom cover and does not
-    // count the title as failed
+    // count the title as failed. A crash between the commit and the move also loses it.
     private fun moveCover(fromId: Long, toId: Long, title: String) {
         try {
             moveCustomCover(fromId, toId)
         } catch (e: Exception) {
             TimberKt.e(e) { "Library repair could not move the custom cover of $title" }
+        }
+    }
+
+    // Row ids are not used again, so no manga shows the custom cover of a deleted row
+    private fun deleteCover(mangaId: Long, title: String) {
+        try {
+            deleteCustomCover(mangaId)
+        } catch (e: Exception) {
+            TimberKt.e(e) { "Library repair could not delete a custom cover of $title" }
         }
     }
 
@@ -219,6 +231,10 @@ class LibraryRepairer(
                 moveCustomCover = { fromId, toId ->
                     // Clear the cover colors, so the details screen takes them from the new cover
                     if (coverCache.moveCustomCover(fromId, toId)) MangaCoverMetadata.remove(toId)
+                },
+                deleteCustomCover = { mangaId ->
+                    coverCache.deleteCustomCoverFile(mangaId)
+                    MangaCoverMetadata.remove(mangaId)
                 },
             )
         }

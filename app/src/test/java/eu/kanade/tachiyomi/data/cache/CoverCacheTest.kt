@@ -47,4 +47,20 @@ class CoverCacheTest {
 
         coverCache.getCustomCoverFile(1L).readBytes().toList() shouldBe listOf<Byte>(9)
     }
+
+    @Test
+    fun `deleteCustomCoverFile deletes only that manga's custom cover`() {
+        coverCache.getCustomCoverFile(2L).writeBytes(byteArrayOf(1))
+        coverCache.getCustomCoverFile(1L).writeBytes(byteArrayOf(9))
+
+        coverCache.deleteCustomCoverFile(2L) shouldBe true
+
+        coverCache.getCustomCoverFile(2L).exists() shouldBe false
+        coverCache.getCustomCoverFile(1L).exists() shouldBe true
+    }
+
+    @Test
+    fun `deleteCustomCoverFile without a custom cover returns false`() {
+        coverCache.deleteCustomCoverFile(2L) shouldBe false
+    }
 }
