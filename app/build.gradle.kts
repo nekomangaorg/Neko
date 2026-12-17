@@ -95,7 +95,18 @@ android {
     productFlavors { create("standard") { buildConfigField("Boolean", "INCLUDE_UPDATER", "true") } }
 }
 
-ksp { arg(RoomSchemaArgProvider(File(projectDir, "schemas"))) }
+ksp {
+    val schemaDir = File(projectDir, "schemas")
+    // KSP rejects a provider argument whose value has whitespace
+    // (https://github.com/google/ksp/issues/2076). For a checkout path with a space, give the
+    // schema location as a plain argument. The build cache then cannot reuse this output from
+    // another path.
+    if (schemaDir.path.any(Char::isWhitespace)) {
+        arg("room.schemaLocation", schemaDir.path)
+    } else {
+        arg(RoomSchemaArgProvider(schemaDir))
+    }
+}
 
 extensions.configure<ApplicationAndroidComponentsExtension> {
     onVariants(selector().withBuildType("debug")) { variant ->
