@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import eu.kanade.tachiyomi.ui.reader.model.ChapterNavTarget
@@ -323,122 +325,136 @@ fun ComposeWebtoonViewer(
         val entries = remember(items) { items.toWebtoonListEntries() }
         val pageGapModifier = remember { Modifier.padding(bottom = Size.medium) }
 
-        LazyColumn(
-            state = lazyListState,
-            contentPadding = effectiveContentPadding,
-            modifier =
-                Modifier.fillMaxSize()
-                    .layout { measurable, constraints ->
-                        val scale = zoomState.scale
-                        val targetHeight =
-                            if (scale in 0.01f..0.999f) {
-                                (constraints.maxHeight / scale).toInt()
-                            } else {
-                                constraints.maxHeight
-                            }
-                        val placeable =
-                            measurable.measure(
-                                constraints.copy(
-                                    minHeight = targetHeight,
-                                    maxHeight = targetHeight,
-                                ),
-                            )
-                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-                    }
-                    .webtoonOverscrollNavigation(
-                        lazyListState = lazyListState,
-                        items = currentItems,
-                        onNavigateToChapter = currentConfig.onNavigateToChapter,
-                        onNavigateAdjacent = onNavigateAdjacent,
-                    )
-                    .webtoonZoomable(
-                        state = zoomState,
-                        enableZoomOut = config.enableZoomOut,
-                        coroutineScope = coroutineScope,
-                    )
-                    .webtoonTapNavigation(
-                        navigator = currentConfig.navigator,
-                        zoomState = zoomState,
-                        enableDoubleTapZoom = currentConfig.doubleTapAnimDuration > 0,
-                        doubleTapAnimDuration = currentConfig.doubleTapAnimDuration,
-                        menuVisible = currentConfig.menuVisible,
-                        coroutineScope = coroutineScope,
-                        tapClaim = tapClaim,
-                        onToggleMenu = currentConfig.onToggleMenu,
-                        onNavigateAdjacent = onNavigateAdjacent,
-                    ),
-        ) {
-            items(
-                items = entries,
-                key = { it.item.key("webtoon") },
-            ) { entry ->
-                val item = entry.item
-                val gapModifier =
-                    if (config.hasGaps && entry.hasGapBelow) pageGapModifier else Modifier
-                when (item) {
-                    is ReaderUiItem.Page -> {
-                        WebtoonPageItem(
-                            page = item.page,
-                            backgroundColor = config.backgroundColor,
-                            cropBorders = config.cropBorders,
-                            colorFilter = config.colorFilter,
-                            onLongClick = { onPageLongTap(item.page) },
-                            tapClaim = tapClaim,
-                            modifier = gapModifier,
-                        )
-                    }
-                    is ReaderUiItem.SplitPage -> {
-                        WebtoonPageItem(
-                            split = item.split,
-                            backgroundColor = config.backgroundColor,
-                            cropBorders = config.cropBorders,
-                            colorFilter = config.colorFilter,
-                            onLongClick = { onPageLongTap(item.page) },
-                            tapClaim = tapClaim,
-                            modifier = gapModifier,
-                        )
-                    }
-                    is ReaderUiItem.Transition -> {
-                        val uiModel =
-                            item.transitionUiModel ?: ChapterTransitionUiModel.from(item.transition)
-                        ReaderTransitionPage(
-                            uiModel = uiModel,
-                            onRetry = {
-                                item.transition.to?.let { currentConfig.onRetryTransition(it) }
-                            },
-                            onCardClick = {
-                                val targetChapter = item.transition.to?.chapter
-                                if (targetChapter != null) {
-                                    val navTarget =
-                                        if (item.transition is ChapterTransition.Prev) {
-                                            ChapterNavTarget.End
-                                        } else {
-                                            ChapterNavTarget.Start
-                                        }
-                                    currentConfig.onNavigateToChapter?.invoke(
-                                        targetChapter,
-                                        navTarget,
-                                    )
+        // A new view configuration object cancels the gestures in progress in the list, so keep
+        // one object. It reads the zoom scale each time a gesture reads the touch slop. Read the
+        // slop only in gesture code. In composition or measure, the read would subscribe to the
+        // scale state and run again at each zoom change.
+        val viewConfiguration = LocalViewConfiguration.current
+        val zoomedViewConfiguration =
+            remember(viewConfiguration, zoomState) {
+                ZoomedViewConfiguration(viewConfiguration) { zoomState.scale }
+            }
+
+        // The list scroll and the page long press measure the finger travel in the zoomed layer
+        CompositionLocalProvider(LocalViewConfiguration provides zoomedViewConfiguration) {
+            LazyColumn(
+                state = lazyListState,
+                contentPadding = effectiveContentPadding,
+                modifier =
+                    Modifier.fillMaxSize()
+                        .layout { measurable, constraints ->
+                            val scale = zoomState.scale
+                            val targetHeight =
+                                if (scale in 0.01f..0.999f) {
+                                    (constraints.maxHeight / scale).toInt()
+                                } else {
+                                    constraints.maxHeight
                                 }
-                            },
-                            tapClaim = tapClaim,
-                            modifier =
-                                gapModifier
-                                    .fillMaxWidth()
-                                    .defaultMinSize(minHeight = maxHeight / 2)
-                                    .padding(
-                                        top =
-                                            if (
-                                                item.transition is ChapterTransition.Prev &&
-                                                    item.transition.to == null
-                                            ) {
-                                                Size.appBarHeight + Size.large
-                                            } else {
-                                                Size.small
-                                            },
-                                        bottom = Size.extraLarge,
+                            val placeable =
+                                measurable.measure(
+                                    constraints.copy(
+                                        minHeight = targetHeight,
+                                        maxHeight = targetHeight,
                                     ),
+                                )
+                            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                        }
+                        .webtoonOverscrollNavigation(
+                            lazyListState = lazyListState,
+                            items = currentItems,
+                            onNavigateToChapter = currentConfig.onNavigateToChapter,
+                            onNavigateAdjacent = onNavigateAdjacent,
                         )
+                        .webtoonZoomable(
+                            state = zoomState,
+                            enableZoomOut = config.enableZoomOut,
+                            coroutineScope = coroutineScope,
+                        )
+                        .webtoonTapNavigation(
+                            navigator = currentConfig.navigator,
+                            zoomState = zoomState,
+                            enableDoubleTapZoom = currentConfig.doubleTapAnimDuration > 0,
+                            doubleTapAnimDuration = currentConfig.doubleTapAnimDuration,
+                            menuVisible = currentConfig.menuVisible,
+                            coroutineScope = coroutineScope,
+                            tapClaim = tapClaim,
+                            onToggleMenu = currentConfig.onToggleMenu,
+                            onNavigateAdjacent = onNavigateAdjacent,
+                        ),
+            ) {
+                items(
+                    items = entries,
+                    key = { it.item.key("webtoon") },
+                ) { entry ->
+                    val item = entry.item
+                    val gapModifier =
+                        if (config.hasGaps && entry.hasGapBelow) pageGapModifier else Modifier
+                    when (item) {
+                        is ReaderUiItem.Page -> {
+                            WebtoonPageItem(
+                                page = item.page,
+                                backgroundColor = config.backgroundColor,
+                                cropBorders = config.cropBorders,
+                                colorFilter = config.colorFilter,
+                                onLongClick = { onPageLongTap(item.page) },
+                                tapClaim = tapClaim,
+                                modifier = gapModifier,
+                            )
+                        }
+                        is ReaderUiItem.SplitPage -> {
+                            WebtoonPageItem(
+                                split = item.split,
+                                backgroundColor = config.backgroundColor,
+                                cropBorders = config.cropBorders,
+                                colorFilter = config.colorFilter,
+                                onLongClick = { onPageLongTap(item.page) },
+                                tapClaim = tapClaim,
+                                modifier = gapModifier,
+                            )
+                        }
+                        is ReaderUiItem.Transition -> {
+                            val uiModel =
+                                item.transitionUiModel
+                                    ?: ChapterTransitionUiModel.from(item.transition)
+                            ReaderTransitionPage(
+                                uiModel = uiModel,
+                                onRetry = {
+                                    item.transition.to?.let { currentConfig.onRetryTransition(it) }
+                                },
+                                onCardClick = {
+                                    val targetChapter = item.transition.to?.chapter
+                                    if (targetChapter != null) {
+                                        val navTarget =
+                                            if (item.transition is ChapterTransition.Prev) {
+                                                ChapterNavTarget.End
+                                            } else {
+                                                ChapterNavTarget.Start
+                                            }
+                                        currentConfig.onNavigateToChapter?.invoke(
+                                            targetChapter,
+                                            navTarget,
+                                        )
+                                    }
+                                },
+                                tapClaim = tapClaim,
+                                modifier =
+                                    gapModifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = maxHeight / 2)
+                                        .padding(
+                                            top =
+                                                if (
+                                                    item.transition is ChapterTransition.Prev &&
+                                                        item.transition.to == null
+                                                ) {
+                                                    Size.appBarHeight + Size.large
+                                                } else {
+                                                    Size.small
+                                                },
+                                            bottom = Size.extraLarge,
+                                        ),
+                            )
+                        }
                     }
                 }
             }
