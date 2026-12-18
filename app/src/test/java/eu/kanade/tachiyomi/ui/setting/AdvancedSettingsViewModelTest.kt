@@ -23,6 +23,7 @@ import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
@@ -35,6 +36,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
 import org.nekomanga.R
@@ -298,6 +300,56 @@ class AdvancedSettingsViewModelTest {
 
             assertEquals(listOf(UiText.StringResource(R.string.library_repair_running)), toasts)
             assertEquals(null, viewModel.libraryRepairConfirm.value)
+        }
+
+    @Test
+    fun `given a check still counting when checkLibraryRepair runs again then one check runs and one toast shows`() =
+        runTest(testDispatcher) {
+            val counting = CompletableDeferred<RepairCheck>()
+            coEvery { libraryRepairer.check(libraryRepairGate) } coAnswers { counting.await() }
+            val viewModel = AdvancedSettingsViewModel()
+
+            val toasts =
+                toastsDuring(viewModel) {
+                    val first = viewModel.checkLibraryRepair()
+                    val second = viewModel.checkLibraryRepair()
+                    assertSame(first, second)
+                    counting.complete(RepairCheck.NothingToRepair)
+                    first.join()
+                    second.join()
+                }
+
+            assertEquals(listOf(UiText.StringResource(R.string.library_repair_nothing)), toasts)
+            coVerify(exactly = 1) { libraryRepairer.check(libraryRepairGate) }
+        }
+
+    @Test
+    fun `given the last check ended when checkLibraryRepair runs again then a new check runs`() =
+        runTest(testDispatcher) {
+            coEvery { libraryRepairer.check(libraryRepairGate) } returns RepairCheck.NothingToRepair
+            val viewModel = AdvancedSettingsViewModel()
+
+            viewModel.checkLibraryRepair().join()
+            viewModel.checkLibraryRepair().join()
+
+            coVerify(exactly = 2) { libraryRepairer.check(libraryRepairGate) }
+        }
+
+    @Test
+    fun `given the last check failed when checkLibraryRepair runs again then a new check runs`() =
+        runTest(testDispatcher) {
+            coEvery { libraryRepairer.check(libraryRepairGate) } throws
+                IllegalStateException("disk")
+            val viewModel = AdvancedSettingsViewModel()
+
+            val toasts =
+                toastsDuring(viewModel) {
+                    viewModel.checkLibraryRepair().join()
+                    viewModel.checkLibraryRepair().join()
+                }
+
+            assertEquals(List(2) { UiText.StringResource(R.string.library_repair_error) }, toasts)
+            coVerify(exactly = 2) { libraryRepairer.check(libraryRepairGate) }
         }
 
     @Test

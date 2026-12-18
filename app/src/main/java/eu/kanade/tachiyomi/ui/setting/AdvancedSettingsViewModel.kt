@@ -93,6 +93,9 @@ class AdvancedSettingsViewModel(
     /** What a repair would do, while the confirmation dialog shows. */
     val libraryRepairConfirm = _libraryRepairConfirm.asStateFlow()
 
+    /** The last repair check, so a tap while it counts gets it instead of a second check. */
+    private var libraryRepairCheck: Job? = null
+
     fun clearNetworkCookies() {
         viewModelScope.launchUI {
             networkHelper.cookieManager.removeAll()
@@ -222,8 +225,16 @@ class AdvancedSettingsViewModel(
         }
     }
 
-    /** Counts what a repair would do and asks for confirmation, or says why it can't start. */
-    fun checkLibraryRepair(): Job = viewModelScope.launchIO {
+    /**
+     * Counts what a repair would do and asks for confirmation, or says why it can't start. A tap
+     * while the count runs gets the check in progress, so the result shows once. Call it on the
+     * main thread only, since [libraryRepairCheck] has no lock.
+     */
+    fun checkLibraryRepair(): Job =
+        libraryRepairCheck?.takeIf { it.isActive }
+            ?: launchLibraryRepairCheck().also { libraryRepairCheck = it }
+
+    private fun launchLibraryRepairCheck(): Job = viewModelScope.launchIO {
         val toast =
             try {
                 when (val check = libraryRepairer.check(libraryRepairGate)) {
@@ -252,6 +263,7 @@ class AdvancedSettingsViewModel(
                 TimberKt.e(e) { "Library repair check failed" }
                 UiText.StringResource(R.string.library_repair_error)
             }
+        // Emit inside the job, so that a tap until the toast is sent gets this check
         toast?.let { _toastEvent.emit(it) }
     }
 
