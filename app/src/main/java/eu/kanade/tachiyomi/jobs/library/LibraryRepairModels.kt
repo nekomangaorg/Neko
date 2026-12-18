@@ -73,7 +73,8 @@ sealed interface GroupPlan {
  * The writes for one group. [trackIdMoves] maps a deleted track id to the track that replaces it,
  * and [trackConflictServices] lists the services whose tracks pointed at different media ids.
  * [customCoverFrom] is the id of the deleted row whose user cover the keeper took. Its custom cover
- * file is stored under that id, so the file moves to the keeper.
+ * file is stored under that id, so the file moves to the keeper. [removedUserTitle] is the user
+ * title that the download folder rule replaced.
  */
 data class GroupChanges(
     val keeper: MangaEntity,
@@ -88,4 +89,5 @@ data class GroupChanges(
     val trackIdMoves: Map<Long, Long> = emptyMap(),
     val trackConflictServices: List<Int> = emptyList(),
     val customCoverFrom: Long? = null,
+    val removedUserTitle: String? = null,
 )

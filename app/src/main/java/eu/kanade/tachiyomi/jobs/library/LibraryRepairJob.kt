@@ -65,7 +65,7 @@ class LibraryRepairJob(context: Context, params: WorkerParameters) :
             throw e
         } catch (e: Exception) {
             TimberKt.e(e) { "Library repair failed" }
-            notifier.showError(e.message)
+            notifier.showError(e.message, writeLog(result))
             return Result.failure()
         } finally {
             gate.release()
@@ -87,6 +87,7 @@ class LibraryRepairJob(context: Context, params: WorkerParameters) :
                         result.trackingConflicts.map {
                             "${it.title}: ${serviceName(it.serviceId)}"
                         },
+                    "Custom titles removed" to result.removedUserTitles,
                 )
                 .filter { (_, lines) -> lines.isNotEmpty() }
         if (sections.isEmpty()) return null
