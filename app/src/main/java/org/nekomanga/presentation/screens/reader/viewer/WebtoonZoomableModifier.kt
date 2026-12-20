@@ -97,8 +97,8 @@ class WebtoonZoomState(
 
     /**
      * Moves the page sideways after a lift at [velocityX] screen pixels per second. [decay] sets
-     * how the page slows down. [offsetX] stays between -[maxOffsetX] and [maxOffsetX], so the page
-     * stops at its edge.
+     * how the page slows down. [offsetX] stays between -[maxOffsetX] and [maxOffsetX]. The page
+     * stops at its edge, and the rest of the velocity is dropped.
      */
     fun flingHorizontal(
         coroutineScope: CoroutineScope,
@@ -224,7 +224,9 @@ fun Modifier.webtoonZoomable(
                         launch { animX.animateTo(0f, tween(200)) { state.offsetX = value } }
                     }
                 } else if (state.scale > ZOOM_INTERACTION_THRESHOLD) {
-                    val velocity = velocityTracker.calculateVelocity()
+                    val maxVelocity = viewConfiguration.maximumFlingVelocity
+                    val velocity =
+                        velocityTracker.calculateVelocity(Velocity(maxVelocity, maxVelocity))
                     val velocityX = velocity.x
                     if (abs(velocityX) > 100f) {
                         val maxOffsetX = maxHorizontalOffset(size.width.toFloat(), state.scale)
