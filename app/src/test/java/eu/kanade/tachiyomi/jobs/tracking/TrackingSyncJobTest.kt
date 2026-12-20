@@ -26,9 +26,9 @@ import io.mockk.runs
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
+import io.mockk.verifySequence
 import java.io.IOException
 import java.util.IdentityHashMap
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -45,7 +45,6 @@ import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class TrackingSyncJobTest {
 
     private val context = mockk<Context>(relaxed = true)
@@ -198,6 +197,30 @@ class TrackingSyncJobTest {
         assertEquals(10L, currentTime)
         advanceUntilIdle()
         assertEquals(listOf("first"), updates.map { it.title })
+    }
+
+    @Test
+    fun `no progress update follows the complete notification`() = runTest {
+        val notificationManager = mockk<NotificationManager>(relaxed = true)
+        every { any<Context>().notificationManager } returns notificationManager
+        coEvery { trackSyncProcessor.process(any(), any()) } coAnswers
+            {
+                val update = firstArg<(String, Int, Int) -> Unit>()
+                update("first", 0, 2)
+                delay(10)
+                // Still waits for its turn when the refresh completes
+                update("last", 1, 2)
+                secondArg<() -> Unit>().invoke()
+            }
+
+        TrackingSyncJob(context, mockk(relaxed = true)).doWork()
+        advanceUntilIdle()
+
+        verifySequence {
+            notificationManager.notify(Notifications.Id.Tracking.Progress, any())
+            notificationManager.notify(Notifications.Id.Tracking.Complete, any())
+            notificationManager.cancel(Notifications.Id.Tracking.Progress)
+        }
     }
 
     @Test

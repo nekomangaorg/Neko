@@ -90,7 +90,8 @@ class TrackingSyncJob(val context: Context, params: WorkerParameters) :
      * Refreshes the tracking and posts the newest title at most twice a second. A title without a
      * tracker takes no time, and Android drops updates to a posted notification while an app posts
      * more than five a second. A dropped update leaves an old title on screen, and the complete
-     * notification is such an update when an earlier one is still showing.
+     * notification is such an update when an earlier one is still showing. A title that still waits
+     * for its turn when the refresh ends is not posted.
      */
     private suspend fun refreshTracking() = coroutineScope {
         val progress = MutableStateFlow<Progress?>(null)
@@ -104,6 +105,7 @@ class TrackingSyncJob(val context: Context, params: WorkerParameters) :
             { title, done, total -> progress.value = Progress(title, done, total) },
             ::completeNotification,
         )
+        // The collector never ends by itself, and this scope would wait for it forever
         updates.cancel()
     }
 
