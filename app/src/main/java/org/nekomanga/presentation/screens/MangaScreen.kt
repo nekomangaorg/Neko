@@ -409,9 +409,57 @@ private fun MangaScreenWrapper(
             snackbarHost = snackbarHost,
             onBackPressed = onBackPressed,
         )
-        return
+    } else {
+        MangaScreenContent(
+            screenState = screenState,
+            windowSizeClass = windowSizeClass,
+            onRefresh = onRefresh,
+            onSearch = onSearch,
+            openWebView = openWebView,
+            generatePalette = generatePalette,
+            updateSnackbarColor = updateSnackbarColor,
+            onToggleFavorite = onToggleFavorite,
+            categoryActions = categoryActions,
+            dateFormat = dateFormat,
+            trackActions = trackActions,
+            onSimilarClick = onSimilarClick,
+            coverActions = coverActions,
+            mergeActions = mergeActions,
+            onShareClick = onShareClick,
+            informationActions = informationActions,
+            descriptionActions = descriptionActions,
+            chapterFilterActions = chapterFilterActions,
+            chapterActions = chapterActions,
+            onBackPressed = onBackPressed,
+            snackbarHost = snackbarHost,
+        )
     }
+}
 
+@Composable
+private fun MangaScreenContent(
+    screenState: MangaConstants.MangaDetailScreenState,
+    windowSizeClass: WindowSizeClass,
+    onRefresh: () -> Unit,
+    onSearch: (String?) -> Unit,
+    openWebView: (String, String) -> Unit,
+    generatePalette: (Drawable) -> Unit,
+    updateSnackbarColor: (SnackbarColor) -> Unit,
+    onToggleFavorite: (Boolean) -> Unit,
+    categoryActions: CategoryActions,
+    dateFormat: DateFormat,
+    trackActions: TrackActions,
+    onSimilarClick: () -> Unit,
+    coverActions: CoverActions,
+    mergeActions: MergeActions,
+    onShareClick: () -> Unit,
+    informationActions: InformationActions,
+    descriptionActions: DescriptionActions,
+    chapterFilterActions: ChapterFilterActions,
+    chapterActions: ChapterActions,
+    onBackPressed: () -> Unit,
+    snackbarHost: @Composable () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 

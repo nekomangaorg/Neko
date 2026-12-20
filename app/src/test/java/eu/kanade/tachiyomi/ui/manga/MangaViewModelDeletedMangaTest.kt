@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.manga
 
+import android.util.Log
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -50,6 +51,7 @@ import org.nekomanga.data.database.repository.MangaAggregateRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.MergeMangaRepository
 import org.nekomanga.data.database.repository.TrackRepository
+import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.SimpleChapter
 import org.nekomanga.domain.chapter.toChapterItem
 import org.nekomanga.domain.details.MangaDetailsPreferences
@@ -64,6 +66,7 @@ import org.nekomanga.usecases.manga.MangaUseCases
 import org.nekomanga.usecases.preferences.GetDateFormatUseCase
 import org.nekomanga.usecases.tracking.TrackUseCases
 import tachiyomi.core.preference.InMemoryPreferenceStore
+import timber.log.Timber
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
@@ -83,12 +86,14 @@ class MangaViewModelDeletedMangaTest {
     private val mangaRepository: MangaRepository = mockk(relaxed = true)
     private val downloadManager: DownloadManager = mockk(relaxed = true)
     private val coverCache: CoverCache = mockk(relaxed = true)
+    private val chapterUseCases: ChapterUseCases = mockk(relaxed = true)
     private val trackUseCases: TrackUseCases = mockk(relaxed = true)
     private val mangaUpdateCoordinator: MangaUpdateCoordinator = mockk(relaxed = true)
     private val loginHelper: MangaDexLoginHelper = mockk(relaxed = true)
     private val statusHandler: StatusHandler = mockk(relaxed = true)
     private val mangaDexPreferences = MangaDexPreferences(InMemoryPreferenceStore())
     private val snackbarManager = AppSnackbarManager()
+    private val warnings = mutableListOf<String>()
 
     @Before
     fun setup() {
@@ -131,15 +136,24 @@ class MangaViewModelDeletedMangaTest {
         Injekt.addSingleton(trackManager)
         Injekt.addSingleton(mangaUpdateCoordinator)
         Injekt.addSingleton(mockk<StorageManager>(relaxed = true))
-        Injekt.addSingleton(mockk<ChapterUseCases>(relaxed = true))
+        Injekt.addSingleton(chapterUseCases)
         Injekt.addSingleton(trackUseCases)
         Injekt.addSingleton(mockk<CategoryUseCases>(relaxed = true))
         Injekt.addSingleton(mockk<MangaUseCases>(relaxed = true))
         Injekt.addSingleton(mockk<MangaMappings>(relaxed = true))
+
+        Timber.plant(
+            object : Timber.Tree() {
+                override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                    if (priority == Log.WARN) warnings += message
+                }
+            },
+        )
     }
 
     @After
     fun tearDown() {
+        Timber.uprootAll()
         Dispatchers.resetMain()
         unmockkAll()
         Injekt = InjektScope(DefaultRegistrar())
@@ -183,7 +197,10 @@ class MangaViewModelDeletedMangaTest {
 
     @Test
     fun `given a deleted manga when getManga then null`() =
-        runTest(testDispatcher) { assertNull(openThenDelete().getManga()) }
+        runTest(testDispatcher) {
+            assertNull(openThenDelete().getManga())
+            assertEquals(listOf(NOT_FOUND_LOG), warnings)
+        }
 
     @Test
     fun `given a deleted manga when onRefresh then no update and no spinner`() =
@@ -196,6 +213,7 @@ class MangaViewModelDeletedMangaTest {
 
             verify(exactly = 0) { mangaUpdateCoordinator.update(any(), any()) }
             assertFalse(viewModel.mangaDetailScreenState.value.general.isRefreshing)
+            assertEquals(listOf(NOT_FOUND_LOG), warnings)
         }
 
     @Test
@@ -222,6 +240,8 @@ class MangaViewModelDeletedMangaTest {
             coVerify(exactly = 0) { statusHandler.getReadChapterIds(any()) }
             assertEquals(emptyList<SnackbarState>(), snackbars)
             assertFalse(viewModel.mangaDetailScreenState.value.general.isRefreshing)
+            // The trackers and the reading sync each look for the manga
+            assertEquals(listOf(NOT_FOUND_LOG, NOT_FOUND_LOG), warnings)
         }
 
     @Test
@@ -235,89 +255,52 @@ class MangaViewModelDeletedMangaTest {
 
             coVerify(exactly = 0) { mangaRepository.updateManga(any()) }
             coVerify(exactly = 0) { mangaRepository.updateChapterFlags(any<Manga>()) }
+            assertEquals(listOf(NOT_FOUND_LOG), warnings)
         }
 
     @Test
-    fun `given a deleted manga when a scanlator or language filter changes then nothing is written`() =
+    fun `given a deleted manga when an action needs it then it writes nothing and logs one line`() =
         runTest(testDispatcher) {
             val viewModel = openThenDelete()
+            val chapters = listOf(SimpleChapter.create().toChapterItem())
+            val cover = Artwork(mangaId = MANGA_ID, cover = "https://example.org/cover.jpg")
+            val actions =
+                mapOf<String, MangaViewModel.() -> Unit>(
+                    "changeScanlatorOption" to { changeScanlatorOption(null) },
+                    "changeLanguageOption" to { changeLanguageOption(null) },
+                    "setGlobalOption" to { setGlobalOption(MangaConstants.SetGlobal.Sort) },
+                    "downloadChapters" to { downloadChapters(chapters, DownloadAction.Download) },
+                    "deleteChapters" to { deleteChapters(chapters) },
+                    "markChapters" to { markChapters(chapters, ChapterMarkActions.Read()) },
+                    "createMangaFolder" to { createMangaFolder() },
+                    "searchTracker" to { searchTracker("Title", mockk(relaxed = true)) },
+                    "setCover" to { setCover(cover) },
+                    "resetCover" to { resetCover() },
+                )
 
-            viewModel.changeScanlatorOption(null)
-            viewModel.changeLanguageOption(null)
-            advanceUntilIdle()
+            val logged = actions.mapValues { (_, action) ->
+                warnings.clear()
+                viewModel.action()
+                advanceUntilIdle()
+                warnings.toList()
+            }
 
-            coVerify(exactly = 0) { mangaRepository.updateScanlatorFilter(any()) }
-            coVerify(exactly = 0) { mangaRepository.updateLanguageFilter(any()) }
-        }
-
-    @Test
-    fun `given a deleted manga when setGlobalOption then nothing is written`() =
-        runTest(testDispatcher) {
-            val viewModel = openThenDelete()
-
-            viewModel.setGlobalOption(MangaConstants.SetGlobal.Sort)
-            advanceUntilIdle()
-
-            coVerify(exactly = 0) { mangaRepository.updateChapterFlags(any<Manga>()) }
-        }
-
-    @Test
-    fun `given a deleted manga when downloadChapters then nothing is queued`() =
-        runTest(testDispatcher) {
-            val viewModel = openThenDelete()
-
-            viewModel.downloadChapters(emptyList(), DownloadAction.DownloadAll)
-            advanceUntilIdle()
-
-            verify(exactly = 0) { downloadManager.downloadChapters(any(), any(), any()) }
-        }
-
-    @Test
-    fun `given a deleted manga when deleteChapters then no download is deleted`() =
-        runTest(testDispatcher) {
-            val viewModel = openThenDelete()
-
-            viewModel.deleteChapters(listOf(SimpleChapter.create().toChapterItem()))
-            advanceUntilIdle()
-
-            verify(exactly = 0) { downloadManager.deleteChapters(any(), any()) }
-        }
-
-    @Test
-    fun `given a deleted manga when createMangaFolder then no folder is made`() =
-        runTest(testDispatcher) {
-            val viewModel = openThenDelete()
-
-            viewModel.createMangaFolder()
-            advanceUntilIdle()
-
-            verify(exactly = 0) { downloadManager.createMangaFolder(any()) }
-        }
-
-    @Test
-    fun `given a deleted manga when searchTracker then no search`() =
-        runTest(testDispatcher) {
-            val viewModel = openThenDelete()
-
-            viewModel.searchTracker("Title", mockk(relaxed = true))
-            advanceUntilIdle()
-
+            assertEquals(actions.mapValues { listOf(NOT_FOUND_LOG) }, logged)
             coVerify(exactly = 0) {
+                mangaRepository.updateManga(any())
+                mangaRepository.updateScanlatorFilter(any())
+                mangaRepository.updateLanguageFilter(any())
+                mangaRepository.updateChapterFlags(any<Manga>())
+                chapterUseCases.markChapters(any(), any())
                 trackUseCases.searchTracker.awaitNonFlow(any(), any(), any(), any())
             }
-        }
-
-    @Test
-    fun `given a deleted manga when the cover is set or reset then the cover cache is untouched`() =
-        runTest(testDispatcher) {
-            val viewModel = openThenDelete()
-
-            viewModel.setCover(Artwork(mangaId = MANGA_ID, cover = "https://example.org/cover.jpg"))
-            viewModel.resetCover()
-            advanceUntilIdle()
-
-            verify(exactly = 0) { coverCache.setCustomCoverToCache(any(), any<String>()) }
-            verify(exactly = 0) { coverCache.deleteCustomCover(any()) }
+            verify(exactly = 0) {
+                downloadManager.downloadChapters(any(), any(), any())
+                downloadManager.deleteChapters(any(), any())
+                downloadManager.createMangaFolder(any())
+                coverCache.setCustomCoverToCache(any(), any<String>())
+                coverCache.deleteCustomCover(any())
+            }
         }
 
     private fun TestScope.openPage(manga: Manga): MangaViewModel {
@@ -348,5 +331,6 @@ class MangaViewModelDeletedMangaTest {
     private companion object {
         const val MANGA_ID = 1L
         const val MANGA_UUID = "7b1f3c2a-4d5e-4f60-8a1b-2c3d4e5f6a7b"
+        const val NOT_FOUND_LOG = "Manga $MANGA_ID not found in database"
     }
 }

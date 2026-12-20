@@ -249,6 +249,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     val mangaFlow =
         mangaRepository
             .observeMangaById(mangaId)
+            // Runs before mapNotNull, which drops the null of a deleted manga
             .onEach { manga ->
                 _mangaDetailScreenState.update {
                     it.copy(general = it.general.copy(mangaNotFound = manga == null))
@@ -492,7 +493,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         viewModelScope.launchIO {
             @OptIn(FlowPreview::class)
             _persistFilterChannel.receiveAsFlow().debounce(2000).collect {
-                val manga = mangaRepository.getMangaById(mangaId) ?: return@collect
+                val manga = getDbManga() ?: return@collect
                 val filterState = _mangaFilterState.value ?: return@collect
 
                 // Apply state to DB object using the consolidated logic
@@ -786,7 +787,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                 return@launchIO
             }
 
-            val mangaItem = mangaRepository.getMangaById(mangaId)?.toMangaItem() ?: return@launchIO
+            val mangaItem = getDbManga()?.toMangaItem() ?: return@launchIO
 
             _mangaDetailScreenState.update {
                 it.copy(general = it.general.copy(isRefreshing = true))
@@ -829,9 +830,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
 
                         is MangaResult.Success -> {
                             syncChaptersReadStatus()
-                            val mangaItem =
-                                mangaRepository.getMangaById(mangaId)?.toMangaItem()
-                                    ?: return@collect
+                            val mangaItem = getDbManga()?.toMangaItem() ?: return@collect
 
                             autoAddTrackers(
                                 mangaItem,
@@ -876,8 +875,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                                         }
 
                                     try {
-                                        val dbManga =
-                                            mangaRepository.getMangaById(mangaId) ?: return@collect
+                                        val dbManga = getDbManga() ?: return@collect
                                         downloadManager.deleteChapters(dbManga, mergeRemoved)
                                     } catch (e: Exception) {
                                         TimberKt.e(e) {
@@ -902,7 +900,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         canUndo: Boolean = false,
     ) {
         launchConfirmed {
-            val dbManga = mangaRepository.getMangaById(mangaId) ?: return@launchConfirmed
+            val dbManga = getDbManga() ?: return@launchConfirmed
             if (chapterItems.isNotEmpty()) {
                 val delete: suspend () -> Unit = {
                     if (isEverything) {
@@ -970,7 +968,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         skipSync: Boolean = false,
     ) {
         viewModelScope.launchIO {
-            val manga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
+            val manga = getDbManga() ?: return@launchIO
             val updatedChapterList =
                 if (
                     markAction is ChapterMarkActions.PreviousRead ||
@@ -1076,7 +1074,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     /** Delete the list of chapters */
     fun downloadChapters(chapterItems: List<ChapterItem>, downloadAction: DownloadAction) {
         viewModelScope.launchIO {
-            val dbManga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
+            val dbManga = getDbManga() ?: return@launchIO
             val allChapterSize = mangaDetailScreenState.value.chapters.allChapters.size
             when (downloadAction) {
                 is DownloadAction.ImmediateDownload -> {
@@ -1655,7 +1653,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     /** Search Tracker */
     fun searchTracker(title: String, service: TrackServiceItem) {
         viewModelScope.launchIO {
-            val dbManga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
+            val dbManga = getDbManga() ?: return@launchIO
             val previouslyTracked =
                 mangaDetailScreenState.value.track.tracks.firstOrNull {
                     service.id == it.trackServiceId
@@ -1861,7 +1859,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     /** Changes the filtered scanlators, if null then it resets the scanlator filter */
     fun changeScanlatorOption(scanlatorOption: MangaConstants.ScanlatorOption?) {
         viewModelScope.launchIO {
-            val manga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
+            val manga = getDbManga() ?: return@launchIO
 
             val newFilteredScanlators =
                 if (scanlatorOption != null) {
@@ -1890,7 +1888,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     /** Changes the filtered scanlators, if null then it resets the scanlator filter */
     fun changeLanguageOption(languageOptions: MangaConstants.LanguageOption?) {
         viewModelScope.launchIO {
-            val manga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
+            val manga = getDbManga() ?: return@launchIO
             val newFilteredLanguages =
                 if (languageOptions != null) {
                     val filteredLanguages =
@@ -1917,7 +1915,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     /** Changes the filtered scanlators, if null then it resets the scanlator filter */
     fun setGlobalOption(option: MangaConstants.SetGlobal) {
         viewModelScope.launchIO {
-            val manga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
+            val manga = getDbManga() ?: return@launchIO
             when (option) {
                 MangaConstants.SetGlobal.Sort -> {
                     mangaDetailsPreferences.sortChapterOrder().set(manga.sorting)
@@ -2076,7 +2074,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     /** Set custom cover */
     fun setCover(artwork: Artwork) {
         viewModelScope.launchIO {
-            val dbManga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
+            val dbManga = getDbManga() ?: return@launchIO
             coverCache.setCustomCoverToCache(dbManga, artwork.cover)
             MangaCoverMetadata.remove(mangaId)
             dbManga.user_cover = artwork.cover
@@ -2088,7 +2086,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     fun resetCover() {
         _selectedArtworkId.value = null
         viewModelScope.launchIO {
-            val dbManga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
+            val dbManga = getDbManga() ?: return@launchIO
             coverCache.deleteCustomCover(dbManga)
             MangaCoverMetadata.remove(mangaId)
             dbManga.user_cover = null
@@ -2165,7 +2163,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
             }
 
             runCatching {
-                val dbManga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
+                val dbManga = getDbManga() ?: return@launchIO
                 statusHandler.getReadChapterIds(dbManga.uuid()).collect { chapterIds ->
                     val chaptersToMarkRead =
                         mangaDetailScreenState.value.chapters.allChapters
@@ -2322,7 +2320,17 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
 
     /** This page's manga from the database, or null when it was deleted. */
     fun getManga(): Manga? {
-        return runBlocking { mangaRepository.getMangaById(mangaId) }
+        return runBlocking { getDbManga() }
+    }
+
+    /**
+     * This page's manga for an action, or null when it was deleted. Logs a null, because the action
+     * then stops and shows nothing.
+     */
+    private suspend fun getDbManga(): Manga? {
+        val manga = mangaRepository.getMangaById(mangaId)
+        if (manga == null) TimberKt.w { "Manga $mangaId not found in database" }
+        return manga
     }
 
     fun getChapterUrl(chapter: SimpleChapter): String {
