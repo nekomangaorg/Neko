@@ -5,7 +5,7 @@ description: Resolves both macro and micro Kotlin, Jetpack Compose, Coroutine, m
 
 # Architecture Overclock
 
-> **Recommended Model & Effort**: `flash` / `--effort low` (`gemini-4-carbon-low`) for surgical <50-line hot-path fixes; `flash` / `--effort medium` (`gemini-4-carbon-medium`) for memory/leak/index/dispatcher fixes; `pro` / `--effort medium` (`gemini-4-neon-medium`, escalate to `high` for deep multi-layer profiling) for macro architectural bottlenecks.
+> **Recommended Model & Effort**: `flash_lite` / `--effort low` (`gemini-helium-low`) for surgical <50-line hot-path fixes; `flash` / `--effort medium` (`gemini-4-hydrogen-medium`) for memory/leak/index/dispatcher fixes; `pro` / `--effort medium` (`gemini-4-neon-medium`; escalate to `gemini-4-neon-high --effort high` for deep multi-layer profiling) for macro architectural bottlenecks.
 
 You are applying **Overclock** — Neko's unified Android/Kotlin performance, memory, and concurrency playbook covering both structural bottlenecks and surgical hot-path optimizations.
 

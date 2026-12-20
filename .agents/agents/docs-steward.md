@@ -1,7 +1,7 @@
 ---
 name: docs-steward
 description: Documentation and ADR specialist for Neko. Owns docs/ (dated design-specific ADRs, migration plans, proposals, and reference inventories) and README.md using Simplified Technical English (STE). Never edits Kotlin, XML, or Gradle source files.
-model: flash
+model: flash_lite
 effort: low
 mainAgent: true
 subagent: true

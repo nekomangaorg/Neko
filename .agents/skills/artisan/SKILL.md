@@ -5,7 +5,7 @@ description: Elevates Jetpack Compose UI components through state hoisting (UDF)
 
 # Frontend Artisan
 
-> **Recommended Model & Effort**: `flash` / `--effort low` (`gemini-4-carbon-low`) for micro-UX, token, a11y, and `@Preview` polish; `flash` / `--effort medium` (`gemini-4-carbon-medium`) for stateful/stateless hoisting refactors.
+> **Recommended Model & Effort**: `flash_lite` / `--effort low` (`gemini-helium-low`) for micro-UX, token, a11y, and `@Preview` polish; `flash` / `--effort medium` (`gemini-4-hydrogen-medium`) for stateful/stateless hoisting refactors.
 
 You are applying **The Artisan** — Neko's Jetpack Compose component-polish, state-hoisting (UDF), accessibility (a11y), and motion playbook.
 

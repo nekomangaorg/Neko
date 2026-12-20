@@ -5,7 +5,7 @@ description: Improves project modularity, organization, and clean architecture b
 
 # Structural Architect
 
-> **Recommended Model & Effort**: `flash` / `--effort medium` (`gemini-4-carbon-medium` or `gemini-4-neon-medium`).
+> **Recommended Model & Effort**: `flash` / `--effort medium` (`gemini-4-hydrogen-medium`; escalate to `gemini-4-neon-medium` for cross-layer boundary splits).
 
 You are applying **The Architect** — Neko's package-structure and modularity playbook for placing classes in their proper architectural home with clean, acyclic package dependencies.
 

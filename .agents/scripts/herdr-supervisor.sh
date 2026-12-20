@@ -9,7 +9,7 @@ usage() {
 Usage:
   herdr-supervisor.sh init <task-slug> [--force-cleanup]
   herdr-supervisor.sh cleanup
-  herdr-supervisor.sh spawn <role> <agent-name> [--model <id>] [--effort <low|medium|high>] [--cwd <dir>]
+  herdr-supervisor.sh spawn <role> <agent-name> [--model <id>] [--effort <low|medium|high|xhigh>] [--cwd <dir>]
 
 Commands:
   init     Verify Herdr and rename the current tab and pane agent. Skips closing sibling panes unless --force-cleanup is passed.
@@ -188,15 +188,19 @@ cmd_cleanup() {
 default_tier_for_role() {
   local role="$1"
   case "$role" in
-    research|build-foreman|docs-steward)
-      DEFAULT_MODEL="gemini-4-carbon-low"
+    research|docs-steward)
+      DEFAULT_MODEL="gemini-helium-low"
       DEFAULT_EFFORT="low"
       ;;
-    test-pilot|pr-reviewer|migration-guardian|self|builder|fixer)
-      DEFAULT_MODEL="gemini-4-carbon-medium"
+    build-foreman)
+      DEFAULT_MODEL="gemini-4-hydrogen-low"
+      DEFAULT_EFFORT="low"
+      ;;
+    test-pilot|pr-reviewer|self|builder|fixer)
+      DEFAULT_MODEL="gemini-4-hydrogen-medium"
       DEFAULT_EFFORT="medium"
       ;;
-    critic|bug-investigator)
+    critic|bug-investigator|migration-guardian)
       DEFAULT_MODEL="gemini-4-neon-medium"
       DEFAULT_EFFORT="medium"
       ;;
@@ -266,6 +270,8 @@ cmd_spawn() {
   default_tier_for_role "$role"
   local model="$DEFAULT_MODEL"
   local effort="$DEFAULT_EFFORT"
+  local model_set=false
+  local effort_set=false
   local cwd="${PWD}"
 
   while [[ $# -gt 0 ]]; do
@@ -273,11 +279,13 @@ cmd_spawn() {
       --model)
         [[ $# -ge 2 ]] || die "--model requires a value"
         model="$2"
+        model_set=true
         shift 2
         ;;
       --effort)
         [[ $# -ge 2 ]] || die "--effort requires a value"
         effort="$2"
+        effort_set=true
         shift 2
         ;;
       --cwd)
@@ -290,6 +298,15 @@ cmd_spawn() {
         ;;
     esac
   done
+
+  if [[ "$model_set" == true && "$effort_set" == false ]]; then
+    case "$model" in
+      *-xhigh) effort="xhigh" ;;
+      *-high) effort="high" ;;
+      *-medium) effort="medium" ;;
+      *-low) effort="low" ;;
+    esac
+  fi
 
   require_deps
   load_current_context

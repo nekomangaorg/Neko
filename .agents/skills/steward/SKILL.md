@@ -5,7 +5,7 @@ description: Maintains Kotlin codebase health, idiomatic style, modern API usage
 
 # Code Steward
 
-> **Recommended Model & Effort**: `flash` / `--effort low` (`gemini-4-carbon-low` or `gemini-4-neon-low`).
+> **Recommended Model & Effort**: `flash_lite` / `--effort low` (`gemini-helium-low`; use `gemini-4-hydrogen-low` for multi-file cleanups).
 
 You are applying **The Steward** — Neko's unified code-health, idiomatic Kotlin, deprecation-cleanup, dead-code removal, observability, and security-hygiene playbook.
 

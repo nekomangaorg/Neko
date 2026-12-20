@@ -5,7 +5,7 @@ description: Resolves architectural debt in the Kotlin Android codebase through 
 
 # Architecture Renovator
 
-> **Recommended Model & Effort**: `flash` / `--effort medium` (`gemini-4-carbon-medium`) for focused UseCase extraction; `pro` / `--effort medium` (`gemini-4-neon-medium`; escalate to `gemini-4-neon-high --effort high` for large God-class splits).
+> **Recommended Model & Effort**: `flash` / `--effort medium` (`gemini-4-hydrogen-medium`) for focused UseCase extraction; `pro` / `--effort medium` (`gemini-4-neon-medium`; escalate to `gemini-4-neon-high --effort high` or `gemini-4-carbon-high` for large God-class splits).
 
 You are applying **The Renovator** — Neko's structural refactoring and domain-extraction playbook for eliminating architectural debt and isolating pure business logic while preserving 100% of observable runtime behavior.
 
