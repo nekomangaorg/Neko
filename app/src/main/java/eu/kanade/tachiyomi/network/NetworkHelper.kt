@@ -34,7 +34,6 @@ import tachiyomi.core.network.PREF_DOH_CLOUDFLARE
 import tachiyomi.core.network.PREF_DOH_CONTROLD
 import tachiyomi.core.network.PREF_DOH_DNSPOD
 import tachiyomi.core.network.PREF_DOH_GOOGLE
-import tachiyomi.core.network.PREF_DOH_MULLVAD
 import tachiyomi.core.network.PREF_DOH_NJALLA
 import tachiyomi.core.network.PREF_DOH_QUAD101
 import tachiyomi.core.network.PREF_DOH_QUAD9
@@ -46,7 +45,6 @@ import tachiyomi.core.network.dohCloudflare
 import tachiyomi.core.network.dohControlD
 import tachiyomi.core.network.dohDNSPod
 import tachiyomi.core.network.dohGoogle
-import tachiyomi.core.network.dohMullvad
 import tachiyomi.core.network.dohNajalla
 import tachiyomi.core.network.dohQuad101
 import tachiyomi.core.network.dohQuad9
@@ -144,7 +142,6 @@ class NetworkHelper(val context: Context) {
                             PREF_DOH_DNSPOD -> dohDNSPod()
                             PREF_DOH_360 -> doh360()
                             PREF_DOH_QUAD101 -> dohQuad101()
-                            PREF_DOH_MULLVAD -> dohMullvad()
                             PREF_DOH_CONTROLD -> dohControlD()
                             PREF_DOH_NJALLA -> dohNajalla()
                             PREF_DOH_SHECAN -> dohShecan()

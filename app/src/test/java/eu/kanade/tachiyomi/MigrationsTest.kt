@@ -1,0 +1,146 @@
+package eu.kanade.tachiyomi
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.nekomanga.core.network.NetworkPreferences
+import tachiyomi.core.network.PREF_DOH_360
+import tachiyomi.core.network.PREF_DOH_ADGUARD
+import tachiyomi.core.network.PREF_DOH_ALIDNS
+import tachiyomi.core.network.PREF_DOH_CLOUDFLARE
+import tachiyomi.core.network.PREF_DOH_CONTROLD
+import tachiyomi.core.network.PREF_DOH_DNSPOD
+import tachiyomi.core.network.PREF_DOH_GOOGLE
+import tachiyomi.core.network.PREF_DOH_NJALLA
+import tachiyomi.core.network.PREF_DOH_QUAD101
+import tachiyomi.core.network.PREF_DOH_QUAD9
+import tachiyomi.core.network.PREF_DOH_SHECAN
+import tachiyomi.core.preference.InMemoryPreference
+import tachiyomi.core.preference.InMemoryPreferenceStore
+
+class MigrationsTest {
+
+    @Test
+    fun `given retired Mullvad DoH ID 9 when resetRetiredDohProvider then preference is deleted and reverts to default -1`() {
+        // Given
+        val preferenceStore = InMemoryPreferenceStore()
+        val dohProvider =
+            NetworkPreferences(preferenceStore).dohProvider() as InMemoryPreference<Int>
+        dohProvider.set(Migrations.RETIRED_PREF_DOH_MULLVAD)
+        assertEquals(9, Migrations.RETIRED_PREF_DOH_MULLVAD)
+        assertTrue(dohProvider.isSet())
+
+        // When
+        Migrations.resetRetiredDohProvider(preferenceStore)
+
+        // Then
+        assertFalse(dohProvider.isSet())
+        assertEquals(-1, dohProvider.get())
+        assertEquals(1, dohProvider.deleteCallCount)
+    }
+
+    @Test
+    fun `given valid DoH provider IDs when resetRetiredDohProvider then preference values remain set and unchanged`() {
+        // Given
+        val validProviderIds =
+            listOf(
+                PREF_DOH_CLOUDFLARE,
+                PREF_DOH_GOOGLE,
+                PREF_DOH_ADGUARD,
+                PREF_DOH_QUAD9,
+                PREF_DOH_ALIDNS,
+                PREF_DOH_DNSPOD,
+                PREF_DOH_360,
+                PREF_DOH_QUAD101,
+                PREF_DOH_CONTROLD,
+                PREF_DOH_NJALLA,
+                PREF_DOH_SHECAN,
+            )
+
+        for (providerId in validProviderIds) {
+            val preferenceStore = InMemoryPreferenceStore()
+            val dohProvider =
+                NetworkPreferences(preferenceStore).dohProvider() as InMemoryPreference<Int>
+            dohProvider.set(providerId)
+
+            // When
+            Migrations.resetRetiredDohProvider(preferenceStore)
+
+            // Then
+            assertTrue("Expected provider ID $providerId to remain set", dohProvider.isSet())
+            assertEquals(providerId, dohProvider.get())
+            assertEquals(0, dohProvider.deleteCallCount)
+        }
+    }
+
+    @Test
+    fun `given explicitly set default -1 DoH provider when resetRetiredDohProvider then preference remains -1 without deletion`() {
+        // Given
+        val preferenceStore = InMemoryPreferenceStore()
+        val dohProvider =
+            NetworkPreferences(preferenceStore).dohProvider() as InMemoryPreference<Int>
+        dohProvider.set(-1)
+
+        // When
+        Migrations.resetRetiredDohProvider(preferenceStore)
+
+        // Then
+        assertTrue(dohProvider.isSet())
+        assertEquals(-1, dohProvider.get())
+        assertEquals(0, dohProvider.deleteCallCount)
+    }
+
+    @Test
+    fun `given unset DoH provider when resetRetiredDohProvider then preference remains unset at default -1`() {
+        // Given
+        val preferenceStore = InMemoryPreferenceStore()
+        val dohProvider =
+            NetworkPreferences(preferenceStore).dohProvider() as InMemoryPreference<Int>
+
+        // When
+        Migrations.resetRetiredDohProvider(preferenceStore)
+
+        // Then
+        assertFalse(dohProvider.isSet())
+        assertEquals(-1, dohProvider.get())
+        assertEquals(0, dohProvider.deleteCallCount)
+    }
+
+    @Test
+    fun `given retired Mullvad DoH ID 9 when resetRetiredDohProvider called repeatedly then operation is idempotent`() {
+        // Given
+        val preferenceStore = InMemoryPreferenceStore()
+        val dohProvider =
+            NetworkPreferences(preferenceStore).dohProvider() as InMemoryPreference<Int>
+        dohProvider.set(Migrations.RETIRED_PREF_DOH_MULLVAD)
+
+        // When
+        Migrations.resetRetiredDohProvider(preferenceStore)
+        Migrations.resetRetiredDohProvider(preferenceStore)
+        Migrations.resetRetiredDohProvider(preferenceStore)
+
+        // Then
+        assertFalse(dohProvider.isSet())
+        assertEquals(-1, dohProvider.get())
+        assertEquals(1, dohProvider.deleteCallCount)
+    }
+
+    @Test
+    fun `given valid DoH provider when resetRetiredDohProvider called repeatedly then preference stays preserved`() {
+        // Given
+        val preferenceStore = InMemoryPreferenceStore()
+        val dohProvider =
+            NetworkPreferences(preferenceStore).dohProvider() as InMemoryPreference<Int>
+        dohProvider.set(PREF_DOH_CLOUDFLARE)
+
+        // When
+        Migrations.resetRetiredDohProvider(preferenceStore)
+        Migrations.resetRetiredDohProvider(preferenceStore)
+
+        // Then
+        assertTrue(dohProvider.isSet())
+        assertEquals(PREF_DOH_CLOUDFLARE, dohProvider.get())
+        assertEquals(0, dohProvider.deleteCallCount)
+    }
+}
