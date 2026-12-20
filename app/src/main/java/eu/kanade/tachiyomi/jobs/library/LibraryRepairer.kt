@@ -39,7 +39,7 @@ class RepairResult {
      */
     val failed = mutableListOf<String>()
     val trackingConflicts = mutableListOf<TrackingConflict>()
-    /** "<title>: <user title>" for each user title that the download folder rule replaced. */
+    /** "<user title> (now: <title>)" for each user title that the download folder rule replaced. */
     val removedUserTitles = mutableListOf<String>()
 }
 
@@ -169,7 +169,9 @@ class LibraryRepairer(
                 changes.trackConflictServices.forEach {
                     result.trackingConflicts += TrackingConflict(group.title, it)
                 }
-                changes.removedUserTitle?.let { result.removedUserTitles += "${group.title}: $it" }
+                changes.removedUserTitle?.let {
+                    result.removedUserTitles += "$it (now: ${group.title})"
+                }
                 changes.customCoverFrom?.let { moveCover(it, changes.keeper.id, group.title) }
                 // After the move, so that the cover the keeper takes is not deleted
                 changes.deletedRows.forEach { deleteCover(it.id, group.title) }

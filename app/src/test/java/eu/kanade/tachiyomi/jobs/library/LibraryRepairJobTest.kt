@@ -264,14 +264,14 @@ class LibraryRepairJobTest {
     fun `given a removed user title when the repair ends then the log lists it`() = runTest {
         coEvery { repairer.repair(any(), any()) } answers
             {
-                firstArg<RepairResult>().removedUserTitles += "Old: Ours"
+                firstArg<RepairResult>().removedUserTitles += "Ours (now: Old)"
             }
 
         job().doWork()
 
         val log = File(cacheDir.root, "neko_repair.log")
         verify { anyConstructed<LibraryRepairNotifier>().showComplete(any(), log) }
-        log.readLines() shouldBe listOf("Custom titles removed", "Old: Ours")
+        log.readLines() shouldBe listOf("Custom titles removed", "Ours (now: Old)")
     }
 
     @Test

@@ -273,6 +273,14 @@ class LibraryRepairPlannerTest {
     }
 
     @Test
+    fun `given the same user title on both rows and only the copy's folder exists when planGroup then no user title is removed`() {
+        val keeperRow = manga(1, title = "New").copy(userTitle = "Same")
+        val copy = manga(2, "/manga/$U", title = "Old").copy(userTitle = "Same")
+
+        changesOf(group(keeperRow, copy), folders = setOf("Same")).removedUserTitle shouldBe null
+    }
+
+    @Test
     fun `given folders of two rows exist when planGroup then it skips with both names`() {
         val data =
             group(manga(1, source = -1L, title = "Old"), manga(2, "/manga/$U", title = "New"))

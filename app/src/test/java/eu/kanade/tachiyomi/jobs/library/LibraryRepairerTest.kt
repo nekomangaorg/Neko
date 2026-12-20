@@ -598,7 +598,7 @@ class LibraryRepairerTest {
 
             repairer.repair(result) { _, _ -> }
 
-            result.removedUserTitles shouldBe listOf("Old: Ours")
+            result.removedUserTitles shouldBe listOf("Ours (now: Old)")
         }
 
     @Test
