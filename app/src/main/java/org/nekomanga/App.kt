@@ -27,6 +27,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.work.Configuration
 import coil3.SingletonImageLoader
 import eu.kanade.tachiyomi.AppModule
+import eu.kanade.tachiyomi.Migrations
 import eu.kanade.tachiyomi.PreferenceModule
 import eu.kanade.tachiyomi.crash.CrashActivity
 import eu.kanade.tachiyomi.crash.GlobalExceptionHandler
@@ -60,6 +61,7 @@ import org.nekomanga.presentation.screens.feed.FeedViewModel
 import org.nekomanga.presentation.screens.library.LibraryViewModel
 import tachiyomi.core.util.system.WebViewUtil
 import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 
 private const val ACTION_DISABLE_INCOGNITO_MODE = "tachi.action.DISABLE_INCOGNITO_MODE"
@@ -113,6 +115,7 @@ open class App :
         }
 
         Injekt.importModule(PreferenceModule(this))
+        Migrations.resetRetiredDohProvider(Injekt.get())
         Injekt.importModule(AppModule(this))
 
         if (!BuildConfig.DEBUG) {

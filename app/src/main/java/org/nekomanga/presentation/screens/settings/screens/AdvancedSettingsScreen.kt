@@ -45,7 +45,6 @@ import tachiyomi.core.network.PREF_DOH_CLOUDFLARE
 import tachiyomi.core.network.PREF_DOH_CONTROLD
 import tachiyomi.core.network.PREF_DOH_DNSPOD
 import tachiyomi.core.network.PREF_DOH_GOOGLE
-import tachiyomi.core.network.PREF_DOH_MULLVAD
 import tachiyomi.core.network.PREF_DOH_NJALLA
 import tachiyomi.core.network.PREF_DOH_QUAD101
 import tachiyomi.core.network.PREF_DOH_QUAD9
@@ -233,7 +232,6 @@ internal class AdvancedSettingsScreen(
                                     PREF_DOH_DNSPOD to stringResource(R.string.dnsPod),
                                     PREF_DOH_360 to stringResource(R.string.dns_360),
                                     PREF_DOH_QUAD101 to stringResource(R.string.quad_101),
-                                    PREF_DOH_MULLVAD to stringResource(R.string.mullvad),
                                     PREF_DOH_CONTROLD to stringResource(R.string.control_d),
                                     PREF_DOH_NJALLA to stringResource(R.string.njalla),
                                     PREF_DOH_SHECAN to stringResource(R.string.shecan),

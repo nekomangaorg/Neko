@@ -4,8 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import java.util.IllegalFormatException
 import org.nekomanga.R
 import org.nekomanga.domain.track.TrackServiceItem
+import org.nekomanga.logging.TimberKt
 import tachiyomi.core.preference.Preference as PreferenceData
 
 sealed class Preference {
@@ -69,7 +71,7 @@ sealed class Preference {
             override val subtitle: String? = "%s",
             val subtitleProvider: @Composable (value: T, entries: Map<T, String>) -> String? =
                 { v, e ->
-                    subtitle?.format(e[v])
+                    formatListPreferenceSubtitle(subtitle, e[v])
                 },
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
@@ -97,7 +99,7 @@ sealed class Preference {
                 @Composable
                 (value: String, entries: Map<String, String>) -> String? =
                 { v, e ->
-                    subtitle?.format(e[v])
+                    formatListPreferenceSubtitle(subtitle, e[v])
                 },
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
@@ -118,9 +120,10 @@ sealed class Preference {
                 (value: Set<String>, entries: Map<String, String>) -> String? =
                 { v, e ->
                     val combined =
-                        remember(v) { v.map { e[it] }.takeIf { it.isNotEmpty() }?.joinToString() }
-                            ?: stringResource(R.string.none)
-                    subtitle?.format(combined)
+                        remember(v, e) {
+                            v.mapNotNull { e[it] }.takeIf { it.isNotEmpty() }?.joinToString()
+                        } ?: stringResource(R.string.none)
+                    formatListPreferenceSubtitle(subtitle, combined)
                 },
             val dialogTitle: String? = null,
             override val icon: ImageVector? = null,
@@ -190,4 +193,22 @@ sealed class Preference {
         val subtitle: String? = null,
         val preferenceItems: List<PreferenceItem<out Any>>,
     ) : Preference()
+}
+
+/** Formats a list preference subtitle without rendering "null" when an entry key is missing. */
+internal fun formatListPreferenceSubtitle(subtitle: String?, entryLabel: String?): String? {
+    if (subtitle == null) return null
+    if (subtitle == "%s") return entryLabel
+    if (!subtitle.contains('%')) return subtitle
+    return try {
+        if (entryLabel != null) {
+            subtitle.format(entryLabel)
+        } else {
+            val formattedNull = subtitle.format(null as Any?)
+            formattedNull.takeIf { subtitle.format("placeholder") == formattedNull }
+        }
+    } catch (e: IllegalFormatException) {
+        TimberKt.e(e) { "Invalid list preference subtitle format: $subtitle" }
+        entryLabel
+    }
 }
