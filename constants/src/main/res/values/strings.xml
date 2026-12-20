@@ -138,6 +138,7 @@
     <string name="dedupe_categories_confirmation">Are you sure? This will delete any categories that have the same name as another and move their manga to the other category.</string>
     <string name="dedupe_categories_summary">Delete any categories that have a duplicate name</string>
     <string name="no_duplicate_categories">No duplicate categories found</string>
+    <string name="dedupe_categories_failed">Could not remove duplicate categories</string>
     <plurals name="category_duplicates_removed">
         <item quantity="one">%d duplicate category removed</item>
         <item quantity="other">%d duplicate categories removed</item>
@@ -1064,6 +1065,7 @@
     <string name="clean_read_manga_not_in_library">Clean manga not in library</string>
     <string name="starting_cleanup">Starting cleanup</string>
     <string name="no_folders_to_cleanup">No folders to cleanup</string>
+    <string name="cleanup_failed">Cleanup failed</string>
     <string name="background_activity">Background activity</string>
     <string name="disable_battery_optimization">Disable battery optimization</string>
     <string name="disable_if_issues_with_updating">Disable this if you are experiencing issues
