@@ -54,6 +54,8 @@ object MangaConstants {
         val chapterSwipeLeftAction: ChapterSwipeAction = ChapterSwipeAction.ToggleRead,
         val searchChapters: List<ChapterItem> = listOf(),
         val removedChapters: List<ChapterItem> = listOf(),
+        /** The database has no row for this manga, for example after Clear database. */
+        val mangaNotFound: Boolean = false,
     )
 
     @Immutable

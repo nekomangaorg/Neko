@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
@@ -37,6 +39,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.core.content.getSystemService
 import androidx.core.graphics.ColorUtils
@@ -80,6 +83,7 @@ import org.nekomanga.presentation.components.NekoColors
 import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.components.VerticalDivider
 import org.nekomanga.presentation.components.VerticalFastScroller
+import org.nekomanga.presentation.components.bars.TitleTopAppBar
 import org.nekomanga.presentation.components.dialog.RemovedChaptersDialog
 import org.nekomanga.presentation.components.dynamicTextSelectionColor
 import org.nekomanga.presentation.components.nekoRippleConfiguration
@@ -217,7 +221,9 @@ fun MangaScreen(
                 search = mangaViewModel::searchMergedManga,
                 add = mangaViewModel::addMergedManga,
             ),
-        onSimilarClick = { onNavigate(Screens.Similar(mangaViewModel.getManga().uuid())) },
+        onSimilarClick = {
+            mangaViewModel.getManga()?.let { onNavigate(Screens.Similar(it.uuid())) }
+        },
         onShareClick = {
             scope.launch {
                 val dir = context.sharedCacheDir() ?: throw Exception("Error accessing cache dir")
@@ -227,7 +233,7 @@ fun MangaScreen(
                         dir,
                         mangaViewModel.mangaDetailScreenState.value.manga.currentArtwork,
                     )
-                val manga = mangaViewModel.getManga()
+                val manga = mangaViewModel.getManga() ?: return@launch
                 val sharableCover = cover?.getUriWithAuthority(context)
 
                 withUIContext {
@@ -322,7 +328,7 @@ fun MangaScreen(
                         .simpleChapter
                         ?.let { simpleChapter ->
                             val chapter = simpleChapter.toDbChapter()
-                            val manga = mangaViewModel.getManga()
+                            val manga = mangaViewModel.getManga() ?: return@let
                             if (
                                 chapter.scanlator != null &&
                                     MdConstants.UnsupportedOfficialGroupList.contains(
@@ -343,7 +349,7 @@ fun MangaScreen(
                 },
                 open = { chapterItem ->
                     val chapter = chapterItem.chapter.toDbChapter()
-                    val manga = mangaViewModel.getManga()
+                    val manga = mangaViewModel.getManga() ?: return@ChapterActions
                     if (
                         chapter.scanlator != null &&
                             MdConstants.UnsupportedOfficialGroupList.contains(chapter.scanlator)
@@ -375,6 +381,63 @@ fun MangaScreen(
 
 @Composable
 private fun MangaScreenWrapper(
+    screenState: MangaConstants.MangaDetailScreenState,
+    windowSizeClass: WindowSizeClass,
+    onRefresh: () -> Unit,
+    onSearch: (String?) -> Unit,
+    openWebView: (String, String) -> Unit,
+    generatePalette: (Drawable) -> Unit,
+    updateSnackbarColor: (SnackbarColor) -> Unit,
+    onToggleFavorite: (Boolean) -> Unit,
+    categoryActions: CategoryActions,
+    dateFormat: DateFormat,
+    trackActions: TrackActions,
+    onSimilarClick: () -> Unit,
+    coverActions: CoverActions,
+    mergeActions: MergeActions,
+    onShareClick: () -> Unit,
+    informationActions: InformationActions,
+    descriptionActions: DescriptionActions,
+    chapterFilterActions: ChapterFilterActions,
+    chapterActions: ChapterActions,
+    onBackPressed: () -> Unit,
+    snackbarHost: @Composable () -> Unit,
+) {
+    if (screenState.general.mangaNotFound) {
+        MangaNotFoundScreen(
+            incognitoMode = screenState.general.incognitoMode,
+            snackbarHost = snackbarHost,
+            onBackPressed = onBackPressed,
+        )
+    } else {
+        MangaScreenContent(
+            screenState = screenState,
+            windowSizeClass = windowSizeClass,
+            onRefresh = onRefresh,
+            onSearch = onSearch,
+            openWebView = openWebView,
+            generatePalette = generatePalette,
+            updateSnackbarColor = updateSnackbarColor,
+            onToggleFavorite = onToggleFavorite,
+            categoryActions = categoryActions,
+            dateFormat = dateFormat,
+            trackActions = trackActions,
+            onSimilarClick = onSimilarClick,
+            coverActions = coverActions,
+            mergeActions = mergeActions,
+            onShareClick = onShareClick,
+            informationActions = informationActions,
+            descriptionActions = descriptionActions,
+            chapterFilterActions = chapterFilterActions,
+            chapterActions = chapterActions,
+            onBackPressed = onBackPressed,
+            snackbarHost = snackbarHost,
+        )
+    }
+}
+
+@Composable
+private fun MangaScreenContent(
     screenState: MangaConstants.MangaDetailScreenState,
     windowSizeClass: WindowSizeClass,
     onRefresh: () -> Unit,
@@ -592,6 +655,36 @@ private fun MangaScreenWrapper(
                 onDismiss = { chapterActions.clearRemoved() },
             )
         }
+    }
+}
+
+/** Replaces the whole page, sheets included, so no action can start on a deleted manga. */
+@Composable
+private fun MangaNotFoundScreen(
+    incognitoMode: Boolean,
+    snackbarHost: @Composable () -> Unit,
+    onBackPressed: () -> Unit,
+) {
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
+
+    ChildScreenScaffold(
+        scrollBehavior = scrollBehavior,
+        snackbarHost = snackbarHost,
+        topBar = {
+            TitleTopAppBar(
+                color = Color.Transparent,
+                navigationIconLabel = stringResource(R.string.back),
+                navigationIcon = Icons.AutoMirrored.Default.ArrowBack,
+                incognitoMode = incognitoMode,
+                onNavigationIconClicked = onBackPressed,
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { contentPadding ->
+        EmptyScreen(
+            message = UiText.StringResource(R.string.manga_not_found),
+            contentPadding = contentPadding,
+        )
     }
 }
 
