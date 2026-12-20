@@ -20,6 +20,10 @@ import eu.kanade.tachiyomi.util.system.tryToSetForeground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.nekomanga.R
 import org.nekomanga.logging.TimberKt
@@ -69,7 +73,7 @@ class TrackingSyncJob(val context: Context, params: WorkerParameters) :
         tryToSetForeground()
 
         try {
-            trackingSyncService.process(::updateNotificationProgress, ::completeNotification)
+            refreshTracking()
 
             return@coroutineScope Result.success()
         } catch (e: Exception) {
@@ -80,6 +84,29 @@ class TrackingSyncJob(val context: Context, params: WorkerParameters) :
                 applicationContext.notificationManager.cancel(Notifications.Id.Tracking.Progress)
             }
         }
+    }
+
+    /**
+     * Refreshes the tracking and posts the newest title at most twice a second. A title without a
+     * tracker takes no time, and Android drops updates to a posted notification while an app posts
+     * more than five a second. A dropped update leaves an old title on screen, and the complete
+     * notification is such an update when an earlier one is still showing. A title that still waits
+     * for its turn when the refresh ends is not posted.
+     */
+    private suspend fun refreshTracking() = coroutineScope {
+        val progress = MutableStateFlow<Progress?>(null)
+        val updates = launch {
+            progress.filterNotNull().collect { (title, done, total) ->
+                updateNotificationProgress(title, done, total)
+                delay(PROGRESS_INTERVAL_MS)
+            }
+        }
+        trackingSyncService.process(
+            { title, done, total -> progress.value = Progress(title, done, total) },
+            ::completeNotification,
+        )
+        // The collector never ends by itself, and this scope would wait for it forever
+        updates.cancel()
     }
 
     private fun updateNotificationProgress(title: String, progress: Int, total: Int) {
@@ -99,9 +126,12 @@ class TrackingSyncJob(val context: Context, params: WorkerParameters) :
         )
     }
 
+    private data class Progress(val title: String, val done: Int, val total: Int)
+
     companion object {
 
         val TAG = "tracking_sync_job"
+        private const val PROGRESS_INTERVAL_MS = 500L
 
         fun doWorkNow(context: Context) {
             if (Injekt.get<LibraryRepairGate>().refuseStart()) return
