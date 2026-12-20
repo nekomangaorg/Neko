@@ -2,6 +2,10 @@ package eu.kanade.tachiyomi.ui.setting
 
 import android.app.Application
 import android.util.Log
+import com.hippo.unifile.UniFile
+import eu.kanade.tachiyomi.data.database.models.Category
+import eu.kanade.tachiyomi.data.database.models.Manga
+import eu.kanade.tachiyomi.data.database.models.MangaCategory
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.jobs.library.BlockingWork
@@ -16,6 +20,7 @@ import eu.kanade.tachiyomi.jobs.library.SkippedEntry
 import eu.kanade.tachiyomi.network.NetworkHelper
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
@@ -199,6 +204,194 @@ class AdvancedSettingsViewModelTest {
             )
 
             job.cancel()
+        }
+
+    @Test
+    fun `given a folder with no manga when cleanupDownloads then it deletes and counts the folder`() =
+        runTest(testDispatcher) {
+            val orphan = downloadFolder("Orphan", files = 1)
+            coEvery { mangaRepository.getMangaList() } returns emptyList()
+            every { downloadManager.getMangaFolders() } returns listOf(orphan)
+            val viewModel = AdvancedSettingsViewModel()
+
+            val toasts =
+                toastsDuring(viewModel) {
+                    viewModel.cleanupDownloads(removeRead = false, removeNonFavorite = true).join()
+                }
+
+            verify(exactly = 1) { orphan.delete() }
+            assertEquals(
+                listOf(
+                    UiText.StringResource(R.string.starting_cleanup),
+                    UiText.PluralsResource(R.plurals.cleanup_done, 2, 2),
+                ),
+                toasts,
+            )
+        }
+
+    @Test
+    fun `given the manga list can't be read when cleanupDownloads then a failure toast and no delete`() =
+        runTest(testDispatcher) {
+            val orphan = downloadFolder("Orphan", files = 1)
+            coEvery { mangaRepository.getMangaList() } throws IllegalStateException("disk")
+            every { downloadManager.getMangaFolders() } returns listOf(orphan)
+            val viewModel = AdvancedSettingsViewModel()
+
+            val toasts =
+                toastsDuring(viewModel) {
+                    viewModel.cleanupDownloads(removeRead = false, removeNonFavorite = true).join()
+                }
+
+            verify(exactly = 0) { orphan.delete() }
+            assertEquals(
+                listOf(
+                    UiText.StringResource(R.string.starting_cleanup),
+                    UiText.StringResource(R.string.cleanup_failed),
+                ),
+                toasts,
+            )
+        }
+
+    @Test
+    fun `given the chapters can't be read when cleanupDownloads then a failure toast and no cleanup`() =
+        runTest(testDispatcher) {
+            val manga = Manga.create(pathUrl = "/manga/1", title = "Title").apply { id = 1L }
+            coEvery { mangaRepository.getMangaList() } returns listOf(manga)
+            every { downloadManager.getMangaDirName(manga) } returns "Title"
+            every { downloadManager.getMangaFolders() } returns
+                listOf(downloadFolder("Title", files = 1))
+            coEvery { chapterRepository.getChaptersForMangaIds(listOf(1L)) } throws
+                IllegalStateException("disk")
+            val viewModel = AdvancedSettingsViewModel()
+
+            val toasts =
+                toastsDuring(viewModel) {
+                    viewModel.cleanupDownloads(removeRead = true, removeNonFavorite = true).join()
+                }
+
+            verify(exactly = 0) { downloadManager.cleanupChapters(any(), any(), any(), any()) }
+            assertEquals(
+                listOf(
+                    UiText.StringResource(R.string.starting_cleanup),
+                    UiText.StringResource(R.string.cleanup_failed),
+                ),
+                toasts,
+            )
+        }
+
+    @Test
+    fun `given keepRead when clearDatabase then it deletes the unread manga and shows the done toast`() =
+        runTest(testDispatcher) {
+            val viewModel = AdvancedSettingsViewModel()
+
+            val toasts = toastsDuring(viewModel) { viewModel.clearDatabase(keepRead = true).join() }
+
+            coVerify(exactly = 1) { mangaRepository.deleteAllNotInLibraryAndNotRead() }
+            coVerify(exactly = 0) { mangaRepository.deleteAllNotInLibrary() }
+            coVerify(exactly = 1) { historyRepository.deleteHistoryNoLastRead() }
+            assertEquals(
+                listOf(UiText.StringResource(R.string.clear_database_completed)),
+                toasts,
+            )
+        }
+
+    @Test
+    fun `given the delete fails when clearDatabase then only a failure toast`() =
+        runTest(testDispatcher) {
+            coEvery { mangaRepository.deleteAllNotInLibrary() } throws IllegalStateException("disk")
+            val viewModel = AdvancedSettingsViewModel()
+
+            val toasts =
+                toastsDuring(viewModel) {
+                    viewModel.clearDatabase(keepRead = false).join()
+                }
+
+            assertEquals(listOf(UiText.StringResource(R.string.cache_delete_error)), toasts)
+        }
+
+    @Test
+    fun `given the delete fails when clearDatabase then the exception is logged`() =
+        runTest(testDispatcher) {
+            val logs = mutableListOf<Pair<String, String?>>()
+            val tree =
+                object : Timber.Tree() {
+                    override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                        if (priority == Log.ERROR) logs += message.lines().first() to t?.message
+                    }
+                }
+            coEvery { mangaRepository.deleteAllNotInLibrary() } throws IllegalStateException("disk")
+            val viewModel = AdvancedSettingsViewModel()
+
+            Timber.plant(tree)
+            try {
+                viewModel.clearDatabase(keepRead = false).join()
+            } finally {
+                Timber.uproot(tree)
+            }
+
+            assertEquals(
+                listOf<Pair<String, String?>>("Error clearing the database" to "disk"),
+                logs,
+            )
+        }
+
+    @Test
+    fun `given the delete is cancelled when clearDatabase then it ends cancelled with no toast`() =
+        runTest(testDispatcher) {
+            coEvery { mangaRepository.deleteAllNotInLibrary() } throws
+                CancellationException("left the screen")
+            val viewModel = AdvancedSettingsViewModel()
+            var cancelled = false
+
+            val toasts =
+                toastsDuring(viewModel) {
+                    val job = viewModel.clearDatabase(keepRead = false)
+                    job.join()
+                    cancelled = job.isCancelled
+                }
+
+            assertEquals(emptyList<UiText>(), toasts)
+            assertEquals(true, cancelled)
+        }
+
+    @Test
+    fun `given two categories with one name when dedupeCategories then the newer one moves into the older`() =
+        runTest(testDispatcher) {
+            val older = category(1, "Reading")
+            val newer = category(2, "Reading")
+            val inNewer =
+                MangaCategory().apply {
+                    manga_id = 5L
+                    category_id = 2
+                }
+            coEvery { categoryRepository.getCategories() } returns
+                listOf(newer, older, category(3, "Other"))
+            coEvery { categoryRepository.getMangaCategoriesForCategory(2) } returns listOf(inNewer)
+            val viewModel = AdvancedSettingsViewModel()
+
+            val toasts = toastsDuring(viewModel) { viewModel.dedupeCategories().join() }
+
+            coVerifyOrder {
+                categoryRepository.insertMangaCategory(
+                    match { it.manga_id == 5L && it.category_id == 1 },
+                )
+                categoryRepository.deleteCategories(listOf(newer))
+            }
+            assertEquals(
+                listOf(UiText.PluralsResource(R.plurals.category_duplicates_removed, 1, 1)),
+                toasts,
+            )
+        }
+
+    @Test
+    fun `given the categories can't be read when dedupeCategories then a failure toast`() =
+        runTest(testDispatcher) {
+            coEvery { categoryRepository.getCategories() } throws IllegalStateException("disk")
+            val viewModel = AdvancedSettingsViewModel()
+
+            val toasts = toastsDuring(viewModel) { viewModel.dedupeCategories().join() }
+
+            assertEquals(listOf(UiText.StringResource(R.string.dedupe_categories_failed)), toasts)
         }
 
     @Test
@@ -573,6 +766,15 @@ class AdvancedSettingsViewModelTest {
             // Then
             assertEquals(listOf(UiText.StringResource(R.string.cache_delete_error)), toasts)
         }
+
+    private fun downloadFolder(folderName: String, files: Int): UniFile =
+        mockk(relaxed = true) {
+            every { name } returns folderName
+            every { listFiles() } returns Array(files) { mockk() }
+        }
+
+    private fun category(categoryId: Int, categoryName: String): Category =
+        Category.create(categoryName).apply { id = categoryId }
 
     /** The toasts [viewModel] sends while [action] runs. */
     private suspend fun TestScope.toastsDuring(

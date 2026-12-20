@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.setting
 
 import android.app.Application
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.crashlytics.FirebaseCrashlytics
@@ -20,10 +21,12 @@ import eu.kanade.tachiyomi.util.system.launchUI
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -103,9 +106,9 @@ class AdvancedSettingsViewModel(
         }
     }
 
-    fun cleanupDownloads(removeRead: Boolean, removeNonFavorite: Boolean) {
+    fun cleanupDownloads(removeRead: Boolean, removeNonFavorite: Boolean): Job =
         viewModelScope.launchNonCancellable {
-            launchIO {
+            toastOnFailure("Error cleaning up downloads", R.string.cleanup_failed) {
                 _toastEvent.emit(UiText.StringResource(R.string.starting_cleanup))
                 var foldersCleared = 0
                 val mangaMap =
@@ -156,10 +159,9 @@ class AdvancedSettingsViewModel(
                 _toastEvent.emit(stringResource)
             }
         }
-    }
 
-    fun clearDatabase(keepRead: Boolean) {
-        viewModelScope.launchUI {
+    fun clearDatabase(keepRead: Boolean): Job = viewModelScope.launchUI {
+        toastOnFailure("Error clearing the database", R.string.cache_delete_error) {
             mangaDetailsPreferences.coverVibrantColors().delete()
             if (keepRead) {
                 mangaRepository.deleteAllNotInLibraryAndNotRead()
@@ -184,44 +186,62 @@ class AdvancedSettingsViewModel(
         }
     }
 
-    fun dedupeCategories() {
-        viewModelScope.launchNonCancellable {
-            launchIO {
-                val categories = categoryRepository.getCategories()
+    fun dedupeCategories(): Job = viewModelScope.launchNonCancellable {
+        toastOnFailure("Error removing duplicate categories", R.string.dedupe_categories_failed) {
+            val categories = categoryRepository.getCategories()
 
-                val categoriesByName = categories.groupBy { it.name }
+            val categoriesByName = categories.groupBy { it.name }
 
-                var duplicates = 0
-                for ((_, categories) in categoriesByName) {
-                    if (categories.size > 1) {
-                        val oldest = categories.minBy { it.id!! }
-                        val others = categories.filter { it.id != oldest.id }
-                        val mangaCategoryToMove = others.flatMap {
-                            categoryRepository.getMangaCategoriesForCategory(it.id!!)
-                        }
-                        if (mangaCategoryToMove.isNotEmpty()) {
-                            mangaCategoryToMove.forEach {
-                                it.category_id = oldest.id!!
-                                categoryRepository.insertMangaCategory(it)
-                            }
-                        }
-                        categoryRepository.deleteCategories(others)
-
-                        duplicates++
+            var duplicates = 0
+            for ((_, categories) in categoriesByName) {
+                if (categories.size > 1) {
+                    val oldest = categories.minBy { it.id!! }
+                    val others = categories.filter { it.id != oldest.id }
+                    val mangaCategoryToMove = others.flatMap {
+                        categoryRepository.getMangaCategoriesForCategory(it.id!!)
                     }
+                    if (mangaCategoryToMove.isNotEmpty()) {
+                        mangaCategoryToMove.forEach {
+                            it.category_id = oldest.id!!
+                            categoryRepository.insertMangaCategory(it)
+                        }
+                    }
+                    categoryRepository.deleteCategories(others)
+
+                    duplicates++
                 }
-                val stringResource =
-                    if (duplicates == 0) {
-                        UiText.StringResource(R.string.no_duplicate_categories)
-                    } else {
-                        UiText.PluralsResource(
-                            R.plurals.category_duplicates_removed,
-                            duplicates,
-                            duplicates,
-                        )
-                    }
-                _toastEvent.emit(stringResource)
             }
+            val stringResource =
+                if (duplicates == 0) {
+                    UiText.StringResource(R.string.no_duplicate_categories)
+                } else {
+                    UiText.PluralsResource(
+                        R.plurals.category_duplicates_removed,
+                        duplicates,
+                        duplicates,
+                    )
+                }
+            _toastEvent.emit(stringResource)
+        }
+    }
+
+    /**
+     * Runs [action] and, if it fails, logs [logMessage] and shows [errorToast]. [action] runs in
+     * its own scope. Without it, a failed `async` in [action] would cancel the calling coroutine,
+     * and the app would crash even though the exception is caught here.
+     */
+    private suspend fun toastOnFailure(
+        logMessage: String,
+        @StringRes errorToast: Int,
+        action: suspend CoroutineScope.() -> Unit,
+    ) {
+        try {
+            coroutineScope(action)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            TimberKt.e(e) { logMessage }
+            _toastEvent.emit(UiText.StringResource(errorToast))
         }
     }
 
