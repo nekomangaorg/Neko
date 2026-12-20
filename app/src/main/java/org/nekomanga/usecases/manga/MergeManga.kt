@@ -2,12 +2,14 @@ package org.nekomanga.usecases.manga
 
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.mapError
+import com.github.michaelbull.result.runCatching as runResultCatching
 import eu.kanade.tachiyomi.data.database.models.MergeMangaImpl
 import eu.kanade.tachiyomi.data.database.models.MergeType
 import eu.kanade.tachiyomi.data.database.models.SourceMergeManga
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.model.isMergedChapterOfType
+import kotlin.coroutines.cancellation.CancellationException
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.MergeMangaRepository
@@ -20,22 +22,22 @@ class SearchMergedManga(private val sourceManager: SourceManager) {
         mergeType: MergeType,
         mergedUrls: List<String> = emptyList(),
     ): Result<List<SourceMergeManga>, String> {
-        return com.github.michaelbull.result
-            .runCatching {
-                val source = MergeType.getSource(mergeType, sourceManager)
-                source.searchManga(query).mapNotNull {
-                    val url = it.url
-                    if (mergedUrls.contains(url)) return@mapNotNull null
-                    SourceMergeManga(
-                        coverUrl = it.thumbnail_url ?: "",
-                        title = it.title,
-                        url = url,
-                        mergeType = mergeType,
-                        language = it.lang_flag,
-                    )
-                }
+        return runResultCatching {
+            val source = MergeType.getSource(mergeType, sourceManager)
+            source.searchManga(query).mapNotNull {
+                val url = it.url
+                if (mergedUrls.contains(url)) return@mapNotNull null
+                SourceMergeManga(
+                    coverUrl = it.thumbnail_url ?: "",
+                    title = it.title,
+                    url = url,
+                    mergeType = mergeType,
+                    language = it.lang_flag,
+                )
             }
+        }
             .mapError { e ->
+                if (e is CancellationException) throw e
                 TimberKt.e(e) { "Error searching merged manga" }
                 e.message ?: "Error looking up information"
             }
