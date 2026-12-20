@@ -189,16 +189,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
 
     private var dynamicCoverUpdateJob: Job? = null
 
-    private val _mangaDetailScreenState =
-        MutableStateFlow(
-            MangaConstants.MangaDetailScreenState(
-                general = MangaConstants.MangaScreenGeneralState(),
-                manga =
-                    MangaConstants.MangaScreenMangaState(
-                        currentArtwork = createInitialCurrentArtwork(),
-                    ),
-            ),
-        )
+    private val _mangaDetailScreenState = MutableStateFlow(createInitialState())
 
     val mangaDetailScreenState: StateFlow<MangaConstants.MangaDetailScreenState> =
         _mangaDetailScreenState.asStateFlow()
@@ -258,6 +249,11 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     val mangaFlow =
         mangaRepository
             .observeMangaById(mangaId)
+            .onEach { manga ->
+                _mangaDetailScreenState.update {
+                    it.copy(general = it.general.copy(mangaNotFound = manga == null))
+                }
+            }
             .mapNotNull {
                 it ?: return@mapNotNull null
                 it.toMangaItem()
@@ -487,7 +483,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
             .launchIn(viewModelScope)
 
         viewModelScope.launchIO {
-            if (!mangaRepository.getMangaById(mangaId)!!.initialized) {
+            if (mangaRepository.getMangaById(mangaId)?.initialized == false) {
                 onRefresh()
             }
         }
@@ -496,7 +492,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         viewModelScope.launchIO {
             @OptIn(FlowPreview::class)
             _persistFilterChannel.receiveAsFlow().debounce(2000).collect {
-                val manga = mangaRepository.getMangaById(mangaId)!!
+                val manga = mangaRepository.getMangaById(mangaId) ?: return@collect
                 val filterState = _mangaFilterState.value ?: return@collect
 
                 // Apply state to DB object using the consolidated logic
@@ -790,11 +786,11 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                 return@launchIO
             }
 
+            val mangaItem = mangaRepository.getMangaById(mangaId)?.toMangaItem() ?: return@launchIO
+
             _mangaDetailScreenState.update {
                 it.copy(general = it.general.copy(isRefreshing = true))
             }
-
-            val mangaItem = mangaRepository.getMangaById(mangaId)!!.toMangaItem()
 
             mangaUpdateCoordinator
                 .update(mangaItem = mangaItem, isMerging = isMerging)
@@ -833,7 +829,9 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
 
                         is MangaResult.Success -> {
                             syncChaptersReadStatus()
-                            val mangaItem = mangaRepository.getMangaById(mangaId)!!.toMangaItem()
+                            val mangaItem =
+                                mangaRepository.getMangaById(mangaId)?.toMangaItem()
+                                    ?: return@collect
 
                             autoAddTrackers(
                                 mangaItem,
@@ -904,7 +902,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         canUndo: Boolean = false,
     ) {
         launchConfirmed {
-            val dbManga = mangaRepository.getMangaById(mangaId)!!
+            val dbManga = mangaRepository.getMangaById(mangaId) ?: return@launchConfirmed
             if (chapterItems.isNotEmpty()) {
                 val delete: suspend () -> Unit = {
                     if (isEverything) {
@@ -948,7 +946,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     }
 
     fun createMangaFolder() {
-        viewModelScope.launchIO { downloadManager.createMangaFolder(getManga()) }
+        viewModelScope.launchIO { getManga()?.let { downloadManager.createMangaFolder(it) } }
     }
 
     fun markPreviousChapters(chapterItem: ChapterItem, read: Boolean) {
@@ -1078,7 +1076,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     /** Delete the list of chapters */
     fun downloadChapters(chapterItems: List<ChapterItem>, downloadAction: DownloadAction) {
         viewModelScope.launchIO {
-            val dbManga = mangaRepository.getMangaById(mangaId)!!
+            val dbManga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
             val allChapterSize = mangaDetailScreenState.value.chapters.allChapters.size
             when (downloadAction) {
                 is DownloadAction.ImmediateDownload -> {
@@ -1250,14 +1248,15 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         }
     }
 
-    private fun createInitialCurrentArtwork(): Artwork {
-        val manga = runBlocking { mangaRepository.getMangaById(mangaId)!!.toMangaItem() }
-        return Artwork(
-            cover = manga.userCover,
-            dynamicCover = manga.dynamicCover,
-            inLibrary = manga.favorite,
-            originalCover = manga.coverUrl,
-            mangaId = mangaId,
+    private fun createInitialState(): MangaConstants.MangaDetailScreenState {
+        val manga = runBlocking { mangaRepository.getMangaById(mangaId)?.toMangaItem() }
+        return MangaConstants.MangaDetailScreenState(
+            general = MangaConstants.MangaScreenGeneralState(mangaNotFound = manga == null),
+            manga =
+                MangaConstants.MangaScreenMangaState(
+                    currentArtwork =
+                        manga?.let { createCurrentArtwork(it) } ?: Artwork(mangaId = mangaId),
+                ),
         )
     }
 
@@ -1656,7 +1655,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     /** Search Tracker */
     fun searchTracker(title: String, service: TrackServiceItem) {
         viewModelScope.launchIO {
-            val dbManga = mangaRepository.getMangaById(mangaId)!!
+            val dbManga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
             val previouslyTracked =
                 mangaDetailScreenState.value.track.tracks.firstOrNull {
                     service.id == it.trackServiceId
@@ -1862,7 +1861,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     /** Changes the filtered scanlators, if null then it resets the scanlator filter */
     fun changeScanlatorOption(scanlatorOption: MangaConstants.ScanlatorOption?) {
         viewModelScope.launchIO {
-            val manga = mangaRepository.getMangaById(mangaId)!!
+            val manga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
 
             val newFilteredScanlators =
                 if (scanlatorOption != null) {
@@ -1891,7 +1890,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     /** Changes the filtered scanlators, if null then it resets the scanlator filter */
     fun changeLanguageOption(languageOptions: MangaConstants.LanguageOption?) {
         viewModelScope.launchIO {
-            val manga = mangaRepository.getMangaById(mangaId)!!
+            val manga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
             val newFilteredLanguages =
                 if (languageOptions != null) {
                     val filteredLanguages =
@@ -1918,7 +1917,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     /** Changes the filtered scanlators, if null then it resets the scanlator filter */
     fun setGlobalOption(option: MangaConstants.SetGlobal) {
         viewModelScope.launchIO {
-            val manga = mangaRepository.getMangaById(mangaId)!!
+            val manga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
             when (option) {
                 MangaConstants.SetGlobal.Sort -> {
                     mangaDetailsPreferences.sortChapterOrder().set(manga.sorting)
@@ -2077,7 +2076,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     /** Set custom cover */
     fun setCover(artwork: Artwork) {
         viewModelScope.launchIO {
-            val dbManga = mangaRepository.getMangaById(mangaId)!!
+            val dbManga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
             coverCache.setCustomCoverToCache(dbManga, artwork.cover)
             MangaCoverMetadata.remove(mangaId)
             dbManga.user_cover = artwork.cover
@@ -2089,7 +2088,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     fun resetCover() {
         _selectedArtworkId.value = null
         viewModelScope.launchIO {
-            val dbManga = mangaRepository.getMangaById(mangaId)!!
+            val dbManga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
             coverCache.deleteCustomCover(dbManga)
             MangaCoverMetadata.remove(mangaId)
             dbManga.user_cover = null
@@ -2166,7 +2165,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
             }
 
             runCatching {
-                val dbManga = mangaRepository.getMangaById(mangaId)!!
+                val dbManga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
                 statusHandler.getReadChapterIds(dbManga.uuid()).collect { chapterIds ->
                     val chaptersToMarkRead =
                         mangaDetailScreenState.value.chapters.allChapters
@@ -2321,8 +2320,9 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         }
     }
 
-    fun getManga(): Manga {
-        return runBlocking { mangaRepository.getMangaById(mangaId)!! }
+    /** This page's manga from the database, or null when it was deleted. */
+    fun getManga(): Manga? {
+        return runBlocking { mangaRepository.getMangaById(mangaId) }
     }
 
     fun getChapterUrl(chapter: SimpleChapter): String {
