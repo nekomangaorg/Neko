@@ -9,11 +9,12 @@ import eu.kanade.tachiyomi.data.updater.AppDownloadInstallJob
 import eu.kanade.tachiyomi.data.updater.AppUpdateJob
 import org.nekomanga.BuildConfig
 import org.nekomanga.core.network.NetworkPreferences
+import tachiyomi.core.network.PREF_DOH_QUAD9
 import tachiyomi.core.preference.PreferenceStore
 
 object Migrations {
 
-    // ID 9 was Mullvad. Reset it to the default disabled state.
+    // ID 9 was Mullvad. Migrate it to Quad9 to keep encrypted DNS active.
     internal const val RETIRED_PREF_DOH_MULLVAD = 9
 
     /**
@@ -26,7 +27,7 @@ object Migrations {
         val context = preferences.context
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         prefs.edit { remove(AppDownloadInstallJob.NOTIFY_ON_INSTALL_KEY) }
-        resetRetiredDohProvider(preferences.preferenceStore)
+        migrateRetiredDohProvider(preferences.preferenceStore)
         val oldVersion = preferences.lastVersionCode().get()
         if (oldVersion < BuildConfig.VERSION_CODE) {
             preferences.lastVersionCode().set(BuildConfig.VERSION_CODE)
@@ -45,11 +46,11 @@ object Migrations {
         return false
     }
 
-    /** Resets the DNS over HTTPS preference if it uses the retired Mullvad ID. */
-    internal fun resetRetiredDohProvider(preferenceStore: PreferenceStore) {
+    /** Migrates the DNS over HTTPS preference from retired Mullvad to Quad9. */
+    internal fun migrateRetiredDohProvider(preferenceStore: PreferenceStore) {
         val dohProvider = NetworkPreferences(preferenceStore).dohProvider()
         if (dohProvider.get() == RETIRED_PREF_DOH_MULLVAD) {
-            dohProvider.delete()
+            dohProvider.set(PREF_DOH_QUAD9)
         }
     }
 }

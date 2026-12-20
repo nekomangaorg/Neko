@@ -115,7 +115,7 @@ open class App :
         }
 
         Injekt.importModule(PreferenceModule(this))
-        Migrations.resetRetiredDohProvider(Injekt.get())
+        Migrations.migrateRetiredDohProvider(Injekt.get())
         Injekt.importModule(AppModule(this))
 
         if (!BuildConfig.DEBUG) {
