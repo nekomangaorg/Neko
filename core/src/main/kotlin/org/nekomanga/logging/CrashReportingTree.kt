@@ -43,18 +43,25 @@ class CrashReportingTree : Timber.Tree() {
      * off the rest of a longer text, and a stack trace has its last cause at the end.
      */
     private fun logcatEntries(message: String): List<String> = buildList {
-        var rest = message
-        while (rest.length > MAX_ENTRY_LENGTH) {
-            val lineEnd = rest.lastIndexOf('\n', startIndex = MAX_ENTRY_LENGTH)
-            val end = if (lineEnd > 0) lineEnd else MAX_ENTRY_LENGTH
-            add(rest.take(end))
-            rest = rest.drop(end).removePrefix("\n")
+        var start = 0
+        while (message.length - start > MAX_ENTRY_LENGTH) {
+            val limit = start + MAX_ENTRY_LENGTH
+            val lineEnd = (limit downTo start + 1).firstOrNull { message[it] == '\n' }
+            if (lineEnd != null) {
+                add(message.substring(start, lineEnd))
+                start = lineEnd + 1
+            } else {
+                // Keeps both halves of a surrogate pair, such as an emoji, in one part
+                val end = if (message[limit - 1].isHighSurrogate()) limit - 1 else limit
+                add(message.substring(start, end))
+                start = end
+            }
         }
-        if (rest.isNotEmpty()) add(rest)
+        if (start < message.length) add(message.substring(start))
     }
 
     companion object {
-        /** Characters. An entry holds 4068 bytes, so the tag and non-ASCII text have room. */
-        private const val MAX_ENTRY_LENGTH = 3000
+        /** Characters, each up to 3 bytes. An entry holds 4068 bytes, the tag included. */
+        private const val MAX_ENTRY_LENGTH = 1300
     }
 }

@@ -114,13 +114,26 @@ class CrashReportingTreeTest {
 
     @Test
     fun `log warn level writes a line that is longer than a logcat entry in parts`() {
-        val message = "x".repeat(10_000)
+        // Each of these characters takes 3 bytes
+        val message = "漫画".repeat(2_500)
         Timber.plant(CrashReportingTree())
 
         Timber.w(message)
 
         assertEquals(message, printed.joinToString(""))
         assertTrue(printed.all(::fitsLogcatEntry))
+    }
+
+    @Test
+    fun `log warn level keeps both halves of an emoji in one part`() {
+        // The x puts each emoji at an odd index, so a cut at an even one would split it
+        val message = "x" + "\uD83D\uDE00".repeat(2_000)
+        Timber.plant(CrashReportingTree())
+
+        Timber.w(message)
+
+        assertEquals(message, printed.joinToString(""))
+        assertTrue(printed.none { it.last().isHighSurrogate() })
     }
 
     @Test
