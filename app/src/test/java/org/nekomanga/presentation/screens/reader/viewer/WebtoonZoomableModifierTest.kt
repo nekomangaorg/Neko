@@ -1,11 +1,14 @@
 package org.nekomanga.presentation.screens.reader.viewer
 
+import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Velocity
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
@@ -14,13 +17,13 @@ import org.junit.Test
 
 class WebtoonZoomableModifierTest {
 
-    private class TestFrameClock : MonotonicFrameClock {
+    private class TestFrameClock(private val afterFrame: () -> Unit = {}) : MonotonicFrameClock {
         override val key: CoroutineContext.Key<*> = MonotonicFrameClock
         private var timeNanos = 0L
 
         override suspend fun <R> withFrameNanos(onFrame: (frameTimeNanos: Long) -> R): R {
             timeNanos += 16_000_000L
-            return onFrame(timeNanos)
+            return onFrame(timeNanos).also { afterFrame() }
         }
     }
 
@@ -240,6 +243,7 @@ class WebtoonZoomableModifierTest {
                     coroutineScope = this,
                     velocityX = 1000f,
                     maxOffsetX = 500f,
+                    decay = exponentialDecay(),
                 )
 
                 advanceTimeBy(150)
@@ -263,6 +267,7 @@ class WebtoonZoomableModifierTest {
                     coroutineScope = this,
                     velocityX = 1000f,
                     maxOffsetX = 500f,
+                    decay = exponentialDecay(),
                 )
 
                 advanceTimeBy(100)
@@ -273,6 +278,7 @@ class WebtoonZoomableModifierTest {
                     coroutineScope = this,
                     velocityX = -2000f,
                     maxOffsetX = 500f,
+                    decay = exponentialDecay(),
                 )
 
                 advanceTimeBy(300)
@@ -280,4 +286,44 @@ class WebtoonZoomableModifierTest {
                 assertTrue(state.offsetX < intermediateOffset)
             }
         }
+
+    @Test
+    fun `flingHorizontal moves the page as far as the decay goes`() = runTest {
+        // splineBasedDecay reads the platform scroll friction, which a JVM test cannot load, so
+        // the test gives an exponential decay
+        val decay = exponentialDecay<Float>(frictionMultiplier = 4f)
+        val state = WebtoonZoomState(initialScale = 2.5f, initialOffsetX = 0f)
+        withContext(TestFrameClock()) {
+            state.flingHorizontal(
+                coroutineScope = this,
+                velocityX = 276f,
+                maxOffsetX = 810f,
+                decay = decay,
+            )
+
+            advanceUntilIdle()
+        }
+
+        assertEquals(decay.calculateTargetValue(0f, 276f), state.offsetX, 0.5f)
+    }
+
+    @Test
+    fun `flingHorizontal stops the page at its edge`() = runTest {
+        // 2.5x on a 1080 px viewport leaves 810 px to each side
+        val state = WebtoonZoomState(initialScale = 2.5f, initialOffsetX = 700f)
+        val offsets = mutableListOf<Float>()
+        withContext(TestFrameClock { offsets += state.offsetX }) {
+            state.flingHorizontal(
+                coroutineScope = this,
+                velocityX = 5000f,
+                maxOffsetX = 810f,
+                decay = exponentialDecay(),
+            )
+
+            advanceUntilIdle()
+        }
+
+        assertEquals(810f, state.offsetX, 0.001f)
+        assertTrue(offsets.all { it <= 810f })
+    }
 }

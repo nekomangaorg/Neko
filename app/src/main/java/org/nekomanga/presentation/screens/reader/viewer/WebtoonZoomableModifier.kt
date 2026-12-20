@@ -1,8 +1,9 @@
 package org.nekomanga.presentation.screens.reader.viewer
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.splineBasedDecay
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -94,25 +95,22 @@ class WebtoonZoomState(
             }
     }
 
+    /**
+     * Moves the page sideways after a lift at [velocityX] screen pixels per second. [decay] sets
+     * how the page slows down. [offsetX] stays between -[maxOffsetX] and [maxOffsetX]. The page
+     * stops at its edge, and the rest of the velocity is dropped.
+     */
     fun flingHorizontal(
         coroutineScope: CoroutineScope,
         velocityX: Float,
         maxOffsetX: Float,
+        decay: DecayAnimationSpec<Float>,
     ) {
         cancelFling()
         flingJob = coroutineScope.launch {
             val animX = Animatable(offsetX)
-            val targetX = (offsetX + velocityX * 0.25f).coerceIn(-maxOffsetX, maxOffsetX)
-            animX.animateTo(
-                targetValue = targetX,
-                animationSpec =
-                    tween(
-                        durationMillis = 300,
-                        easing = LinearOutSlowInEasing,
-                    ),
-            ) {
-                offsetX = value
-            }
+            animX.updateBounds(-maxOffsetX, maxOffsetX)
+            animX.animateDecay(velocityX, decay) { offsetX = value }
         }
     }
 
@@ -166,6 +164,7 @@ fun Modifier.webtoonZoomable(
         .nestedScroll(state.scrollConnection)
         .pointerInput(enableZoomOut) {
             val velocityTracker = VelocityTracker()
+            val decay = splineBasedDecay<Float>(this)
             awaitEachGesture {
                 val minScale = if (enableZoomOut) 0.5f else 1f
                 val maxScale = 3f
@@ -225,11 +224,13 @@ fun Modifier.webtoonZoomable(
                         launch { animX.animateTo(0f, tween(200)) { state.offsetX = value } }
                     }
                 } else if (state.scale > ZOOM_INTERACTION_THRESHOLD) {
-                    val velocity = velocityTracker.calculateVelocity()
+                    val maxVelocity = viewConfiguration.maximumFlingVelocity
+                    val velocity =
+                        velocityTracker.calculateVelocity(Velocity(maxVelocity, maxVelocity))
                     val velocityX = velocity.x
                     if (abs(velocityX) > 100f) {
                         val maxOffsetX = maxHorizontalOffset(size.width.toFloat(), state.scale)
-                        state.flingHorizontal(coroutineScope, velocityX, maxOffsetX)
+                        state.flingHorizontal(coroutineScope, velocityX, maxOffsetX, decay)
                     }
                 }
             }
