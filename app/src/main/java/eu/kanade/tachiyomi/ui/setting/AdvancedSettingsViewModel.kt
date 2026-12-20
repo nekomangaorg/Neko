@@ -226,9 +226,11 @@ class AdvancedSettingsViewModel(
     }
 
     /**
-     * Runs [action] and, if it fails, logs [logMessage] and shows [errorToast]. [action] runs in
-     * its own scope. Without it, a failed `async` in [action] would cancel the calling coroutine,
-     * and the app would crash even though the exception is caught here.
+     * Runs [action] and, if it throws an [Exception], logs [logMessage] and shows [errorToast]. A
+     * [CancellationException] is rethrown. An [Error] is left uncaught on purpose, so running out
+     * of memory still crashes the app. [action] runs in its own scope. Without it, a failed `async`
+     * in [action] would cancel the calling coroutine, and the app would crash even though the
+     * exception is caught here.
      */
     private suspend fun toastOnFailure(
         logMessage: String,
