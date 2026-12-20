@@ -3,8 +3,6 @@ package eu.kanade.tachiyomi.data.cache
 import android.content.Context
 import android.text.format.Formatter
 import com.jakewharton.disklrucache.DiskLruCache
-import eu.kanade.tachiyomi.data.database.models.Chapter
-import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.util.storage.saveTo
 import eu.kanade.tachiyomi.util.system.toast
 import java.io.File
@@ -18,10 +16,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import okhttp3.Response
-import okio.buffer
-import okio.sink
 import org.nekomanga.R
 import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.logging.TimberKt
@@ -29,8 +24,8 @@ import tachiyomi.core.util.storage.DiskUtil
 import uy.kohesive.injekt.injectLazy
 
 /**
- * Class used to create chapter cache For each image in a chapter a file is created For each chapter
- * a Json list is created and converted to a file. The files are in format *md5key*.0
+ * Class used to create chapter cache. For each image in a chapter a file is created. The files are
+ * in format *md5key*.0
  *
  * @param context the application context.
  * @constructor creates an instance of the chapter cache.
@@ -50,8 +45,6 @@ class ChapterCache(private val context: Context) {
         /** The maximum number of bytes this cache should use to store. */
         const val PARAMETER_CACHE_SIZE = 50L * 1024 * 1024
     }
-
-    private val json: Json by injectLazy()
 
     private val readerPreferences: ReaderPreferences by injectLazy()
 
@@ -118,43 +111,6 @@ class ChapterCache(private val context: Context) {
             false
         } finally {
             TimberKt.d { "finished removing file from cache" }
-        }
-    }
-
-    /**
-     * Add page list to disk cache.
-     *
-     * @param chapter the chapter.
-     * @param pages list of pages.
-     */
-    fun putPageListToCache(chapter: Chapter, pages: List<Page>) {
-        // Convert list of pages to json string.
-        val cachedValue = json.encodeToString(pages)
-        TimberKt.d { "put page list to cache $cachedValue" }
-
-        // Initialize the editor (edits the values for an entry).
-        var editor: DiskLruCache.Editor? = null
-
-        try {
-            // Get editor from md5 key.
-            val key = DiskUtil.hashKeyForDisk(getKey(chapter))
-            editor = diskCache.edit(key) ?: return
-
-            // Write chapter urls to cache.
-            editor.newOutputStream(0).sink().buffer().use {
-                it.write(cachedValue.toByteArray())
-                it.flush()
-            }
-
-            diskCache.flush()
-            editor.commit()
-            editor.abortUnlessCommitted()
-        } catch (e: Exception) {
-            TimberKt.e(e) { "Error putting page list to cache" }
-            // Ignore.
-        } finally {
-            TimberKt.d { "finishing putting pagelist to cache" }
-            editor?.abortUnlessCommitted()
         }
     }
 
@@ -240,10 +196,5 @@ class ChapterCache(private val context: Context) {
             editor?.abortUnlessCommitted()
             TimberKt.d { "finished image to cache $imageUrl" }
         }
-    }
-
-    private fun getKey(chapter: Chapter): String {
-        TimberKt.d { "get key" }
-        return "${chapter.manga_id}${chapter.url}"
     }
 }

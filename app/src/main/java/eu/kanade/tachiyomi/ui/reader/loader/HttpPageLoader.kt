@@ -63,27 +63,11 @@ class HttpPageLoader(
         super.recycle()
         scope.cancel()
         queue.clear()
-
-        // Cache current page list progress for online chapters to allow a faster reopen
-        val pages = chapter.pages
-        if (pages != null) {
-            launchIO {
-                try {
-                    // Convert to pages without reader information
-                    val pagesToSave = pages.map { Page(it.index, it.url, it.imageUrl) }
-                    chapterCache.putPageListToCache(chapter.chapter, pagesToSave)
-                } catch (e: Throwable) {
-                    if (e is CancellationException) {
-                        throw e
-                    }
-                }
-            }
-        }
     }
 
     /**
-     * Returns the page list for a chapter. It tries to return the page list from the local cache,
-     * otherwise fallbacks to network.
+     * Returns the page list for a chapter, always from the source. A saved list could name an
+     * MD@Home node that has changed or gone bad since.
      */
     override suspend fun getPages(): List<ReaderPage> {
         val pages = source.getPageList(chapter.chapter)
