@@ -9,6 +9,8 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import timber.log.Timber
@@ -16,6 +18,7 @@ import timber.log.Timber
 class CrashReportingTreeTest {
 
     private val mockCrashlytics = mockk<FirebaseCrashlytics>(relaxed = true)
+    private val printed = mutableListOf<String>()
 
     @Before
     fun setUp() {
@@ -24,12 +27,7 @@ class CrashReportingTreeTest {
         mockkStatic(Log::class)
 
         every { FirebaseCrashlytics.getInstance() } returns mockCrashlytics
-        every { Log.println(any(), any(), any()) } returns 0
-        every { Log.getStackTraceString(any()) } answers
-            {
-                val throwable = firstArg<Throwable>()
-                throwable.message ?: "exception"
-            }
+        every { Log.println(any(), any(), capture(printed)) } returns 0
     }
 
     @After
@@ -91,6 +89,54 @@ class CrashReportingTreeTest {
     }
 
     @Test
+    fun `log error level writes the stack trace to logcat once`() {
+        val exception = exceptionWithFrames(3)
+        Timber.plant(CrashReportingTree())
+
+        Timber.e(exception, "Error Message")
+
+        assertEquals(listOf("Error Message\n" + exception.stackTraceToString()), printed)
+        verify(exactly = 1) { Log.println(Log.ERROR, "Neko", any()) }
+    }
+
+    @Test
+    fun `log error level writes the whole stack trace when it is longer than a logcat entry`() {
+        // Each of these characters takes 3 bytes
+        val message = "Failed to refresh " + "漫画".repeat(100)
+        val exception = exceptionWithFrames(200, cause = exceptionWithFrames(150))
+        Timber.plant(CrashReportingTree())
+
+        Timber.e(exception, message)
+
+        assertEquals("$message\n${exception.stackTraceToString()}", printed.joinToString("\n"))
+        assertTrue(printed.all(::fitsLogcatEntry))
+    }
+
+    @Test
+    fun `log warn level writes a line that is longer than a logcat entry in parts`() {
+        // Each of these characters takes 3 bytes
+        val message = "漫画".repeat(2_500)
+        Timber.plant(CrashReportingTree())
+
+        Timber.w(message)
+
+        assertEquals(message, printed.joinToString(""))
+        assertTrue(printed.all(::fitsLogcatEntry))
+    }
+
+    @Test
+    fun `log warn level keeps both halves of an emoji in one part`() {
+        // The x puts each emoji at an odd index, so a cut at an even one would split it
+        val message = "x" + "\uD83D\uDE00".repeat(2_000)
+        Timber.plant(CrashReportingTree())
+
+        Timber.w(message)
+
+        assertEquals(message, printed.joinToString(""))
+        assertTrue(printed.none { it.last().isHighSurrogate() })
+    }
+
+    @Test
     fun `log error level with CancellationException does not record exception or write to logcat`() {
         val tree = CrashReportingTree()
         Timber.plant(tree)
@@ -101,4 +147,16 @@ class CrashReportingTreeTest {
         verify(exactly = 0) { Log.println(any(), any(), any()) }
         verify(exactly = 0) { mockCrashlytics.recordException(any()) }
     }
+
+    private fun exceptionWithFrames(count: Int, cause: Throwable? = null): Exception =
+        Exception("Error Exception", cause).apply {
+            stackTrace =
+                Array(count) {
+                    StackTraceElement("org.nekomanga.Example", "call$it", "Example.kt", it)
+                }
+        }
+
+    /** An entry has 4068 bytes: the priority, then tag and text, each ending in a 0 byte. */
+    private fun fitsLogcatEntry(text: String): Boolean =
+        1 + "Neko".length + 1 + text.toByteArray().size + 1 <= 4068
 }
