@@ -69,8 +69,8 @@ class LibraryRepairNotifier(private val context: Context) {
         showResult(R.string.library_repair_stopped, counts(result), logFile)
     }
 
-    fun showError(message: String?) {
-        showResult(R.string.library_repair_error, message.orUnknownError(context), logFile = null)
+    fun showError(message: String?, logFile: File?) {
+        showResult(R.string.library_repair_error, message.orUnknownError(context), logFile)
     }
 
     private fun counts(result: RepairResult): String =

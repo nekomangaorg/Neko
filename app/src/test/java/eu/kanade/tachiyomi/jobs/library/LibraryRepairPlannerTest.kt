@@ -239,6 +239,48 @@ class LibraryRepairPlannerTest {
     }
 
     @Test
+    fun `given only the copy's folder exists when planGroup then the keeper's user title is listed as removed`() {
+        val keeperRow = manga(1, title = "New").copy(userTitle = "Ours")
+        val copy = manga(2, "/manga/$U", title = "Old")
+
+        val changes = changesOf(group(keeperRow, copy), folders = setOf("Old"))
+
+        changes.keeper.userTitle shouldBe null
+        changes.removedUserTitle shouldBe "Ours"
+    }
+
+    @Test
+    fun `given a user title and only the final folder exists when planGroup then no user title is removed`() {
+        val keeperRow = manga(1, title = "New").copy(userTitle = "Ours")
+        val copy = manga(2, "/manga/$U", title = "Old")
+
+        changesOf(group(keeperRow, copy), folders = setOf("Ours")).removedUserTitle shouldBe null
+    }
+
+    @Test
+    fun `given only the copy's folder exists and no user title when planGroup then no user title is removed`() {
+        val data = group(manga(1, title = "New"), manga(2, "/manga/$U", title = "Old"))
+
+        changesOf(data, folders = setOf("Old")).removedUserTitle shouldBe null
+    }
+
+    @Test
+    fun `given a blank user title and only the copy's folder exists when planGroup then no user title is removed`() {
+        val keeperRow = manga(1, title = "New").copy(userTitle = " ")
+        val copy = manga(2, "/manga/$U", title = "Old")
+
+        changesOf(group(keeperRow, copy), folders = setOf("Old")).removedUserTitle shouldBe null
+    }
+
+    @Test
+    fun `given the same user title on both rows and only the copy's folder exists when planGroup then no user title is removed`() {
+        val keeperRow = manga(1, title = "New").copy(userTitle = "Same")
+        val copy = manga(2, "/manga/$U", title = "Old").copy(userTitle = "Same")
+
+        changesOf(group(keeperRow, copy), folders = setOf("Same")).removedUserTitle shouldBe null
+    }
+
+    @Test
     fun `given folders of two rows exist when planGroup then it skips with both names`() {
         val data =
             group(manga(1, source = -1L, title = "Old"), manga(2, "/manga/$U", title = "New"))
@@ -566,7 +608,10 @@ class LibraryRepairPlannerTest {
         )
 
     private fun keeperOf(data: RepairGroupData, folders: Set<String> = emptySet()): MangaEntity =
-        (planner.planGroup(data, folders) as GroupPlan.Apply).changes.keeper
+        changesOf(data, folders).keeper
+
+    private fun changesOf(data: RepairGroupData, folders: Set<String>): GroupChanges =
+        (planner.planGroup(data, folders) as GroupPlan.Apply).changes
 
     private fun group(vararg rows: MangaEntity, chapters: List<ChapterEntity> = emptyList()) =
         RepairGroupData(

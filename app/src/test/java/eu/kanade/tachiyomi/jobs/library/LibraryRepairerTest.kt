@@ -361,6 +361,20 @@ class LibraryRepairerTest {
         }
 
     @Test
+    fun `given a group fails with an exception without a message when repair then its line names the exception`() =
+        runTest {
+            seedTwoDoubledTitles()
+            coEvery {
+                chapterDao.updateChapters(match { list -> list.any { it.id == 21L } })
+            } throws IllegalStateException()
+            val result = RepairResult()
+
+            repairer.repair(result) { _, _ -> }
+
+            result.failed shouldBe listOf("Real: IllegalStateException")
+        }
+
+    @Test
     fun `given cancellation after the first group when repair then the first group stays repaired and the second is untouched`() =
         runTest {
             seedTwoDoubledTitles()
@@ -572,6 +586,19 @@ class LibraryRepairerTest {
             repairer.repair(result) { _, _ -> }
 
             result.trackingConflicts shouldBe listOf(TrackingConflict("Real", serviceId = 1))
+        }
+
+    @Test
+    fun `given the download folder rule removes a user title when repair then the result lists it`() =
+        runTest {
+            manga += manga(1, "/title/$U", source = -1L, title = "New").copy(userTitle = "Ours")
+            manga += manga(2, "/manga/$U", title = "Old")
+            folders = setOf("Old")
+            val result = RepairResult()
+
+            repairer.repair(result) { _, _ -> }
+
+            result.removedUserTitles shouldBe listOf("Ours (now: Old)")
         }
 
     @Test

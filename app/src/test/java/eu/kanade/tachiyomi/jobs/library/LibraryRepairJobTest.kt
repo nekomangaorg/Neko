@@ -94,7 +94,7 @@ class LibraryRepairJobTest {
         justRun { anyConstructed<LibraryRepairNotifier>().showBlocked(any()) }
         justRun { anyConstructed<LibraryRepairNotifier>().showComplete(any(), any()) }
         justRun { anyConstructed<LibraryRepairNotifier>().showStopped(any(), any()) }
-        justRun { anyConstructed<LibraryRepairNotifier>().showError(any()) }
+        justRun { anyConstructed<LibraryRepairNotifier>().showError(any(), any()) }
     }
 
     @After
@@ -160,9 +160,35 @@ class LibraryRepairJobTest {
 
             val result = job().doWork()
 
-            verify { anyConstructed<LibraryRepairNotifier>().showError("disk full") }
+            verify { anyConstructed<LibraryRepairNotifier>().showError("disk full", null) }
             result shouldBe Result.failure()
             gate.isRunning shouldBe false
+        }
+
+    @Test
+    fun `given the repair fails after listing titles when doWork then the error offers the log`() =
+        runTest {
+            coEvery { repairer.repair(any(), any()) } answers
+                {
+                    val result = firstArg<RepairResult>()
+                    result.skipped += SkippedEntry("Gone", SkipReason.NotMangaDex)
+                    result.failed += "Broken: disk full"
+                    throw IllegalStateException("database closed")
+                }
+
+            val result = job().doWork()
+
+            val log = File(cacheDir.root, "neko_repair.log")
+            verify { anyConstructed<LibraryRepairNotifier>().showError("database closed", log) }
+            log.readLines() shouldBe
+                listOf(
+                    "Skipped",
+                    "Gone: not a MangaDex url or source",
+                    "",
+                    "Failed",
+                    "Broken: disk full",
+                )
+            result shouldBe Result.failure()
         }
 
     @Test
@@ -233,6 +259,20 @@ class LibraryRepairJobTest {
                 )
             verify { anyConstructed<LibraryRepairNotifier>().showComplete(any(), log) }
         }
+
+    @Test
+    fun `given a removed user title when the repair ends then the log lists it`() = runTest {
+        coEvery { repairer.repair(any(), any()) } answers
+            {
+                firstArg<RepairResult>().removedUserTitles += "Ours (now: Old)"
+            }
+
+        job().doWork()
+
+        val log = File(cacheDir.root, "neko_repair.log")
+        verify { anyConstructed<LibraryRepairNotifier>().showComplete(any(), log) }
+        log.readLines() shouldBe listOf("Custom titles removed", "Ours (now: Old)")
+    }
 
     @Test
     fun `given calls closer than the interval when tryPass then one call passes per interval`() {

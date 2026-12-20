@@ -61,7 +61,10 @@ class LibraryRepairPlanner(
         if (rows.isEmpty() || isHealthy(rows)) return GroupPlan.Untouched
         return when (val folded = fold(rows, data.chapters, existingFolders)) {
             is Folded.Skipped -> GroupPlan.Skip(folded.reason)
-            is Folded.Kept -> GroupPlan.Apply(foldRecords(rows, folded.keeper, data))
+            is Folded.Kept -> {
+                val changes = foldRecords(rows, folded.keeper, data)
+                GroupPlan.Apply(changes.copy(removedUserTitle = folded.removedUserTitle))
+            }
         }
     }
 
@@ -75,7 +78,8 @@ class LibraryRepairPlanner(
     /**
      * The download folder rule. When only one of the group's folder names exists on disk and it is
      * not the merged row's, the kept row takes the title and user title of the row that owns that
-     * folder, so the folder is still found. Folders under two or more names skip the group.
+     * folder, so the folder is still found. The merged row's user title that this replaces goes in
+     * the repair log. Folders under two or more names skip the group.
      */
     private fun fold(
         rows: List<MangaEntity>,
@@ -90,7 +94,10 @@ class LibraryRepairPlanner(
             existing.isEmpty() || existing == listOf(final) -> Folded.Kept(merged)
             existing.size == 1 -> {
                 val owner = rows.first { folderName(it) == existing.single() }
-                Folded.Kept(merged.copy(title = owner.title, userTitle = owner.userTitle))
+                Folded.Kept(
+                    merged.copy(title = owner.title, userTitle = owner.userTitle),
+                    removedUserTitle = merged.userTitle?.takeIf { it.isNotBlank() },
+                )
             }
             else -> Folded.Skipped(merged, SkipReason.DownloadFolders(existing))
         }
@@ -370,7 +377,7 @@ class LibraryRepairPlanner(
     )
 
     private sealed interface Folded {
-        data class Kept(val keeper: MangaEntity) : Folded
+        data class Kept(val keeper: MangaEntity, val removedUserTitle: String? = null) : Folded
 
         data class Skipped(val merged: MangaEntity, val reason: SkipReason.DownloadFolders) : Folded
     }

@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackManager
 import eu.kanade.tachiyomi.data.track.trackStatuses
 import eu.kanade.tachiyomi.source.SourceManager
+import eu.kanade.tachiyomi.util.lang.toDisplayMessage
 import eu.kanade.tachiyomi.util.manga.MangaCoverMetadata
 import eu.kanade.tachiyomi.util.system.withIOContext
 import kotlinx.coroutines.CancellationException
@@ -32,9 +33,14 @@ class RepairResult {
     var merged = 0
     var fixed = 0
     val skipped = mutableListOf<SkippedEntry>()
-    /** "<title>: <message>" for each title whose transaction failed. */
+    /**
+     * "<title>: <message>" for each title whose transaction failed. An exception without a message
+     * gives its class name.
+     */
     val failed = mutableListOf<String>()
     val trackingConflicts = mutableListOf<TrackingConflict>()
+    /** "<user title> (now: <title>)" for each user title that the download folder rule replaced. */
+    val removedUserTitles = mutableListOf<String>()
 }
 
 /** A title whose tracks for one service pointed at different media ids. */
@@ -99,7 +105,7 @@ class LibraryRepairer(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        result.failed += "${group.title}: ${e.message}"
+                        result.failed += "${group.title}: ${e.toDisplayMessage()}"
                     }
                     onProgress(index + 1, inventory.work.size)
                 }
@@ -162,6 +168,9 @@ class LibraryRepairer(
                 moveDelayedTracking(changes.trackIdMoves)
                 changes.trackConflictServices.forEach {
                     result.trackingConflicts += TrackingConflict(group.title, it)
+                }
+                changes.removedUserTitle?.let {
+                    result.removedUserTitles += "$it (now: ${group.title})"
                 }
                 changes.customCoverFrom?.let { moveCover(it, changes.keeper.id, group.title) }
                 // After the move, so that the cover the keeper takes is not deleted
