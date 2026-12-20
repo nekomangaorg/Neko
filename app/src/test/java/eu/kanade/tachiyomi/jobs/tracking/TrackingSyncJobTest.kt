@@ -26,8 +26,15 @@ import io.mockk.runs
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
+import java.io.IOException
 import java.util.IdentityHashMap
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -38,6 +45,7 @@ import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class TrackingSyncJobTest {
 
     private val context = mockk<Context>(relaxed = true)
@@ -84,6 +92,8 @@ class TrackingSyncJobTest {
         coEvery { trackSyncProcessor.process(any(), any()) } coAnswers
             {
                 firstArg<(String, Int, Int) -> Unit>().invoke("title", 0, 1)
+                // The job posts the update from another coroutine
+                yield()
                 secondArg<() -> Unit>().invoke()
             }
         val job = TrackingSyncJob(context, mockk(relaxed = true))
@@ -115,6 +125,8 @@ class TrackingSyncJobTest {
         coEvery { trackSyncProcessor.process(any(), any()) } coAnswers
             {
                 firstArg<(String, Int, Int) -> Unit>().invoke("title", 0, 1)
+                // The job posts the update from another coroutine
+                yield()
             }
         val job = TrackingSyncJob(context, mockk(relaxed = true))
 
@@ -128,6 +140,88 @@ class TrackingSyncJobTest {
     }
 
     @Test
+    fun `quick titles give two progress updates a second with the newest title`() = runTest {
+        val updates = recordProgressUpdates()
+        coEvery { trackSyncProcessor.process(any(), any()) } coAnswers
+            {
+                repeat(20) { index ->
+                    firstArg<(String, Int, Int) -> Unit>().invoke("title $index", index, 20)
+                    delay(70)
+                }
+            }
+
+        TrackingSyncJob(context, mockk(relaxed = true)).doWork()
+
+        assertEquals(
+            listOf(
+                ProgressUpdate(at = 0, title = "title 0", done = 0, total = 20),
+                ProgressUpdate(at = 500, title = "title 7", done = 7, total = 20),
+                ProgressUpdate(at = 1000, title = "title 14", done = 14, total = 20),
+            ),
+            updates,
+        )
+    }
+
+    @Test
+    fun `a slow title shows within half a second when quick titles came before it`() = runTest {
+        val updates = recordProgressUpdates()
+        coEvery { trackSyncProcessor.process(any(), any()) } coAnswers
+            {
+                val update = firstArg<(String, Int, Int) -> Unit>()
+                update("quick", 0, 3)
+                delay(10)
+                update("quick too", 1, 3)
+                delay(10)
+                update("slow", 2, 3)
+                delay(8000)
+            }
+
+        TrackingSyncJob(context, mockk(relaxed = true)).doWork()
+
+        assertEquals(listOf("quick" to 0L, "slow" to 500L), updates.map { it.title to it.at })
+    }
+
+    @Test
+    fun `the job ends with the refresh and posts no progress after it`() = runTest {
+        val updates = recordProgressUpdates()
+        coEvery { trackSyncProcessor.process(any(), any()) } coAnswers
+            {
+                val update = firstArg<(String, Int, Int) -> Unit>()
+                update("first", 0, 2)
+                delay(10)
+                update("last", 1, 2)
+            }
+
+        val result = TrackingSyncJob(context, mockk(relaxed = true)).doWork()
+
+        assertEquals(Result.success(), result)
+        assertEquals(10L, currentTime)
+        advanceUntilIdle()
+        assertEquals(listOf("first"), updates.map { it.title })
+    }
+
+    @Test
+    fun `a failed refresh returns failure and posts no progress after it`() = runTest {
+        val notificationManager = mockk<NotificationManager>(relaxed = true)
+        val updates = recordProgressUpdates(notificationManager)
+        coEvery { trackSyncProcessor.process(any(), any()) } coAnswers
+            {
+                val update = firstArg<(String, Int, Int) -> Unit>()
+                update("first", 0, 2)
+                delay(10)
+                update("last", 1, 2)
+                throw IOException("the library cannot be read")
+            }
+
+        val result = TrackingSyncJob(context, mockk(relaxed = true)).doWork()
+
+        assertEquals(Result.failure(), result)
+        verify(exactly = 1) { notificationManager.cancel(Notifications.Id.Tracking.Progress) }
+        advanceUntilIdle()
+        assertEquals(listOf("first"), updates.map { it.title })
+    }
+
+    @Test
     fun `given the repair runs when doWorkNow then nothing is enqueued`() {
         gate.tryAcquire()
 
@@ -136,6 +230,42 @@ class TrackingSyncJobTest {
         verify(exactly = 0) {
             workManager.enqueueUniqueWork(any<String>(), any(), any<OneTimeWorkRequest>())
         }
+    }
+
+    private data class ProgressUpdate(
+        val at: Long,
+        val title: String,
+        val done: Int,
+        val total: Int,
+    )
+
+    /** Records each progress update [notificationManager] gets and its virtual time. */
+    private fun TestScope.recordProgressUpdates(
+        notificationManager: NotificationManager = mockk(relaxed = true),
+    ): List<ProgressUpdate> {
+        val updates = mutableListOf<ProgressUpdate>()
+        var title = ""
+        var done = 0
+        var total = 0
+        val builder = recordingBuilder(IdentityHashMap())
+        every { builder.setContentText(any()) } answers
+            {
+                title = firstArg<CharSequence>().toString()
+                builder
+            }
+        every { builder.setProgress(any(), any(), any()) } answers
+            {
+                total = firstArg()
+                done = secondArg()
+                builder
+            }
+        every { any<Context>().notificationBuilder(any(), any()) } returns builder
+        every { notificationManager.notify(Notifications.Id.Tracking.Progress, any()) } answers
+            {
+                updates += ProgressUpdate(currentTime, title, done, total)
+            }
+        every { any<Context>().notificationManager } returns notificationManager
+        return updates
     }
 
     /** The flags a builder had when it built a notification. */
