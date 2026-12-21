@@ -1,5 +1,8 @@
 package org.nekomanga.usecases.manga
 
+import android.app.Application
+import android.content.Context
+import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.source.SourceManager
@@ -31,6 +34,8 @@ class MangaUseCases(
     uploaderRepository: UploaderRepository = Injekt.get(),
     mangaUpdateCoordinator: MangaUpdateCoordinator = Injekt.get(),
     mangaDexPreferences: MangaDexPreferences = Injekt.get(),
+    coverCache: CoverCache = Injekt.get(),
+    context: Context = Injekt.get<Application>(),
 ) {
     val updateMangaStatusAndMissingCount =
         UpdateMangaStatusAndMissingChapterCount(mangaRepository, chapterRepository, downloadManager)
@@ -54,5 +59,13 @@ class MangaUseCases(
             uploaderRepository = uploaderRepository,
             mangaUpdateCoordinator = mangaUpdateCoordinator,
             mangaDexPreferences = mangaDexPreferences,
+        )
+
+    val prepareMangaSharePayload =
+        PrepareMangaSharePayloadUseCase(
+            mangaRepository = mangaRepository,
+            sourceManager = sourceManager,
+            coverCache = coverCache,
+            context = context,
         )
 }

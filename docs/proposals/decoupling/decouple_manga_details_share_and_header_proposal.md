@@ -1,13 +1,13 @@
 # Technical Proposal: Decoupling Manga Details Screen from Network Request Building & Share Intent Assembly
 
-**Status:** Proposed / Under Review  
+**Status:** Implemented  
 **Author:** Neko Development Team  
 **Date:** September 2026  
 **Target Milestone:** Neko 3.x Compose & Domain Decoupling  
 **Execution Order:** Phase 3 (Manga Subdomain Components & Modal Sheets Decoupling) — Step 14 (Priority: Medium-High / Screen Header & Intent Coordination)  
 **Prerequisites:** Step 11 ([`decouple_tracking_sheet_domain_logic_proposal.md`](decouple_tracking_sheet_domain_logic_proposal.md)), Step 12 ([`decouple_merge_sheet_domain_logic_proposal.md`](decouple_merge_sheet_domain_logic_proposal.md))  
 **Downstream Dependents:** Step 15 ([`decouple_manga_viewmodel_god_class_proposal.md`](decouple_manga_viewmodel_god_class_proposal.md))  
-**Implementation State:** 🟡 Coupled Baseline (Network URL builders, cache I/O, and Intent creation embedded in Composables)  
+**Implementation State:** 🟢 Implemented (`PrepareMangaSharePayloadUseCase`, `HeaderActionButtonUiModel`, `HeaderActionButtonMapper`, stateless `ButtonBlock`, and `MangaShareEvent` channel landed)  
 
 ---
 
@@ -199,9 +199,9 @@ fun ButtonBlock(
 >
 > Decoupling `ButtonBlock` and extracting `PrepareMangaSharePayloadUseCase` creates stateless header actions and intent delegation. This prepares screen coordination logic before `MangaViewModel` decomposition.
 
-- [ ] **Step 1**: Implement and unit-test `PrepareMangaSharePayloadUseCase`.
-- [ ] **Step 2**: Add `uuid` and `headerActions` to `MangaConstants.MangaDetailScreenState`.
-- [ ] **Step 3**: Update `MangaViewModel` to emit `LaunchShareSheet` UI events.
-- [ ] **Step 4**: Refactor `ButtonBlock.kt` to be stateless and support `@Preview`.
-- [ ] **Step 5**: Clean up `MangaScreen.kt` share and navigation lambdas.
-- [ ] **Step 6**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
+- [x] **Step 1**: Implement and unit-test `PrepareMangaSharePayloadUseCase`.
+- [x] **Step 2**: Add `uuid` and `headerActions` to `MangaConstants.MangaDetailScreenState`.
+- [x] **Step 3**: Update `MangaViewModel` to emit `LaunchShareSheet` UI events.
+- [x] **Step 4**: Refactor `ButtonBlock.kt` to be stateless and support `@Preview`.
+- [x] **Step 5**: Clean up `MangaScreen.kt` share and navigation lambdas.
+- [x] **Step 6**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.

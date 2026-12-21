@@ -47,7 +47,6 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.palette.graphics.Palette
-import eu.kanade.tachiyomi.data.database.models.uuid
 import eu.kanade.tachiyomi.ui.main.ObserveAsEvents
 import eu.kanade.tachiyomi.ui.main.states.RefreshState
 import eu.kanade.tachiyomi.ui.manga.MangaConstants
@@ -63,15 +62,11 @@ import eu.kanade.tachiyomi.ui.manga.MangaViewModel
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import eu.kanade.tachiyomi.util.chapter.isAvailable
-import eu.kanade.tachiyomi.util.lang.orUnknownError
-import eu.kanade.tachiyomi.util.manga.getSlug
-import eu.kanade.tachiyomi.util.storage.getUriWithAuthority
 import eu.kanade.tachiyomi.util.system.getBestColor
 import eu.kanade.tachiyomi.util.system.openInBrowser
-import eu.kanade.tachiyomi.util.system.sharedCacheDir
 import eu.kanade.tachiyomi.util.system.toast
-import eu.kanade.tachiyomi.util.system.withUIContext
 import java.text.DateFormat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.nekomanga.R
@@ -79,6 +74,7 @@ import org.nekomanga.constants.MdConstants
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.snackbar.SnackbarColor
+import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.NekoColors
 import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.components.VerticalDivider
@@ -113,6 +109,8 @@ fun MangaScreen(
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val shareLabel = stringResource(R.string.share)
+    val unknownErrorLabel = stringResource(R.string.unknown_error)
 
     val openWebView: (String, String) -> Unit = { url, title ->
         if (mangaViewModel.openLinksInBrowser()) {
@@ -137,6 +135,52 @@ fun MangaScreen(
     }
 
     ObserveAsEvents(flow = mangaViewModel.navigation) { onNavigate(it) }
+
+    ObserveAsEvents(flow = mangaViewModel.shareEvents) { event ->
+        when (event) {
+            is MangaConstants.MangaShareEvent.LaunchShareManga -> {
+                val intent =
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/*"
+                        putExtra(Intent.EXTRA_TEXT, event.payload.canonicalUrl)
+                        putExtra(Intent.EXTRA_TITLE, event.payload.title)
+                        flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        if (event.payload.coverUri != null) {
+                            clipData = ClipData.newRawUri(null, event.payload.coverUri)
+                        }
+                    }
+                try {
+                    context.startActivity(Intent.createChooser(intent, shareLabel))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    TimberKt.e(e) { "Error launching manga share chooser" }
+                    context.toast(unknownErrorLabel)
+                }
+            }
+            is MangaConstants.MangaShareEvent.LaunchShareCover -> {
+                val intent =
+                    Intent(Intent.ACTION_SEND).apply {
+                        putExtra(Intent.EXTRA_STREAM, event.coverUri)
+                        flags =
+                            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        clipData = ClipData.newRawUri(null, event.coverUri)
+                        type = "image/*"
+                    }
+                try {
+                    context.startActivity(Intent.createChooser(intent, shareLabel))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    TimberKt.e(e) { "Error launching cover share chooser" }
+                    context.toast(unknownErrorLabel)
+                }
+            }
+            is MangaConstants.MangaShareEvent.ShowError -> {
+                context.toast(resolveUiText(context, event.message))
+            }
+        }
+    }
 
     val screenState by mangaViewModel.mangaDetailScreenState.collectAsStateWithLifecycle()
 
@@ -222,76 +266,17 @@ fun MangaScreen(
                 add = mangaViewModel::addMergedManga,
             ),
         onSimilarClick = {
-            mangaViewModel.getManga()?.let { onNavigate(Screens.Similar(it.uuid())) }
-        },
-        onShareClick = {
-            scope.launch {
-                val dir = context.sharedCacheDir() ?: throw Exception("Error accessing cache dir")
-
-                val cover =
-                    mangaViewModel.shareCover(
-                        dir,
-                        mangaViewModel.mangaDetailScreenState.value.manga.currentArtwork,
-                    )
-                val manga = mangaViewModel.getManga() ?: return@launch
-                val sharableCover = cover?.getUriWithAuthority(context)
-
-                withUIContext {
-                    try {
-                        var url =
-                            mangaViewModel.sourceManager.mangaDex
-                                .mangaDetailsRequest(manga)
-                                .url
-                                .toString()
-                        url = "$url/" + manga.getSlug()
-                        val intent =
-                            Intent(Intent.ACTION_SEND).apply {
-                                type = "text/*"
-                                putExtra(Intent.EXTRA_TEXT, url)
-                                putExtra(Intent.EXTRA_TITLE, manga.title)
-                                flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                if (cover != null) {
-                                    clipData = ClipData.newRawUri(null, sharableCover)
-                                }
-                            }
-                        context.startActivity(
-                            Intent.createChooser(intent, context.getString(R.string.share)),
-                        )
-                    } catch (e: Exception) {
-                        context.toast(e.message.orUnknownError(context))
-                    }
+            screenState.manga.uuid
+                .takeIf { it.isNotBlank() }
+                ?.let { uuid ->
+                    onNavigate(Screens.Similar(uuid))
                 }
-            }
         },
+        onShareClick = mangaViewModel::shareManga,
         coverActions =
             CoverActions(
                 select = mangaViewModel::selectArtwork,
-                share = { _, artworkId ->
-                    scope.launch {
-                        val dir =
-                            context.sharedCacheDir() ?: throw Exception("Error accessing cache dir")
-                        val cover = mangaViewModel.shareCoverById(dir, artworkId)
-                        val sharableCover = cover?.getUriWithAuthority(context)
-                        withUIContext {
-                            try {
-                                val intent =
-                                    Intent(Intent.ACTION_SEND).apply {
-                                        putExtra(Intent.EXTRA_STREAM, sharableCover)
-                                        flags =
-                                            Intent.FLAG_ACTIVITY_NEW_TASK or
-                                                Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                        clipData = ClipData.newRawUri(null, sharableCover)
-                                        type = "image/*"
-                                    }
-                                context.startActivity(
-                                    Intent.createChooser(intent, context.getString(R.string.share)),
-                                )
-                            } catch (e: Exception) {
-                                context.toast(e.message.orUnknownError(context))
-                            }
-                        }
-                    }
-                },
+                share = mangaViewModel::shareCover,
                 set = mangaViewModel::setCoverById,
                 save = mangaViewModel::saveCoverById,
                 reset = mangaViewModel::resetCover,
@@ -763,7 +748,6 @@ private fun VerticalLayout(
                     mangaDetailScreenState = screenState,
                     isInitialized = isInitialized,
                     windowSizeClass = windowSizeClass,
-                    isLoggedIntoTrackers = screenState.track.loggedInTrackService.isNotEmpty(),
                     themeColorState = themeColorState,
                     generatePalette = generatePalette,
                     toggleFavorite = onToggleFavorite,
@@ -841,7 +825,6 @@ private fun SideBySideLayout(
                     mangaDetailScreenState = screenState,
                     isInitialized = isInitialized,
                     windowSizeClass = windowSizeClass,
-                    isLoggedIntoTrackers = screenState.track.loggedInTrackService.isNotEmpty(),
                     themeColorState = themeColorState,
                     generatePalette = generatePalette,
                     toggleFavorite = onToggleFavorite,
@@ -969,4 +952,14 @@ private fun getButtonThemeColor(buttonColor: Color, isNightMode: Boolean): Color
 private fun copyToClipboard(context: Context, content: String, @StringRes label: Int) {
     val clipboard = context.getSystemService<ClipboardManager>()!!
     clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(label), content))
+}
+
+/** Resolves a [UiText] outside of composition for toast messages. */
+private fun resolveUiText(context: Context, text: UiText): String {
+    return when (text) {
+        is UiText.String -> text.str
+        is UiText.StringResource -> context.getString(text.resourceId, *text.args)
+        is UiText.PluralsResource ->
+            context.resources.getQuantityString(text.resourceId, text.count, *text.args)
+    }
 }
