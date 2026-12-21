@@ -232,6 +232,7 @@ fun MangaScreen(
                 remove = mangaViewModel::removeMergedManga,
                 search = mangaViewModel::searchMergedManga,
                 add = mangaViewModel::addMergedManga,
+                clearSearch = mangaViewModel::clearMergeSearch,
             ),
         onSimilarClick = {
             mangaViewModel.getManga()?.let { onNavigate(Screens.Similar(it.uuid())) }

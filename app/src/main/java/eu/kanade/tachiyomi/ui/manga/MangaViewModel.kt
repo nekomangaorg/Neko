@@ -38,7 +38,6 @@ import eu.kanade.tachiyomi.ui.manga.MangaConstants.SortOption
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.applyToManga
 import eu.kanade.tachiyomi.ui.manga.MergeConstants.IsMergedManga.No
 import eu.kanade.tachiyomi.ui.manga.MergeConstants.IsMergedManga.Yes
-import eu.kanade.tachiyomi.ui.manga.MergeConstants.MergeSearchResult
 import eu.kanade.tachiyomi.ui.manga.TrackingConstants.TrackAndService
 import eu.kanade.tachiyomi.ui.manga.TrackingConstants.TrackDateChange
 import eu.kanade.tachiyomi.util.chapter.ChapterItemFilter
@@ -61,6 +60,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -127,6 +127,10 @@ import org.nekomanga.presentation.components.ChapterRowUiModelMapper
 import org.nekomanga.presentation.components.ChapterUiAction
 import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.components.sheets.ArtworkSheetUiModelMapper
+import org.nekomanga.presentation.components.sheets.MergeSearchItemUiModel
+import org.nekomanga.presentation.components.sheets.MergeSheetSearchResult
+import org.nekomanga.presentation.components.sheets.MergeSheetUiState
+import org.nekomanga.presentation.components.sheets.MergedItemUiModel
 import org.nekomanga.presentation.components.sheets.TrackingDialogUiState
 import org.nekomanga.presentation.components.sheets.TrackingSheetUiStateMapper
 import org.nekomanga.presentation.components.sheets.TrackingUiAction
@@ -195,6 +199,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     private var dynamicCoverUpdateJob: Job? = null
     private var openChapterJob: Job? = null
     private var searchJob: Job? = null
+    private var mergeSearchJob: Job? = null
     @Volatile private var currentSearchQuery: String? = null
 
     private val _mangaDetailScreenState = MutableStateFlow(createInitialState())
@@ -216,9 +221,19 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         val forceGlobal: Boolean = false,
     )
 
+    private data class MergeSheetInputs(
+        val isMerged: MergeConstants.IsMergedManga,
+        val currentTitle: String,
+        val originalTitle: String,
+        val alternativeTitles: List<String>,
+        val validMergeTypes: List<MergeType>,
+    )
+
     private val _mangaFilterState = MutableStateFlow<MangaFilterState?>(null)
     private val _activeTrackingDialog = MutableStateFlow<TrackingDialogUiState?>(null)
     private val _selectedArtworkId = MutableStateFlow<String?>(null)
+    private val _mergeSheetSearchResult =
+        MutableStateFlow<MergeSheetSearchResult>(MergeSheetSearchResult.Initial)
 
     // Channel to debounce DB writes for filters
     private val _persistFilterChannel = Channel<Unit>(Channel.CONFLATED)
@@ -492,6 +507,47 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
             .onEach { artworkSheetUiModel ->
                 _mangaDetailScreenState.update {
                     it.copy(manga = it.manga.copy(artworkSheetUiModel = artworkSheetUiModel))
+                }
+            }
+            .launchIn(viewModelScope)
+
+        mergedFlow
+            .onEach { isMerged ->
+                _mangaDetailScreenState.update {
+                    it.copy(manga = it.manga.copy(isMerged = isMerged))
+                }
+            }
+            .launchIn(viewModelScope)
+
+        combine(
+                _mangaDetailScreenState
+                    .map {
+                        MergeSheetInputs(
+                            isMerged = it.manga.isMerged,
+                            currentTitle = it.manga.currentTitle,
+                            originalTitle = it.manga.originalTitle,
+                            alternativeTitles = it.manga.alternativeTitles,
+                            validMergeTypes = it.merge.validMergeTypes,
+                        )
+                    }
+                    .distinctUntilChanged(),
+                _mergeSheetSearchResult,
+            ) { inputs, searchResults ->
+                withContext(Dispatchers.Default) {
+                    buildMergeSheetUiState(
+                        isMerged = inputs.isMerged,
+                        currentTitle = inputs.currentTitle,
+                        originalTitle = inputs.originalTitle,
+                        alternativeTitles = inputs.alternativeTitles,
+                        validMergeTypes = inputs.validMergeTypes,
+                        searchResults = searchResults,
+                    )
+                }
+            }
+            .distinctUntilChanged()
+            .onEach { mergeSheetUiState ->
+                _mangaDetailScreenState.update {
+                    it.copy(merge = it.merge.copy(mergeSheetUiState = mergeSheetUiState))
                 }
             }
             .launchIn(viewModelScope)
@@ -1438,18 +1494,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
 
         viewModelScope.launchIO {
             val validMergeTypes =
-                MergeType.entries
-                    .filter { mergeType ->
-                        when (mergeType) {
-                            MergeType.Invalid -> false
-                            // Conditionally keep these types if they are configured
-                            MergeType.Komga -> sourceManager.komga.isConfigured()
-                            MergeType.Suwayomi -> sourceManager.suwayomi.isConfigured()
-                            // Keep all other types
-                            else -> true
-                        }
-                    }
-                    .toList()
+                mergeMangaUseCases.getAvailableMergeSources.getConfiguredMergeTypes()
 
             val loggedInServices =
                 trackManager.services
@@ -1487,10 +1532,16 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
 
     private fun createInitialState(): MangaConstants.MangaDetailScreenState {
         val manga = runBlocking { mangaRepository.getMangaById(mangaId)?.toMangaItem() }
+        val currentTitle = manga?.let { it.userTitle.ifEmpty { it.title } } ?: ""
+        val originalTitle = manga?.title ?: ""
+        val alternativeTitles = manga?.altTitles ?: listOf()
         return MangaConstants.MangaDetailScreenState(
             general = MangaConstants.MangaScreenGeneralState(mangaNotFound = manga == null),
             manga =
                 MangaConstants.MangaScreenMangaState(
+                    currentTitle = currentTitle,
+                    originalTitle = originalTitle,
+                    alternativeTitles = alternativeTitles,
                     currentArtwork =
                         manga?.let { createCurrentArtwork(it) } ?: Artwork(mangaId = mangaId),
                 ),
@@ -1949,64 +2000,126 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         }
     }
 
+    private fun buildMergeSheetUiState(
+        isMerged: MergeConstants.IsMergedManga,
+        currentTitle: String,
+        originalTitle: String,
+        alternativeTitles: List<String>,
+        validMergeTypes: List<MergeType>,
+        searchResults: MergeSheetSearchResult,
+    ): MergeSheetUiState {
+        val mergedMangaList =
+            when (isMerged) {
+                is Yes -> isMerged.mergedMangaList
+                is No -> emptyList()
+            }
+        val currentlyMergedTypes = mergedMangaList.map { it.mergeType.id }.toSet()
+        val availableSources =
+            mergeMangaUseCases.getAvailableMergeSources(
+                validMergeTypes = validMergeTypes,
+                currentlyMergedTypes = currentlyMergedTypes,
+            )
+        val mergedItems =
+            mergeMangaUseCases.getAvailableMergeSources.mapMergedItems(mergedMangaList)
+        val altTitles = buildList {
+            if (originalTitle.isNotBlank()) {
+                add(originalTitle)
+            }
+            addAll(alternativeTitles.filter { it.isNotBlank() })
+        }
+        return MergeSheetUiState(
+            isMerged = isMerged is Yes,
+            title = currentTitle,
+            altTitles = altTitles,
+            mergedItems = mergedItems,
+            availableSources = availableSources,
+            searchResults = searchResults,
+        )
+    }
+
     /** Remove merged manga entry */
-    fun removeMergedManga(mergeManga: MergeMangaImpl) {
+    fun removeMergedManga(mergedItem: MergedItemUiModel) {
         viewModelScope.launchIO {
+            val mergeManga =
+                (_mangaDetailScreenState.value.manga.isMerged as? Yes)
+                    ?.mergedMangaList
+                    ?.firstOrNull {
+                        (mergedItem.id != null && it.id == mergedItem.id) ||
+                            (it.mergeType == mergedItem.mergeType && it.url == mergedItem.url)
+                    }
+                    ?: MergeMangaImpl(
+                        id = mergedItem.id,
+                        mangaId = mangaId,
+                        coverUrl = mergedItem.coverUrl,
+                        url = mergedItem.url,
+                        title = mergedItem.title,
+                        mergeType = mergedItem.mergeType,
+                    )
             val removed = mergeMangaUseCases.removeMergedManga.execute(mangaId, mergeManga)
             if (!removed) onRefresh(isUnmerging = true)
         }
     }
 
+    /** Cancel any active merge search and reset search state to initial. */
+    fun clearMergeSearch() {
+        mergeSearchJob?.cancel()
+        mergeSearchJob = null
+        _mergeSheetSearchResult.value = MergeSheetSearchResult.Initial
+    }
+
     fun searchMergedManga(
         query: String,
         mergeType: MergeType,
-        mergedUrls: List<String> = emptyList(),
     ) {
-        viewModelScope.launchIO {
-            _mangaDetailScreenState.update {
-                it.copy(merge = it.merge.copy(mergeSearchResult = MergeSearchResult.Loading))
-            }
+        mergeSearchJob?.cancel()
+        _mergeSheetSearchResult.value = MergeSheetSearchResult.Loading
+        mergeSearchJob = viewModelScope.launchIO {
+            val existingUrls =
+                when (val isMerged = _mangaDetailScreenState.value.manga.isMerged) {
+                    is Yes ->
+                        isMerged.mergedMangaList
+                            .filter { it.mergeType.id == mergeType.id }
+                            .map { it.url }
+                    is No -> emptyList()
+                }
 
-            val result = mergeMangaUseCases.searchMergedManga.execute(query, mergeType, mergedUrls)
+            val result =
+                mergeMangaUseCases.searchMergedManga.execute(query, mergeType, existingUrls)
 
-            _mangaDetailScreenState.update { state ->
-                result.fold(
-                    { mergedMangaResults ->
-                        when (mergedMangaResults.isEmpty()) {
-                            true ->
-                                state.copy(
-                                    merge =
-                                        state.merge.copy(
-                                            mergeSearchResult = MergeSearchResult.NoResult,
-                                        ),
-                                )
-
-                            false ->
-                                state.copy(
-                                    merge =
-                                        state.merge.copy(
-                                            mergeSearchResult =
-                                                MergeSearchResult.Success(mergedMangaResults),
-                                        ),
-                                )
-                        }
-                    },
-                    { errorMessage ->
-                        state.copy(
-                            merge =
-                                state.merge.copy(
-                                    mergeSearchResult = MergeSearchResult.Error(errorMessage),
-                                ),
+            ensureActive()
+            result.fold(
+                { mergedMangaResults ->
+                    val searchItems =
+                        mergeMangaUseCases.getAvailableMergeSources.mapSearchResults(
+                            mergedMangaResults,
                         )
-                    },
-                )
-            }
+                    ensureActive()
+                    _mergeSheetSearchResult.value =
+                        if (searchItems.isEmpty()) {
+                            MergeSheetSearchResult.NoResult
+                        } else {
+                            MergeSheetSearchResult.Success(searchItems)
+                        }
+                },
+                { errorMessage ->
+                    _mergeSheetSearchResult.value = MergeSheetSearchResult.Error(errorMessage)
+                },
+            )
         }
     }
 
     /** Attach the selected merge manga entry */
-    fun addMergedManga(mergeManga: SourceMergeManga) {
+    fun addMergedManga(searchItem: MergeSearchItemUiModel) {
+        clearMergeSearch()
         viewModelScope.launchIO {
+            val mergeManga =
+                SourceMergeManga(
+                    coverUrl = searchItem.coverUrl,
+                    url = searchItem.url,
+                    title = searchItem.title,
+                    mergeType = searchItem.mergeType,
+                    language = searchItem.language,
+                )
             mergeMangaUseCases.addMergedManga.execute(mangaId, mergeManga)
             onRefresh(true)
         }

@@ -18,6 +18,7 @@ class MergeMangaUseCases(
     sourceManager: SourceManager = Injekt.get(),
 ) {
     val searchMergedManga = SearchMergedManga(sourceManager)
+    val getAvailableMergeSources = GetAvailableMergeSourcesUseCase(sourceManager)
     val removeMergedManga =
         RemoveMergedManga(
             chapterRepository = chapterRepository,
