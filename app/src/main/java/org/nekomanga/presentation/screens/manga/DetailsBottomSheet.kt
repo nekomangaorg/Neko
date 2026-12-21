@@ -201,30 +201,23 @@ fun DetailsBottomSheet(
         is DetailsBottomSheetScreen.MergeSheet -> {
             MergeSheet(
                 themeColorState = themeColorState,
-                isMergedManga = mangaDetailScreenState.manga.isMerged,
-                title = mangaDetailScreenState.manga.currentTitle,
-                altTitles =
-                    buildList {
-                        add(mangaDetailScreenState.manga.originalTitle)
-                        addAll(mangaDetailScreenState.manga.alternativeTitles)
-                    },
-                mergeSearchResults = mangaDetailScreenState.merge.mergeSearchResult,
-                openMergeSource = { url, title ->
+                uiState = mangaDetailScreenState.merge.mergeSheetUiState,
+                onOpenUrl = { url, title ->
                     onNavigate(null)
                     openInWebView(url, title)
                 },
-                removeMergeSource = { mergeMangaImpl ->
+                onRemoveMerge = { mergedItem ->
                     onNavigate(null)
-                    mergeActions.remove(mergeMangaImpl)
+                    mergeActions.remove(mergedItem)
                 },
-                search = { query, mergeType, mergedUrls ->
-                    mergeActions.search(query, mergeType, mergedUrls)
+                onSearch = { query, mergeType ->
+                    mergeActions.search(query, mergeType)
                 },
-                mergeMangaClick = { mergeManga ->
+                onAddMerge = { searchItem ->
                     onNavigate(null)
-                    mergeActions.add(mergeManga)
+                    mergeActions.add(searchItem)
                 },
-                validMergeTypes = mangaDetailScreenState.merge.validMergeTypes,
+                onClearSearch = mergeActions.clearSearch,
             )
         }
         is DetailsBottomSheetScreen.ArtworkSheet -> {

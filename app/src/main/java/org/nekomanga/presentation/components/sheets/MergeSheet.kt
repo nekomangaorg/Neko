@@ -1,7 +1,6 @@
 package org.nekomanga.presentation.components.sheets
 
 import Header
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,7 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,11 +38,12 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +51,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -61,103 +60,133 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.zedlabs.pastelplaceholder.Pastel
-import eu.kanade.tachiyomi.data.database.models.MergeMangaImpl
 import eu.kanade.tachiyomi.data.database.models.MergeType
-import eu.kanade.tachiyomi.data.database.models.SourceMergeManga
-import eu.kanade.tachiyomi.source.online.MergedServerSource
 import eu.kanade.tachiyomi.source.online.utils.MdLang
-import eu.kanade.tachiyomi.ui.manga.MergeConstants.IsMergedManga
-import eu.kanade.tachiyomi.ui.manga.MergeConstants.MergeSearchResult
 import jp.wasabeef.gap.Gap
 import org.nekomanga.R
 import org.nekomanga.domain.manga.MergeArtwork
 import org.nekomanga.presentation.components.NekoColors
 import org.nekomanga.presentation.components.SearchFooter
-import org.nekomanga.presentation.components.icons.AtsumaruLogo
-import org.nekomanga.presentation.components.icons.ComixLogo
-import org.nekomanga.presentation.components.icons.KaganeLogo
-import org.nekomanga.presentation.components.icons.KomgaLogo
-import org.nekomanga.presentation.components.icons.MangaballLogo
-import org.nekomanga.presentation.components.icons.ProjectsukiLogo
-import org.nekomanga.presentation.components.icons.SuwayomiLogo
-import org.nekomanga.presentation.components.icons.Toonily
-import org.nekomanga.presentation.components.icons.WeebcentralLogo
 import org.nekomanga.presentation.components.theme.ThemeColorState
+import org.nekomanga.presentation.components.theme.defaultThemeColorState
 import org.nekomanga.presentation.extensions.conditional
 import org.nekomanga.presentation.theme.Shapes
 import org.nekomanga.presentation.theme.Size
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
+import org.nekomanga.presentation.theme.ThemeConfig
+import org.nekomanga.presentation.theme.ThemeConfigProvider
+import org.nekomanga.presentation.theme.ThemedPreviews
 
 @Composable
 fun MergeSheet(
     themeColorState: ThemeColorState,
-    title: String,
-    altTitles: List<String>,
-    validMergeTypes: List<MergeType>,
-    isMergedManga: IsMergedManga,
-    mergeSearchResults: MergeSearchResult,
-    search: (String, MergeType, List<String>) -> Unit,
-    openMergeSource: (String, String) -> Unit,
-    removeMergeSource: (MergeMangaImpl) -> Unit,
-    mergeMangaClick: (SourceMergeManga) -> Unit,
+    uiState: MergeSheetUiState,
+    onOpenUrl: (url: String, title: String) -> Unit,
+    onRemoveMerge: (MergedItemUiModel) -> Unit,
+    onSearch: (query: String, mergeType: MergeType) -> Unit,
+    onAddMerge: (MergeSearchItemUiModel) -> Unit,
+    onClearSearch: () -> Unit = {},
 ) {
-    var addingMergeSource by remember { mutableStateOf(false) }
-    var selectedMergeType: MergeType? by remember { mutableStateOf(null) }
-
-    when {
-        addingMergeSource || isMergedManga is IsMergedManga.No -> {
-            MergeSelectionSheet(
-                themeColorState = themeColorState,
-                title = title,
-                altTitles = altTitles,
-                validMergeTypes = validMergeTypes,
-                isMergedManga = isMergedManga,
-                mergeSearchResults = mergeSearchResults,
-                search = search,
-                openMergeSource = openMergeSource,
-                mergeMangaClick = mergeMangaClick,
-                addingMergeSource = addingMergeSource,
-                selectedMergeType = selectedMergeType,
-                onMergeTypeSelected = { selectedMergeType = it },
-                onBackClick = {
-                    if (selectedMergeType != null) {
-                        selectedMergeType = null
-                    } else {
-                        addingMergeSource = false
-                    }
-                },
-            )
+    var addingMergeSource by rememberSaveable { mutableStateOf(false) }
+    var selectedMergeTypeId: Int? by rememberSaveable { mutableStateOf(null) }
+    val selectedSource =
+        remember(selectedMergeTypeId, uiState.availableSources) {
+            selectedMergeTypeId?.let { id ->
+                uiState.availableSources.firstOrNull { it.mergeType.id == id && it.isAvailable }
+            }
         }
 
-        isMergedManga is IsMergedManga.Yes -> {
-            BaseSheet(themeColor = themeColorState) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(Size.small),
-                ) {
-                    isMergedManga.mergedMangaList.forEach { mergedManga ->
-                        MergedItem(
-                            themeColorState = themeColorState,
-                            mergedManga = mergedManga,
-                            onOpenWebView = {
-                                val source =
-                                    MergeType.getSource(mergedManga.mergeType, Injekt.get())
-                                val url = source.getMangaUrl(mergedManga.url)
-                                openMergeSource(url, mergedManga.title)
-                            },
-                            onRemove = { removeMergeSource(mergedManga) },
-                        )
-                    }
+    DisposableEffect(Unit) { onDispose { onClearSearch() } }
 
+    MergeSheetContent(
+        themeColorState = themeColorState,
+        uiState = uiState,
+        addingMergeSource = addingMergeSource,
+        selectedSource = selectedSource,
+        onAddSourceClick = { addingMergeSource = true },
+        onSelectSource = { source ->
+            if (source == null) {
+                selectedMergeTypeId = null
+                onClearSearch()
+            } else {
+                selectedMergeTypeId = source.mergeType.id
+            }
+        },
+        onBackClick = {
+            if (selectedMergeTypeId != null) {
+                selectedMergeTypeId = null
+                onClearSearch()
+            } else {
+                addingMergeSource = false
+            }
+        },
+        onOpenUrl = onOpenUrl,
+        onRemoveMerge = onRemoveMerge,
+        onSearch = onSearch,
+        onAddMerge = onAddMerge,
+    )
+}
+
+@Composable
+private fun MergeSheetContent(
+    themeColorState: ThemeColorState,
+    uiState: MergeSheetUiState,
+    addingMergeSource: Boolean,
+    selectedSource: MergeSourceUiModel?,
+    onAddSourceClick: () -> Unit,
+    onSelectSource: (MergeSourceUiModel?) -> Unit,
+    onBackClick: () -> Unit,
+    onOpenUrl: (url: String, title: String) -> Unit,
+    onRemoveMerge: (MergedItemUiModel) -> Unit,
+    onSearch: (query: String, mergeType: MergeType) -> Unit,
+    onAddMerge: (MergeSearchItemUiModel) -> Unit,
+) {
+    if (addingMergeSource || !uiState.isMerged) {
+        MergeSelectionSheet(
+            themeColorState = themeColorState,
+            uiState = uiState,
+            addingMergeSource = addingMergeSource,
+            selectedSource = selectedSource,
+            onSelectSource = onSelectSource,
+            onBackClick = onBackClick,
+            onOpenUrl = onOpenUrl,
+            onSearch = onSearch,
+            onAddMerge = onAddMerge,
+        )
+    } else {
+        val hasAvailableSources =
+            remember(uiState.availableSources) {
+                !uiState.availableSources.none { it.isAvailable }
+            }
+
+        BaseSheet(themeColor = themeColorState) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(Size.small),
+            ) {
+                uiState.mergedItems.forEach { mergedItem ->
+                    MergedItem(
+                        themeColorState = themeColorState,
+                        mergedItem = mergedItem,
+                        onOpenWebView = {
+                            if (mergedItem.webUrl.isNotBlank()) {
+                                onOpenUrl(mergedItem.webUrl, mergedItem.title)
+                            }
+                        },
+                        onRemove = { onRemoveMerge(mergedItem) },
+                    )
+                }
+
+                if (hasAvailableSources) {
                     AddMergedSourceItem(
                         themeColorState = themeColorState,
-                        onClick = { addingMergeSource = true },
+                        onClick = onAddSourceClick,
                     )
                 }
             }
@@ -168,119 +197,105 @@ fun MergeSheet(
 @Composable
 private fun MergeSelectionSheet(
     themeColorState: ThemeColorState,
-    title: String,
-    altTitles: List<String>,
-    validMergeTypes: List<MergeType>,
-    isMergedManga: IsMergedManga,
-    mergeSearchResults: MergeSearchResult,
-    search: (String, MergeType, List<String>) -> Unit,
-    openMergeSource: (String, String) -> Unit,
-    mergeMangaClick: (SourceMergeManga) -> Unit,
+    uiState: MergeSheetUiState,
     addingMergeSource: Boolean,
-    selectedMergeType: MergeType?,
-    onMergeTypeSelected: (MergeType?) -> Unit,
+    selectedSource: MergeSourceUiModel?,
+    onSelectSource: (MergeSourceUiModel?) -> Unit,
     onBackClick: () -> Unit,
+    onOpenUrl: (url: String, title: String) -> Unit,
+    onSearch: (query: String, mergeType: MergeType) -> Unit,
+    onAddMerge: (MergeSearchItemUiModel) -> Unit,
 ) {
     BaseSheet(themeColor = themeColorState) {
-        when (selectedMergeType == null) {
-            true -> {
-                val availableMergeTypes =
-                    if (isMergedManga is IsMergedManga.Yes) {
-                        val mergedTypeIds =
-                            isMergedManga.mergedMangaList.map { it.mergeType.id }.toSet()
-                        validMergeTypes.filter { mergeType ->
-                            mergeType.multiMerge || !mergedTypeIds.contains(mergeType.id)
-                        }
-                    } else {
-                        validMergeTypes
-                    }
+        if (selectedSource == null) {
+            if (addingMergeSource) {
+                Header(stringResource(id = R.string.add_merge_source), onBackClick)
+            }
 
-                if (addingMergeSource) {
-                    Header(stringResource(id = R.string.add_merge_source), onBackClick)
+            val hasAvailableSources =
+                remember(uiState.availableSources) {
+                    !uiState.availableSources.none { it.isAvailable }
                 }
 
+            if (!hasAvailableSources) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = Size.large),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.no_results_found),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(vertical = Size.medium),
                     horizontalArrangement = Arrangement.Center,
                 ) {
-                    availableMergeTypes.forEach { validMergeType ->
-                        MergeLogo(
-                            icon = validMergeType.toIcon(),
-                            onClick = { onMergeTypeSelected(validMergeType) },
-                            onLongClick = {
-                                if (validMergeType.baseUrl.isNotEmpty()) {
-                                    openMergeSource(
-                                        validMergeType.baseUrl,
-                                        validMergeType.scanlatorName,
-                                    )
-                                } else {
-                                    val source = MergeType.getSource(validMergeType, Injekt.get())
-                                    val hostUrl =
-                                        if (source is MergedServerSource) source.hostUrl() else ""
-                                    if (hostUrl.isNotEmpty())
-                                        openMergeSource(hostUrl, validMergeType.scanlatorName)
-                                }
-                            },
-                            title = validMergeType.name,
-                        )
+                    uiState.availableSources.forEach { source ->
+                        if (source.isAvailable) {
+                            MergeLogo(
+                                icon = source.icon,
+                                title = source.name,
+                                onClick = { onSelectSource(source) },
+                                onLongClick = {
+                                    if (source.homeUrl.isNotBlank()) {
+                                        onOpenUrl(source.homeUrl, source.scanlatorName)
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
+        } else {
+            val selectedMergeType = selectedSource.mergeType
+            var searchTitle by
+                rememberSaveable(selectedMergeType.id) { mutableStateOf(uiState.title) }
 
-            false -> {
-                val existingUrls =
-                    if (isMergedManga is IsMergedManga.Yes) {
-                        isMergedManga.mergedMangaList
-                            .filter { it.mergeType.id == selectedMergeType.id }
-                            .map { it.url }
-                    } else {
-                        emptyList()
-                    }
+            LaunchedEffect(key1 = selectedMergeType) {
+                onSearch(searchTitle, selectedMergeType)
+            }
 
-                LaunchedEffect(key1 = selectedMergeType) {
-                    search(title, selectedMergeType, existingUrls)
-                }
-                val maxLazyHeight = LocalConfiguration.current.screenHeightDp * .5
+            val maxLazyHeight = LocalConfiguration.current.screenHeightDp.dp * 0.5f
 
-                var searchTitle by remember { mutableStateOf(title) }
-
-                Header(stringResource(id = R.string.select_an_entry), { onMergeTypeSelected(null) })
-                Box(
-                    modifier =
-                        Modifier.fillMaxWidth().requiredHeightIn(Size.none, maxLazyHeight.dp),
-                ) {
-                    if (mergeSearchResults is MergeSearchResult.Success) {
-                        SuccessResults(
-                            mergeMangaList = mergeSearchResults.mergeMangaList,
-                            mergeType = selectedMergeType,
-                            mergeMangaClick = mergeMangaClick,
-                            mergeMangaLongClick = { item ->
-                                val source = MergeType.getSource(selectedMergeType, Injekt.get())
-                                val url = source.getMangaUrl(item.url)
-                                openMergeSource(url, item.title)
-                            },
-                        )
-                    }
-                    NonSuccessResultsAndChips(
-                        themeColorState = themeColorState,
-                        searchResults = mergeSearchResults,
-                        title = title,
-                        altTitles = altTitles,
-                        chipClick = { chipText ->
-                            searchTitle = chipText
-                            search(chipText, selectedMergeType, existingUrls)
+            Header(stringResource(id = R.string.select_an_entry), { onSelectSource(null) })
+            Box(
+                modifier = Modifier.fillMaxWidth().requiredHeightIn(Size.none, maxLazyHeight),
+            ) {
+                val results = uiState.searchResults
+                if (results is MergeSheetSearchResult.Success) {
+                    SuccessResults(
+                        searchItems = results.items,
+                        onItemClick = onAddMerge,
+                        onItemLongClick = { item ->
+                            if (item.webUrl.isNotBlank()) {
+                                onOpenUrl(item.webUrl, item.title)
+                            }
                         },
                     )
                 }
-
-                SearchFooter(
+                NonSuccessResultsAndChips(
                     themeColorState = themeColorState,
-                    labelText = stringResource(id = R.string.title),
-                    title = searchTitle,
-                    textChanged = { searchTitle = it },
-                    search = { search(it, selectedMergeType, existingUrls) },
+                    searchResults = results,
+                    title = uiState.title,
+                    altTitles = uiState.altTitles,
+                    chipClick = { chipText ->
+                        searchTitle = chipText
+                        onSearch(chipText, selectedMergeType)
+                    },
                 )
             }
+
+            SearchFooter(
+                themeColorState = themeColorState,
+                labelText = stringResource(id = R.string.title),
+                title = searchTitle,
+                textChanged = { searchTitle = it },
+                search = { query -> onSearch(query, selectedMergeType) },
+            )
         }
     }
 }
@@ -295,16 +310,19 @@ fun MergeLogo(
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
+            contentAlignment = Alignment.Center,
             modifier =
                 Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                    .padding(Size.small)
+                    .conditional(!small) { padding(Size.small) }
                     .clip(RoundedCornerShape(Shapes.coverRadius))
-                    .conditional(small) {
-                        padding(Size.none)
-                        fillMaxHeight()
-                    },
+                    .conditional(small) { fillMaxHeight() },
         ) {
-            val imageModifier = if (small) Modifier.size(Size.huge) else Modifier.size(86.dp)
+            val imageModifier =
+                if (small) {
+                    Modifier.size(Size.huge)
+                } else {
+                    Modifier.size(Size.squareCoverLarge - Size.small)
+                }
             when (icon) {
                 is MergeSourceIcon.Vector ->
                     Image(
@@ -329,18 +347,17 @@ fun MergeLogo(
 @Composable
 fun MergedItem(
     themeColorState: ThemeColorState,
-    mergedManga: MergeMangaImpl,
+    mergedItem: MergedItemUiModel,
     onOpenWebView: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    val mergeType = mergedManga.mergeType
-    val logoIcon = mergeType.toIcon()
+    val logoIcon = mergedItem.mergeType.toIcon()
 
     OutlinedCard(
         shape = RoundedCornerShape(Shapes.sheetRadius),
         border =
             BorderStroke(
-                1.dp,
+                Size.extraExtraTiny,
                 MaterialTheme.colorScheme.onSurface.copy(
                     alpha = NekoColors.disabledAlphaLowContrast,
                 ),
@@ -354,12 +371,12 @@ fun MergedItem(
         ) {
             MergeLogo(
                 icon = logoIcon,
-                title = mergeType.name,
+                title = mergedItem.sourceName.ifEmpty { mergedItem.mergeType.name },
                 onClick = onOpenWebView,
                 small = true,
             )
             Text(
-                text = mergedManga.title,
+                text = mergedItem.title,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
@@ -370,7 +387,7 @@ fun MergedItem(
                 Icon(
                     imageVector = Icons.Default.Cancel,
                     contentDescription = stringResource(id = R.string.remove),
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(Size.largePlus),
                     tint = themeColorState.primaryColor,
                 )
             }
@@ -382,7 +399,13 @@ fun MergedItem(
 fun AddMergedSourceItem(themeColorState: ThemeColorState, onClick: () -> Unit) {
     OutlinedCard(
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+        border =
+            BorderStroke(
+                Size.extraExtraTiny,
+                MaterialTheme.colorScheme.onSurface.copy(
+                    alpha = NekoColors.disabledAlphaLowContrast,
+                ),
+            ),
         modifier = Modifier.fillMaxWidth().padding(horizontal = Size.small),
     ) {
         Row(
@@ -402,13 +425,12 @@ fun AddMergedSourceItem(themeColorState: ThemeColorState, onClick: () -> Unit) {
 
 @Composable
 private fun SuccessResults(
-    mergeMangaList: List<SourceMergeManga>,
-    mergeType: MergeType,
-    mergeMangaClick: (SourceMergeManga) -> Unit,
-    mergeMangaLongClick: (SourceMergeManga) -> Unit,
+    searchItems: List<MergeSearchItemUiModel>,
+    onItemClick: (MergeSearchItemUiModel) -> Unit,
+    onItemLongClick: (MergeSearchItemUiModel) -> Unit,
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 100.dp),
+        columns = GridCells.Adaptive(minSize = Size.squareCoverLarge),
         modifier = Modifier.fillMaxWidth(),
         contentPadding =
             PaddingValues(
@@ -420,21 +442,24 @@ private fun SuccessResults(
         verticalArrangement = Arrangement.spacedBy(Size.small),
         horizontalArrangement = Arrangement.spacedBy(Size.small),
     ) {
-        items(mergeMangaList, key = { item -> item.hashCode() }) { item ->
+        itemsIndexed(
+            items = searchItems,
+            key = { index, item -> "${item.mergeType.id}:${item.url}:$index" },
+        ) { _, item ->
             Box(
                 modifier =
                     Modifier.aspectRatio(3f / 4f)
                         .fillMaxWidth(.25f)
                         .clip(RoundedCornerShape(Shapes.coverRadius))
                         .combinedClickable(
-                            onClick = { mergeMangaClick(item) },
-                            onLongClick = { mergeMangaLongClick(item) },
+                            onClick = { onItemClick(item) },
+                            onLongClick = { onItemLongClick(item) },
                         ),
             ) {
                 AsyncImage(
                     model =
                         ImageRequest.Builder(LocalContext.current)
-                            .data(MergeArtwork(url = item.coverUrl, mergeType = mergeType))
+                            .data(MergeArtwork(url = item.coverUrl, mergeType = item.mergeType))
                             .crossfade(true)
                             .build(),
                     placeholder = ColorPainter(colorResource(Pastel.getColorLight())),
@@ -442,17 +467,16 @@ private fun SuccessResults(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                val flagRes =
+                val mdLang =
                     remember(item.language) {
                         item.language
                             ?.takeUnless { it.equals("en", ignoreCase = true) }
-                            ?.let { MdLang.fromIsoCode(it)?.iconResId }
+                            ?.let { MdLang.fromIsoCode(it) }
                     }
-                if (flagRes != null) {
+                if (mdLang != null && mdLang.iconResId != 0) {
                     Image(
-                        painter = painterResource(id = flagRes),
-                        contentDescription =
-                            item.language?.let { MdLang.fromIsoCode(it)?.prettyPrint },
+                        painter = painterResource(id = mdLang.iconResId),
+                        contentDescription = mdLang.prettyPrint,
                         modifier =
                             Modifier.align(Alignment.TopStart)
                                 .padding(Size.tiny)
@@ -466,7 +490,11 @@ private fun SuccessResults(
                         .align(Alignment.BottomStart)
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = .95f)),
+                                colors =
+                                    listOf(
+                                        Color.Transparent,
+                                        MaterialTheme.colorScheme.scrim.copy(alpha = .95f),
+                                    ),
                             ),
                             shape =
                                 RoundedCornerShape(
@@ -474,7 +502,7 @@ private fun SuccessResults(
                                     bottomEnd = Shapes.coverRadius,
                                 ),
                         )
-                        .padding(top = 6.dp),
+                        .padding(top = Size.tiny),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -497,7 +525,7 @@ private fun SuccessResults(
 @Composable
 private fun BoxScope.NonSuccessResultsAndChips(
     themeColorState: ThemeColorState,
-    searchResults: MergeSearchResult,
+    searchResults: MergeSheetSearchResult,
     title: String,
     altTitles: List<String>,
     chipClick: (String) -> Unit,
@@ -508,31 +536,39 @@ private fun BoxScope.NonSuccessResultsAndChips(
     ) {
         Gap(Size.medium)
         when (searchResults) {
-            is MergeSearchResult.Loading ->
+            is MergeSheetSearchResult.Loading ->
                 CircularProgressIndicator(
                     color = themeColorState.primaryColor,
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(Size.extraLarge),
                 )
 
-            is MergeSearchResult.NoResult ->
+            is MergeSheetSearchResult.NoResult ->
                 Text(text = stringResource(id = R.string.no_results_found))
 
-            is MergeSearchResult.Error -> Text(text = searchResults.errorMessage)
-            else -> Unit
+            is MergeSheetSearchResult.Error -> Text(text = searchResults.errorMessage)
+            is MergeSheetSearchResult.Initial,
+            is MergeSheetSearchResult.Success -> Unit
         }
         Gap(Size.medium)
         if (altTitles.isNotEmpty()) {
-            val allTitles = (listOf(title) + altTitles.sorted()).distinct()
             val partitioned =
-                allTitles.partition { title -> allTitles.indexOf(title).mod(2) != 0 }.toList()
+                remember(title, altTitles) {
+                    val allTitles =
+                        (listOf(title) + altTitles.sorted()).filter { it.isNotBlank() }.distinct()
+                    val (oddIndexed, evenIndexed) =
+                        allTitles.withIndex().partition { it.index % 2 != 0 }
+                    listOf(oddIndexed.map { it.value }, evenIndexed.map { it.value }).filter {
+                        it.isNotEmpty()
+                    }
+                }
 
             partitioned.forEach { chunk ->
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(Size.tiny),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    contentPadding = PaddingValues(horizontal = Size.small),
                 ) {
-                    items(chunk) { item ->
+                    items(items = chunk, key = { it }) { item ->
                         ElevatedSuggestionChip(
                             onClick = { chipClick(item) },
                             label = {
@@ -550,23 +586,138 @@ private fun BoxScope.NonSuccessResultsAndChips(
     }
 }
 
-@Immutable
-sealed interface MergeSourceIcon {
-    @Immutable data class Vector(val imageVector: ImageVector) : MergeSourceIcon
+private val previewSources =
+    listOf(
+        MergeSourceUiModel(
+            mergeType = MergeType.Komga,
+            homeUrl = "https://komga.example.org",
+            isAvailable = true,
+        ),
+        MergeSourceUiModel(
+            mergeType = MergeType.WeebCentral,
+            homeUrl = MergeType.WeebCentral.baseUrl,
+            isAvailable = true,
+        ),
+        MergeSourceUiModel(
+            mergeType = MergeType.Toonily,
+            homeUrl = MergeType.Toonily.baseUrl,
+            isAvailable = true,
+        ),
+        MergeSourceUiModel(
+            mergeType = MergeType.Comix,
+            homeUrl = MergeType.Comix.baseUrl,
+            isAvailable = true,
+        ),
+    )
 
-    @Immutable data class Resource(@param:DrawableRes val id: Int) : MergeSourceIcon
+@Preview
+@Composable
+private fun MergeSheetZeroMergedPreview(
+    @PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig,
+) {
+    ThemedPreviews(themeConfig) {
+        MergeSheet(
+            themeColorState = defaultThemeColorState(),
+            uiState =
+                MergeSheetUiState(
+                    isMerged = false,
+                    title = "Frieren: Beyond Journey's End",
+                    altTitles = listOf("Sousou no Frieren"),
+                    mergedItems = emptyList(),
+                    availableSources = previewSources,
+                ),
+            onOpenUrl = { _, _ -> },
+            onRemoveMerge = {},
+            onSearch = { _, _ -> },
+            onAddMerge = {},
+        )
+    }
 }
 
-fun MergeType.toIcon(): MergeSourceIcon =
-    when (this) {
-        MergeType.Komga -> MergeSourceIcon.Vector(KomgaLogo)
-        MergeType.Suwayomi -> MergeSourceIcon.Vector(SuwayomiLogo)
-        MergeType.Toonily -> MergeSourceIcon.Vector(Toonily)
-        MergeType.WeebCentral -> MergeSourceIcon.Vector(WeebcentralLogo)
-        MergeType.MangaBall -> MergeSourceIcon.Vector(MangaballLogo)
-        MergeType.ProjectSuki -> MergeSourceIcon.Vector(ProjectsukiLogo)
-        MergeType.Comix -> MergeSourceIcon.Vector(ComixLogo)
-        MergeType.Atsumaru -> MergeSourceIcon.Vector(AtsumaruLogo)
-        MergeType.Kagane -> MergeSourceIcon.Vector(KaganeLogo)
-        MergeType.Invalid -> MergeSourceIcon.Resource(R.drawable.ic_neko_yokai)
+@Preview
+@Composable
+private fun MergeSheetOneMergedPreview(
+    @PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig,
+) {
+    ThemedPreviews(themeConfig) {
+        MergeSheet(
+            themeColorState = defaultThemeColorState(),
+            uiState =
+                MergeSheetUiState(
+                    isMerged = true,
+                    title = "Frieren: Beyond Journey's End",
+                    altTitles = listOf("Sousou no Frieren"),
+                    mergedItems =
+                        listOf(
+                            MergedItemUiModel(
+                                id = 1L,
+                                mangaId = 10L,
+                                title = "Frieren: Beyond Journey's End",
+                                sourceName = MergeType.WeebCentral.name,
+                                url = "/series/frieren",
+                                webUrl = "https://weebcentral.com/series/frieren",
+                                mergeType = MergeType.WeebCentral,
+                            ),
+                        ),
+                    availableSources = previewSources,
+                ),
+            onOpenUrl = { _, _ -> },
+            onRemoveMerge = {},
+            onSearch = { _, _ -> },
+            onAddMerge = {},
+        )
     }
+}
+
+@Preview
+@Composable
+private fun MergeSheetMultipleMergedPreview(
+    @PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig,
+) {
+    ThemedPreviews(themeConfig) {
+        MergeSheet(
+            themeColorState = defaultThemeColorState(),
+            uiState =
+                MergeSheetUiState(
+                    isMerged = true,
+                    title = "Frieren: Beyond Journey's End",
+                    altTitles = listOf("Sousou no Frieren"),
+                    mergedItems =
+                        listOf(
+                            MergedItemUiModel(
+                                id = 1L,
+                                mangaId = 10L,
+                                title = "Frieren: Beyond Journey's End",
+                                sourceName = MergeType.Komga.name,
+                                url = "/series/01HXYZ",
+                                webUrl = "https://komga.example.org/series/01HXYZ",
+                                mergeType = MergeType.Komga,
+                            ),
+                            MergedItemUiModel(
+                                id = 2L,
+                                mangaId = 10L,
+                                title = "Sousou no Frieren (Official)",
+                                sourceName = MergeType.WeebCentral.name,
+                                url = "/series/frieren",
+                                webUrl = "https://weebcentral.com/series/frieren",
+                                mergeType = MergeType.WeebCentral,
+                            ),
+                            MergedItemUiModel(
+                                id = 3L,
+                                mangaId = 10L,
+                                title = "Frieren - Comix Mirror",
+                                sourceName = MergeType.Comix.name,
+                                url = "/frieren",
+                                webUrl = "https://comix.example.org/title/frieren",
+                                mergeType = MergeType.Comix,
+                            ),
+                        ),
+                    availableSources = previewSources,
+                ),
+            onOpenUrl = { _, _ -> },
+            onRemoveMerge = {},
+            onSearch = { _, _ -> },
+            onAddMerge = {},
+        )
+    }
+}
