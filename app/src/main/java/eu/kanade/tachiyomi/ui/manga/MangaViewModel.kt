@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.ui.manga
 
-import android.content.Context
 import android.net.Uri
 import android.os.Build
 import androidx.compose.ui.state.ToggleableState
@@ -54,10 +53,9 @@ import eu.kanade.tachiyomi.util.system.launchConfirmed
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchNonCancellable
 import eu.kanade.tachiyomi.util.system.launchUI
-import eu.kanade.tachiyomi.util.system.openInBrowser
-import eu.kanade.tachiyomi.util.system.openInWebView
 import eu.kanade.tachiyomi.util.system.withIOContext
 import java.text.DateFormat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -123,16 +121,23 @@ import org.nekomanga.domain.track.TrackServiceItem
 import org.nekomanga.domain.track.toTrackItem
 import org.nekomanga.domain.track.toTrackServiceItem
 import org.nekomanga.logging.TimberKt
+import org.nekomanga.presentation.components.ChapterDownloadState
+import org.nekomanga.presentation.components.ChapterRowUiModel
+import org.nekomanga.presentation.components.ChapterRowUiModelMapper
+import org.nekomanga.presentation.components.ChapterUiAction
 import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.components.sheets.ArtworkSheetUiModelMapper
 import org.nekomanga.presentation.components.sheets.TrackingDialogUiState
 import org.nekomanga.presentation.components.sheets.TrackingSheetUiStateMapper
 import org.nekomanga.presentation.components.sheets.TrackingUiAction
+import org.nekomanga.presentation.components.toChapterDownloadState
 import org.nekomanga.presentation.screens.Screens
 import org.nekomanga.presentation.screens.settings.needsLocalNetworkHint
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.chapters.ChapterUseCases
 import org.nekomanga.usecases.chapters.GetChapterFilterText
+import org.nekomanga.usecases.chapters.OpenChapterUseCase
+import org.nekomanga.usecases.chapters.ValidateChapterDownloadUseCase
 import org.nekomanga.usecases.manga.MangaUseCases
 import org.nekomanga.usecases.manga.MergeMangaUseCases
 import org.nekomanga.usecases.preferences.GetDateFormatUseCase
@@ -188,6 +193,9 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     private val mergeMangaUseCases = MergeMangaUseCases()
 
     private var dynamicCoverUpdateJob: Job? = null
+    private var openChapterJob: Job? = null
+    private var searchJob: Job? = null
+    @Volatile private var currentSearchQuery: String? = null
 
     private val _mangaDetailScreenState = MutableStateFlow(createInitialState())
 
@@ -222,6 +230,11 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
 
     /** Screens the manga screen should navigate to, sent by snackbar actions. */
     val navigation: Flow<NavKey> = _navigation.receiveAsFlow()
+
+    private val _uiEvents = Channel<MangaUiEvent>(Channel.BUFFERED)
+
+    /** One-shot UI events for opening the reader, opening web views, or showing notices. */
+    val uiEvents: Flow<MangaUiEvent> = _uiEvents.receiveAsFlow()
 
     /**
      * MACRO-LEVEL PERFORMANCE OPTIMIZATION (Overclock):
@@ -586,11 +599,13 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                                     .toList()
 
                             val nextUnread = getNextUnread(effectiveManga, activeChapters)
+                            val activeChapterRows = ChapterRowUiModelMapper.mapList(activeChapters)
 
                             val allChapterInfo =
                                 AllChapterInfo(
                                     nextUnread = nextUnread,
                                     activeChapters = activeChapters,
+                                    activeChapterRows = activeChapterRows,
                                     allChapters = staticChapterData.allChapters,
                                     missingChapters = staticChapterData.missingChapters,
                                     allScanlators = staticChapterData.allScanlators,
@@ -662,12 +677,29 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                 }
                 .distinctUntilChanged()
                 .collectLatest { allInfo ->
+                    val activeQuery = currentSearchQuery
+                    val updatedSearchChapters =
+                        if (activeQuery != null) {
+                            filterChaptersByQuery(
+                                allInfo.allChapterInfo.activeChapters,
+                                activeQuery,
+                            )
+                        } else {
+                            null
+                        }
+                    val updatedSearchChapterRows = updatedSearchChapters?.let {
+                        ChapterRowUiModelMapper.mapList(it)
+                    }
                     _mangaDetailScreenState.update {
                         it.copy(
                             general =
                                 it.general.copy(
                                     vibrantColor = MangaCoverMetadata.getVibrantColor(mangaId),
                                     isRefreshing = allInfo.isRefreshing,
+                                    searchChapters =
+                                        updatedSearchChapters ?: it.general.searchChapters,
+                                    searchChapterRows =
+                                        updatedSearchChapterRows ?: it.general.searchChapterRows,
                                 ),
                             manga =
                                 it.manga.copy(
@@ -716,6 +748,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                             chapters =
                                 it.chapters.copy(
                                     activeChapters = allInfo.allChapterInfo.activeChapters,
+                                    activeChapterRows = allInfo.allChapterInfo.activeChapterRows,
                                     nextUnreadChapter = allInfo.allChapterInfo.nextUnread,
                                     chapterFilter = allInfo.chapterDisplay,
                                     chapterFilterText = allInfo.chapterFilterText,
@@ -1071,35 +1104,194 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         }
     }
 
-    /** Delete the list of chapters */
+    /** Handles user interactions emitted by [ChapterRow]. */
+    fun onChapterUiAction(action: ChapterUiAction) {
+        when (action) {
+            is ChapterUiAction.Open -> openChapter(action.chapterId)
+            is ChapterUiAction.Bookmark -> {
+                val chapterItem =
+                    findChapterItem(action.chapterId)
+                        ?: run {
+                            TimberKt.w { "Chapter ${action.chapterId} not found for Bookmark" }
+                            return
+                        }
+                val markAction =
+                    if (action.bookmarked) ChapterMarkActions.Bookmark(true)
+                    else ChapterMarkActions.UnBookmark(true)
+                markChapters(listOf(chapterItem), markAction)
+            }
+            is ChapterUiAction.MarkRead -> {
+                val chapterItem =
+                    findChapterItem(action.chapterId)
+                        ?: run {
+                            TimberKt.w { "Chapter ${action.chapterId} not found for MarkRead" }
+                            return
+                        }
+                val markAction =
+                    if (action.read) ChapterMarkActions.Read(true)
+                    else ChapterMarkActions.Unread(true)
+                markChapters(listOf(chapterItem), markAction)
+            }
+            is ChapterUiAction.Download -> {
+                val chapterItem =
+                    findChapterItem(action.chapterId)
+                        ?: run {
+                            TimberKt.w { "Chapter ${action.chapterId} not found for Download" }
+                            return
+                        }
+                downloadChapters(listOf(chapterItem), action.action)
+            }
+            is ChapterUiAction.OpenInBrowser -> openChapterInWebView(action.chapterId)
+            is ChapterUiAction.OpenComment -> {
+                val chapterItem =
+                    findChapterItem(action.chapterId)
+                        ?: run {
+                            TimberKt.w { "Chapter ${action.chapterId} not found for OpenComment" }
+                            return
+                        }
+                openComment(chapterItem.chapter.mangaDexChapterId)
+            }
+            is ChapterUiAction.BlockScanlator -> blockScanlator(action.type, action.scanlator)
+            is ChapterUiAction.MarkPrevious -> {
+                val chapterItem =
+                    findChapterItem(action.chapterId)
+                        ?: run {
+                            TimberKt.w { "Chapter ${action.chapterId} not found for MarkPrevious" }
+                            return
+                        }
+                markPreviousChapters(chapterItem, action.read)
+            }
+        }
+    }
+
+    /** Validates and opens a chapter in the reader, emitting a notice if unavailable. */
+    fun openChapter(chapterId: Long) {
+        if (openChapterJob?.isActive == true) return
+        openChapterJob = viewModelScope.launchIO {
+            when (val result = chapterUseCases.openChapter(mangaId, chapterId)) {
+                is OpenChapterUseCase.OpenResult.Success -> {
+                    _uiEvents.send(MangaUiEvent.OpenReader(result.manga, result.chapter))
+                }
+                is OpenChapterUseCase.OpenResult.UnsupportedScanlator -> {
+                    _uiEvents.send(
+                        MangaUiEvent.ShowNotice(
+                            UiText.StringResource(
+                                R.string.scanlator_not_supported_try_webview,
+                                result.scanlator,
+                            ),
+                        ),
+                    )
+                }
+                is OpenChapterUseCase.OpenResult.ChapterUnavailable -> {
+                    _uiEvents.send(
+                        MangaUiEvent.ShowNotice(
+                            UiText.StringResource(R.string.chapter_not_available),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /** Opens the next unread chapter in the reader if one exists. */
+    fun openNextUnreadChapter() {
+        val chapterId =
+            mangaDetailScreenState.value.chapters.nextUnreadChapter.simpleChapter?.id ?: return
+        openChapter(chapterId)
+    }
+
+    /** Opens a chapter in the browser or WebView if it is available. */
+    fun openChapterInWebView(chapterId: Long) {
+        viewModelScope.launchIO {
+            val chapter =
+                findChapterItem(chapterId)?.chapter
+                    ?: run {
+                        TimberKt.w { "Chapter $chapterId not found for OpenInBrowser" }
+                        return@launchIO
+                    }
+            if (chapter.isUnavailable) {
+                _uiEvents.send(
+                    MangaUiEvent.ShowNotice(
+                        UiText.StringResource(R.string.chapter_not_available),
+                    ),
+                )
+            } else {
+                try {
+                    val url = getChapterUrl(chapter)
+                    _uiEvents.send(MangaUiEvent.OpenWebView(url = url, title = chapter.name))
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    TimberKt.e(e) { "Failed to resolve chapter URL for chapter $chapterId" }
+                    _uiEvents.send(
+                        MangaUiEvent.ShowNotice(
+                            UiText.StringResource(R.string.chapter_not_available),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun findChapterItem(chapterId: Long): ChapterItem? {
+        val state = mangaDetailScreenState.value
+        return state.chapters.activeChapters.firstOrNull { it.chapter.id == chapterId }
+            ?: state.general.searchChapters.firstOrNull { it.chapter.id == chapterId }
+            ?: state.chapters.allChapters.firstOrNull { it.chapter.id == chapterId }
+    }
+
+    /** Downloads, cancels, or removes chapters after validating download eligibility. */
     fun downloadChapters(chapterItems: List<ChapterItem>, downloadAction: DownloadAction) {
         viewModelScope.launchIO {
             val dbManga = getDbManga() ?: return@launchIO
             val allChapterSize = mangaDetailScreenState.value.chapters.allChapters.size
             when (downloadAction) {
                 is DownloadAction.ImmediateDownload -> {
+                    val item = chapterItems.firstOrNull() ?: return@launchIO
+                    if (!validateSingleDownloadOrNotify(item)) return@launchIO
                     addToLibrarySnack()
-                    downloadManager.startDownloadNow(chapterItems.first().chapter.toDbChapter())
+                    downloadManager.startDownloadNow(item.chapter.toDbChapter())
                 }
 
                 is DownloadAction.DownloadAll -> {
-                    addToLibrarySnack()
-                    downloadManager.downloadChapters(
-                        dbManga,
+                    val eligibleChapters =
                         mangaDetailScreenState.value.chapters.activeChapters.mapNotNull {
-                            if (!it.isDownloaded) it.chapter.toDbChapter() else null
-                        },
-                    )
+                            if (
+                                !it.isDownloaded &&
+                                    chapterUseCases.validateChapterDownload(
+                                        it.chapter.scanlator,
+                                        it.chapter.isUnavailable,
+                                    ) is ValidateChapterDownloadUseCase.DownloadEligibility.Eligible
+                            ) {
+                                it.chapter.toDbChapter()
+                            } else {
+                                null
+                            }
+                        }
+                    if (eligibleChapters.isEmpty()) return@launchIO
+                    addToLibrarySnack()
+                    downloadManager.downloadChapters(dbManga, eligibleChapters)
                 }
 
                 is DownloadAction.Download -> {
+                    if (chapterItems.size == 1) {
+                        if (!validateSingleDownloadOrNotify(chapterItems[0])) return@launchIO
+                    }
+                    val eligibleChapters = chapterItems.mapNotNull {
+                        if (
+                            !it.isDownloaded &&
+                                chapterUseCases.validateChapterDownload(
+                                    it.chapter.scanlator,
+                                    it.chapter.isUnavailable,
+                                ) is ValidateChapterDownloadUseCase.DownloadEligibility.Eligible
+                        ) {
+                            it.chapter.toDbChapter()
+                        } else {
+                            null
+                        }
+                    }
+                    if (eligibleChapters.isEmpty()) return@launchIO
                     addToLibrarySnack()
-                    downloadManager.downloadChapters(
-                        dbManga,
-                        chapterItems.mapNotNull {
-                            if (!it.isDownloaded) it.chapter.toDbChapter() else null
-                        },
-                    )
+                    downloadManager.downloadChapters(dbManga, eligibleChapters)
                 }
 
                 is DownloadAction.DownloadNextUnread -> {
@@ -1109,22 +1301,38 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                             // multiple list operations
                             .asSequence()
                             .filter {
-                                !it.chapter.read && it.isNotDownloaded && !it.chapter.isUnavailable
+                                !it.chapter.read &&
+                                    it.isNotDownloaded &&
+                                    chapterUseCases.validateChapterDownload(
+                                        it.chapter.scanlator,
+                                        it.chapter.isUnavailable,
+                                    ) is ValidateChapterDownloadUseCase.DownloadEligibility.Eligible
                             }
                             .sortedWith(chapterSort.sortComparator(dbManga, true))
                             .take(downloadAction.numberToDownload)
                             .map { it.chapter.toDbChapter() }
                             .toList()
+                    if (filteredChapters.isEmpty()) return@launchIO
                     downloadManager.downloadChapters(dbManga, filteredChapters)
                 }
 
                 is DownloadAction.DownloadUnread -> {
                     val filteredChapters =
                         mangaDetailScreenState.value.chapters.activeChapters.mapNotNull {
-                            if (!it.chapter.read && !it.isDownloaded && !it.chapter.isUnavailable)
+                            if (
+                                !it.chapter.read &&
+                                    !it.isDownloaded &&
+                                    chapterUseCases.validateChapterDownload(
+                                        it.chapter.scanlator,
+                                        it.chapter.isUnavailable,
+                                    ) is ValidateChapterDownloadUseCase.DownloadEligibility.Eligible
+                            ) {
                                 it.chapter.toDbChapter()
-                            else null
+                            } else {
+                                null
+                            }
                         }
+                    if (filteredChapters.isEmpty()) return@launchIO
                     downloadManager.downloadChapters(dbManga, filteredChapters)
                 }
 
@@ -1148,6 +1356,37 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
 
                 is DownloadAction.Cancel ->
                     deleteChapters(chapterItems, chapterItems.size == allChapterSize)
+            }
+        }
+    }
+
+    private suspend fun validateSingleDownloadOrNotify(item: ChapterItem): Boolean {
+        return when (
+            val eligibility =
+                chapterUseCases.validateChapterDownload(
+                    item.chapter.scanlator,
+                    item.chapter.isUnavailable,
+                )
+        ) {
+            is ValidateChapterDownloadUseCase.DownloadEligibility.Eligible -> true
+            is ValidateChapterDownloadUseCase.DownloadEligibility.UnsupportedGroup -> {
+                _uiEvents.send(
+                    MangaUiEvent.ShowNotice(
+                        UiText.StringResource(
+                            R.string.scanlator_not_supported_try_webview,
+                            eligibility.groupName,
+                        ),
+                    ),
+                )
+                false
+            }
+            is ValidateChapterDownloadUseCase.DownloadEligibility.Unavailable -> {
+                _uiEvents.send(
+                    MangaUiEvent.ShowNotice(
+                        UiText.StringResource(R.string.chapter_not_available),
+                    ),
+                )
+                false
             }
         }
     }
@@ -1454,29 +1693,42 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     }
 
     fun onSearch(searchQuery: String?) {
-        viewModelScope.launchIO {
+        currentSearchQuery = searchQuery
+        searchJob?.cancel()
+        searchJob = viewModelScope.launchIO {
             val searchActive = searchQuery != null
-
-            _mangaDetailScreenState.update {
-                it.copy(general = it.general.copy(isSearching = searchActive))
-            }
-
-            val filteredChapters =
-                when (searchActive) {
-                    true -> {
-                        mangaDetailScreenState.value.chapters.activeChapters.filter {
-                            it.chapter.chapterTitle.contains(searchQuery, true) ||
-                                it.chapter.scanlator.contains(searchQuery, true) ||
-                                it.chapter.name.contains(searchQuery, true)
-                        }
-                    }
-
-                    false -> emptyList()
+            val filteredList =
+                if (searchActive) {
+                    filterChaptersByQuery(
+                        mangaDetailScreenState.value.chapters.activeChapters,
+                        searchQuery,
+                    )
+                } else {
+                    emptyList()
                 }
+            val filteredRows = ChapterRowUiModelMapper.mapList(filteredList)
 
             _mangaDetailScreenState.update {
-                it.copy(general = it.general.copy(searchChapters = filteredChapters.toList()))
+                it.copy(
+                    general =
+                        it.general.copy(
+                            isSearching = searchActive,
+                            searchChapters = filteredList,
+                            searchChapterRows = filteredRows,
+                        ),
+                )
             }
+        }
+    }
+
+    private fun filterChaptersByQuery(
+        chapters: List<ChapterItem>,
+        searchQuery: String,
+    ): List<ChapterItem> {
+        return chapters.filter {
+            it.chapter.chapterTitle.contains(searchQuery, true) ||
+                it.chapter.scanlator.contains(searchQuery, true) ||
+                it.chapter.name.contains(searchQuery, true)
         }
     }
 
@@ -2114,7 +2366,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         }
     }
 
-    fun openComment(context: Context, chapterId: String) {
+    fun openComment(chapterId: String) {
         viewModelScope.launchIO {
             when (!isOnline()) {
                 true ->
@@ -2143,11 +2395,12 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                         )
                     } else {
                         val url = MdConstants.forumUrl + threadId
-                        if (openLinksInBrowser()) {
-                            context.openInBrowser(url, forceDefaultBrowser = true)
-                        } else {
-                            context.openInWebView(url, title = "Comments")
-                        }
+                        _uiEvents.send(
+                            MangaUiEvent.OpenWebView(
+                                url = url,
+                                title = preferences.context.getString(R.string.comments),
+                            ),
+                        )
                     }
                 }
             }
@@ -2224,6 +2477,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                     ),
                 )
             }
+            val mappedDownloadState = download.status.toChapterDownloadState()
             _mangaDetailScreenState.update { state ->
                 state.copy(
                     chapters =
@@ -2242,6 +2496,13 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                                     downloadProgress = download.progress,
                                     chapters = state.chapters.activeChapters,
                                 ),
+                            activeChapterRows =
+                                updateChapterRowListForDownloadState(
+                                    chapterId = download.chapterItem.id,
+                                    downloadState = mappedDownloadState,
+                                    downloadProgress = download.progress,
+                                    rows = state.chapters.activeChapterRows,
+                                ),
                         ),
                     general =
                         state.general.copy(
@@ -2251,6 +2512,13 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                                     downloadStatus = download.status,
                                     downloadProgress = download.progress,
                                     chapters = state.general.searchChapters,
+                                ),
+                            searchChapterRows =
+                                updateChapterRowListForDownloadState(
+                                    chapterId = download.chapterItem.id,
+                                    downloadState = mappedDownloadState,
+                                    downloadProgress = download.progress,
+                                    rows = state.general.searchChapterRows,
                                 ),
                         ),
                 )
@@ -2280,6 +2548,28 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         }
     }
 
+    private fun updateChapterRowListForDownloadState(
+        chapterId: Long,
+        downloadState: ChapterDownloadState,
+        downloadProgress: Int,
+        rows: List<ChapterRowUiModel>,
+    ): List<ChapterRowUiModel> {
+        val index = rows.indexOfFirst { it.id == chapterId }
+        return if (index >= 0) {
+            val updatedRow =
+                rows[index].copy(
+                    downloadState = downloadState,
+                    downloadProgress = downloadProgress,
+                )
+            buildList {
+                addAll(rows)
+                set(index, updatedRow)
+            }
+        } else {
+            rows
+        }
+    }
+
     private fun updateRemovedDownload(chapterItems: List<ChapterItem>) {
         viewModelScope.launchIO {
             chapterItems.forEach { chapterItem ->
@@ -2301,6 +2591,13 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                                         downloadProgress = 0,
                                         chapters = state.chapters.activeChapters,
                                     ),
+                                activeChapterRows =
+                                    updateChapterRowListForDownloadState(
+                                        chapterId = chapterItem.chapter.id,
+                                        downloadState = ChapterDownloadState.None,
+                                        downloadProgress = 0,
+                                        rows = state.chapters.activeChapterRows,
+                                    ),
                             ),
                         general =
                             state.general.copy(
@@ -2310,6 +2607,13 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                                         downloadStatus = Download.State.NOT_DOWNLOADED,
                                         downloadProgress = 0,
                                         chapters = state.general.searchChapters,
+                                    ),
+                                searchChapterRows =
+                                    updateChapterRowListForDownloadState(
+                                        chapterId = chapterItem.chapter.id,
+                                        downloadState = ChapterDownloadState.None,
+                                        downloadProgress = 0,
+                                        rows = state.general.searchChapterRows,
                                     ),
                             ),
                     )
@@ -2581,6 +2885,7 @@ private data class AllChapterInfo(
     val nextUnread: NextUnreadChapter = NextUnreadChapter(),
     val missingChapters: MissingChapterHolder = MissingChapterHolder(),
     val activeChapters: List<ChapterItem> = listOf(),
+    val activeChapterRows: List<ChapterRowUiModel> = listOf(),
     val allChapters: List<ChapterItem> = listOf(),
     val allScanlators: Set<String> = setOf(),
     val allUploaders: Set<String> = setOf(),

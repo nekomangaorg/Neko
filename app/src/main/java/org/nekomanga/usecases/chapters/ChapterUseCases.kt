@@ -13,6 +13,7 @@ class ChapterUseCases(
     mangaDexPreferences: MangaDexPreferences = Injekt.get(),
     calculateChapterFilter: CalculateChapterFilterUseCase = Injekt.get(),
     validateChapterDownload: ValidateChapterDownloadUseCase = Injekt.get(),
+    openChapter: OpenChapterUseCase = Injekt.get(),
 ) {
     val markChapters = MarkChapterUseCase(chapterRepository)
     val markChaptersRemote = MarkChaptersRemote(statusHandler, mangaDexPreferences)
@@ -20,4 +21,5 @@ class ChapterUseCases(
     val markPreviousChapters = MarkPreviousChaptersUseCase()
     val validateChapterNotBlocked = ValidateChapterNotBlockedUseCase()
     val validateChapterDownload = validateChapterDownload
+    val openChapter = openChapter
 }

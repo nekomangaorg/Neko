@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,7 +39,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,18 +46,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.online.utils.MdLang
 import eu.kanade.tachiyomi.ui.manga.MangaConstants
-import eu.kanade.tachiyomi.util.chapter.ChapterUtil
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
 import jp.wasabeef.gap.Gap
 import me.saket.swipe.SwipeAction
 import org.nekomanga.R
 import org.nekomanga.constants.Constants
-import org.nekomanga.constants.MdConstants
-import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.presentation.components.dropdown.SimpleDropDownItem
 import org.nekomanga.presentation.components.dropdown.SimpleDropdownMenu
 import org.nekomanga.presentation.components.theme.ThemeColorState
@@ -68,65 +61,57 @@ import org.nekomanga.presentation.theme.Size
 
 @Composable
 fun ChapterRow(
+    model: ChapterRowUiModel,
     themeColor: ThemeColorState,
-    chapterItem: ChapterItem,
     shouldHideChapterTitles: Boolean = false,
     swipeRightAction: MangaConstants.ChapterSwipeAction =
         MangaConstants.ChapterSwipeAction.ToggleBookmark,
     swipeLeftAction: MangaConstants.ChapterSwipeAction =
         MangaConstants.ChapterSwipeAction.ToggleRead,
-    onClick: (ChapterItem) -> Unit,
-    onBookmark: (ChapterItem) -> Unit,
-    onRead: (ChapterItem) -> Unit,
-    onWebView: (ChapterItem) -> Unit,
-    onComment: (String) -> Unit,
-    onDownload: (List<ChapterItem>, MangaConstants.DownloadAction) -> Unit,
-    blockScanlator: (MangaConstants.BlockType, String) -> Unit,
-    markPrevious: (ChapterItem, Boolean) -> Unit,
+    onAction: (ChapterUiAction) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     CompositionLocalProvider(LocalRippleConfiguration provides themeColor.rippleConfiguration) {
+        val colorScheme = MaterialTheme.colorScheme
         val swipeActionBackgroundColor =
-            MaterialTheme.colorScheme.surfaceColorAtElevationCustomColor(
-                themeColor.primaryColor,
-                Size.small,
-            )
+            remember(colorScheme, themeColor.primaryColor) {
+                colorScheme.surfaceColorAtElevationCustomColor(
+                    themeColor.primaryColor,
+                    Size.small,
+                )
+            }
 
         val rightSwipeAction =
             chapterSwipeAction(
                 action = swipeRightAction,
-                chapterItem = chapterItem,
+                model = model,
                 themeColor = themeColor,
                 background = swipeActionBackgroundColor,
-                onBookmark = onBookmark,
-                onRead = onRead,
-                onDownload = onDownload,
+                onAction = onAction,
             )
         val leftSwipeAction =
             chapterSwipeAction(
                 action = swipeLeftAction,
-                chapterItem = chapterItem,
+                model = model,
                 themeColor = themeColor,
                 background = swipeActionBackgroundColor,
-                onBookmark = onBookmark,
-                onRead = onRead,
-                onDownload = onDownload,
+                onAction = onAction,
             )
+
+        val startSwipeActions = remember(rightSwipeAction) { listOfNotNull(rightSwipeAction) }
+        val endSwipeActions = remember(leftSwipeAction) { listOfNotNull(leftSwipeAction) }
 
         // The app theme forces LTR, so swiping right reveals the start actions.
         ChapterSwipe(
-            startSwipeActions = listOfNotNull(rightSwipeAction),
-            endSwipeActions = listOfNotNull(leftSwipeAction),
+            startSwipeActions = startSwipeActions,
+            endSwipeActions = endSwipeActions,
         ) {
             ChapterRowContent(
+                model = model,
                 themeColorState = themeColor,
                 shouldHideChapterTitles = shouldHideChapterTitles,
-                chapterItem = chapterItem,
-                onClick = onClick,
-                onWebView = onWebView,
-                onComment = onComment,
-                onDownload = onDownload,
-                markPrevious = markPrevious,
-                blockScanlator = blockScanlator,
+                onAction = onAction,
+                modifier = modifier,
             )
         }
     }
@@ -136,51 +121,66 @@ fun ChapterRow(
 @Composable
 private fun chapterSwipeAction(
     action: MangaConstants.ChapterSwipeAction,
-    chapterItem: ChapterItem,
+    model: ChapterRowUiModel,
     themeColor: ThemeColorState,
     background: Color,
-    onBookmark: (ChapterItem) -> Unit,
-    onRead: (ChapterItem) -> Unit,
-    onDownload: (List<ChapterItem>, MangaConstants.DownloadAction) -> Unit,
+    onAction: (ChapterUiAction) -> Unit,
 ): SwipeAction? {
     val (icon, textRes, onSwipe) =
         when (action) {
             MangaConstants.ChapterSwipeAction.Disabled -> return null
             MangaConstants.ChapterSwipeAction.ToggleRead -> {
                 val (readIcon, readTextRes) =
-                    if (chapterItem.chapter.read)
-                        Icons.Default.VisibilityOff to R.string.mark_as_unread
+                    if (model.isRead) Icons.Default.VisibilityOff to R.string.mark_as_unread
                     else Icons.Default.Visibility to R.string.mark_as_read
-                Triple(readIcon, readTextRes) { onRead(chapterItem) }
+                Triple(readIcon, readTextRes) {
+                    onAction(ChapterUiAction.MarkRead(chapterId = model.id, read = !model.isRead))
+                }
             }
             MangaConstants.ChapterSwipeAction.ToggleBookmark -> {
                 val (bookmarkIcon, bookmarkTextRes) =
-                    if (chapterItem.chapter.bookmark)
-                        Icons.Default.BookmarkRemove to R.string.remove_bookmark
+                    if (model.isBookmarked) Icons.Default.BookmarkRemove to R.string.remove_bookmark
                     else Icons.Default.BookmarkAdd to R.string.add_bookmark
-                Triple(bookmarkIcon, bookmarkTextRes) { onBookmark(chapterItem) }
+                Triple(bookmarkIcon, bookmarkTextRes) {
+                    onAction(
+                        ChapterUiAction.Bookmark(
+                            chapterId = model.id,
+                            bookmarked = !model.isBookmarked,
+                        ),
+                    )
+                }
             }
             MangaConstants.ChapterSwipeAction.Download -> {
-                when (chapterItem.downloadState) {
-                    Download.State.DOWNLOADED ->
+                when (model.downloadState) {
+                    ChapterDownloadState.Downloaded ->
                         Triple(Icons.Default.Delete, R.string.remove) {
-                            onDownload(listOf(chapterItem), MangaConstants.DownloadAction.Remove)
+                            onAction(
+                                ChapterUiAction.Download(
+                                    chapterId = model.id,
+                                    action = MangaConstants.DownloadAction.Remove,
+                                ),
+                            )
                         }
-                    Download.State.QUEUE,
-                    Download.State.DOWNLOADING,
-                    Download.State.ERROR ->
+                    ChapterDownloadState.Queued,
+                    ChapterDownloadState.Downloading,
+                    ChapterDownloadState.Error ->
                         Triple(Icons.Default.Cancel, R.string.cancel) {
-                            onDownload(listOf(chapterItem), MangaConstants.DownloadAction.Cancel)
+                            onAction(
+                                ChapterUiAction.Download(
+                                    chapterId = model.id,
+                                    action = MangaConstants.DownloadAction.Cancel,
+                                ),
+                            )
                         }
-                    Download.State.NOT_DOWNLOADED -> {
-                        val isLocked =
-                            chapterItem.chapter.isUnavailable ||
-                                MdConstants.UnsupportedOfficialGroupList.contains(
-                                    chapterItem.chapter.scanlator,
-                                )
-                        if (isLocked) return null
+                    ChapterDownloadState.None -> {
+                        if (model.isLocked) return null
                         Triple(Icons.Default.Download, R.string.download) {
-                            onDownload(listOf(chapterItem), MangaConstants.DownloadAction.Download)
+                            onAction(
+                                ChapterUiAction.Download(
+                                    chapterId = model.id,
+                                    action = MangaConstants.DownloadAction.Download,
+                                ),
+                            )
                         }
                     }
                 }
@@ -202,72 +202,57 @@ private fun chapterSwipeAction(
 
 @Composable
 private fun ChapterRowContent(
+    model: ChapterRowUiModel,
     themeColorState: ThemeColorState,
     shouldHideChapterTitles: Boolean,
-    chapterItem: ChapterItem,
-    onClick: (ChapterItem) -> Unit,
-    onWebView: (ChapterItem) -> Unit,
-    onComment: (String) -> Unit,
-    onDownload: (List<ChapterItem>, MangaConstants.DownloadAction) -> Unit,
-    markPrevious: (ChapterItem, Boolean) -> Unit,
-    blockScanlator: (MangaConstants.BlockType, String) -> Unit,
+    onAction: (ChapterUiAction) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var isDropdownExpanded by remember { mutableStateOf(false) }
+    var isDropdownExpanded by remember(model.id) { mutableStateOf(false) }
 
     val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
-
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
 
     val textColor =
-        remember(chapterItem.chapter.read) {
-            if (chapterItem.chapter.read)
-                onSurfaceColor.copy(alpha = NekoColors.disabledAlphaLowContrast)
+        remember(model.isRead, onSurfaceColor) {
+            if (model.isRead) onSurfaceColor.copy(alpha = NekoColors.disabledAlphaLowContrast)
             else onSurfaceColor
         }
     val secondaryTextColor =
-        remember(chapterItem.chapter.read) {
-            if (chapterItem.chapter.read)
-                onSurfaceColor.copy(alpha = NekoColors.disabledAlphaLowContrast)
+        remember(model.isRead, onSurfaceColor) {
+            if (model.isRead) onSurfaceColor.copy(alpha = NekoColors.disabledAlphaLowContrast)
             else onSurfaceColor.copy(alpha = NekoColors.mediumAlphaLowContrast)
         }
 
-    val dropdownItems =
-        remember(
-            chapterItem.chapter.isLocalSource(),
-            chapterItem.chapter.isMergedChapter(),
-            chapterItem.chapter.scanlator,
-            chapterItem.chapter.uploader,
-        ) {
-            buildChapterDropdownItems(
-                isLocal = chapterItem.chapter.isLocalSource(),
-                isMerged = chapterItem.chapter.isMergedChapter(),
-                scanlator = chapterItem.chapter.scanlator,
-                uploader = chapterItem.chapter.uploader,
-                onWebView = { onWebView(chapterItem) },
-                onComment = { onComment(chapterItem.chapter.mangaDexChapterId) },
-                markPrevious = { read -> markPrevious(chapterItem, read) },
-                blockScanlator = blockScanlator,
-            )
-        }
+    if (isDropdownExpanded) {
+        val dropdownItems =
+            remember(model.id, model.isLocal, model.isMerged, model.blockableScanlators, onAction) {
+                buildChapterDropdownItems(
+                    chapterId = model.id,
+                    isLocal = model.isLocal,
+                    isMerged = model.isMerged,
+                    blockableScanlators = model.blockableScanlators,
+                    onAction = onAction,
+                )
+            }
 
-    SimpleDropdownMenu(
-        expanded = isDropdownExpanded,
-        themeColorState = themeColorState,
-        onDismiss = { isDropdownExpanded = false },
-        dropDownItems = dropdownItems,
-    )
-
-    themeColorState.rippleConfiguration
+        SimpleDropdownMenu(
+            expanded = true,
+            themeColorState = themeColorState,
+            onDismiss = { isDropdownExpanded = false },
+            dropDownItems = dropdownItems,
+        )
+    }
 
     Row(
         modifier =
-            Modifier.fillMaxWidth()
+            modifier
+                .fillMaxWidth()
                 .conditional(isDropdownExpanded) {
                     background(themeColorState.rippleColor.copy(alpha = 0.2f))
                 }
                 .combinedClickable(
-                    onClick = { onClick(chapterItem) },
+                    onClick = { onAction(ChapterUiAction.Open(model.id)) },
                     onLongClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         isDropdownExpanded = true
@@ -282,70 +267,37 @@ private fun ChapterRowContent(
         Column(modifier = Modifier.weight(1f)) {
             ChapterTitle(
                 shouldHideChapterTitles = shouldHideChapterTitles,
-                title = chapterItem.chapter.name,
-                chapterNumber = chapterItem.chapter.chapterNumber.toDouble(),
-                isBookmarked = chapterItem.chapter.bookmark,
+                title = model.name,
+                formattedChapterNumber = model.formattedChapterNumber,
+                isBookmarked = model.isBookmarked,
                 textColor = textColor,
                 themeColor = themeColorState.primaryColor,
             )
 
+            val resolvedPagesLeft = model.pagesLeftText?.asString()
             val subtitleText =
-                remember(
-                    chapterItem.chapter.dateUpload,
-                    chapterItem.chapter.read,
-                    chapterItem.chapter.lastPageRead,
-                    chapterItem.chapter.pagesLeft,
-                    chapterItem.chapter.scanlator,
-                    chapterItem.chapter.uploader,
-                    chapterItem.chapter.isMergedChapter(),
-                ) {
-                    val statuses = mutableListOf<String>()
-                    ChapterUtil.relativeDate(chapterItem.chapter.dateUpload)?.let {
-                        statuses.add(it)
-                    }
-                    if (!chapterItem.chapter.read && chapterItem.chapter.lastPageRead > 0) {
-                        if (chapterItem.chapter.pagesLeft > 0) {
-                            statuses.add(
-                                context.resources.getQuantityString(
-                                    R.plurals.pages_left,
-                                    chapterItem.chapter.pagesLeft,
-                                    chapterItem.chapter.pagesLeft,
-                                ),
-                            )
-                        } else {
-                            statuses.add(
-                                context.getString(
-                                    R.string.page_,
-                                    chapterItem.chapter.lastPageRead + 1,
-                                ),
-                            )
+                remember(model.relativeDate, resolvedPagesLeft, model.scanlatorSegments) {
+                    buildList {
+                            model.relativeDate?.let(::add)
+                            resolvedPagesLeft?.let(::add)
+                            addAll(model.scanlatorSegments)
                         }
-                    }
-                    if (chapterItem.chapter.scanlator.isNotBlank()) {
-                        if (chapterItem.chapter.scanlator == Constants.NO_GROUP)
-                            statuses.add(chapterItem.chapter.uploader)
-                        statuses.add(chapterItem.chapter.scanlator)
-                        if (
-                            chapterItem.chapter.isMergedChapter() &&
-                                chapterItem.chapter.uploader.isNotBlank()
-                        )
-                            statuses.add(chapterItem.chapter.uploader)
-                    }
-                    statuses.joinToString(Constants.SEPARATOR)
+                        .joinToString(Constants.SEPARATOR)
                 }
 
             ChapterSubtitle(
                 subtitleText = subtitleText,
-                language = chapterItem.chapter.language,
+                language = model.language,
                 textColor = secondaryTextColor,
             )
         }
         ChapterDownloadIndicator(
-            isUnavailable = chapterItem.chapter.isUnavailable,
-            scanlator = chapterItem.chapter.scanlator,
-            downloadState = chapterItem.downloadState,
-            downloadProgress = chapterItem.downloadProgress,
-            onDownload = { action -> onDownload(listOf(chapterItem), action) },
+            isLocked = model.isLocked,
+            downloadState = model.downloadState,
+            downloadProgress = model.downloadProgress,
+            onDownload = { action ->
+                onAction(ChapterUiAction.Download(chapterId = model.id, action = action))
+            },
             themeColorState = themeColorState,
         )
     }
@@ -355,7 +307,7 @@ private fun ChapterRowContent(
 private fun ChapterTitle(
     shouldHideChapterTitles: Boolean,
     title: String,
-    chapterNumber: Double,
+    formattedChapterNumber: String,
     isBookmarked: Boolean,
     textColor: Color,
     themeColor: Color,
@@ -373,7 +325,7 @@ private fun ChapterTitle(
         Text(
             text =
                 if (shouldHideChapterTitles)
-                    stringResource(id = R.string.chapter_, decimalFormat.format(chapterNumber))
+                    stringResource(id = R.string.chapter_, formattedChapterNumber)
                 else title,
             style =
                 MaterialTheme.typography.bodyLarge.copy(
@@ -406,7 +358,7 @@ private fun ChapterSubtitle(subtitleText: String, language: String, textColor: C
 }
 
 @Composable
-private fun LanguageIcon(language: String, textColor: Color) {
+private fun RowScope.LanguageIcon(language: String, textColor: Color) {
     if (language.equals(MdLang.ENGLISH.lang, true)) return
 
     val mdLang = remember(language) { MdLang.fromIsoCode(language) }
@@ -417,7 +369,7 @@ private fun LanguageIcon(language: String, textColor: Color) {
             modifier = Modifier.height(Size.medium).clip(RoundedCornerShape(Size.tiny)),
             contentDescription = mdLang.prettyPrint,
         )
-        Spacer(modifier = Modifier.size(Size.tiny))
+        Gap(Size.tiny)
     } else {
         Text(
             text = "$language?",
@@ -427,21 +379,19 @@ private fun LanguageIcon(language: String, textColor: Color) {
                     fontWeight = FontWeight.Medium,
                 ),
         )
-        Spacer(modifier = Modifier.size(Size.tiny))
+        Gap(Size.tiny)
     }
 }
 
 @Composable
 private fun ChapterDownloadIndicator(
-    isUnavailable: Boolean,
-    scanlator: String,
-    downloadState: Download.State,
+    isLocked: Boolean,
+    downloadState: ChapterDownloadState,
     downloadProgress: Int,
     onDownload: (MangaConstants.DownloadAction) -> Unit,
     themeColorState: ThemeColorState,
 ) {
-    val isLocked = isUnavailable || MdConstants.UnsupportedOfficialGroupList.contains(scanlator)
-    val isDownloaded = downloadState == Download.State.DOWNLOADED
+    val isDownloaded = downloadState == ChapterDownloadState.Downloaded
 
     when {
         isLocked && !isDownloaded -> {
@@ -456,7 +406,7 @@ private fun ChapterDownloadIndicator(
             DownloadButton(
                 themeColorState = themeColorState,
                 modifier = Modifier,
-                downloadState = downloadState,
+                downloadState = downloadState.toLegacyDownloadState(),
                 downloadProgress = downloadProgress,
                 onClick = onDownload,
             )
@@ -465,21 +415,18 @@ private fun ChapterDownloadIndicator(
 }
 
 private fun buildChapterDropdownItems(
+    chapterId: Long,
     isLocal: Boolean,
     isMerged: Boolean,
-    scanlator: String,
-    uploader: String,
-    onWebView: () -> Unit,
-    onComment: () -> Unit,
-    markPrevious: (Boolean) -> Unit,
-    blockScanlator: (MangaConstants.BlockType, String) -> Unit,
+    blockableScanlators: List<BlockableScanlator>,
+    onAction: (ChapterUiAction) -> Unit,
 ): List<SimpleDropDownItem> {
     return buildList {
         if (!isLocal) {
             add(
                 SimpleDropDownItem.Action(
                     text = UiText.StringResource(R.string.open_in_webview),
-                    onClick = onWebView,
+                    onClick = { onAction(ChapterUiAction.OpenInBrowser(chapterId)) },
                 ),
             )
         }
@@ -491,38 +438,48 @@ private fun buildChapterDropdownItems(
                     listOf(
                         SimpleDropDownItem.Action(
                             text = UiText.StringResource(R.string.read),
-                            onClick = { markPrevious(true) },
+                            onClick = {
+                                onAction(
+                                    ChapterUiAction.MarkPrevious(
+                                        chapterId = chapterId,
+                                        read = true,
+                                    ),
+                                )
+                            },
                         ),
                         SimpleDropDownItem.Action(
                             text = UiText.StringResource(R.string.unread),
-                            onClick = { markPrevious(false) },
+                            onClick = {
+                                onAction(
+                                    ChapterUiAction.MarkPrevious(
+                                        chapterId = chapterId,
+                                        read = false,
+                                    ),
+                                )
+                            },
                         ),
                     ),
             ),
         )
 
-        val scanlatorItems =
-            ChapterUtil.getScanlators(scanlator)
-                .mapNotNull { name ->
-                    if (name == Constants.NO_GROUP) uploader.takeIf { it.isNotBlank() } else name
-                }
-                .map { name ->
-                    SimpleDropDownItem.Action(
-                        text = UiText.String(name),
-                        onClick = {
-                            val type =
-                                if (name == uploader) MangaConstants.BlockType.Uploader
-                                else MangaConstants.BlockType.Group
-                            blockScanlator(type, name)
-                        },
-                    )
-                }
-
-        if (scanlatorItems.isNotEmpty() && !isLocal) {
+        if (blockableScanlators.isNotEmpty() && !isLocal) {
             add(
                 SimpleDropDownItem.Parent(
                     text = UiText.StringResource(R.string.block_scanlator),
-                    children = scanlatorItems,
+                    children =
+                        blockableScanlators.map { scanlator ->
+                            SimpleDropDownItem.Action(
+                                text = UiText.String(scanlator.name),
+                                onClick = {
+                                    onAction(
+                                        ChapterUiAction.BlockScanlator(
+                                            type = scanlator.type,
+                                            scanlator = scanlator.name,
+                                        ),
+                                    )
+                                },
+                            )
+                        },
                 ),
             )
         }
@@ -531,12 +488,11 @@ private fun buildChapterDropdownItems(
             add(
                 SimpleDropDownItem.Action(
                     text = UiText.StringResource(R.string.comments),
-                    onClick = onComment,
+                    onClick = { onAction(ChapterUiAction.OpenComment(chapterId)) },
                 ),
             )
         }
     }
-        .toList()
 }
 
 @Composable
@@ -552,6 +508,3 @@ private fun SwipeIcon(icon: ImageVector, text: String, contentColor: Color) {
         }
     }
 }
-
-private val decimalFormat =
-    DecimalFormat("#.###", DecimalFormatSymbols().apply { decimalSeparator = '.' })
