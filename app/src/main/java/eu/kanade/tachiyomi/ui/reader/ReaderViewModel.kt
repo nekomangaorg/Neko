@@ -91,6 +91,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.nekomanga.R
 import org.nekomanga.constants.MdConstants
@@ -196,6 +197,8 @@ constructor(
     }
 
     private val navigationMutex = Mutex()
+
+    private val viewerFlagsMutex = Mutex()
 
     private val _navigationCommands = MutableSharedFlow<ReaderNavCommand>(extraBufferCapacity = 64)
     val navigationCommands: SharedFlow<ReaderNavCommand> = _navigationCommands.asSharedFlow()
@@ -1158,14 +1161,9 @@ constructor(
 
     /** Updates the viewer position for the open manga. */
     fun setMangaReadingMode(readingModeType: Int) {
-        val manga = manga ?: return
-
         viewModelScope.launchIO {
-            val dbManga = manga.toManga().apply { this.readingModeType = readingModeType }
-            mangaRepository.updateViewerFlags(dbManga)
-            val updatedMangaItem = dbManga.toMangaItem()
-            val newState = mutableState.updateAndGet { it.copy(manga = updatedMangaItem) }
-            if (newState.viewerChapters != null) {
+            val newState = changeViewerFlags { this.readingModeType = readingModeType }
+            if (newState?.viewerChapters != null) {
                 // Don't copy last_page_read into requestedPage here. onPageSelected keeps
                 // requestedPage current, while incognito mode leaves last_page_read stale.
                 eventChannel.send(Event.ReloadMangaAndChapters)
@@ -1187,19 +1185,28 @@ constructor(
     }
 
     fun setMangaOrientationType(rotationType: Int) {
-        val manga = manga ?: return
-
         viewModelScope.launchIO {
-            val dbManga = manga.toManga().apply { orientationType = rotationType }
-            mangaRepository.updateViewerFlags(dbManga)
-            val updatedMangaItem = dbManga.toMangaItem()
-            val newState = mutableState.updateAndGet { it.copy(manga = updatedMangaItem) }
+            val newState = changeViewerFlags { orientationType = rotationType } ?: return@launchIO
             eventChannel.send(Event.SetOrientation(getMangaOrientationType()))
             if (newState.viewerChapters != null) {
                 eventChannel.send(Event.ReloadViewerChapters)
             }
         }
     }
+
+    /**
+     * Applies [change] to the viewer flags of the open manga, in the database and in the state.
+     * Returns the new state, or null if no manga is open. The reading mode and the orientation
+     * share these flags, so each change waits until the one before it is in the state.
+     */
+    private suspend fun changeViewerFlags(change: Manga.() -> Unit): State? =
+        viewerFlagsMutex.withLock {
+            val dbManga = manga?.toManga()?.apply(change) ?: return null
+            mangaRepository.updateViewerFlags(dbManga)
+            mutableState.updateAndGet {
+                it.copy(manga = it.manga?.copy(viewerFlags = dbManga.viewer_flags))
+            }
+        }
 
     /** Saves the image of this [page] in the given [directory] and returns the file location. */
     private fun saveImage(
