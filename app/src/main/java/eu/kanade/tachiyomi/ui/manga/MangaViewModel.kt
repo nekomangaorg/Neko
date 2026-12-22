@@ -52,7 +52,6 @@ import eu.kanade.tachiyomi.util.system.launchConfirmed
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchNonCancellable
 import eu.kanade.tachiyomi.util.system.launchUI
-import eu.kanade.tachiyomi.util.system.withIOContext
 import java.text.DateFormat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -136,6 +135,7 @@ import org.nekomanga.presentation.components.sheets.TrackingSheetUiStateMapper
 import org.nekomanga.presentation.components.sheets.TrackingUiAction
 import org.nekomanga.presentation.components.toChapterDownloadState
 import org.nekomanga.presentation.screens.Screens
+import org.nekomanga.presentation.screens.manga.HeaderActionButtonMapper
 import org.nekomanga.presentation.screens.settings.needsLocalNetworkHint
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.chapters.ChapterUseCases
@@ -197,6 +197,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
     private val mergeMangaUseCases = MergeMangaUseCases()
 
     private var dynamicCoverUpdateJob: Job? = null
+    private var shareJob: Job? = null
     private var openChapterJob: Job? = null
     private var searchJob: Job? = null
     private var mergeSearchJob: Job? = null
@@ -219,6 +220,14 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         val availableFilter: Int? = null,
         val hideChapterTitles: Boolean? = null,
         val forceGlobal: Boolean = false,
+    )
+
+    private data class HeaderActionsInput(
+        val initialized: Boolean,
+        val inLibrary: Boolean,
+        val mergedCount: Int,
+        val loggedIntoTrackers: Boolean,
+        val trackServiceCount: Int,
     )
 
     private data class MergeSheetInputs(
@@ -245,6 +254,11 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
 
     /** Screens the manga screen should navigate to, sent by snackbar actions. */
     val navigation: Flow<NavKey> = _navigation.receiveAsFlow()
+
+    private val _shareEvents = Channel<MangaConstants.MangaShareEvent>(Channel.BUFFERED)
+
+    /** One-off events for launching share sheets and showing share errors. */
+    val shareEvents: Flow<MangaConstants.MangaShareEvent> = _shareEvents.receiveAsFlow()
 
     private val _uiEvents = Channel<MangaUiEvent>(Channel.BUFFERED)
 
@@ -507,6 +521,39 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
             .onEach { artworkSheetUiModel ->
                 _mangaDetailScreenState.update {
                     it.copy(manga = it.manga.copy(artworkSheetUiModel = artworkSheetUiModel))
+                }
+            }
+            .launchIn(viewModelScope)
+
+        _mangaDetailScreenState
+            .map { state ->
+                val mergedCount =
+                    when (val merged = state.manga.isMerged) {
+                        is Yes -> merged.mergedMangaList.size
+                        is No -> 0
+                    }
+                HeaderActionsInput(
+                    initialized = state.manga.initialized,
+                    inLibrary = state.manga.inLibrary,
+                    mergedCount = mergedCount,
+                    loggedIntoTrackers = state.track.loggedInTrackService.isNotEmpty(),
+                    trackServiceCount = state.track.trackServiceCount,
+                )
+            }
+            .distinctUntilChanged()
+            .map { input ->
+                HeaderActionButtonMapper.map(
+                    initialized = input.initialized,
+                    inLibrary = input.inLibrary,
+                    mergedCount = input.mergedCount,
+                    loggedIntoTrackers = input.loggedIntoTrackers,
+                    trackServiceCount = input.trackServiceCount,
+                )
+            }
+            .distinctUntilChanged()
+            .onEach { headerActions ->
+                _mangaDetailScreenState.update {
+                    it.copy(manga = it.manga.copy(headerActions = headerActions))
                 }
             }
             .launchIn(viewModelScope)
@@ -779,6 +826,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
                                     genres = allInfo.mangaItem.genre,
                                     initialized = allInfo.mangaItem.initialized,
                                     inLibrary = allInfo.mangaItem.favorite,
+                                    uuid = allInfo.mangaItem.uuid().ifBlank { it.manga.uuid },
                                     isMerged = allInfo.isMerged,
                                     isPornographic =
                                         allInfo.mangaItem.contentRating.equals(
@@ -1539,6 +1587,7 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
             general = MangaConstants.MangaScreenGeneralState(mangaNotFound = manga == null),
             manga =
                 MangaConstants.MangaScreenMangaState(
+                    uuid = manga?.uuid().orEmpty(),
                     currentTitle = currentTitle,
                     originalTitle = originalTitle,
                     alternativeTitles = alternativeTitles,
@@ -2372,9 +2421,55 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
         }
     }
 
-    suspend fun shareCoverById(destDir: UniFile, artworkId: String): Uri? {
-        val artwork = resolveArtworkById(artworkId) ?: return null
-        return shareCover(destDir, artwork)
+    /** Prepares the manga share payload and emits a one-off share event. */
+    fun shareManga() {
+        if (shareJob?.isActive == true) return
+        shareJob = viewModelScope.launchIO {
+            val artwork = _mangaDetailScreenState.value.manga.currentArtwork
+            mangaUseCases
+                .prepareMangaSharePayload(mangaId, artwork)
+                .onSuccess { payload ->
+                    _shareEvents.send(MangaConstants.MangaShareEvent.LaunchShareManga(payload))
+                }
+                .onFailure { error ->
+                    TimberKt.e(error) { "Error preparing manga share payload" }
+                    _shareEvents.send(
+                        MangaConstants.MangaShareEvent.ShowError(
+                            UiText.StringResource(R.string.unknown_error),
+                        ),
+                    )
+                }
+        }
+    }
+
+    /** Prepares a shareable URI for the given artwork ID and emits a one-off cover share event. */
+    fun shareCover(artworkId: String) {
+        if (shareJob?.isActive == true) return
+        val artwork = resolveArtworkById(artworkId)
+        if (artwork == null) {
+            TimberKt.w { "Unable to resolve artwork for share: $artworkId" }
+            _shareEvents.trySend(
+                MangaConstants.MangaShareEvent.ShowError(
+                    UiText.StringResource(R.string.unknown_error),
+                ),
+            )
+            return
+        }
+        shareJob = viewModelScope.launchIO {
+            mangaUseCases.prepareMangaSharePayload
+                .prepareCoverUri(mangaId, artwork)
+                .onSuccess { coverUri ->
+                    _shareEvents.send(MangaConstants.MangaShareEvent.LaunchShareCover(coverUri))
+                }
+                .onFailure { error ->
+                    TimberKt.e(error) { "Error preparing cover share URI" }
+                    _shareEvents.send(
+                        MangaConstants.MangaShareEvent.ShowError(
+                            UiText.StringResource(R.string.unknown_error),
+                        ),
+                    )
+                }
+        }
     }
 
     /** Save the given url cover to file */
@@ -2456,26 +2551,6 @@ class MangaViewModel(val mangaId: Long) : ViewModel() {
             MangaCoverMetadata.remove(mangaId)
             dbManga.user_cover = null
             mangaRepository.updateManga(dbManga)
-        }
-    }
-
-    /**
-     * share the cover that is written in the destination folder. If a url is passed in then share
-     * that one instead of the manga thumbnail url one
-     */
-    suspend fun shareCover(destDir: UniFile, artwork: Artwork): Uri? {
-        return withIOContext {
-            return@withIOContext if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                try {
-                    saveCover(destDir, artwork)
-                } catch (e: java.lang.Exception) {
-                    TimberKt.e(e) { "share manga cover exception" }
-                    null
-                }
-            } else {
-                // returns null because before Q, the share sheet can't show the cover
-                null
-            }
         }
     }
 

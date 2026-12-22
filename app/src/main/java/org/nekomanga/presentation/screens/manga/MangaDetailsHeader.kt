@@ -47,7 +47,6 @@ fun MangaDetailsHeader(
     mangaDetailScreenState: MangaConstants.MangaDetailScreenState,
     isInitialized: Boolean,
     windowSizeClass: WindowSizeClass,
-    isLoggedIntoTrackers: Boolean,
     themeColorState: ThemeColorState,
     generatePalette: (Drawable) -> Unit,
     toggleFavorite: () -> Unit,
@@ -129,27 +128,21 @@ fun MangaDetailsHeader(
                         Column(modifier = Modifier.padding(bottom = Size.medium)) {
                             Gap(Size.medium)
                             ButtonBlock(
-                                hideButtonText = mangaDetailScreenState.general.hideButtonText,
-                                isInitialized = mangaDetailScreenState.manga.initialized,
-                                mergedCount =
-                                    if (
-                                        mangaDetailScreenState.manga.isMerged
-                                            is MergeConstants.IsMergedManga.Yes
-                                    )
-                                        mangaDetailScreenState.manga.isMerged.mergedMangaList.size
-                                    else 0,
-                                inLibrary = mangaDetailScreenState.manga.inLibrary,
-                                loggedIntoTrackers = isLoggedIntoTrackers,
-                                trackServiceCount = mangaDetailScreenState.track.trackServiceCount,
+                                actions = mangaDetailScreenState.manga.headerActions,
                                 themeColorState = themeColorState,
-                                toggleFavorite = toggleFavorite,
-                                trackingClick = onTrackingClick,
-                                artworkClick = onArtworkClick,
-                                similarClick = onSimilarClick,
-                                mergeClick = onMergeClick,
-                                linksClick = onLinksClick,
-                                shareClick = onShareClick,
-                                moveCategories = onCategoriesClick,
+                                hideButtonText = mangaDetailScreenState.general.hideButtonText,
+                                onActionClick = { actionId ->
+                                    when (actionId) {
+                                        HeaderActionId.Favorite -> toggleFavorite()
+                                        HeaderActionId.Categories -> onCategoriesClick()
+                                        HeaderActionId.Tracking -> onTrackingClick()
+                                        HeaderActionId.Artwork -> onArtworkClick()
+                                        HeaderActionId.Similar -> onSimilarClick()
+                                        HeaderActionId.Merge -> onMergeClick()
+                                        HeaderActionId.Links -> onLinksClick()
+                                        HeaderActionId.Share -> onShareClick()
+                                    }
+                                },
                             )
                         }
                     }

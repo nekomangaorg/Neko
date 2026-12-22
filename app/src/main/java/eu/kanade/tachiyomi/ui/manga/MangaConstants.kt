@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.ui.manga
 
-import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.state.ToggleableState
 import eu.kanade.tachiyomi.data.database.models.Chapter
@@ -27,6 +27,8 @@ import org.nekomanga.presentation.components.sheets.MergeSheetUiState
 import org.nekomanga.presentation.components.sheets.MergedItemUiModel
 import org.nekomanga.presentation.components.sheets.TrackingSheetUiState
 import org.nekomanga.presentation.components.sheets.TrackingUiAction
+import org.nekomanga.presentation.screens.manga.HeaderActionButtonUiModel
+import org.nekomanga.usecases.manga.MangaSharePayload
 
 /** One-shot UI events emitted by [MangaViewModel] and consumed by MangaScreen. */
 sealed interface MangaUiEvent {
@@ -76,6 +78,8 @@ object MangaConstants {
     data class MangaScreenMangaState(
         val initialized: Boolean = false,
         val inLibrary: Boolean = false,
+        val uuid: String = "",
+        val headerActions: List<HeaderActionButtonUiModel> = emptyList(),
         val isMerged: MergeConstants.IsMergedManga = MergeConstants.IsMergedManga.No,
         val currentTitle: String = "",
         val originalTitle: String = "",
@@ -343,11 +347,20 @@ object MangaConstants {
     @Immutable
     class CoverActions(
         val select: (String) -> Unit,
-        val share: (Context, String) -> Unit,
+        val share: (String) -> Unit,
         val set: (String) -> Unit,
         val save: (String) -> Unit,
         val reset: () -> Unit,
     )
+
+    /** One-off events emitted by [MangaViewModel] for share intents and share errors. */
+    sealed interface MangaShareEvent {
+        data class LaunchShareManga(val payload: MangaSharePayload) : MangaShareEvent
+
+        data class LaunchShareCover(val coverUri: Uri) : MangaShareEvent
+
+        data class ShowError(val message: UiText) : MangaShareEvent
+    }
 
     @Immutable
     class MergeActions(

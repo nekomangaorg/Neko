@@ -2,7 +2,6 @@ package org.nekomanga.presentation.screens.manga
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
 import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import eu.kanade.tachiyomi.ui.manga.TrackingConstants
 import java.text.DateFormat
@@ -65,7 +64,6 @@ fun DetailsBottomSheet(
     chapterFilterActions: MangaConstants.ChapterFilterActions,
     onNavigate: (DetailsBottomSheetScreen?) -> Unit,
 ) {
-    val context = LocalContext.current
     when (currentScreen) {
         is DetailsBottomSheetScreen.CategoriesSheet ->
             EditCategorySheet(
@@ -236,7 +234,7 @@ fun DetailsBottomSheet(
                             coverActions.set(action.artworkId)
                         }
                         is ArtworkSheetAction.ShareArtwork -> {
-                            coverActions.share(context, action.artworkId)
+                            coverActions.share(action.artworkId)
                         }
                         ArtworkSheetAction.ResetCover -> {
                             onNavigate(null)
