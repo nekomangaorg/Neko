@@ -1,13 +1,13 @@
 # Technical Proposal: Decoupling MergeSheet from Domain Source Resolvers & Business Rules
 
-**Status:** Proposed / Under Review  
+**Status:** Implemented  
 **Author:** Neko Development Team  
 **Date:** September 2026  
 **Target Milestone:** Neko 3.x Compose & Domain Decoupling  
 **Execution Order:** Phase 3 (Manga Subdomain Components & Modal Sheets Decoupling) — Step 12 (Priority: High / Subdomain Controller Contract)  
 **Prerequisites:** None  
 **Downstream Dependents:** Step 14 ([`decouple_manga_details_share_and_header_proposal.md`](decouple_manga_details_share_and_header_proposal.md)), Step 15 ([`decouple_manga_viewmodel_god_class_proposal.md`](decouple_manga_viewmodel_god_class_proposal.md))  
-**Implementation State:** 🟡 Coupled Baseline (Injekt calls and source resolution logic present inside Composables)  
+**Implementation State:** 🟢 Implemented (`GetAvailableMergeSourcesUseCase` and `MergeSheetUiModels` extracted, `Injekt.get()` and merge filtering removed from `MergeSheet`, `MergeSheetUiState` computed reactively in `MangaViewModel`, and `@Preview` composables added)  
 
 ---
 
@@ -182,9 +182,9 @@ fun MergeSheet(
 >
 > Decoupling `MergeSheet` removes `Injekt.get<SourceManager>()` and source resolution from Compose. It adds `GetAvailableMergeSourcesUseCase` and defines the contract for `MangaMergeController`.
 
-- [ ] **Step 1**: Define `MergeSheetUiState`, `MergedItemUiModel`, and `MergeSourceUiModel` in `org.nekomanga.presentation.components.sheets`.
-- [ ] **Step 2**: Create and unit-test `GetAvailableMergeSourcesUseCase`.
-- [ ] **Step 3**: Update `MangaViewModel` to compute `MergeSourceUiModel` with resolved web URLs.
-- [ ] **Step 4**: Refactor `MergeSheet.kt` and `MergeSelectionSheet` to consume UI state and remove `Injekt`.
-- [ ] **Step 5**: Add `@Preview` annotations for `MergeSheet` variants.
-- [ ] **Step 6**: Verify with `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
+- [x] **Step 1**: Define `MergeSheetUiState`, `MergedItemUiModel`, and `MergeSourceUiModel` in `org.nekomanga.presentation.components.sheets`.
+- [x] **Step 2**: Create and unit-test `GetAvailableMergeSourcesUseCase`.
+- [x] **Step 3**: Update `MangaViewModel` to compute `MergeSourceUiModel` with resolved web URLs.
+- [x] **Step 4**: Refactor `MergeSheet.kt` and `MergeSelectionSheet` to consume UI state and remove `Injekt`.
+- [x] **Step 5**: Add `@Preview` annotations for `MergeSheet` variants.
+- [x] **Step 6**: Verify with `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.

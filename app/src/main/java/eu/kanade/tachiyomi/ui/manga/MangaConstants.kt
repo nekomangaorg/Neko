@@ -3,10 +3,9 @@ package eu.kanade.tachiyomi.ui.manga
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.state.ToggleableState
+import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
-import eu.kanade.tachiyomi.data.database.models.MergeMangaImpl
 import eu.kanade.tachiyomi.data.database.models.MergeType
-import eu.kanade.tachiyomi.data.database.models.SourceMergeManga
 import eu.kanade.tachiyomi.data.external.ExternalLink
 import eu.kanade.tachiyomi.util.chapter.MissingChapterHolder
 import org.nekomanga.constants.MdConstants
@@ -19,12 +18,26 @@ import org.nekomanga.domain.manga.Stats
 import org.nekomanga.domain.snackbar.SnackbarColor
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
+import org.nekomanga.presentation.components.ChapterRowUiModel
+import org.nekomanga.presentation.components.ChapterUiAction
 import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.components.sheets.ArtworkSheetUiModel
+import org.nekomanga.presentation.components.sheets.MergeSearchItemUiModel
+import org.nekomanga.presentation.components.sheets.MergeSheetUiState
+import org.nekomanga.presentation.components.sheets.MergedItemUiModel
 import org.nekomanga.presentation.components.sheets.TrackingSheetUiState
 import org.nekomanga.presentation.components.sheets.TrackingUiAction
 import org.nekomanga.presentation.screens.manga.HeaderActionButtonUiModel
 import org.nekomanga.usecases.manga.MangaSharePayload
+
+/** One-shot UI events emitted by [MangaViewModel] and consumed by MangaScreen. */
+sealed interface MangaUiEvent {
+    data class OpenReader(val manga: Manga, val chapter: Chapter) : MangaUiEvent
+
+    data class OpenWebView(val url: String, val title: String) : MangaUiEvent
+
+    data class ShowNotice(val message: UiText) : MangaUiEvent
+}
 
 object MangaConstants {
 
@@ -55,6 +68,7 @@ object MangaConstants {
         val chapterSwipeRightAction: ChapterSwipeAction = ChapterSwipeAction.ToggleBookmark,
         val chapterSwipeLeftAction: ChapterSwipeAction = ChapterSwipeAction.ToggleRead,
         val searchChapters: List<ChapterItem> = listOf(),
+        val searchChapterRows: List<ChapterRowUiModel> = listOf(),
         val removedChapters: List<ChapterItem> = listOf(),
         /** The database has no row for this manga, for example after Clear database. */
         val mangaNotFound: Boolean = false,
@@ -92,6 +106,7 @@ object MangaConstants {
     @Immutable
     data class MangaScreenChapterState(
         val activeChapters: List<ChapterItem> = listOf(),
+        val activeChapterRows: List<ChapterRowUiModel> = listOf(),
         val allChapters: List<ChapterItem> = listOf(),
         val nextUnreadChapter: NextUnreadChapter = NextUnreadChapter(),
         val chapterFilter: ChapterDisplay = ChapterDisplay(),
@@ -126,8 +141,7 @@ object MangaConstants {
     @Immutable
     data class MangaScreenMergeState(
         val validMergeTypes: List<MergeType> = listOf(),
-        val mergeSearchResult: MergeConstants.MergeSearchResult =
-            MergeConstants.MergeSearchResult.Loading,
+        val mergeSheetUiState: MergeSheetUiState = MergeSheetUiState(),
     )
 
     @Immutable
@@ -350,9 +364,10 @@ object MangaConstants {
 
     @Immutable
     class MergeActions(
-        val remove: (MergeMangaImpl) -> Unit,
-        val search: (String, MergeType, List<String>) -> Unit,
-        val add: (SourceMergeManga) -> Unit,
+        val remove: (MergedItemUiModel) -> Unit,
+        val search: (String, MergeType) -> Unit,
+        val add: (MergeSearchItemUiModel) -> Unit,
+        val clearSearch: () -> Unit = {},
     )
 
     @Immutable
@@ -362,12 +377,8 @@ object MangaConstants {
         val clearRemoved: () -> Unit,
         val download: (List<ChapterItem>, DownloadAction) -> Unit,
         val delete: (List<ChapterItem>) -> Unit,
-        val open: (ChapterItem) -> Unit,
-        val blockScanlator: (BlockType, String) -> Unit,
         val openNext: () -> Unit,
-        val openComment: (String) -> Unit,
-        val openInWebView: (ChapterItem) -> Unit,
-        val markPrevious: (ChapterItem, Boolean) -> Unit,
+        val onAction: (ChapterUiAction) -> Unit = {},
     )
 
     enum class BlockType {
