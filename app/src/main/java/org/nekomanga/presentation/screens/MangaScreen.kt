@@ -59,10 +59,10 @@ import eu.kanade.tachiyomi.ui.manga.MangaConstants.DescriptionActions
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.InformationActions
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.MergeActions
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.TrackActions
+import eu.kanade.tachiyomi.ui.manga.MangaUiEvent
 import eu.kanade.tachiyomi.ui.manga.MangaViewModel
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
-import eu.kanade.tachiyomi.util.chapter.isAvailable
 import eu.kanade.tachiyomi.util.lang.orUnknownError
 import eu.kanade.tachiyomi.util.manga.getSlug
 import eu.kanade.tachiyomi.util.storage.getUriWithAuthority
@@ -75,10 +75,8 @@ import java.text.DateFormat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.nekomanga.R
-import org.nekomanga.constants.MdConstants
-import org.nekomanga.domain.chapter.ChapterItem
-import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.snackbar.SnackbarColor
+import org.nekomanga.presentation.components.ChapterRowUiModel
 import org.nekomanga.presentation.components.NekoColors
 import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.components.VerticalDivider
@@ -137,6 +135,20 @@ fun MangaScreen(
     }
 
     ObserveAsEvents(flow = mangaViewModel.navigation) { onNavigate(it) }
+
+    ObserveAsEvents(flow = mangaViewModel.uiEvents, key1 = context) { event ->
+        when (event) {
+            is MangaUiEvent.OpenReader -> {
+                context.startActivity(ReaderActivity.newIntent(context, event.manga, event.chapter))
+            }
+            is MangaUiEvent.OpenWebView -> {
+                openWebView(event.url, event.title)
+            }
+            is MangaUiEvent.ShowNotice -> {
+                context.toast(event.message)
+            }
+        }
+    }
 
     val screenState by mangaViewModel.mangaDetailScreenState.collectAsStateWithLifecycle()
 
@@ -308,72 +320,12 @@ fun MangaScreen(
         chapterActions =
             ChapterActions(
                 mark = mangaViewModel::markChapters,
-                download = { chapterItems, downloadAction ->
-                    if (
-                        chapterItems.size == 1 &&
-                            MdConstants.UnsupportedOfficialGroupList.contains(
-                                chapterItems[0].chapter.scanlator,
-                            )
-                    ) {
-                        context.toast(
-                            "${chapterItems[0].chapter.scanlator} not supported, try WebView",
-                        )
-                    } else {
-                        mangaViewModel.downloadChapters(chapterItems, downloadAction)
-                    }
-                },
+                download = mangaViewModel::downloadChapters,
                 delete = mangaViewModel::deleteChapters,
                 clearRemoved = mangaViewModel::clearRemovedChapters,
-                openNext = {
-                    mangaViewModel.mangaDetailScreenState.value.chapters.nextUnreadChapter
-                        .simpleChapter
-                        ?.let { simpleChapter ->
-                            val chapter = simpleChapter.toDbChapter()
-                            val manga = mangaViewModel.getManga() ?: return@let
-                            if (
-                                chapter.scanlator != null &&
-                                    MdConstants.UnsupportedOfficialGroupList.contains(
-                                        chapter.scanlator,
-                                    )
-                            ) {
-                                context.toast("${chapter.scanlator} not supported, try WebView")
-                            } else if (
-                                !chapter.isAvailable(mangaViewModel.downloadManager, manga)
-                            ) {
-                                context.toast("Chapter is not available")
-                            } else {
-                                context.startActivity(
-                                    ReaderActivity.newIntent(context, manga, chapter),
-                                )
-                            }
-                        }
-                },
-                open = { chapterItem ->
-                    val chapter = chapterItem.chapter.toDbChapter()
-                    val manga = mangaViewModel.getManga() ?: return@ChapterActions
-                    if (
-                        chapter.scanlator != null &&
-                            MdConstants.UnsupportedOfficialGroupList.contains(chapter.scanlator)
-                    ) {
-                        context.toast("${chapter.scanlator} not supported, try WebView")
-                    } else if (!chapter.isAvailable(mangaViewModel.downloadManager, manga)) {
-                        context.toast("Chapter is not available")
-                    } else {
-                        context.startActivity(ReaderActivity.newIntent(context, manga, chapter))
-                    }
-                },
-                blockScanlator = mangaViewModel::blockScanlator,
-                openComment = { chapterId -> mangaViewModel.openComment(context, chapterId) },
+                openNext = mangaViewModel::openNextUnreadChapter,
                 createMangaFolder = mangaViewModel::createMangaFolder,
-                openInWebView = { chapterItem ->
-                    if (chapterItem.chapter.isUnavailable) {
-                        context.toast("Chapter is not available")
-                    } else {
-                        val url = mangaViewModel.getChapterUrl(chapterItem.chapter)
-                        openWebView(url, chapterItem.chapter.name)
-                    }
-                },
-                markPrevious = mangaViewModel::markPreviousChapters,
+                onAction = mangaViewModel::onChapterUiAction,
             ),
         openWebView = openWebView,
         onBackPressed = onBackPressed,
@@ -568,28 +520,6 @@ private fun MangaScreenContent(
             )
         }
 
-    val onBookmark: (ChapterItem) -> Unit =
-        remember(chapterActions) {
-            { item ->
-                chapterActions.mark(
-                    listOf(item),
-                    if (item.chapter.bookmark) ChapterMarkActions.UnBookmark(true)
-                    else ChapterMarkActions.Bookmark(true),
-                )
-            }
-        }
-
-    val onRead: (ChapterItem) -> Unit =
-        remember(chapterActions) {
-            { item ->
-                chapterActions.mark(
-                    listOf(item),
-                    if (item.chapter.read) ChapterMarkActions.Unread(true)
-                    else ChapterMarkActions.Read(true),
-                )
-            }
-        }
-
     ChildScreenScaffold(
         refreshState = refreshState,
         scrollBehavior = scrollBehavior,
@@ -621,8 +551,6 @@ private fun MangaScreenContent(
                 generatePalette = generatePalette,
                 onOpenSheet = ::openSheet,
                 categoryActions = categoryActions,
-                onBookmark = onBookmark,
-                onRead = onRead,
             )
         } else {
             VerticalLayout(
@@ -640,8 +568,6 @@ private fun MangaScreenContent(
                 generatePalette = generatePalette,
                 onOpenSheet = ::openSheet,
                 categoryActions = categoryActions,
-                onBookmark = onBookmark,
-                onRead = onRead,
             )
         }
 
@@ -690,12 +616,10 @@ private fun MangaNotFoundScreen(
 }
 
 private fun LazyListScope.chapterList(
-    chapters: List<ChapterItem>,
+    chapters: List<ChapterRowUiModel>,
     screenState: MangaConstants.MangaDetailScreenState,
     themeColorState: ThemeColorState,
     chapterActions: ChapterActions,
-    onBookmark: (ChapterItem) -> Unit,
-    onRead: (ChapterItem) -> Unit,
     onOpenSheet: (DetailsBottomSheetScreen) -> Unit,
 ) {
     item(key = "chapter_header") {
@@ -707,18 +631,15 @@ private fun LazyListScope.chapterList(
         )
     }
 
-    itemsIndexed(items = chapters, key = { _, chapter -> chapter.chapter.id }) { index, chapterItem
-        ->
+    itemsIndexed(items = chapters, key = { _, chapter -> chapter.id }) { index, chapter ->
         MangaChapterListItem(
             index = index,
-            chapterItem = chapterItem,
+            chapter = chapter,
             count = chapters.size,
             themeColorState = themeColorState,
             shouldHideChapterTitles =
                 screenState.chapters.chapterFilter.hideChapterTitles == ToggleableState.On,
-            chapterActions = chapterActions,
-            onBookmark = onBookmark,
-            onRead = onRead,
+            onAction = chapterActions.onAction,
             swipeRightAction = screenState.general.chapterSwipeRightAction,
             swipeLeftAction = screenState.general.chapterSwipeLeftAction,
         )
@@ -741,8 +662,6 @@ private fun VerticalLayout(
     onToggleFavorite: () -> Unit,
     generatePalette: (Drawable) -> Unit,
     onOpenSheet: (DetailsBottomSheetScreen) -> Unit,
-    onBookmark: (ChapterItem) -> Unit,
-    onRead: (ChapterItem) -> Unit,
 ) {
     val contentPadding = PaddingValues(bottom = incomingContentPadding.calculateBottomPadding())
     val listState = rememberLazyListState()
@@ -789,13 +708,11 @@ private fun VerticalLayout(
             if (isInitialized) {
                 chapterList(
                     chapters =
-                        if (screenState.general.isSearching) screenState.general.searchChapters
-                        else screenState.chapters.activeChapters,
+                        if (screenState.general.isSearching) screenState.general.searchChapterRows
+                        else screenState.chapters.activeChapterRows,
                     screenState = screenState,
                     themeColorState = themeColorState,
                     chapterActions = chapterActions,
-                    onBookmark = onBookmark,
-                    onRead = onRead,
                     onOpenSheet = onOpenSheet,
                 )
             }
@@ -819,8 +736,6 @@ private fun SideBySideLayout(
     onToggleFavorite: () -> Unit,
     generatePalette: (Drawable) -> Unit,
     onOpenSheet: (DetailsBottomSheetScreen) -> Unit,
-    onBookmark: (ChapterItem) -> Unit,
-    onRead: (ChapterItem) -> Unit,
 ) {
 
     val detailsContentPadding =
@@ -882,13 +797,12 @@ private fun SideBySideLayout(
                 if (isInitialized) {
                     chapterList(
                         chapters =
-                            if (screenState.general.isSearching) screenState.general.searchChapters
-                            else screenState.chapters.activeChapters,
+                            if (screenState.general.isSearching)
+                                screenState.general.searchChapterRows
+                            else screenState.chapters.activeChapterRows,
                         screenState = screenState,
                         themeColorState = themeColorState,
                         chapterActions = chapterActions,
-                        onBookmark = onBookmark,
-                        onRead = onRead,
                         onOpenSheet = onOpenSheet,
                     )
                 }

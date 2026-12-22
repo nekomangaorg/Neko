@@ -1,13 +1,13 @@
 # Technical Proposal: Decoupling ChapterRow & Chapter Actions from Domain Logic and Database Entities
 
-**Status:** Proposed / Under Review  
+**Status:** Implemented  
 **Author:** Neko Development Team  
 **Date:** September 2026  
 **Target Milestone:** Neko 3.x Compose & Domain Decoupling  
 **Execution Order:** Phase 3 (Manga Subdomain Components & Modal Sheets Decoupling) — Step 13 (Priority: Critical / High-Frequency UI & Domain Action)  
 **Prerequisites:** Step 8 ([`decouple_download_screen_and_chapter_row_proposal.md`](decouple_download_screen_and_chapter_row_proposal.md)) recommended  
 **Downstream Dependents:** Step 15 ([`decouple_manga_viewmodel_god_class_proposal.md`](decouple_manga_viewmodel_god_class_proposal.md))  
-**Implementation State:** 🟡 Coupled Baseline (Domain checks, DB entity conversions, and Intent building inside Compose)  
+**Implementation State:** 🟢 Implemented (`OpenChapterUseCase`, `ChapterRowUiModel`, `ChapterUiAction`, `MangaUiEvent`, and stateless `ChapterRow`)  
 
 ---
 
@@ -210,9 +210,9 @@ when (event) {
 >
 > Decoupling `ChapterRow` into `ChapterRowUiModel` and `ChapterUiAction`, and extracting `OpenChapterUseCase`, defines the contract for `MangaChapterController`.
 
-- [ ] **Step 1**: Implement `OpenChapterUseCase` and add unit tests for supported and unsupported scanlators.
-- [ ] **Step 2**: Create `ChapterRowUiModel` and `ChapterUiAction`.
-- [ ] **Step 3**: Move relative date, status text, and plural resolution to a background mapper in `MangaViewModel`.
-- [ ] **Step 4**: Refactor `ChapterRow.kt` to be stateless and add `@Preview`.
-- [ ] **Step 5**: Update `MangaScreen.kt` to delegate chapter opening to `MangaViewModel`.
-- [ ] **Step 6**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
+- [x] **Step 1**: Implement `OpenChapterUseCase` and add unit tests for supported and unsupported scanlators.
+- [x] **Step 2**: Create `ChapterRowUiModel` and `ChapterUiAction`.
+- [x] **Step 3**: Move relative date, status text, and plural resolution to a background mapper in `MangaViewModel`.
+- [x] **Step 4**: Refactor `ChapterRow.kt` to be stateless and add `@Preview`.
+- [x] **Step 5**: Update `MangaScreen.kt` to delegate chapter opening to `MangaViewModel`.
+- [x] **Step 6**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
