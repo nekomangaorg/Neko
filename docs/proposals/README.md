@@ -128,6 +128,7 @@ Technical proposals for new features, social integrations, and user tools.
 | Proposal | Description | Target Milestone |
 | :--- | :--- | :--- |
 | [**Automated Smart-Merge Chapter Gap Engine**](features/automated_smart_merge_engine_proposal.md) | Deduplicates chapters and fills gaps across merged manga sources. | Neko 3.x Feature |
+| [**Decoupled Reading History for Statistics**](features/decouple_reading_history_stats_proposal.md) | Decouples durable daily reading statistics from `chapters` and `manga` cascade deletes. | Neko 3.1 Analytics & Statistics |
 | [**Local Peer-to-Peer Sync (Neko Beam)**](features/local_peer_sync_neko_beam_proposal.md) | Syncs data and transfers chapters over local Wi-Fi or Hotspot between devices. | Neko 3.x Feature |
 | [**Native MangaDex Discussion Threads & Comments**](features/native_mangadex_comments_proposal.md) | Integrates MangaDex forums and inline chapter comments. | Neko 3.x Feature |
 | [**Neko Lens (On-Device Manga OCR & Dictionary)**](features/neko_lens_on_device_ocr_translation_proposal.md) | Runs on-device ML Kit / Tesseract OCR and Japanese dictionary lookup in the reader. | Neko 3.x Feature |
