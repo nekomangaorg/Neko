@@ -38,7 +38,9 @@ fun BrowseFilterPage(
     onLongClick: (DisplayManga) -> Unit,
     loadNextPage: () -> Unit,
 ) {
-    if (displayMangaHolder.allDisplayManga.isEmpty()) {
+    // On the last page, the library filter can still hide every result
+    val allResultsHidden = lastPage && displayMangaHolder.filteredDisplayManga.isEmpty()
+    if (displayMangaHolder.allDisplayManga.isEmpty() || allResultsHidden) {
         EmptyScreen(
             message = UiText.StringResource(resourceId = R.string.no_results_found),
             contentPadding = contentPadding,
