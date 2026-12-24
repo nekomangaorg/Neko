@@ -122,6 +122,18 @@ class BrowseViewModelTest {
         )
     }
 
+    /**
+     * Makes [Dispatchers.IO] run each block in place. A nested launch then runs before the rest of
+     * its caller, as it can on a free IO thread. The test dispatcher always runs the nested launch
+     * last, so a caller that clears the error of that launch would pass the test.
+     */
+    private fun runIoInPlace() {
+        every { Dispatchers.IO } returns
+            object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+            }
+    }
+
     @Before
     fun setup() {
         Timber.uprootAll()
@@ -627,11 +639,7 @@ class BrowseViewModelTest {
             val viewModel = BrowseViewModel()
             advanceUntilIdle()
             every { any<Context>().activeNetworkState() } returns offline
-            // Runs a nested launch before the rest of its caller, as a free IO thread can
-            every { Dispatchers.IO } returns
-                object : CoroutineDispatcher() {
-                    override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
-                }
+            runIoInPlace()
 
             // When 1
             viewModel.changeScreenType(BrowseScreenType.Follows)
