@@ -39,6 +39,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
@@ -286,19 +287,24 @@ class ReaderViewModelSaveProgressTest {
     fun `an orientation picked while the reading mode is being saved keeps the reading mode`() =
         runTest {
             openChapter()
-            val savedFlags = CopyOnWriteArrayList<Int>()
+            val savedFlags = mutableListOf<Int>()
             val databaseIsFree = CompletableDeferred<Unit>()
             coEvery { mangaRepository.updateViewerFlags(any<Manga>()) } coAnswers
                 {
                     databaseIsFree.await()
                     savedFlags += firstArg<Manga>().viewer_flags
                 }
+            // With IO on the test scheduler, each runCurrent() takes the changes as far as they can
+            // go, so the second one always starts before the first one is saved
+            mockkStatic(Dispatchers::class)
+            every { Dispatchers.IO } returns StandardTestDispatcher(testScheduler)
 
-            collectEvents {
-                viewModel.setMangaReadingMode(ReadingModeType.WEBTOON.flagValue)
-                viewModel.setMangaOrientationType(OrientationType.LANDSCAPE.flagValue)
-                databaseIsFree.complete(Unit)
-            }
+            viewModel.setMangaReadingMode(ReadingModeType.WEBTOON.flagValue)
+            runCurrent()
+            viewModel.setMangaOrientationType(OrientationType.LANDSCAPE.flagValue)
+            runCurrent()
+            databaseIsFree.complete(Unit)
+            runCurrent()
 
             val manga = viewModel.state.value.manga!!
             assertEquals(
