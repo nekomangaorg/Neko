@@ -43,6 +43,7 @@ class DownloaderRestartTest {
 
     private lateinit var activeDownloads: SharedPreferences
     private lateinit var downloader: Downloader
+    private val downloaderThreads = DownloaderThreads()
 
     private val manga = Manga.create("/title/1", "Manga").apply { id = 1L }
 
@@ -106,7 +107,8 @@ class DownloaderRestartTest {
                 every { chapterDirDoesNotExist(any(), any()) } returns true
             }
         val sourceManager = mockk<SourceManager> { every { mangaDex } returns mockk() }
-        downloader = Downloader(context, provider, mockk(), sourceManager)
+        downloader =
+            Downloader(context, provider, mockk(), sourceManager, downloaderThreads.dispatcher)
 
         downloader.queueChapters(manga, listOf(chapter(1), chapter(2)), autoStart = true)
         downloader.start()
@@ -116,6 +118,7 @@ class DownloaderRestartTest {
     @After
     fun tearDown() {
         downloader.pause()
+        downloaderThreads.awaitEnd()
         unmockkAll()
         Injekt = InjektScope(DefaultRegistrar())
     }

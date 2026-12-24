@@ -43,6 +43,7 @@ import uy.kohesive.injekt.registry.default.DefaultRegistrar
 class DownloaderUpdateQueueTest {
 
     private lateinit var downloader: Downloader
+    private val downloaderThreads = DownloaderThreads()
     private lateinit var mangaRepository: MangaRepository
 
     /** Runs on every queue store write, on the thread that makes it. */
@@ -98,12 +99,14 @@ class DownloaderUpdateQueueTest {
                 every { chapterDirDoesNotExist(any(), any()) } returns true
             }
         val sourceManager = mockk<SourceManager> { every { mangaDex } returns mockk() }
-        downloader = Downloader(context, provider, mockk(), sourceManager)
+        downloader =
+            Downloader(context, provider, mockk(), sourceManager, downloaderThreads.dispatcher)
     }
 
     @After
     fun tearDown() {
         downloader.pause()
+        downloaderThreads.awaitEnd()
         unmockkAll()
         Injekt = InjektScope(DefaultRegistrar())
     }

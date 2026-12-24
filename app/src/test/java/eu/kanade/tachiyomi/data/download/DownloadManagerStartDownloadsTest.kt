@@ -19,6 +19,7 @@ import io.mockk.unmockkAll
 import io.mockk.verify
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -70,7 +71,11 @@ class DownloadManagerStartDownloadsTest {
         mockkConstructor(Downloader::class)
         every { anyConstructed<Downloader>().isRunning } returns false
         every { anyConstructed<Downloader>().start() } returns true
-        downloadManager = DownloadManager(context)
+        // mockkConstructor still runs the real constructor, which starts a coroutine that calls
+        // the Downloader. MockK throws if that call comes before it has a stub for the new
+        // object, and the exception fails the next test that uses runTest. This dispatcher
+        // never runs the coroutine.
+        downloadManager = DownloadManager(context, StandardTestDispatcher())
     }
 
     @After

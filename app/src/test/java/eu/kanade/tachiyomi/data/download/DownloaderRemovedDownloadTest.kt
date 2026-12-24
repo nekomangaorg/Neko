@@ -44,6 +44,7 @@ import uy.kohesive.injekt.registry.default.DefaultRegistrar
 class DownloaderRemovedDownloadTest {
 
     private lateinit var downloader: Downloader
+    private val downloaderThreads = DownloaderThreads()
 
     private val manga = Manga.create("/title/1", "Manga").apply { id = 1L }
 
@@ -117,12 +118,14 @@ class DownloaderRemovedDownloadTest {
                     }
             }
         val sourceManager = mockk<SourceManager> { every { mangaDex } returns source }
-        downloader = Downloader(context, provider, mockk(), sourceManager)
+        downloader =
+            Downloader(context, provider, mockk(), sourceManager, downloaderThreads.dispatcher)
     }
 
     @After
     fun tearDown() {
         downloader.pause()
+        downloaderThreads.awaitEnd()
         unmockkAll()
         Injekt = InjektScope(DefaultRegistrar())
     }

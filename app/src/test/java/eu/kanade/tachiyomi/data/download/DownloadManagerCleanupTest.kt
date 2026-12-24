@@ -18,6 +18,7 @@ import io.mockk.unmockkAll
 import java.io.File
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -90,7 +91,11 @@ class DownloadManagerCleanupTest {
             }
         mockkConstructor(Downloader::class)
         every { anyConstructed<Downloader>().queueState } returns queueState
-        downloadManager = DownloadManager(context)
+        // mockkConstructor still runs the real constructor, which starts a coroutine that calls
+        // the Downloader. MockK throws if that call comes before it has a stub for the new
+        // object, and the exception fails the next test that uses runTest. This dispatcher
+        // never runs the coroutine.
+        downloadManager = DownloadManager(context, StandardTestDispatcher())
     }
 
     @After
