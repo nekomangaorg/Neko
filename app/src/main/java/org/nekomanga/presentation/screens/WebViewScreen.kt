@@ -32,7 +32,6 @@ import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toast
 import org.nekomanga.BuildConfig
 import org.nekomanga.R
-import org.nekomanga.constants.Constants
 import org.nekomanga.presentation.components.scaffold.ChildScreenScaffold
 import org.nekomanga.presentation.screens.webview.WebviewTopBar
 import tachiyomi.core.util.system.WebViewUtil
@@ -181,7 +180,7 @@ fun WebViewWrapper(
                     val userAgent =
                         headers.entries
                             .firstOrNull { it.key.equals("user-agent", ignoreCase = true) }
-                            ?.value ?: Constants.USER_AGENT
+                            ?.value ?: WebViewUtil.getDefaultUserAgent()
                     webView.settings.userAgentString = userAgent
                 },
                 client = webClient,

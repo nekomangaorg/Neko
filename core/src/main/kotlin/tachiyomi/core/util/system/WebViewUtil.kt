@@ -13,6 +13,13 @@ object WebViewUtil {
     private const val SYSTEM_SETTINGS_PACKAGE = "com.android.settings"
     const val MINIMUM_WEBVIEW_VERSION = 118
 
+    /**
+     * The lowest Chrome version in the default user agent, for devices with an old WebView. Keep it
+     * near the current version, because some sites block old ones: in December 2026, MangaUpdates
+     * answered 429 to Chrome 150 and older.
+     */
+    const val MINIMUM_USER_AGENT_CHROME_VERSION = 160
+
     fun supportsWebView(context: Context): Boolean {
         try {
             // May throw android.webkit.WebViewFactory$MissingWebViewPackageException if WebView
@@ -34,6 +41,27 @@ object WebViewUtil {
         } catch (_: PackageManager.NameNotFoundException) {
             SYSTEM_SETTINGS_PACKAGE
         }
+    }
+
+    /**
+     * Returns the user agent for OkHttp and for the WebView. It has the Chrome version of the
+     * installed WebView, but not less than [MINIMUM_USER_AGENT_CHROME_VERSION].
+     *
+     * Both must send the same user agent. If they do not, Cloudflare can refuse the clearance
+     * cookie that the WebView gets for OkHttp.
+     */
+    fun getDefaultUserAgent(): String {
+        val webViewVersion =
+            try {
+                WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull()
+            } catch (e: Throwable) {
+                TimberKt.e(e) { "Error getting WebView version" }
+                null
+            }
+        val chromeVersion = maxOf(webViewVersion ?: 0, MINIMUM_USER_AGENT_CHROME_VERSION)
+
+        return "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) " +
+            "Chrome/$chromeVersion.0.0.0 Mobile Safari/537.36"
     }
 }
 

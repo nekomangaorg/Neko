@@ -15,7 +15,6 @@ import okhttp3.Dispatcher
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import org.nekomanga.BuildConfig
-import org.nekomanga.constants.Constants
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.core.network.NetworkPreferences
 import org.nekomanga.core.network.interceptor.HeadersInterceptor
@@ -51,6 +50,7 @@ import tachiyomi.core.network.dohQuad9
 import tachiyomi.core.network.dohShecan
 import tachiyomi.core.network.interceptors.CleartextPolicyInterceptor
 import tachiyomi.core.network.interceptors.CloudflareInterceptor
+import tachiyomi.core.util.system.WebViewUtil
 import uy.kohesive.injekt.injectLazy
 
 class NetworkHelper(val context: Context) {
@@ -194,7 +194,9 @@ class NetworkHelper(val context: Context) {
     private fun buildCloudFlareClient(): OkHttpClient {
         return baseClientBuilder
             .addInterceptor(UserAgentInterceptor())
-            .addInterceptor(CloudflareInterceptor(context, cookieManager) { Constants.USER_AGENT })
+            .addInterceptor(
+                CloudflareInterceptor(context, cookieManager, WebViewUtil::getDefaultUserAgent),
+            )
             .addInterceptor(loggingInterceptor({ networkPreferences.verboseLogging().get() }, json))
             .build()
     }
