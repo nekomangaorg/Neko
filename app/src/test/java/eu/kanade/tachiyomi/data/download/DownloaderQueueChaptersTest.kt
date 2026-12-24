@@ -48,6 +48,7 @@ class DownloaderQueueChaptersTest {
 
     private lateinit var context: Context
     private lateinit var downloader: Downloader
+    private val downloaderThreads = DownloaderThreads()
     private lateinit var mangaRepository: MangaRepository
     private lateinit var provider: DownloadProvider
     private lateinit var sourceManager: SourceManager
@@ -124,12 +125,14 @@ class DownloaderQueueChaptersTest {
                 every { chapterDirDoesNotExist(any(), any()) } returns true
             }
         sourceManager = mockk { every { mangaDex } returns mockk() }
-        downloader = Downloader(context, provider, mockk(), sourceManager)
+        downloader =
+            Downloader(context, provider, mockk(), sourceManager, downloaderThreads.dispatcher)
     }
 
     @After
     fun tearDown() {
         downloader.pause()
+        downloaderThreads.awaitEnd()
         unmockkAll()
         Injekt = InjektScope(DefaultRegistrar())
     }

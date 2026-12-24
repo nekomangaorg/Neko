@@ -76,7 +76,7 @@ class DownloadManager(
     private val cache = DownloadCache(provider, sourceManager)
 
     /** Downloader whose only task is to download chapters. */
-    private val downloader = Downloader(context, provider, cache, sourceManager)
+    private val downloader = Downloader(context, provider, cache, sourceManager, ioDispatcher)
 
     private val notifier by lazy { DownloadNotifier(context) { System.currentTimeMillis() } }
 
