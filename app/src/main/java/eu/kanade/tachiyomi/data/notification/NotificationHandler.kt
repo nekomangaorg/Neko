@@ -29,6 +29,23 @@ object NotificationHandler {
     }
 
     /**
+     * Returns [PendingIntent] that opens the MangaDex settings.
+     *
+     * @param context context of application
+     */
+    internal fun openMangaDexSettingsPendingActivity(context: Context): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java)
+        intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        intent.action = DeepLinks.Actions.MangaDexSettings
+        return PendingIntent.getActivity(
+            context,
+            Notifications.Id.Status.Error,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    /**
      * Returns [PendingIntent] that starts a gallery activity
      *
      * @param context context of application

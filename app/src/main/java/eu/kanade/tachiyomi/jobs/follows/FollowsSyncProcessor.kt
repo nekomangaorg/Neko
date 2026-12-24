@@ -48,8 +48,8 @@ class FollowsSyncProcessor {
     private val followsHandler: FollowsHandler by injectLazy()
 
     /**
-     * Syncs follows list manga into library based off the preference. Returns the number of titles
-     * added, or null when the follows could not be fetched.
+     * Syncs follows list manga into library based off the preference. Returns the number of added
+     * titles. Returns null if the follows cannot be fetched.
      */
     suspend fun fromMangaDex(
         errorNotification: (String) -> Unit,

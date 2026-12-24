@@ -15,6 +15,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
+import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.jobs.library.LibraryRepairGate
@@ -227,6 +228,11 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
                     setContentText(reason)
                     setStyle(NotificationCompat.BigTextStyle().bigText(reason))
                     setSmallIcon(R.drawable.ic_neko_notification)
+                    // A tap removes the notification and opens the screen that starts a Pull
+                    setContentIntent(
+                        NotificationHandler.openMangaDexSettingsPendingActivity(context),
+                    )
+                    setAutoCancel(true)
                 }
                 .build()
         context.notificationManager.notify(Notifications.Id.Status.Error, notification)

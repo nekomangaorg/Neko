@@ -15,6 +15,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
+import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.jobs.library.LibraryRepairGate
@@ -77,6 +78,7 @@ class StatusSyncJobTest {
     private val workManager: WorkManager = mockk()
     private val queuedRequest = slot<OneTimeWorkRequest>()
     private val gate = LibraryRepairGate(context, showToast = {})
+    private val mangaDexSettings: PendingIntent = mockk()
 
     private val mangaRepository: MangaRepository = mockk {
         coEvery { getMangaByIds(any()) } returns emptyList()
@@ -123,6 +125,9 @@ class StatusSyncJobTest {
 
         mockkObject(NotificationReceiver.Companion)
         every { NotificationReceiver.cancelFollowSyncPendingIntent(any()) } returns mockk()
+        mockkObject(NotificationHandler)
+        every { NotificationHandler.openMangaDexSettingsPendingActivity(any()) } returns
+            mangaDexSettings
         mockkStatic("eu.kanade.tachiyomi.util.system.ContextExtensionsKt")
         coEvery { any<CoroutineWorker>().tryToSetForeground() } just runs
         every { any<Context>().notificationBuilder(any(), any()) } returns
@@ -339,8 +344,7 @@ class StatusSyncJobTest {
 
             runJob(queuedRequest.captured.workSpec.input)
 
-            // Without the Cancel action, which would stop a later sync
-            val error = Posted("Syncing follows failed", "Http error code: 503", hasAction = false)
+            val error = failedPull("Http error code: 503")
             assertEquals(listOf(error), screen.posted)
             assertEquals(listOf(error), screen.notifications.values.toList())
             assertEquals(listOf("Syncing follows failed"), screen.toasts)
@@ -362,7 +366,7 @@ class StatusSyncJobTest {
 
             coVerify(exactly = 1) { mangaRepository.getMangaByIds(listOf(5L, 7L)) }
             assertEquals(
-                listOf(Posted("Syncing follows failed", "timeout")),
+                listOf(failedPull("timeout")),
                 screen.notifications.values.toList(),
             )
         }
@@ -527,7 +531,19 @@ class StatusSyncJobTest {
         val title: String = "",
         val text: String = "",
         val hasAction: Boolean = false,
+        val opens: PendingIntent? = null,
+        val autoCancel: Boolean = false,
     )
+
+    /** Has no Cancel action, which would stop a later sync. Pull starts in the settings. */
+    private fun failedPull(reason: String) =
+        Posted(
+            title = "Syncing follows failed",
+            text = reason,
+            hasAction = false,
+            opens = mangaDexSettings,
+            autoCancel = true,
+        )
 
     /** What the user sees. [notifications] holds the ones that are still up, by id. */
     private class Screen {
@@ -578,7 +594,6 @@ class StatusSyncJobTest {
         var content = Posted()
         val builder = mockk<NotificationCompat.Builder>()
         every { builder.setSmallIcon(any<Int>()) } returns builder
-        every { builder.setAutoCancel(any()) } returns builder
         every { builder.setStyle(any()) } returns builder
         every { builder.setContentTitle(any()) } answers
             {
@@ -588,6 +603,16 @@ class StatusSyncJobTest {
         every { builder.setContentText(any()) } answers
             {
                 content = content.copy(text = firstArg())
+                builder
+            }
+        every { builder.setContentIntent(any()) } answers
+            {
+                content = content.copy(opens = firstArg())
+                builder
+            }
+        every { builder.setAutoCancel(any()) } answers
+            {
+                content = content.copy(autoCancel = firstArg())
                 builder
             }
         every { builder.addAction(any<Int>(), any<CharSequence>(), any<PendingIntent>()) } answers
