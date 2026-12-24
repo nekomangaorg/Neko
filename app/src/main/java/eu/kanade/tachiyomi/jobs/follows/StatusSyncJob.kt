@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.jobs.follows
 
+import android.app.Notification
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -60,8 +61,11 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
             )
         }
 
+    /** Set when the sync is complete, and shown until the job ends */
+    private var completeNotification: Notification? = null
+
     override suspend fun getForegroundInfo(): ForegroundInfo {
-        val notification = progressNotification.build()
+        val notification = completeNotification ?: progressNotification.build()
         val id = Notifications.Id.Status.Progress
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
@@ -81,7 +85,6 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
         tryToSetForeground()
         TimberKt.d { "Checking if logged in" }
         if (!loginHelper.isLoggedIn()) {
-            context.notificationManager.cancel(Notifications.Id.Status.Complete)
             errorNotification()
             // The pushes queued behind this job fail with it
             clearPushIds()
@@ -157,12 +160,13 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
             return@coroutineScope Result.failure()
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
-                delay(3.seconds.inWholeMilliseconds)
+                // The notification that says the sync is complete goes away with the job
+                if (completeNotification != null) delay(3.seconds.inWholeMilliseconds)
                 context.notificationManager.cancel(Notifications.Id.Status.Progress)
-                context.notificationManager.cancel(Notifications.Id.Status.Complete)
+                context.notificationManager.cancel(Notifications.Id.Status.LoggedOut)
             }
             // A stopped job runs again and needs its ids. A failed one does not, and the pushes
-            // queued behind it fail with it, including any selected during the delay above.
+            // queued behind it fail with it, including any selected while it ran.
             if (failed && !isStopped) clearPushIds()
         }
     }
@@ -177,7 +181,7 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
     }
 
     private suspend fun completeNotificationToDex(total: Int) {
-        completeNotification(R.string.sync_follows_complete)
+        showComplete(R.string.sync_to_follows_complete)
         withUIContext {
             applicationContext.toast(
                 applicationContext.getString(R.string.push_favorites_to_mangadex_toast, total),
@@ -186,8 +190,8 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
         }
     }
 
-    private fun completeNotificationFromDex() {
-        completeNotification(R.string.sync_to_follows_complete)
+    private suspend fun completeNotificationFromDex() {
+        showComplete(R.string.sync_follows_complete)
     }
 
     private suspend fun updateManga(libraryMangaList: List<Long>) {
@@ -196,29 +200,39 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
         }
     }
 
-    private fun completeNotification(@StringRes title: Int) {
-        context.notificationManager.cancel(Notifications.Id.Status.Progress)
-
+    /**
+     * Takes the place of the progress notification, because Android does not let the app remove
+     * that one while the job runs in the foreground
+     */
+    private suspend fun showComplete(@StringRes title: Int) {
         val notification =
-            progressNotification
-                .setContentTitle(context.getString(R.string.sync_follows_complete))
+            finishedNotification(title)
+                // Android drops quick updates of a notification, but not one with a full bar
+                .setProgress(1, 1, false)
                 .build()
-        context.notificationManager.notify(Notifications.Id.Status.Complete, notification)
+        completeNotification = notification
+        context.notificationManager.notify(Notifications.Id.Status.Progress, notification)
+        // WorkManager needs it too. It posts its own copy again when another job goes to the
+        // foreground, such as the library update that a Pull starts.
+        tryToSetForeground()
     }
 
     private fun errorNotification() {
-        context.notificationManager.cancel(Notifications.Id.Status.Progress)
         val notification =
-            progressNotification
-                .setContentTitle(context.getString(R.string.not_logged_into_mangadex_cannot_sync))
-                .setAutoCancel(true)
-                .build()
-        context.notificationManager.notify(Notifications.Id.Status.Complete, notification)
+            finishedNotification(R.string.not_logged_into_mangadex_cannot_sync).build()
+        context.notificationManager.notify(Notifications.Id.Status.LoggedOut, notification)
     }
 
+    /** Has no Cancel action, because that would stop the next sync */
+    private fun finishedNotification(@StringRes title: Int): NotificationCompat.Builder =
+        context.notificationBuilder(Notifications.Channel.Status) {
+            setContentTitle(context.getString(title))
+            setSmallIcon(R.drawable.ic_neko_notification)
+        }
+
     /**
-     * Stays up after the job, so it has its own id. The job clears Complete when it ends, and a
-     * push queued behind this Pull posts on Complete too.
+     * Stays up after the job, so it has its own id. Every job clears Progress and LoggedOut when it
+     * ends, a push queued behind this Pull too.
      */
     private fun errorNotificationFromDex(reason: String) {
         val notification =

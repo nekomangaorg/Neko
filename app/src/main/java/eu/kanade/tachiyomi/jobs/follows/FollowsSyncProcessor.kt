@@ -54,7 +54,7 @@ class FollowsSyncProcessor {
     suspend fun fromMangaDex(
         errorNotification: (String) -> Unit,
         updateNotification: (title: String, progress: Int, total: Int) -> Unit,
-        completeNotification: () -> Unit,
+        completeNotification: suspend () -> Unit,
         updateManga: suspend (List<Long>) -> Unit,
     ): Int? {
         return withContext(Dispatchers.IO) {
