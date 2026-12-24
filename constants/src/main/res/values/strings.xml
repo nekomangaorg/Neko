@@ -1675,4 +1675,6 @@
 
     <string name="scanlator_not_supported_try_webview">%1$s not supported, try WebView</string>
     <string name="chapter_not_available">Chapter is not available</string>
+    <string name="error_updating_tracked_chapter_">Error updating tracked chapter: %1$s</string>
+    <string name="error_syncing_read_chapters_">Error syncing read chapters from MangaDex: %1$s</string>
 </resources>

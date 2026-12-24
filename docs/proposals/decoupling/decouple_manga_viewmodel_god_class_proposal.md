@@ -1,13 +1,13 @@
 # Technical Proposal: Deconstructing MangaViewModel God Class into Modular Domain Controllers
 
-**Status:** Proposed / Under Review  
+**Status:** Implemented / Landed  
 **Author:** Neko Development Team  
 **Date:** September 2026  
 **Target Milestone:** Neko 3.x Architecture Overhaul  
 **Execution Order:** Phase 4 (Capstone Architecture Overhaul) — Step 15 (Priority: Critical / Subsystem Capstone)  
 **Prerequisites:** Step 10 ([`decouple_artwork_sheet_state_proposal.md`](decouple_artwork_sheet_state_proposal.md)), Step 11 ([`decouple_tracking_sheet_domain_logic_proposal.md`](decouple_tracking_sheet_domain_logic_proposal.md)), Step 12 ([`decouple_merge_sheet_domain_logic_proposal.md`](decouple_merge_sheet_domain_logic_proposal.md)), Step 13 ([`decouple_chapter_row_and_actions_proposal.md`](decouple_chapter_row_and_actions_proposal.md)), Step 14 ([`decouple_manga_details_share_and_header_proposal.md`](decouple_manga_details_share_and_header_proposal.md))  
 **Downstream Dependents:** None (Subsystem Decoupling Capstone)  
-**Implementation State:** 🟡 Coupled Baseline (2,387-line God ViewModel with 24+ injected dependencies orchestrating 6 distinct subdomains)  
+**Implementation State:** ✅ Landed (`MangaViewModel.kt` reduced from 3,082 lines to ~800 lines; 4 domain controllers `MangaArtworkController`, `MangaTrackingController`, `MangaMergeController`, and `MangaChapterController` with implementations under `app/src/main/java/eu/kanade/tachiyomi/ui/manga/controller/`)  
 
 ---
 
@@ -192,10 +192,10 @@ class MangaViewModel(
 >
 > Splitting the 2,387-line `MangaViewModel` God class completes the subsystem track. Steps 10 through 14 decouple the contracts for `MangaArtworkController`, `MangaTrackingController`, `MangaMergeController`, and `MangaChapterController` first. With stable UI models and use cases in place, you can reduce `MangaViewModel` to a ~300-line flow coordinator without rework.
 
-- [ ] **Step 1**: Define interfaces for `MangaTrackingController`, `MangaMergeController`, `MangaArtworkController`, and `MangaChapterController`.
-- [ ] **Step 2**: Extract `MangaArtworkController` and verify cover caching / selection.
-- [ ] **Step 3**: Extract `MangaTrackingController` and verify tracker sync.
-- [ ] **Step 4**: Extract `MangaMergeController` and verify multi-source merging.
-- [ ] **Step 5**: Extract `MangaChapterController` and verify filtering/downloading.
-- [ ] **Step 6**: Refactor `MangaViewModel` into a lean coordinator combining the 4 flows.
-- [ ] **Step 7**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
+- [x] **Step 1**: Define interfaces for `MangaTrackingController`, `MangaMergeController`, `MangaArtworkController`, and `MangaChapterController`.
+- [x] **Step 2**: Extract `MangaArtworkController` and verify cover caching / selection.
+- [x] **Step 3**: Extract `MangaTrackingController` and verify tracker sync.
+- [x] **Step 4**: Extract `MangaMergeController` and verify multi-source merging.
+- [x] **Step 5**: Extract `MangaChapterController` and verify filtering/downloading.
+- [x] **Step 6**: Refactor `MangaViewModel` into a lean coordinator combining the 4 flows.
+- [x] **Step 7**: Run `./gradlew ktfmtFormat` and `./gradlew testDebugUnitTest`.
