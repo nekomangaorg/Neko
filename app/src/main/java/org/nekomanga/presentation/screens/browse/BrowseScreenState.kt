@@ -35,6 +35,8 @@ data class BrowseScreenState(
     val rawColumnCount: Float,
     val promptForCategories: Boolean = false,
     val filters: DexFilters,
+    /** The filters of the search on the Search tab. The filter sheet changes only [filters]. */
+    val searchFilters: DexFilters = filters,
     val defaultContentRatings: Set<String>,
     val firstLoad: Boolean = true,
     val savedFilters: List<SavedFilterUiModel> = listOf(),

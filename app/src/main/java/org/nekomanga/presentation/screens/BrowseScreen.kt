@@ -108,7 +108,7 @@ fun BrowseScreen(
     val filterActions =
         remember(browseViewModel) {
             FilterActions(
-                filterClick = browseViewModel::getSearchPage,
+                filterClick = browseViewModel::search,
                 filterChanged = browseViewModel::filterChanged,
                 resetClick = browseViewModel::resetFilter,
                 saveFilterClick = browseViewModel::saveFilter,

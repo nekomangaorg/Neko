@@ -131,7 +131,7 @@ class BrowseViewModel : ViewModel() {
             onRequest = {
                 browseRepository.getSearchPage(
                     browseScreenState.value.page,
-                    browseScreenState.value.filters,
+                    browseScreenState.value.searchFilters,
                 )
             },
             getNextKey = { _browseScreenState.value.page + 1 },
@@ -369,6 +369,10 @@ class BrowseViewModel : ViewModel() {
                     page = 1,
                     pageLoading = false,
                     screenType = BrowseScreenType.Filter,
+                    // Retry can run while the filter sheet holds an author, group or list search
+                    searchFilters =
+                        if (state.filters.queryMode == QueryType.Title) state.filters
+                        else state.searchFilters,
                     displayMangaHolder =
                         DisplayMangaHolder(
                             resultType = BrowseScreenType.Filter,
@@ -378,6 +382,16 @@ class BrowseViewModel : ViewModel() {
                 )
             }
 
+            paginator.loadNextItems()
+        }
+    }
+
+    /**
+     * Runs the search of the filter sheet. An author, group or list search opens its own screen, so
+     * Browse stays as it is.
+     */
+    fun search() {
+        viewModelScope.launchIO {
             // If no new search is provided, we use the existing filters in state
             val currentMode = browseScreenState.value.filters.queryMode
             val currentQuery = browseScreenState.value.filters.query.text
@@ -412,7 +426,7 @@ class BrowseViewModel : ViewModel() {
 
                 else -> {
                     // Standard Title/Tag search
-                    paginator.loadNextItems()
+                    getSearchPage()
                 }
             }
         }
