@@ -353,6 +353,8 @@ class BrowseViewModel : ViewModel() {
             }
             when (browseScreenState.value.screenType) {
                 BrowseScreenType.Homepage -> getHomepage()
+                // Forced, because the network error can also cover follows that are loaded
+                BrowseScreenType.Follows -> getFollows(forceUpdate = true)
                 else -> getSearchPage()
             }
         }
@@ -360,8 +362,7 @@ class BrowseViewModel : ViewModel() {
 
     fun getSearchPage() {
         viewModelScope.launchIO {
-            if (!isOnline()) return@launchIO
-
+            // Select the tab before the network check, so that Retry runs the search again
             _browseScreenState.update { state ->
                 state.copy(
                     initialLoading = true,
@@ -377,6 +378,7 @@ class BrowseViewModel : ViewModel() {
                         ),
                 )
             }
+            if (!isOnline()) return@launchIO
 
             // If no new search is provided, we use the existing filters in state
             val currentMode = browseScreenState.value.filters.queryMode
@@ -605,12 +607,13 @@ class BrowseViewModel : ViewModel() {
 
     fun changeScreenType(browseScreenType: BrowseScreenType, forceUpdate: Boolean = false) {
         viewModelScope.launchIO {
+            // Clear the old error before the load starts, because the load can set a new one
+            _browseScreenState.update { it.copy(screenType = browseScreenType, error = null) }
             when (browseScreenType) {
                 BrowseScreenType.Follows -> getFollows(forceUpdate)
                 BrowseScreenType.Filter -> getSearchPage()
                 else -> Unit
             }
-            _browseScreenState.update { it.copy(screenType = browseScreenType, error = null) }
         }
     }
 
