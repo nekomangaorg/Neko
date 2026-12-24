@@ -28,6 +28,7 @@ import io.mockk.runs
 import io.mockk.slot
 import io.mockk.unmockkAll
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -38,6 +39,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
@@ -53,6 +55,8 @@ import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.domain.manga.orientationType
+import org.nekomanga.domain.manga.readingModeType
 import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.domain.storage.StorageManager
@@ -68,6 +72,7 @@ class ReaderViewModelSaveProgressTest {
     private val appDatabase: AppDatabase = mockk()
     private val chapterRepository: ChapterRepository = mockk(relaxed = true)
     private val downloadManager: DownloadManager = mockk(relaxed = true)
+    private val mangaRepository: MangaRepository = mockk(relaxed = true)
 
     /** Chapter id and last_page_read of each chapter passed to updateChaptersProgress. */
     private val savedProgress = CopyOnWriteArrayList<Pair<Long?, Int>>()
@@ -86,7 +91,6 @@ class ReaderViewModelSaveProgressTest {
                 id = MANGA_ID
                 viewer_flags = 0
             }
-        val mangaRepository: MangaRepository = mockk(relaxed = true)
         coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
         coEvery { chapterRepository.getChaptersForManga(MANGA_ID) } returns
             (1L..4L).map { chapterId ->
@@ -278,6 +282,38 @@ class ReaderViewModelSaveProgressTest {
         )
         assertEquals(SELECTED_PAGE, chapter.requestedPage)
     }
+
+    @Test
+    fun `an orientation picked while the reading mode is being saved keeps the reading mode`() =
+        runTest {
+            openChapter()
+            val savedFlags = mutableListOf<Int>()
+            val databaseIsFree = CompletableDeferred<Unit>()
+            coEvery { mangaRepository.updateViewerFlags(any<Manga>()) } coAnswers
+                {
+                    databaseIsFree.await()
+                    savedFlags += firstArg<Manga>().viewer_flags
+                }
+            // With IO on the test scheduler, each runCurrent() takes the changes as far as they can
+            // go, so the second one always starts before the first one is saved
+            mockkStatic(Dispatchers::class)
+            every { Dispatchers.IO } returns StandardTestDispatcher(testScheduler)
+
+            viewModel.setMangaReadingMode(ReadingModeType.WEBTOON.flagValue)
+            runCurrent()
+            viewModel.setMangaOrientationType(OrientationType.LANDSCAPE.flagValue)
+            runCurrent()
+            databaseIsFree.complete(Unit)
+            runCurrent()
+
+            val manga = viewModel.state.value.manga!!
+            assertEquals(
+                "reading mode and orientation",
+                ReadingModeType.WEBTOON.flagValue to OrientationType.LANDSCAPE.flagValue,
+                manga.readingModeType to manga.orientationType,
+            )
+            assertEquals("saved last", manga.viewerFlags, savedFlags.last())
+        }
 
     /** Opens Ch.3. It is unread, so the reader starts at its stored page. */
     private suspend fun TestScope.openChapter(): ReaderChapter {
