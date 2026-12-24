@@ -1,11 +1,14 @@
 package org.nekomanga.presentation.screens.browse
 
 import android.content.Context
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import eu.kanade.tachiyomi.data.database.models.BrowseFilterImpl
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
+import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import eu.kanade.tachiyomi.util.system.NetworkState
 import eu.kanade.tachiyomi.util.system.activeNetworkState
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
@@ -18,7 +21,10 @@ import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.unmockkStatic
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -29,6 +35,7 @@ import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import org.nekomanga.R
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.BrowseFilterRepository
@@ -40,8 +47,12 @@ import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter
 import org.nekomanga.domain.filter.QueryType
 import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.domain.manga.Artwork
+import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.manga.MangaContentRating
+import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
+import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.screens.library.LibraryDisplayMode
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.filter.CalculateDexFilterUseCase
@@ -56,6 +67,19 @@ import uy.kohesive.injekt.registry.default.DefaultRegistrar
 class BrowseViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
+    private val online = NetworkState(isConnected = true, isValidated = true, isUnmetered = true)
+    private val offline =
+        NetworkState(isConnected = false, isValidated = false, isUnmetered = false)
+    private val displayManga =
+        DisplayManga(
+            mangaId = 1L,
+            inLibrary = false,
+            currentArtwork = Artwork(mangaId = 1L),
+            url = "/title/1",
+            originalTitle = "Title",
+            userTitle = "",
+            displayTextRes = FollowStatus.READING.stringRes,
+        )
 
     private lateinit var mockContext: Context
     private lateinit var mockBrowseRepository: BrowseRepository
@@ -98,6 +122,18 @@ class BrowseViewModelTest {
         )
     }
 
+    /**
+     * Makes [Dispatchers.IO] run each block in place. A nested launch then runs before the rest of
+     * its caller, as it can on a free IO thread. The test dispatcher always runs the nested launch
+     * last, so a caller that clears the error of that launch would pass the test.
+     */
+    private fun runIoInPlace() {
+        every { Dispatchers.IO } returns
+            object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+            }
+    }
+
     @Before
     fun setup() {
         Timber.uprootAll()
@@ -106,8 +142,7 @@ class BrowseViewModelTest {
         Dispatchers.setMain(testDispatcher)
 
         mockkStatic(Context::activeNetworkState)
-        every { any<Context>().activeNetworkState() } returns
-            NetworkState(isConnected = true, isValidated = true, isUnmetered = true)
+        every { any<Context>().activeNetworkState() } returns online
 
         Injekt = InjektScope(DefaultRegistrar())
         savedFilterStore.clear()
@@ -147,7 +182,7 @@ class BrowseViewModelTest {
         every { mockBrowseRepository.isLoggedInFlow() } returns flowOf(false)
         coEvery { mockBrowseRepository.getHomePage() } returns Ok(emptyList())
         coEvery { mockBrowseRepository.getSearchPage(any(), any()) } returns
-            Ok(false to emptyList())
+            Ok(false to listOf(displayManga))
 
         coEvery { mockCategoryRepository.getCategories() } returns emptyList()
 
@@ -507,5 +542,153 @@ class BrowseViewModelTest {
             viewModel.deleteFilter("Second")
             advanceUntilIdle()
             viewModel.browseScreenState.value.savedFilters.shouldBeEmpty()
+        }
+
+    @Test
+    fun `given My follows failed to load when retry is called then loads the follows again`() =
+        runTest {
+            // Given
+            coEvery { mockBrowseRepository.getFollows() } returnsMany
+                listOf(Err(ResultError.Generic("timeout")), Ok(listOf(displayManga)))
+            val viewModel = BrowseViewModel()
+            viewModel.changeScreenType(BrowseScreenType.Follows)
+            advanceUntilIdle()
+            viewModel.browseScreenState.value.error shouldBe UiText.String("timeout")
+
+            // When
+            viewModel.retry()
+            advanceUntilIdle()
+
+            // Then
+            val state = viewModel.browseScreenState.value
+            state.screenType shouldBe BrowseScreenType.Follows
+            state.error shouldBe null
+            state.initialLoading shouldBe false
+            state.displayMangaHolder.resultType shouldBe BrowseScreenType.Follows
+            state.displayMangaHolder.allDisplayManga shouldContainExactly listOf(displayManga)
+            coVerify(exactly = 0) { mockBrowseRepository.getSearchPage(any(), any()) }
+        }
+
+    @Test
+    fun `given a network error over loaded follows when retry is called online then loads the follows again`() =
+        runTest {
+            // Given
+            coEvery { mockBrowseRepository.getFollows() } returns Ok(listOf(displayManga))
+            val viewModel = BrowseViewModel()
+            viewModel.changeScreenType(BrowseScreenType.Follows)
+            advanceUntilIdle()
+            viewModel.changeScreenType(BrowseScreenType.Homepage)
+            advanceUntilIdle()
+            every { any<Context>().activeNetworkState() } returns offline
+            viewModel.changeScreenType(BrowseScreenType.Follows)
+            advanceUntilIdle()
+            viewModel.browseScreenState.value.error shouldBe
+                UiText.StringResource(R.string.no_network_connection)
+
+            // When
+            every { any<Context>().activeNetworkState() } returns online
+            viewModel.retry()
+            advanceUntilIdle()
+
+            // Then
+            val state = viewModel.browseScreenState.value
+            state.screenType shouldBe BrowseScreenType.Follows
+            state.error shouldBe null
+            state.initialLoading shouldBe false
+            coVerify(exactly = 2) { mockBrowseRepository.getFollows() }
+        }
+
+    @Test
+    fun `given the homepage or a search failed to load when retry is called then loads the same tab again`() =
+        runTest {
+            // Given
+            coEvery { mockBrowseRepository.getHomePage() } returnsMany
+                listOf(Err(ResultError.Generic("timeout")), Ok(emptyList()))
+            coEvery { mockBrowseRepository.getSearchPage(any(), any()) } returnsMany
+                listOf(Err(ResultError.Generic("timeout")), Ok(false to listOf(displayManga)))
+            val viewModel = BrowseViewModel()
+            advanceUntilIdle()
+            viewModel.browseScreenState.value.error shouldBe UiText.String("timeout")
+
+            // When 1
+            viewModel.retry()
+            advanceUntilIdle()
+
+            // Then 1
+            viewModel.browseScreenState.value.screenType shouldBe BrowseScreenType.Homepage
+            viewModel.browseScreenState.value.error shouldBe null
+            coVerify(exactly = 2) { mockBrowseRepository.getHomePage() }
+
+            // When 2
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+            viewModel.browseScreenState.value.error shouldBe UiText.String("timeout")
+            viewModel.retry()
+            advanceUntilIdle()
+
+            // Then 2
+            viewModel.browseScreenState.value.screenType shouldBe BrowseScreenType.Filter
+            viewModel.browseScreenState.value.error shouldBe null
+            coVerify(exactly = 2) { mockBrowseRepository.getSearchPage(any(), any()) }
+        }
+
+    @Test
+    fun `given no network when My follows is opened then the error stays until another tab is opened`() =
+        runTest {
+            // Given
+            val viewModel = BrowseViewModel()
+            advanceUntilIdle()
+            every { any<Context>().activeNetworkState() } returns offline
+            runIoInPlace()
+
+            // When 1
+            viewModel.changeScreenType(BrowseScreenType.Follows)
+            advanceUntilIdle()
+
+            // Then 1
+            viewModel.browseScreenState.value.screenType shouldBe BrowseScreenType.Follows
+            viewModel.browseScreenState.value.error shouldBe
+                UiText.StringResource(R.string.no_network_connection)
+
+            // When 2
+            viewModel.changeScreenType(BrowseScreenType.Homepage)
+            advanceUntilIdle()
+
+            // Then 2
+            viewModel.browseScreenState.value.screenType shouldBe BrowseScreenType.Homepage
+            viewModel.browseScreenState.value.error shouldBe null
+        }
+
+    @Test
+    fun `given a search started without a network when retry is called online then runs the search`() =
+        runTest {
+            coEvery { mockBrowseRepository.getFollows() } returns Ok(listOf(displayManga))
+            listOf(BrowseScreenType.Homepage, BrowseScreenType.Follows).forEach { openTab ->
+                withClue("started from $openTab") {
+                    // Given
+                    val viewModel = BrowseViewModel()
+                    viewModel.changeScreenType(openTab)
+                    advanceUntilIdle()
+                    every { any<Context>().activeNetworkState() } returns offline
+                    viewModel.getSearchPage()
+                    advanceUntilIdle()
+                    viewModel.browseScreenState.value.error shouldBe
+                        UiText.StringResource(R.string.no_network_connection)
+                    viewModel.browseScreenState.value.initialLoading shouldBe false
+
+                    // When
+                    every { any<Context>().activeNetworkState() } returns online
+                    viewModel.retry()
+                    advanceUntilIdle()
+
+                    // Then
+                    val state = viewModel.browseScreenState.value
+                    state.screenType shouldBe BrowseScreenType.Filter
+                    state.error shouldBe null
+                    state.displayMangaHolder.resultType shouldBe BrowseScreenType.Filter
+                    state.displayMangaHolder.allDisplayManga shouldContainExactly
+                        listOf(displayManga)
+                }
+            }
         }
 }
