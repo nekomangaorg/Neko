@@ -20,3 +20,4 @@ This folder stores software design decisions for Neko and the reasons for each d
 | 2025-08-15 | Accepted | [Image Loading with Coil 3](2025-08-15-coil3-image-loading.md) |
 | 2025-11-11 | Accepted | [Type-Safe App Navigation with AndroidX Navigation 3](2025-11-11-navigation3-type-safe-routing.md) |
 | 2026-04-21 | Accepted | [Local Persistence with AndroidX Room and Exported Schemas](2026-04-21-room-database-persistence.md) |
+| 2026-12-24 | Accepted | [ViewModel Domain Controller Decomposition](2026-12-24-viewmodel-domain-controller-decomposition.md) |

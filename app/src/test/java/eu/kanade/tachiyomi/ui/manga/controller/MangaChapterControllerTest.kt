@@ -52,6 +52,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -605,6 +606,44 @@ class MangaChapterControllerTest {
             controller.state.value.isSearching shouldBe false
             controller.state.value.searchChapters.shouldBeEmpty()
             controller.state.value.searchChapterRows.shouldBeEmpty()
+        }
+
+    @Test
+    fun `given sync read chapters fails with non-cancellation exception when syncChaptersReadStatus runs then error snackbar is emitted only after 3000ms delay`() =
+        runTest(testDispatcher) {
+            // Given
+            mangaDexPreferences.readingSync().set(true)
+            onlineStatus = true
+            every { loginHelper.isLoggedIn() } returns true
+            val dbManga = Manga.create("/manga/uuid-1", "Test Manga", 1L).apply { id = MANGA_ID }
+            coEvery { mangaRepository.getMangaById(MANGA_ID) } returns dbManga
+            coEvery { statusHandler.getReadChapterIds("uuid-1") } throws
+                RuntimeException("Sync failed")
+
+            val controller = createController()
+            advanceUntilIdle()
+
+            // When
+            controller.syncChaptersReadStatus()
+            advanceTimeBy(2999L)
+            runCurrent()
+
+            // Then: snackbar is not emitted before the 3000ms delay
+            coVerify(exactly = 0) { appSnackbarManager.showSnackbar(any()) }
+
+            // When: advance past the 3000ms delay
+            advanceTimeBy(1L)
+            advanceUntilIdle()
+
+            // Then: error snackbar is emitted with the expected string resource and message
+            coVerify(exactly = 1) {
+                appSnackbarManager.showSnackbar(
+                    match {
+                        it.messageRes == R.string.error_syncing_read_chapters_ &&
+                            it.message == "Sync failed"
+                    },
+                )
+            }
         }
 
     companion object {

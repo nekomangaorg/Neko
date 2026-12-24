@@ -7,7 +7,7 @@
 **Execution Order:** Phase 4 (Capstone Architecture Overhaul) — Step 15 (Priority: Critical / Subsystem Capstone)  
 **Prerequisites:** Step 10 ([`decouple_artwork_sheet_state_proposal.md`](decouple_artwork_sheet_state_proposal.md)), Step 11 ([`decouple_tracking_sheet_domain_logic_proposal.md`](decouple_tracking_sheet_domain_logic_proposal.md)), Step 12 ([`decouple_merge_sheet_domain_logic_proposal.md`](decouple_merge_sheet_domain_logic_proposal.md)), Step 13 ([`decouple_chapter_row_and_actions_proposal.md`](decouple_chapter_row_and_actions_proposal.md)), Step 14 ([`decouple_manga_details_share_and_header_proposal.md`](decouple_manga_details_share_and_header_proposal.md))  
 **Downstream Dependents:** None (Subsystem Decoupling Capstone)  
-**Implementation State:** ✅ Landed (`MangaViewModel.kt` reduced from 3,082 lines to ~800 lines; 4 domain controllers `MangaArtworkController`, `MangaTrackingController`, `MangaMergeController`, and `MangaChapterController` with implementations under `app/src/main/java/eu/kanade/tachiyomi/ui/manga/controller/`)  
+**Implementation State:** ✅ Landed (`MangaViewModel.kt` reduced from 3,082 lines to 817 lines; 4 domain controllers `MangaArtworkController`, `MangaTrackingController`, `MangaMergeController`, and `MangaChapterController` with implementations under `app/src/main/java/eu/kanade/tachiyomi/ui/manga/controller/`)  
 
 ---
 
