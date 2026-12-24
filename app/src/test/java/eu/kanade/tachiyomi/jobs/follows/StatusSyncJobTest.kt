@@ -41,6 +41,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -121,6 +122,9 @@ class StatusSyncJobTest {
         every { any<Context>().toast(any<String>(), any()) } just runs
 
         Dispatchers.setMain(UnconfinedTestDispatcher())
+        // The test clock skips the three seconds the job waits before it clears its notifications
+        mockkStatic(Dispatchers::class)
+        every { Dispatchers.IO } returns StandardTestDispatcher()
     }
 
     @After
