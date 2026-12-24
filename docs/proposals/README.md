@@ -46,6 +46,22 @@ flowchart TD
         S15["Step 15: Deconstruct MangaViewModel God Class"]
     end
 
+    subgraph P5["Phase 5: Layer Boundary Cleanup & Residual UI Decoupling"]
+        S16["Step 16: Decouple Remaining Presentation Repositories"]
+        S17["Step 17: Eliminate Data & Domain Layer Inversions"]
+        S18["Step 18: Remove Residual UI, Theme & Activity Coupling"]
+    end
+
+    subgraph P6["Phase 6: Remaining God ViewModels & Reader Subsystem"]
+        S19["Step 19: Deconstruct LibraryViewModel & FeedViewModel"]
+        S20["Step 20: Deconstruct Reader Subsystem (ReaderActivity & ReaderViewModel)"]
+    end
+
+    subgraph P7["Phase 7: Background Workers, Receivers & Download Engine"]
+        S21["Step 21: Decouple NotificationReceiver & LibraryUpdateJob"]
+        S22["Step 22: Decouple Download Pipeline (Downloader & DownloadManager)"]
+    end
+
     S1 --> S7
     S1 --> S9
     S2 --> S6
@@ -59,6 +75,19 @@ flowchart TD
     S12 --> S15
     S13 --> S15
     S14 --> S15
+    S1 --> S16
+    S16 --> S17
+    S5 --> S18
+    S17 --> S18
+    S6 --> S19
+    S7 --> S19
+    S15 --> S19
+    S17 --> S19
+    S17 --> S20
+    S18 --> S20
+    S6b --> S21
+    S17 --> S21
+    S8 --> S22
 ```
 
 ### Phased Execution Roadmap
@@ -80,7 +109,14 @@ flowchart TD
 | **Phase 3<br>Step 12** | ✅ [**Decouple MergeSheet Domain Logic**](decoupling/decouple_merge_sheet_domain_logic_proposal.md) | Decouples merge sheet from source resolvers and merge rules using `GetAvailableMergeSourcesUseCase`. | None | UI Decoupling (Landed) |
 | **Phase 3<br>Step 13** | ✅ [**Decouple ChapterRow & Chapter Actions**](decoupling/decouple_chapter_row_and_actions_proposal.md) | Decouples chapter rows from domain logic, download state, and database entities using `OpenChapterUseCase` and `ChapterRowUiModel`. | Step 8 recommended | UI Decoupling (Landed) |
 | **Phase 3<br>Step 14** | ✅ [**Decouple Manga Details Screen**](decoupling/decouple_manga_details_share_and_header_proposal.md) | Decouples manga details screen from network request building and share intents using `PrepareMangaSharePayloadUseCase`. | Steps 11, 12 | UI Decoupling (Landed) |
-| **Phase 4<br>Step 15** | [**Deconstructing MangaViewModel God Class**](decoupling/decouple_manga_viewmodel_god_class_proposal.md) | Splits the 2,387-line `MangaViewModel` into domain controllers (`MangaArtworkController`, `MangaTrackingController`, `MangaMergeController`, `MangaChapterController`). | Steps 10, 11, 12, 13, 14 | Neko Architecture |
+| **Phase 4<br>Step 15** | [**Deconstructing MangaViewModel God Class**](decoupling/decouple_manga_viewmodel_god_class_proposal.md) | Splits the 3,082-line `MangaViewModel` into domain controllers (`MangaArtworkController`, `MangaTrackingController`, `MangaMergeController`, `MangaChapterController`). | Steps 10, 11, 12, 13, 14 | Neko Architecture |
+| **Phase 5<br>Step 16** | **Decouple Remaining Presentation Repositories** *(Proposal TBD)* | Moves `DisplayRepository` (`ui/source/latest/`) and `SimilarRepo` (`presentation/screens/similar/`) to `org.nekomanga.data.repository`. Removes `ToggleableState` and UI-coupled result models from repositories. | Step 1 | Clean Architecture |
+| **Phase 5<br>Step 17** | **Eliminate Data & Domain Layer Inversions** *(Proposal TBD)* | Moves shared enums and filter models (`LibrarySort`, `LibraryDisplayMode`, `LibraryGroup`, `Filter*`, `ReadingModeType`, `OrientationType`, `Themes`, `FeedScreenType`, `SideNavMode`, `DisplayScreenType`) from `ui/` and `presentation/` into `domain/`. Removes Compose `ImageVector`, `ToggleableState`, `Color`, `SnackbarDuration`, and presentation icon imports from `data/`, `source/`, `jobs/`, and `domain/` (`ExternalLink`, `TrackService`, `ArtworkItemUiModelMapper`, `ReaderPageFetcher`, `SearchHandler`, `SnackBarEvent`, `FeedRepository`). | Step 16 | Clean Architecture |
+| **Phase 5<br>Step 18** | **Remove Residual UI, Theme & Activity Coupling** *(Proposal TBD)* | Removes `Injekt.get()` from `NekoTheme` (`nekoThemeColorScheme`) and `MainActivity.handleDeepLink()`. Moves deep-link chapter resolution into `MainActivityViewModel` or a UseCase. Replaces direct `PreferencesHelper` constructors in `ThemeSelector` and 7 Settings screens (Advanced, Appearance, Download, General, Merge, Tracking, LocalNetworkAccess) with hoisted UI state and callbacks. | Steps 5, 17 | UI Decoupling |
+| **Phase 6<br>Step 19** | **Deconstruct LibraryViewModel & FeedViewModel God Classes** *(Proposal TBD)* | Splits `LibraryViewModel` (1,348 lines) and `FeedViewModel` (1,363 lines) into focused feature controllers and UseCases. Standardizes constructor-default Injekt DI across ViewModels (`LibraryViewModel`, `FeedViewModel`, `BrowseViewModel`, `StatsViewModel`, `SimilarViewModel`, `DisplayViewModel`, `AboutViewModel`, `DeepLinkViewModel`, `MainActivityViewModel`) instead of property-level `Injekt.get()` or `injectLazy()`. | Steps 6, 7, 15, 17 | Neko Architecture |
+| **Phase 6<br>Step 20** | **Deconstruct Reader Subsystem (ReaderActivity & ReaderViewModel)** *(Proposal TBD)* | Splits `ReaderActivity` (2,547 lines) and `ReaderViewModel` (2,196 lines, 25 Injekt dependencies) into modular domain controllers for chapter navigation, page loading, progress sync, viewer settings, and cover actions. Removes `Injekt.get()` and `injectLazy()` from `ReaderActivity`, `PagerViewer`, `DownloadPageLoader`, `HttpPageLoader`, `PagerConfig`, and `WebtoonConfig`. | Steps 17, 18 | Neko Architecture |
+| **Phase 7<br>Step 21** | **Decouple NotificationReceiver & LibraryUpdateJob** *(Proposal TBD)* | Splits `NotificationReceiver` (1,050 lines) into focused action handlers. Removes direct DB, tracker, and Activity logic from the `BroadcastReceiver`. Extracts chapter sync, cover prefetching, tracker sync, and download enqueuing from `LibraryUpdateJob` (1,008 lines, 23 Injekt dependencies) into testable UseCases. | Steps 6b, 17 | Background Architecture |
+| **Phase 7<br>Step 22** | **Decouple Download Pipeline (Downloader & DownloadManager)** *(Proposal TBD)* | Replaces internal concrete instantiation (`DownloadProvider`, `DownloadCache`, `Downloader`, `DownloadNotifier`, `DownloadPendingDeleter`) and field-level Injekt calls in `DownloadManager` (558 lines) and `Downloader` (904 lines) with constructor-injected interfaces and focused queue collaborators. | Step 8 | Background Architecture |
 
 
 ---
