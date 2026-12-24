@@ -5,6 +5,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
@@ -14,6 +15,7 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
+import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.jobs.library.LibraryRepairGate
@@ -111,20 +113,27 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
                 }
                 syncType == followsFromDex -> {
                     TimberKt.d { "sync from MangaDex" }
+                    context.notificationManager.cancel(Notifications.Id.Status.Error)
 
+                    // Null after a failed Pull. The job still succeeds then, because the pushes
+                    // queued behind it would fail with it.
                     val total =
                         followsSyncProcessor.fromMangaDex(
-                            ::errorNotification,
+                            ::errorNotificationFromDex,
                             ::updateNotificationProgress,
                             ::completeNotificationFromDex,
                             ::updateManga,
                         )
                     withUIContext {
                         applicationContext.toast(
-                            applicationContext.getString(
-                                R.string.pull_follows_to_library_toast,
-                                total,
-                            ),
+                            if (total == null) {
+                                applicationContext.getString(R.string.sync_follows_failed)
+                            } else {
+                                applicationContext.getString(
+                                    R.string.pull_follows_to_library_toast,
+                                    total,
+                                )
+                            },
                             Toast.LENGTH_LONG,
                         )
                     }
@@ -197,16 +206,36 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
         context.notificationManager.notify(Notifications.Id.Status.Complete, notification)
     }
 
-    private fun errorNotification(errorTxt: String? = null) {
+    private fun errorNotification() {
         context.notificationManager.cancel(Notifications.Id.Status.Progress)
         val notification =
             progressNotification
-                .setContentTitle(
-                    errorTxt ?: context.getString(R.string.not_logged_into_mangadex_cannot_sync),
-                )
+                .setContentTitle(context.getString(R.string.not_logged_into_mangadex_cannot_sync))
                 .setAutoCancel(true)
                 .build()
         context.notificationManager.notify(Notifications.Id.Status.Complete, notification)
+    }
+
+    /**
+     * Stays up after the job, so it has its own id. The job clears Complete when it ends, and a
+     * push queued behind this Pull posts on Complete too.
+     */
+    private fun errorNotificationFromDex(reason: String) {
+        val notification =
+            context
+                .notificationBuilder(Notifications.Channel.Status) {
+                    setContentTitle(context.getString(R.string.sync_follows_failed))
+                    setContentText(reason)
+                    setStyle(NotificationCompat.BigTextStyle().bigText(reason))
+                    setSmallIcon(R.drawable.ic_neko_notification)
+                    // A tap removes the notification and opens the screen that starts a Pull
+                    setContentIntent(
+                        NotificationHandler.openMangaDexSettingsPendingActivity(context),
+                    )
+                    setAutoCancel(true)
+                }
+                .build()
+        context.notificationManager.notify(Notifications.Id.Status.Error, notification)
     }
 
     companion object {

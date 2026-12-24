@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.jobs.follows
 
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import eu.kanade.tachiyomi.data.database.models.Category
 import eu.kanade.tachiyomi.data.database.models.MangaImpl
@@ -19,6 +20,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -32,6 +35,7 @@ import org.nekomanga.data.database.repository.MangaRepositoryImpl
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.SourceManga
+import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.InjektScope
@@ -291,6 +295,28 @@ class FollowsSyncProcessorTest {
     }
 
     @Test
+    fun `pull reports only the error when the follows cannot be fetched`() = runTest {
+        coEvery { source.fetchAllFollows() } returns
+            Err(ResultError.HttpError(503, "Http error code: 503"))
+        val errors = mutableListOf<String>()
+        var completed = false
+
+        val added =
+            FollowsSyncProcessor()
+                .fromMangaDex(
+                    errorNotification = { errors += it },
+                    updateNotification = { _, _, _ -> },
+                    completeNotification = { completed = true },
+                    updateManga = { idsSentToUpdate = it },
+                )
+
+        assertEquals(listOf("Http error code: 503"), errors)
+        assertFalse(completed)
+        assertNull(added)
+        assertNull(idsSentToUpdate)
+    }
+
+    @Test
     fun `push sends a title again after MangaDex refused it`() = runTest {
         table += row(id = 1, source = MANGADEX_SOURCE, favorite = true)
         coEvery { followsHandler.updateFollowStatus(any(), any()) } returnsMany listOf(false, true)
@@ -353,7 +379,7 @@ class FollowsSyncProcessorTest {
             displayTextRes = FollowStatus.READING.stringRes,
         )
 
-    private suspend fun pull(): Int =
+    private suspend fun pull(): Int? =
         FollowsSyncProcessor()
             .fromMangaDex(
                 errorNotification = {},
