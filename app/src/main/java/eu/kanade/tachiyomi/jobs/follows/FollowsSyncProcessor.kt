@@ -27,7 +27,7 @@ import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.toSimpleChapter
 import org.nekomanga.domain.library.LibraryPreferences
-import org.nekomanga.domain.network.ResultError
+import org.nekomanga.domain.network.message
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.usecases.chapters.ChapterUseCases
@@ -47,13 +47,16 @@ class FollowsSyncProcessor {
     private val chapterUseCases: ChapterUseCases by injectLazy()
     private val followsHandler: FollowsHandler by injectLazy()
 
-    /** Syncs follows list manga into library based off the preference */
+    /**
+     * Syncs follows list manga into library based off the preference. Returns the number of titles
+     * added, or null when the follows could not be fetched.
+     */
     suspend fun fromMangaDex(
         errorNotification: (String) -> Unit,
         updateNotification: (title: String, progress: Int, total: Int) -> Unit,
         completeNotification: () -> Unit,
         updateManga: suspend (List<Long>) -> Unit,
-    ): Int {
+    ): Int? {
         return withContext(Dispatchers.IO) {
             TimberKt.d { "Starting from MangaDex sync" }
             val count = AtomicInteger(0)
@@ -65,9 +68,8 @@ class FollowsSyncProcessor {
             sourceManager.mangaDex
                 .fetchAllFollows()
                 .onErr {
-                    errorNotification(
-                        (it as? ResultError.Generic)?.errorString ?: "Error fetching follows",
-                    )
+                    errorNotification(it.message())
+                    return@withContext null
                 }
                 .onOk { unfilteredManga ->
                     val listManga =

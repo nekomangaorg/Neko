@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.jobs.follows
 
+import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
@@ -11,13 +13,18 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.jobs.library.LibraryRepairGate
+import eu.kanade.tachiyomi.network.services.MangaDexAuthorizedUserService
+import eu.kanade.tachiyomi.network.services.NetworkServices
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.online.MangaDex
 import eu.kanade.tachiyomi.source.online.MangaDexLoginHelper
+import eu.kanade.tachiyomi.source.online.handlers.FollowsHandler
+import eu.kanade.tachiyomi.source.online.handlers.StatusHandler
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notificationManager
 import eu.kanade.tachiyomi.util.system.toast
@@ -34,6 +41,7 @@ import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
 import java.io.IOException
+import java.util.IdentityHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -49,9 +57,11 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import org.nekomanga.R
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
@@ -320,6 +330,88 @@ class StatusSyncJobTest {
     }
 
     @Test
+    fun `a pull that cannot fetch the follows shows the reason and does not say it is complete`() =
+        runTest {
+            val screen = recordScreen()
+            coEvery { mangaDex.fetchAllFollows() } returns
+                Err(ResultError.HttpError(503, "Http error code: 503"))
+            StatusSyncJob.startNow(context, StatusSyncJob.followsFromDex)
+
+            runJob(queuedRequest.captured.workSpec.input)
+
+            // Without the Cancel action, which would stop a later sync
+            val error = Posted("Syncing follows failed", "Http error code: 503", hasAction = false)
+            assertEquals(listOf(error), screen.posted)
+            assertEquals(listOf(error), screen.notifications.values.toList())
+            assertEquals(listOf("Syncing follows failed"), screen.toasts)
+        }
+
+    @Test
+    fun `a push queued behind a failed pull still runs and leaves the error of the pull up`() =
+        runTest {
+            val screen = recordScreen()
+            coEvery { mangaDex.fetchAllFollows() } returns Err(ResultError.Generic("timeout"))
+            StatusSyncJob.startNow(context, StatusSyncJob.followsFromDex)
+            val pull = queuedRequest.captured.workSpec.input
+            StatusSyncJob.startSelectedNow(workManager, listOf(5L, 7L))
+            val push = queuedRequest.captured.workSpec.input
+
+            // WorkManager fails the work queued behind a job that fails
+            assertEquals(Result.success(), runJob(pull))
+            assertEquals(Result.success(), runJob(push))
+
+            coVerify(exactly = 1) { mangaRepository.getMangaByIds(listOf(5L, 7L)) }
+            assertEquals(
+                listOf(Posted("Syncing follows failed", "timeout")),
+                screen.notifications.values.toList(),
+            )
+        }
+
+    @Test
+    fun `a pull that works removes the error of the pull before it`() = runTest {
+        val screen = recordScreen()
+        coEvery { mangaDex.fetchAllFollows() } returnsMany
+            listOf(Err(ResultError.Generic("timeout")), Ok(emptyList()))
+        StatusSyncJob.startNow(context, StatusSyncJob.followsFromDex)
+        val pull = queuedRequest.captured.workSpec.input
+
+        runJob(pull)
+        assertEquals(1, screen.notifications.size)
+        runJob(pull)
+
+        assertEquals(emptyMap<Int, Posted>(), screen.notifications)
+        assertEquals("Syncing follows complete", screen.posted.last().title)
+        assertEquals("Pulled 0 new manga from MangaDex", screen.toasts.last())
+    }
+
+    @Test
+    fun `a pull stopped while it fetches the follows shows no error`() = runTest {
+        val screen = recordScreen()
+        val fetching = CompletableDeferred<Unit>()
+        val service =
+            mockk<MangaDexAuthorizedUserService> {
+                coEvery { readingStatusAllManga(any()) } coAnswers { awaitCancellation() }
+                coEvery { userFollowList(any()) } coAnswers
+                    {
+                        fetching.complete(Unit)
+                        awaitCancellation()
+                    }
+            }
+        Injekt.addSingleton(mockk<NetworkServices> { every { authService } returns service })
+        Injekt.addSingleton(StatusHandler())
+        // The real handler, because it turns the exception of a cancelled request into an error
+        coEvery { mangaDex.fetchAllFollows() } coAnswers { FollowsHandler().fetchAllFollows() }
+        StatusSyncJob.startNow(context, StatusSyncJob.followsFromDex)
+
+        val stopped = launch { runJob(queuedRequest.captured.workSpec.input) }
+        fetching.await()
+        stopped.cancelAndJoin()
+
+        assertEquals(emptyList<Posted>(), screen.posted)
+        assertEquals(emptyList<String>(), screen.toasts)
+    }
+
+    @Test
     fun `a push that fails drops the stored ids`() = runTest {
         coEvery { mangaRepository.getMangaByIds(any()) } throws IllegalStateException("closed")
         StatusSyncJob.startSelectedNow(workManager, listOf(5L, 7L))
@@ -429,5 +521,81 @@ class StatusSyncJobTest {
     private fun newJob(input: Data): StatusSyncJob {
         val params = mockk<WorkerParameters>(relaxed = true) { every { inputData } returns input }
         return StatusSyncJob(context, params)
+    }
+
+    private data class Posted(
+        val title: String = "",
+        val text: String = "",
+        val hasAction: Boolean = false,
+    )
+
+    /** What the user sees. [notifications] holds the ones that are still up, by id. */
+    private class Screen {
+        val posted = mutableListOf<Posted>()
+        val notifications = mutableMapOf<Int, Posted>()
+        val toasts = mutableListOf<String>()
+    }
+
+    private fun recordScreen(): Screen {
+        val screen = Screen()
+        val built = IdentityHashMap<Notification, Posted>()
+        every { any<Context>().notificationBuilder(any(), any()) } answers
+            {
+                val builder = recordingBuilder(built)
+                lastArg<(NotificationCompat.Builder.() -> Unit)?>()?.invoke(builder)
+                builder
+            }
+        val notificationManager =
+            mockk<NotificationManager> {
+                every { notify(any<Int>(), any()) } answers
+                    {
+                        val posted = built.getValue(secondArg())
+                        screen.posted += posted
+                        screen.notifications[firstArg()] = posted
+                    }
+                every { cancel(any<Int>()) } answers { screen.notifications -= firstArg<Int>() }
+            }
+        every { any<Context>().notificationManager } returns notificationManager
+        every { any<Context>().toast(any<String>(), any()) } answers
+            {
+                screen.toasts += secondArg<String>()
+            }
+        every { context.getString(R.string.sync_follows_failed) } returns "Syncing follows failed"
+        every { context.getString(R.string.sync_follows_complete) } returns
+            "Syncing follows complete"
+        every { context.getString(R.string.pull_follows_to_library_toast, 0) } returns
+            "Pulled 0 new manga from MangaDex"
+        return screen
+    }
+
+    /**
+     * `NotificationCompat.Builder.build()` needs the Android framework, so this builder returns
+     * itself from the setters the job calls and records its content in [built] at each build.
+     */
+    private fun recordingBuilder(
+        built: MutableMap<Notification, Posted>,
+    ): NotificationCompat.Builder {
+        var content = Posted()
+        val builder = mockk<NotificationCompat.Builder>()
+        every { builder.setSmallIcon(any<Int>()) } returns builder
+        every { builder.setAutoCancel(any()) } returns builder
+        every { builder.setStyle(any()) } returns builder
+        every { builder.setContentTitle(any()) } answers
+            {
+                content = content.copy(title = firstArg())
+                builder
+            }
+        every { builder.setContentText(any()) } answers
+            {
+                content = content.copy(text = firstArg())
+                builder
+            }
+        every { builder.addAction(any<Int>(), any<CharSequence>(), any<PendingIntent>()) } answers
+            {
+                content = content.copy(hasAction = true)
+                builder
+            }
+        every { builder.build() } answers { mockk<Notification>().also { built[it] = content } }
+        return builder
     }
 }
