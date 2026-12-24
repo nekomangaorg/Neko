@@ -3,6 +3,7 @@ package org.nekomanga.presentation.screens.browse
 import android.content.Context
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
+import eu.kanade.tachiyomi.data.database.models.BrowseFilterImpl
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
@@ -28,6 +29,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -63,6 +65,7 @@ class BrowseViewModelSearchTest {
     private val testDispatcher = StandardTestDispatcher()
 
     private lateinit var mockBrowseRepository: BrowseRepository
+    private lateinit var mockBrowseFilterRepository: BrowseFilterRepository
 
     /** Page and text of each title search request, in the order they were sent. */
     private val requests = mutableListOf<Pair<Int, String>>()
@@ -118,7 +121,7 @@ class BrowseViewModelSearchTest {
         val mockSecurityPreferences = mockk<SecurityPreferences>()
         every { mockSecurityPreferences.incognitoMode() } returns mockPreference(false)
 
-        val mockBrowseFilterRepository = mockk<BrowseFilterRepository>()
+        mockBrowseFilterRepository = mockk()
         coEvery { mockBrowseFilterRepository.getBrowseFilters() } returns emptyList()
 
         val mockMangaRepository = mockk<MangaRepository>()
@@ -316,6 +319,30 @@ class BrowseViewModelSearchTest {
         }
 
     @Test
+    fun `given a failed title search when the text in the filter sheet changes then retry and the Search tab use the old text`() =
+        runTest {
+            // Given
+            val viewModel = openBrowse()
+            requestsFail = true
+            search(viewModel, "one", QueryType.Title)
+            typeText(viewModel, "two", QueryType.Title)
+
+            // When 1
+            viewModel.retry()
+            advanceUntilIdle()
+
+            // Then 1
+            requests shouldContainExactly listOf(1 to "one", 1 to "one")
+
+            // When 2
+            viewModel.changeScreenType(BrowseScreenType.Filter)
+            advanceUntilIdle()
+
+            // Then 2
+            requests shouldContainExactly listOf(1 to "one", 1 to "one", 1 to "one")
+        }
+
+    @Test
     fun `given title results when another title search runs then replaces them with its first page`() =
         runTest {
             // Given
@@ -348,5 +375,37 @@ class BrowseViewModelSearchTest {
             // Then
             requests shouldContainExactly listOf(1 to "one")
             viewModel.browseScreenState.value.screenType shouldBe BrowseScreenType.Filter
+            viewModel.browseScreenState.value.filters.query.text shouldBe "one"
+        }
+
+    @Test
+    fun `given a default saved filter when Browse opens with a title from another screen then searches for that title`() =
+        runTest {
+            // Given
+            val savedFilters =
+                DexFilters(
+                    query = Filter.Query("saved", QueryType.Title),
+                    contentRatings = emptyList(),
+                    contentRatingVisible = true,
+                )
+            coEvery { mockBrowseFilterRepository.getBrowseFilters() } returns
+                listOf(
+                    BrowseFilterImpl(
+                        id = 1L,
+                        name = "saved",
+                        dexFilters = Json.encodeToString(savedFilters),
+                        default = true,
+                    ),
+                )
+
+            // When
+            val viewModel = BrowseViewModel()
+            viewModel.initSearch("one")
+            advanceUntilIdle()
+
+            // Then
+            // The saved filter replaced the title in the sheet before the search started
+            viewModel.browseScreenState.value.filters.query.text shouldBe "saved"
+            requests shouldContainExactly listOf(1 to "one")
         }
 }

@@ -104,8 +104,9 @@ class BrowseViewModel : ViewModel() {
 
     fun initSearch(titleQuery: String) {
         if (_browseScreenState.value.deepLinkHandled) return
+        val filters = createInitialDexFilter(titleQuery)
         _browseScreenState.update {
-            it.copy(deepLinkHandled = true, filters = createInitialDexFilter(titleQuery))
+            it.copy(deepLinkHandled = true, filters = filters, searchFilters = filters)
         }
         getSearchPage()
     }
@@ -369,10 +370,6 @@ class BrowseViewModel : ViewModel() {
                     page = 1,
                     pageLoading = false,
                     screenType = BrowseScreenType.Filter,
-                    // Retry can run while the filter sheet holds an author, group or list search
-                    searchFilters =
-                        if (state.filters.queryMode == QueryType.Title) state.filters
-                        else state.searchFilters,
                     displayMangaHolder =
                         DisplayMangaHolder(
                             resultType = BrowseScreenType.Filter,
@@ -387,14 +384,15 @@ class BrowseViewModel : ViewModel() {
     }
 
     /**
-     * Runs the search of the filter sheet. An author, group or list search opens its own screen, so
-     * Browse stays as it is.
+     * Runs the search of the filter sheet. Author, group and list searches open their own screen,
+     * so Browse does not change.
      */
     fun search() {
         viewModelScope.launchIO {
             // If no new search is provided, we use the existing filters in state
-            val currentMode = browseScreenState.value.filters.queryMode
-            val currentQuery = browseScreenState.value.filters.query.text
+            val filters = browseScreenState.value.filters
+            val currentMode = filters.queryMode
+            val currentQuery = filters.query.text
 
             when (currentMode) {
                 QueryType.Author -> {
@@ -426,6 +424,7 @@ class BrowseViewModel : ViewModel() {
 
                 else -> {
                     // Standard Title/Tag search
+                    _browseScreenState.update { it.copy(searchFilters = filters) }
                     getSearchPage()
                 }
             }
