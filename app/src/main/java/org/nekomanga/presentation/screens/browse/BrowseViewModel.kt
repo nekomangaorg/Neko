@@ -104,8 +104,9 @@ class BrowseViewModel : ViewModel() {
 
     fun initSearch(titleQuery: String) {
         if (_browseScreenState.value.deepLinkHandled) return
+        val filters = createInitialDexFilter(titleQuery)
         _browseScreenState.update {
-            it.copy(deepLinkHandled = true, filters = createInitialDexFilter(titleQuery))
+            it.copy(deepLinkHandled = true, filters = filters, searchFilters = filters)
         }
         getSearchPage()
     }
@@ -131,7 +132,7 @@ class BrowseViewModel : ViewModel() {
             onRequest = {
                 browseRepository.getSearchPage(
                     browseScreenState.value.page,
-                    browseScreenState.value.filters,
+                    browseScreenState.value.searchFilters,
                 )
             },
             getNextKey = { _browseScreenState.value.page + 1 },
@@ -381,9 +382,20 @@ class BrowseViewModel : ViewModel() {
             }
             if (!isOnline()) return@launchIO
 
+            paginator.loadNextItems()
+        }
+    }
+
+    /**
+     * Runs the search of the filter sheet. Author, group and list searches open their own screen,
+     * so Browse does not change.
+     */
+    fun search() {
+        viewModelScope.launchIO {
             // If no new search is provided, we use the existing filters in state
-            val currentMode = browseScreenState.value.filters.queryMode
-            val currentQuery = browseScreenState.value.filters.query.text
+            val filters = browseScreenState.value.filters
+            val currentMode = filters.queryMode
+            val currentQuery = filters.query.text
 
             when (currentMode) {
                 QueryType.Author -> {
@@ -415,7 +427,8 @@ class BrowseViewModel : ViewModel() {
 
                 else -> {
                     // Standard Title/Tag search
-                    paginator.loadNextItems()
+                    _browseScreenState.update { it.copy(searchFilters = filters) }
+                    getSearchPage()
                 }
             }
         }
