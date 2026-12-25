@@ -22,11 +22,14 @@ import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.unmockkStatic
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -95,6 +98,7 @@ class BrowseViewModelTest {
     private lateinit var calculateDexFilterUseCase: CalculateDexFilterUseCase
 
     private val savedFilterStore = mutableListOf<BrowseFilterImpl>()
+    private val requestedPages = mutableListOf<Int>()
 
     private val defaultVisibleRatings =
         setOf(MdConstants.ContentRating.safe, MdConstants.ContentRating.suggestive)
@@ -131,6 +135,22 @@ class BrowseViewModelTest {
         every { Dispatchers.IO } returns
             object : CoroutineDispatcher() {
                 override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+            }
+    }
+
+    /**
+     * Makes each search request take a second. Page n is item n of [pages]. MangaDex answers a
+     * request for a later page with an empty page, until it refuses the requests. Here it refuses
+     * every page after 5.
+     */
+    private fun answerSearch(vararg pages: Pair<Boolean, List<DisplayManga>>) {
+        coEvery { mockBrowseRepository.getSearchPage(any(), any()) } coAnswers
+            {
+                val page = firstArg<Int>()
+                requestedPages += page
+                delay(1.seconds)
+                if (page > 5) Err(ResultError.Generic("page $page"))
+                else Ok(pages.getOrNull(page - 1) ?: (false to emptyList()))
             }
     }
 
@@ -690,5 +710,113 @@ class BrowseViewModelTest {
                         listOf(displayManga)
                 }
             }
+        }
+
+    @Test
+    fun `given a search without results when it ends then asks for no other page`() = runTest {
+        // Given
+        answerSearch(false to emptyList())
+        val viewModel = BrowseViewModel()
+
+        // When
+        viewModel.getSearchPage()
+        advanceUntilIdle()
+
+        // Then
+        requestedPages shouldContainExactly listOf(1)
+        val state = viewModel.browseScreenState.value
+        state.displayMangaHolder.allDisplayManga.shouldBeEmpty()
+        state.endReached shouldBe true
+        state.initialLoading shouldBe false
+        state.pageLoading shouldBe false
+        state.error shouldBe null
+    }
+
+    @Test
+    fun `given a search without results when the next search runs then shows its first page`() =
+        runTest {
+            // Given
+            answerSearch(false to emptyList())
+            val viewModel = BrowseViewModel()
+            viewModel.getSearchPage()
+            advanceTimeBy(1.5.seconds)
+            viewModel.browseScreenState.value.initialLoading shouldBe false
+
+            // When
+            answerSearch(false to listOf(displayManga))
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+
+            // Then
+            requestedPages shouldContainExactly listOf(1, 1)
+            val state = viewModel.browseScreenState.value
+            state.displayMangaHolder.allDisplayManga shouldContainExactly listOf(displayManga)
+            state.error shouldBe null
+        }
+
+    @Test
+    fun `given a search without results when another tab is opened then stays on that tab`() =
+        runTest {
+            // Given
+            answerSearch(false to emptyList())
+            val viewModel = BrowseViewModel()
+            viewModel.getSearchPage()
+            advanceTimeBy(1.5.seconds)
+
+            // When
+            viewModel.changeScreenType(BrowseScreenType.Homepage)
+            advanceUntilIdle()
+
+            // Then
+            viewModel.browseScreenState.value.screenType shouldBe BrowseScreenType.Homepage
+        }
+
+    @Test
+    fun `given a library filter that hides the first page when a search runs then loads pages until a title shows`() =
+        runTest {
+            // Given
+            every { mockPreferences.browseDisplayMode() } returns
+                mockPreference(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+            answerSearch(
+                true to listOf(displayManga.copy(url = "/title/2", inLibrary = true)),
+                true to listOf(displayManga),
+                false to listOf(displayManga.copy(url = "/title/3")),
+            )
+            val viewModel = BrowseViewModel()
+
+            // When
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+
+            // Then
+            requestedPages shouldContainExactly listOf(1, 2)
+            val state = viewModel.browseScreenState.value
+            state.displayMangaHolder.filteredDisplayManga shouldContainExactly listOf(displayManga)
+            state.endReached shouldBe false
+        }
+
+    @Test
+    fun `given a library filter that hides every result when the last page is loaded then asks for no other page`() =
+        runTest {
+            // Given
+            every { mockPreferences.browseDisplayMode() } returns
+                mockPreference(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+            answerSearch(
+                true to listOf(displayManga.copy(url = "/title/2", inLibrary = true)),
+                false to listOf(displayManga.copy(url = "/title/3", inLibrary = true)),
+            )
+            val viewModel = BrowseViewModel()
+
+            // When
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+
+            // Then
+            requestedPages shouldContainExactly listOf(1, 2)
+            val state = viewModel.browseScreenState.value
+            state.displayMangaHolder.allDisplayManga shouldHaveSize 2
+            state.displayMangaHolder.filteredDisplayManga.shouldBeEmpty()
+            state.endReached shouldBe true
+            state.error shouldBe null
         }
 }

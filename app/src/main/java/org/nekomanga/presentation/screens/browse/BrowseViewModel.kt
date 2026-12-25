@@ -171,7 +171,8 @@ class BrowseViewModel : ViewModel() {
                         endReached = !hasNextPage,
                     )
                 }
-                if (filteredDisplayManga.isEmpty()) {
+                // The library filter can hide every title that is loaded so far
+                if (hasNextPage && filteredDisplayManga.isEmpty()) {
                     loadNextItems()
                 }
             },
