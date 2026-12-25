@@ -55,7 +55,7 @@ object Notifications {
 
         object Status {
             const val Progress = -1001
-            const val Complete = -1002
+            const val LoggedOut = -1002
             const val Error = -1003
         }
 

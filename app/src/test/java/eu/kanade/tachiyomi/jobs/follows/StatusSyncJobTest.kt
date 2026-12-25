@@ -26,6 +26,7 @@ import eu.kanade.tachiyomi.source.online.MangaDex
 import eu.kanade.tachiyomi.source.online.MangaDexLoginHelper
 import eu.kanade.tachiyomi.source.online.handlers.FollowsHandler
 import eu.kanade.tachiyomi.source.online.handlers.StatusHandler
+import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notificationManager
 import eu.kanade.tachiyomi.util.system.toast
@@ -43,6 +44,7 @@ import io.mockk.unmockkAll
 import io.mockk.verify
 import java.io.IOException
 import java.util.IdentityHashMap
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -52,17 +54,21 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.nekomanga.R
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.domain.manga.SourceManga
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
 import tachiyomi.core.preference.Preference
@@ -86,7 +92,10 @@ class StatusSyncJobTest {
         coEvery { getLibraryList() } returns emptyList()
         coEvery { getMangaByUrls(any()) } returns emptyList()
     }
-    private val mangaDex: MangaDex = mockk { coEvery { fetchAllFollows() } returns Ok(emptyList()) }
+    private val mangaDex: MangaDex = mockk {
+        every { id } returns 1L
+        coEvery { fetchAllFollows() } returns Ok(emptyList())
+    }
     private val loginHelper: MangaDexLoginHelper = mockk { every { isLoggedIn() } returns true }
 
     private var storedPushIds = ""
@@ -111,7 +120,8 @@ class StatusSyncJobTest {
         )
         Injekt.addSingleton(
             mockk<MangaDexPreferences> {
-                every { mangaDexPullToLibraryIndices().get() } returns emptySet()
+                every { mangaDexPullToLibraryIndices().get() } returns
+                    setOf(FollowStatus.READING.int.toString())
                 every { followsPushIds() } returns this@StatusSyncJobTest.followsPushIds
             },
         )
@@ -393,6 +403,109 @@ class StatusSyncJobTest {
     }
 
     @Test
+    fun `a finished pull shows only that it is complete, for three seconds`() = runTest {
+        val screen = recordScreen(foreground = true)
+        StatusSyncJob.startNow(context, StatusSyncJob.followsFromDex)
+
+        val job = launch { runJob(queuedRequest.captured.workSpec.input) }
+        advanceTimeBy(2.9.seconds)
+
+        assertEquals(
+            mapOf(Notifications.Id.Status.Progress to complete("Syncing follows complete")),
+            screen.notifications,
+        )
+        // WorkManager removes the notification when the job ends
+        assertTrue(job.isActive)
+    }
+
+    @Test
+    fun `the library update a pull starts does not bring its progress notification back`() =
+        runTest {
+            val screen = recordScreen(foreground = true)
+            StatusSyncJob.startNow(context, StatusSyncJob.followsFromDex)
+
+            launch { runJob(queuedRequest.captured.workSpec.input) }
+            advanceTimeBy(1.seconds)
+            screen.startAnotherForegroundJob()
+
+            assertEquals(
+                mapOf(Notifications.Id.Status.Progress to complete("Syncing follows complete")),
+                screen.notifications,
+            )
+        }
+
+    @Test
+    fun `a finished push shows only that it is complete, for three seconds`() = runTest {
+        val screen = recordScreen(foreground = true)
+        StatusSyncJob.startSelectedNow(workManager, listOf(5L, 7L))
+
+        val job = launch { runJob(queuedRequest.captured.workSpec.input) }
+        advanceTimeBy(2.9.seconds)
+
+        assertEquals(
+            mapOf(
+                Notifications.Id.Status.Progress to
+                    complete("Syncing Manga to Follows List complete"),
+            ),
+            screen.notifications,
+        )
+        assertTrue(job.isActive)
+    }
+
+    @Test
+    fun `a failed pull ends at once, and its progress notification with it`() = runTest {
+        coEvery { mangaDex.fetchAllFollows() } returns Err(ResultError.Generic("timeout"))
+        StatusSyncJob.startNow(context, StatusSyncJob.followsFromDex)
+
+        runJob(queuedRequest.captured.workSpec.input)
+
+        assertEquals(0L, currentTime)
+    }
+
+    @Test
+    fun `a stopped sync removes its progress notification at once`() = runTest {
+        val screen = recordScreen()
+        val adding = CompletableDeferred<Unit>()
+        coEvery { mangaDex.fetchAllFollows() } returns Ok(listOf(follow("A title")))
+        coEvery { mangaRepository.insertManga(any()) } coAnswers
+            {
+                adding.complete(Unit)
+                awaitCancellation()
+            }
+        StatusSyncJob.startNow(context, StatusSyncJob.followsFromDex)
+
+        val stopped = launch { runJob(queuedRequest.captured.workSpec.input) }
+        adding.await()
+        assertEquals(
+            mapOf(Notifications.Id.Status.Progress to progress("A title", "0/1")),
+            screen.notifications,
+        )
+        stopped.cancelAndJoin()
+
+        assertEquals(emptyMap<Int, Posted>(), screen.notifications)
+        assertEquals(0L, currentTime)
+    }
+
+    @Test
+    fun `a sync while logged out says so without a Cancel until the next sync`() = runTest {
+        val screen = recordScreen()
+        every { loginHelper.isLoggedIn() } returnsMany listOf(false, true)
+        StatusSyncJob.startNow(context, StatusSyncJob.followsFromDex)
+        val pull = queuedRequest.captured.workSpec.input
+
+        runJob(pull)
+        assertEquals(
+            mapOf(
+                Notifications.Id.Status.LoggedOut to Posted("Not logged into MangaDex cannot sync"),
+            ),
+            screen.notifications,
+        )
+        runJob(pull)
+
+        assertEquals(emptyMap<Int, Posted>(), screen.notifications)
+    }
+
+    @Test
     fun `a pull stopped while it fetches the follows shows no error`() = runTest {
         val screen = recordScreen()
         val fetching = CompletableDeferred<Unit>()
@@ -435,7 +548,7 @@ class StatusSyncJobTest {
         every { any<Context>().notificationManager } returns notificationManager
         // The job's last call, made while WorkManager still has it running, so the push this
         // selection queues waits behind the failed one
-        every { notificationManager.cancel(Notifications.Id.Status.Complete) } answers
+        every { notificationManager.cancel(Notifications.Id.Status.LoggedOut) } answers
             {
                 StatusSyncJob.startSelectedNow(workManager, listOf(9L))
             }
@@ -524,6 +637,14 @@ class StatusSyncJobTest {
         }
     }
 
+    private fun follow(title: String) =
+        SourceManga(
+            currentThumbnail = "",
+            url = "/title/6b1eb93e-473a-4ab3-9922-1a66d2a29a4a",
+            title = title,
+            displayTextRes = FollowStatus.READING.stringRes,
+        )
+
     private suspend fun runJob(input: Data): Result = newJob(input).doWork()
 
     private fun newJob(input: Data): StatusSyncJob {
@@ -535,9 +656,19 @@ class StatusSyncJobTest {
         val title: String = "",
         val text: String = "",
         val hasAction: Boolean = false,
+        val progress: String = "",
         val opens: PendingIntent? = null,
         val autoCancel: Boolean = false,
     )
+
+    private fun progress(title: String, progress: String = "") =
+        Posted(title, hasAction = true, progress = progress, autoCancel = true)
+
+    /**
+     * Has no Cancel action, which would stop the pushes queued behind the sync. The full bar gets
+     * it past the limit that Android has for quick updates.
+     */
+    private fun complete(title: String) = Posted(title, progress = "1/1")
 
     /** Has no Cancel action, which would stop a later sync. Pull starts in the settings. */
     private fun failedPull(reason: String) =
@@ -554,9 +685,21 @@ class StatusSyncJobTest {
         val posted = mutableListOf<Posted>()
         val notifications = mutableMapOf<Int, Posted>()
         val toasts = mutableListOf<String>()
+
+        /** The one WorkManager keeps for the job while it runs in the foreground */
+        var foreground: Posted? = null
+
+        /** WorkManager then posts the notification it keeps for the first job again */
+        fun startAnotherForegroundJob() {
+            foreground?.let { notifications[Notifications.Id.Status.Progress] = it }
+        }
     }
 
-    private fun recordScreen(): Screen {
+    /**
+     * With [foreground] the job runs in the foreground, and Android does not let the app remove its
+     * progress notification.
+     */
+    private fun recordScreen(foreground: Boolean = false): Screen {
         val screen = Screen()
         val built = IdentityHashMap<Notification, Posted>()
         every { any<Context>().notificationBuilder(any(), any()) } answers
@@ -573,16 +716,36 @@ class StatusSyncJobTest {
                         screen.posted += posted
                         screen.notifications[firstArg()] = posted
                     }
-                every { cancel(any<Int>()) } answers { screen.notifications -= firstArg<Int>() }
+                every { cancel(any<Int>()) } answers
+                    {
+                        val id = firstArg<Int>()
+                        if (!foreground || id != Notifications.Id.Status.Progress) {
+                            screen.notifications -= id
+                        }
+                    }
             }
         every { any<Context>().notificationManager } returns notificationManager
+        if (foreground) {
+            coEvery { any<CoroutineWorker>().tryToSetForeground() } coAnswers
+                {
+                    val info = firstArg<CoroutineWorker>().getForegroundInfo()
+                    val posted = built.getValue(info.notification)
+                    screen.foreground = posted
+                    screen.notifications[info.notificationId] = posted
+                }
+        }
         every { any<Context>().toast(any<String>(), any()) } answers
             {
                 screen.toasts += secondArg<String>()
             }
+        every { context.getString(R.string.syncing_follows) } returns "Begin syncing follows"
         every { context.getString(R.string.sync_follows_failed) } returns "Syncing follows failed"
         every { context.getString(R.string.sync_follows_complete) } returns
             "Syncing follows complete"
+        every { context.getString(R.string.sync_to_follows_complete) } returns
+            "Syncing Manga to Follows List complete"
+        every { context.getString(R.string.not_logged_into_mangadex_cannot_sync) } returns
+            "Not logged into MangaDex cannot sync"
         every { context.getString(R.string.pull_follows_to_library_toast, 0) } returns
             "Pulled 0 new manga from MangaDex"
         return screen
@@ -617,6 +780,11 @@ class StatusSyncJobTest {
         every { builder.setAutoCancel(any()) } answers
             {
                 content = content.copy(autoCancel = firstArg())
+                builder
+            }
+        every { builder.setProgress(any(), any(), any()) } answers
+            {
+                content = content.copy(progress = "${secondArg<Int>()}/${firstArg<Int>()}")
                 builder
             }
         every { builder.addAction(any<Int>(), any<CharSequence>(), any<PendingIntent>()) } answers
