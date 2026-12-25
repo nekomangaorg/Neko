@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -160,6 +161,16 @@ fun WebViewWrapper(
                         if (!shouldOverrideUrlLoading(request))
                             request?.let { view?.loadUrl(it.url.toString(), headers) }
                         return super.shouldOverrideUrlLoading(view, request)
+                    }
+
+                    // Android closes the app when a WebView does not handle this
+                    override fun onRenderProcessGone(
+                        view: WebView,
+                        detail: RenderProcessGoneDetail,
+                    ): Boolean {
+                        context.toast(R.string.information_webview_crashed, Toast.LENGTH_LONG)
+                        onClose()
+                        return true
                     }
                 }
             }
