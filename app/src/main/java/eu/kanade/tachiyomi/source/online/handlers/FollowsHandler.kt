@@ -1,10 +1,8 @@
 package eu.kanade.tachiyomi.source.online.handlers
 
 import com.github.michaelbull.result.Err
-import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
-import com.github.michaelbull.result.andThen
-import com.github.michaelbull.result.getOrElse
+import com.github.michaelbull.result.coroutines.coroutineBinding
 import com.skydoves.sandwich.ApiResponse
 import com.skydoves.sandwich.getOrNull
 import com.skydoves.sandwich.getOrThrow
@@ -26,7 +24,6 @@ import eu.kanade.tachiyomi.util.getOrResultError
 import eu.kanade.tachiyomi.util.lang.toDisplayMessage
 import eu.kanade.tachiyomi.util.log
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import org.nekomanga.constants.MdConstants
@@ -46,46 +43,32 @@ class FollowsHandler {
         Injekt.get<NetworkServices>().authService
     }
 
-    /** fetch all follows */
+    /**
+     * Fetches all follows. One failed request fails the whole list, because a title without its
+     * status reads as unfollowed and a missing page leaves its titles out.
+     */
     suspend fun fetchAllFollows(): Result<List<SourceManga>, ResultError> {
         return withContext(Dispatchers.IO) {
             return@withContext runCatching {
-                val readingFuture = async { statusHandler.fetchReadingStatusForAllManga() }
+                coroutineBinding {
+                    val readingStatuses = async { statusHandler.fetchReadingStatusForAllManga() }
+                    val firstPage = fetchOffset(0).bind()
+                    val resultCount = minOf(firstPage.total, MAX_RESULTS)
+                    val otherPages =
+                        (firstPage.limit until resultCount step firstPage.limit)
+                            .map { offset -> async { fetchOffset(offset) } }
+                            .awaitAll()
 
-                fetchOffset(0)
-                    .andThen { mangaListDto ->
-                        Ok(
-                            when (mangaListDto.total > mangaListDto.limit) {
-                                    true ->
-                                        fetchRestOfFollows(
-                                            mangaListDto.limit,
-                                            mangaListDto.total,
-                                        ) + mangaListDto
-                                    false -> listOf(mangaListDto)
-                                }
-                                .map { it.data }
-                                .flatten(),
-                        )
-                    }
-                    .andThen { allResults ->
-                        Ok(allFollowsParser(allResults, readingFuture.await()))
-                    }
+                    allFollowsParser(
+                        (otherPages + firstPage).flatMap { it.data },
+                        readingStatuses.await(),
+                    )
+                }
             }
                 .getOrElse {
                     TimberKt.e(it) { "Error fetching all follows" }
                     Err(ResultError.Generic(it.toDisplayMessage()))
                 }
-        }
-    }
-
-    private suspend fun fetchRestOfFollows(limit: Int, total: Int): List<MangaListDto> {
-        return withContext(Dispatchers.IO) {
-            val totalRequestNo = (total / limit)
-
-            (1..totalRequestNo)
-                .map { pos -> async { fetchOffset(pos * limit) } }
-                .awaitAll()
-                .mapNotNull { it.getOrElse { null } }
         }
     }
 
@@ -224,5 +207,10 @@ class FollowsHandler {
                 }
             return@withContext track
         }
+    }
+
+    private companion object {
+        /** MangaDex rejects a request if its offset plus its limit is more than this. */
+        const val MAX_RESULTS = 10_000
     }
 }

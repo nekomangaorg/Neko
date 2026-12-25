@@ -94,7 +94,7 @@ data class AuthorDataDto(
 
 @Serializable data class ReadingStatusDto(val status: String?)
 
-@Serializable data class ReadingStatusMapDto(val statuses: Map<String, String?>)
+@Serializable data class ReadingStatusMapDto(val statuses: JsonElement)
 
 @Serializable data class ReadChapterDto(val data: List<String>)
 
