@@ -2,7 +2,7 @@ package org.nekomanga.core.network.interceptor
 
 import okhttp3.Interceptor
 import okhttp3.Response
-import org.nekomanga.constants.Constants
+import tachiyomi.core.util.system.WebViewUtil
 
 class UserAgentInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -13,7 +13,7 @@ class UserAgentInterceptor : Interceptor {
                 originalRequest
                     .newBuilder()
                     .removeHeader("User-Agent")
-                    .addHeader("User-Agent", Constants.USER_AGENT)
+                    .addHeader("User-Agent", WebViewUtil.getDefaultUserAgent())
                     .build()
             chain.proceed(newRequest)
         } else {
