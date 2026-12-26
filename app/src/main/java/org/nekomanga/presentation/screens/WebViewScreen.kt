@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -130,6 +132,7 @@ fun WebViewWrapper(
                 )
             }
 
+            val currentOnClose by rememberUpdatedState(onClose)
             val webClient = remember {
                 object : AccompanistWebViewClient() {
 
@@ -159,6 +162,16 @@ fun WebViewWrapper(
                         if (!shouldOverrideUrlLoading(request))
                             request?.let { view?.loadUrl(it.url.toString(), headers) }
                         return super.shouldOverrideUrlLoading(view, request)
+                    }
+
+                    // Android closes the app when a WebView does not handle this
+                    override fun onRenderProcessGone(
+                        view: WebView,
+                        detail: RenderProcessGoneDetail,
+                    ): Boolean {
+                        context.toast(R.string.information_webview_crashed, Toast.LENGTH_LONG)
+                        currentOnClose()
+                        return true
                     }
                 }
             }

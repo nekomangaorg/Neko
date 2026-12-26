@@ -1274,6 +1274,8 @@
 
     <!-- Webview -->
     <string name="information_cloudflare_bypass_failure">Failed to bypass Cloudflare</string>
+    <!-- Do not translate "WebView" -->
+    <string name="information_webview_crashed">WebView stopped working</string>
     <string name="information_webview_outdated">Please update the WebView app for better compatibility</string>
     <!-- Do not translate "WebView" -->
     <string name="information_webview_required">WebView is required for Neko</string>
