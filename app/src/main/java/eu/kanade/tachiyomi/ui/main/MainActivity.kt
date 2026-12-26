@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -96,19 +97,10 @@ class MainActivity : BaseMainActivity() {
             } else if (!viewModel.preferences.hasShownOnboarding().get() && !isBenchmark) {
                 Screens.Onboarding
             } else {
-                when (viewModel.preferences.startingTab().get()) {
-                    1 -> {
-                        if (viewModel.preferences.lastUsedStartingTab().get() == 0) {
-                            Screens.Library()
-                        } else {
-                            Screens.Feed
-                        }
-                    }
-
-                    -2 -> Screens.Feed
-                    -3 -> Screens.Browse()
-                    else -> Screens.Library()
-                }
+                startingTabScreen(
+                    startingTab = viewModel.preferences.startingTab().get(),
+                    lastUsedTab = viewModel.preferences.lastUsedStartingTab().get(),
+                )
             }
 
         handleDeepLink(intent)
@@ -164,13 +156,19 @@ class MainActivity : BaseMainActivity() {
                 }
             }
 
-            val isLibrary = backStack.firstOrNull() is Screens.Library
+            val lastUsedTab = lastUsedTab(backStack)
 
-            DisposableEffect(lifecycleOwner, isLibrary) {
+            // Save the tab when it opens. When the user leaves Neko, another screen can be open.
+            LifecycleResumeEffect(lastUsedTab) {
+                if (lastUsedTab != null) viewModel.saveLastUsedTab(lastUsedTab)
+                onPauseOrDispose {}
+            }
+
+            DisposableEffect(lifecycleOwner) {
                 // Create an observer
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_DESTROY) {
-                        viewModel.saveExtras(isLibrary)
+                        viewModel.saveExtras()
                     }
                 }
 
