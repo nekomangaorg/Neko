@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.work.WorkInfo
@@ -67,6 +68,7 @@ import org.nekomanga.presentation.screens.MainScreen
 import org.nekomanga.presentation.screens.Screens
 import org.nekomanga.presentation.screens.main.BottomBar
 import org.nekomanga.presentation.screens.main.NavigationSideBar
+import org.nekomanga.presentation.screens.openLink
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
@@ -87,13 +89,16 @@ class MainActivity : BaseMainActivity() {
             window.isNavigationBarContrastEnforced = false
         }
 
-        val isInitialDeepLink = isDeepLink(intent)
+        // An intent must open its link only once. Android sends the first one again when it makes
+        // the activity new, for example after a rotation, and when Recents starts a closed Neko.
+        val isUsedIntent =
+            savedInstanceState != null ||
+                intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        val isInitialDeepLink = !isUsedIntent && isDeepLink(intent)
         val isBenchmark = intent.getBooleanExtra("is_benchmark", false)
 
         val startingScreen =
-            if (isInitialDeepLink) {
-                Screens.Loading(false)
-            } else if (!viewModel.preferences.hasShownOnboarding().get() && !isBenchmark) {
+            if (!viewModel.preferences.hasShownOnboarding().get() && !isBenchmark) {
                 Screens.Onboarding
             } else {
                 when (viewModel.preferences.startingTab().get()) {
@@ -111,7 +116,9 @@ class MainActivity : BaseMainActivity() {
                 }
             }
 
-        handleDeepLink(intent)
+        if (!isUsedIntent) {
+            handleDeepLink(intent)
+        }
 
         if (Migrations.upgrade(viewModel.preferences)) {
             if (!BuildConfig.DEBUG && !isBenchmark) {
@@ -129,7 +136,10 @@ class MainActivity : BaseMainActivity() {
 
             val lifecycleOwner = LocalLifecycleOwner.current
 
-            val backStack = rememberNavBackStack(startingScreen)
+            val backStack =
+                rememberNavBackStack(
+                    if (isInitialDeepLink) Screens.Loading(false) else startingScreen,
+                )
 
             val selectedItemIndex =
                 remember(backStack.lastOrNull()) {
@@ -185,9 +195,7 @@ class MainActivity : BaseMainActivity() {
 
             LaunchedEffect(deepLink) {
                 if (deepLink != null) {
-                    backStack.clear()
-
-                    backStack.addAll(deepLink!!)
+                    openLink(backStack, deepLink!!, startingScreen.takeIf { isTaskRoot })
                     viewModel.consumeDeepLink()
                 }
             }
@@ -375,7 +383,9 @@ class MainActivity : BaseMainActivity() {
                         val mangaRepository: MangaRepository = Injekt.get()
 
                         val downloadManager = Injekt.get<DownloadManager>()
-                        lifecycleScope.launch(Dispatchers.Default) {
+                        // A rotation stops lifecycleScope, and the new activity does not open the
+                        // link again
+                        viewModel.viewModelScope.launch(Dispatchers.Default) {
                             val chapters = chapterRepository.getChaptersForManga(mangaId)
                             mangaRepository.getMangaById(mangaId)?.let { manga ->
                                 val availableChapters = chapters.filter {
