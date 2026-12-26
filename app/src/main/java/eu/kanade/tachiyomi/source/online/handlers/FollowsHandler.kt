@@ -23,6 +23,7 @@ import eu.kanade.tachiyomi.source.online.utils.toSourceManga
 import eu.kanade.tachiyomi.util.getOrResultError
 import eu.kanade.tachiyomi.util.lang.toDisplayMessage
 import eu.kanade.tachiyomi.util.log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
@@ -66,6 +67,7 @@ class FollowsHandler {
                 }
             }
                 .getOrElse {
+                    if (it is CancellationException) throw it
                     TimberKt.e(it) { "Error fetching all follows" }
                     Err(ResultError.Generic(it.toDisplayMessage()))
                 }

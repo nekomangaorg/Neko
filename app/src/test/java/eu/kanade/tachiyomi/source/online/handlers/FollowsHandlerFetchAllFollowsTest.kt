@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.source.online.handlers
 
+import android.util.Log
 import com.github.michaelbull.result.get
 import com.github.michaelbull.result.getError
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -10,6 +11,9 @@ import io.mockk.mockk
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
@@ -20,11 +24,13 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
+import timber.log.Timber
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
@@ -36,6 +42,9 @@ class FollowsHandlerFetchAllFollowsTest {
     /** The number of titles the account follows. A page has only its first title in it. */
     private var total = 1
 
+    /** The page size in the answers of MangaDex. */
+    private var pageSize = PAGE_SIZE
+
     /** The offsets of the pages that fail. */
     private var failedPages = emptySet<Int>()
 
@@ -44,6 +53,8 @@ class FollowsHandlerFetchAllFollowsTest {
 
     /** The offset of every page the app asked for. */
     private val requestedPages = CopyOnWriteArrayList<Int>()
+
+    private val loggedErrors = CopyOnWriteArrayList<String>()
 
     private val server = Interceptor { chain ->
         val url = chain.request().url
@@ -63,6 +74,13 @@ class FollowsHandlerFetchAllFollowsTest {
 
     @Before
     fun setup() {
+        Timber.plant(
+            object : Timber.Tree() {
+                override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                    if (priority == Log.ERROR) loggedErrors += message
+                }
+            },
+        )
         Injekt = InjektScope(DefaultRegistrar())
         val okHttpClient = OkHttpClient.Builder().addInterceptor(server).build()
         Injekt.addSingleton(
@@ -83,6 +101,7 @@ class FollowsHandlerFetchAllFollowsTest {
 
     @After
     fun tearDown() {
+        Timber.uprootAll()
         Injekt = InjektScope(DefaultRegistrar())
     }
 
@@ -137,6 +156,28 @@ class FollowsHandlerFetchAllFollowsTest {
         }
 
     @Test
+    fun `a load that the user stops logs no error`() =
+        runTest(timeout = 10.seconds) {
+            val requested = CompletableDeferred<Unit>()
+            val testEnded = CountDownLatch(1)
+            statuses = {
+                requested.complete(Unit)
+                testEnded.await()
+                200 to """{"result":"ok","statuses":{}}"""
+            }
+
+            try {
+                val load = launch { FollowsHandler().fetchAllFollows() }
+                requested.await()
+                load.cancelAndJoin()
+
+                assertEquals(emptyList<String>(), loggedErrors)
+            } finally {
+                testEnded.countDown()
+            }
+        }
+
+    @Test
     fun `no page is requested after the last title`() = runTest {
         total = 200
 
@@ -149,6 +190,14 @@ class FollowsHandlerFetchAllFollowsTest {
         total = 10_050
 
         assertEquals(100, statusByTitle()?.size)
+    }
+
+    @Test
+    fun `a page size of 0 fails the list`() = runTest {
+        total = 250
+        pageSize = 0
+
+        assertTrue(FollowsHandler().fetchAllFollows().isErr)
     }
 
     @Test
@@ -175,7 +224,7 @@ class FollowsHandlerFetchAllFollowsTest {
             else -> {
                 val titles = if (offset < total) title(offset) else ""
                 200 to
-                    """{"result":"ok","limit":$PAGE_SIZE,"offset":$offset,"total":$total,"data":[$titles]}"""
+                    """{"result":"ok","limit":$pageSize,"offset":$offset,"total":$total,"data":[$titles]}"""
             }
         }
     }
