@@ -1,6 +1,7 @@
 package org.nekomanga.presentation.screens.settings.screens
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -12,6 +13,7 @@ import eu.kanade.tachiyomi.util.system.getActivity
 import java.util.Date
 import org.nekomanga.R
 import org.nekomanga.core.security.SecurityPreferences
+import org.nekomanga.presentation.extensions.collectAsState
 import org.nekomanga.presentation.screens.settings.Preference
 import org.nekomanga.presentation.screens.settings.widgets.SearchTerm
 
@@ -26,6 +28,7 @@ internal class SecuritySettingsScreen(
     @Composable
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
+        val requireUnlock by securityPreferences.useBiometrics().collectAsState()
         return listOf(
             Preference.PreferenceItem.SwitchPreference(
                 pref = securityPreferences.useBiometrics(),
@@ -46,7 +49,7 @@ internal class SecuritySettingsScreen(
             ),
             Preference.PreferenceItem.ListPreference(
                 pref = securityPreferences.lockAfter(),
-                enabled = securityPreferences.useBiometrics().get(),
+                enabled = requireUnlock,
                 title = stringResource(R.string.lock_when_idle),
                 entries =
                     listOf(0, 2, 5, 10, 20, 30, 60, 90, 120, -1)

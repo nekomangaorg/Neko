@@ -329,12 +329,21 @@ internal class TrackingSettingsScreen(
                     subtitle = stringResource(R.string.updates_tracking_details),
                 ),
                 SearchTerm(title = stringResource(R.string.auto_track)),
-                SearchTerm(title = stringResource(R.string.anilist)),
-                SearchTerm(title = stringResource(R.string.kitsu)),
-                SearchTerm(title = stringResource(R.string.myanimelist)),
-                SearchTerm(title = stringResource(R.string.manga_updates)),
-                SearchTerm(title = stringResource(R.string.mangabaka)),
-            )
+            ) +
+                listOf(
+                        R.string.anilist,
+                        R.string.kitsu,
+                        R.string.myanimelist,
+                        R.string.manga_updates,
+                        R.string.mangabaka,
+                    )
+                    .map { stringResource(it) }
+                    .flatMap { tracker ->
+                        listOf(
+                            SearchTerm(title = tracker),
+                            SearchTerm(title = stringResource(R.string.sign_in), group = tracker),
+                        )
+                    }
         }
     }
 }

@@ -88,6 +88,41 @@ class PreferenceRowTest {
     }
 
     @Test
+    fun `given a hidden setting and a search term without a group when it is searched then the header of its group is found`() {
+        val index =
+            listOf(paged, webtoon).toRows().indexOfSetting(SearchTerm(title = "Page layout"))
+
+        assertEquals(3, index)
+    }
+
+    @Test
+    fun `given a hidden setting without a group when it is searched then the setting above it is found`() {
+        val rows =
+            listOf(
+                    TextPreference(title = "Secure screen"),
+                    TextPreference(title = "Require unlock"),
+                    TextPreference(title = "Lock when idle", enabled = false),
+                )
+                .toRows()
+
+        assertEquals(1, rows.indexOfSetting(SearchTerm(title = "Lock when idle")))
+    }
+
+    @Test
+    fun `given only hidden settings above a hidden setting when it is searched then no row is found`() {
+        val rows =
+            listOf(
+                    TextPreference(title = "Require unlock", enabled = false),
+                    TextPreference(title = "Lock when idle", enabled = false),
+                    TextPreference(title = "Secure screen"),
+                )
+                .toRows()
+
+        assertEquals(-1, rows.indexOfSetting(SearchTerm(title = "Require unlock")))
+        assertEquals(-1, rows.indexOfSetting(SearchTerm(title = "Lock when idle")))
+    }
+
+    @Test
     fun `given the title of a group when it is searched then its header is found`() {
         val rows =
             listOf(paged, webtoon, PreferenceGroup("Storage usage", preferenceItems = emptyList()))

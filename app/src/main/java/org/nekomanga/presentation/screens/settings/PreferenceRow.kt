@@ -47,16 +47,25 @@ private fun Preference.PreferenceGroup.toRows(): List<PreferenceRow> =
 
 /**
  * Returns the index of the setting that [term] describes, or -1. A term can also be the title of a
- * group, and a setting can be hidden while another setting is off. The header of the group is the
- * result then.
+ * group. The result is then the header of the group.
+ *
+ * A setting can be hidden while another setting is off. The result is then the header of its group,
+ * or the closest setting above it when it has no group.
  */
 internal fun List<PreferenceRow>.indexOfSetting(term: SearchTerm): Int {
-    val setting = indexOfFirst { row ->
-        row is PreferenceRow.Setting &&
-            row.item.enabled &&
-            row.item.title == term.title &&
-            (term.group == null || row.group == term.group)
-    }
-    if (setting >= 0) return setting
-    return indexOfFirst { it is PreferenceRow.Header && it.title == (term.group ?: term.title) }
+    fun PreferenceRow.isSearched() =
+        this is PreferenceRow.Setting &&
+            item.title == term.title &&
+            (term.group == null || group == term.group)
+
+    val shown = indexOfFirst { it.isSearched() && it.isShownSetting() }
+    if (shown >= 0) return shown
+
+    val hidden = indexOfFirst { it.isSearched() }
+    val group = term.group ?: (getOrNull(hidden) as? PreferenceRow.Setting)?.group ?: term.title
+    val header = indexOfFirst { it is PreferenceRow.Header && it.title == group }
+    if (header >= 0) return header
+    return (0 until hidden).lastOrNull { this[it].isShownSetting() } ?: -1
 }
+
+private fun PreferenceRow.isShownSetting() = this is PreferenceRow.Setting && item.enabled
