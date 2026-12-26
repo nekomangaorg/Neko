@@ -35,7 +35,11 @@ object Screens {
     @Serializable data class DeepLink(val host: String, val path: String, val id: String) : Screen
 
     object Settings {
-        @Serializable data class Main(val deepLink: Screen? = null) : Screen
+        /**
+         * A link that opens while the settings are open gets a new [visit]. NavDisplay keeps the
+         * state of equal keys, so without it the settings would stay on the page that is open.
+         */
+        @Serializable data class Main(val deepLink: Screen? = null, val visit: Int = 0) : Screen
 
         @Serializable data object General : Screen
 

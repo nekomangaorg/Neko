@@ -2,6 +2,7 @@ package org.nekomanga.presentation.screens
 
 import androidx.navigation3.runtime.NavKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.nekomanga.presentation.components.AppBar
 
@@ -9,6 +10,8 @@ class MainBackStackTest {
 
     private val manga = Screens.Manga(1L)
     private val similar = Screens.Similar("uuid")
+    private val mangaDexSettings = listOf(Screens.Settings.Main(Screens.Settings.MangaDex))
+    private val readerSettings = listOf(Screens.Settings.Main(Screens.Settings.Reader))
 
     @Test
     fun `given two open screens when Back is pressed then only the top one closes`() {
@@ -100,6 +103,86 @@ class MainBackStackTest {
         assertEquals(listOf(Screens.Feed, Screens.Stats), tapMoreItemTwice { statsClick() })
         assertEquals(listOf(Screens.Feed, Screens.About), tapMoreItemTwice { aboutClick() })
     }
+
+    @Test
+    fun `given open screens when a settings link opens then Back returns to them`() {
+        val backStack = mutableListOf<NavKey>(Screens.Feed, manga)
+
+        openLink(backStack, mangaDexSettings, startingScreen = Screens.Library())
+
+        assertEquals(Screens.Settings.MangaDex, openSettingsPage(backStack))
+        closeTopScreen(backStack)
+        assertEquals(listOf(Screens.Feed, manga), backStack)
+    }
+
+    @Test
+    fun `given a link that started Neko when its settings close then the starting tab shows`() {
+        val backStack = mutableListOf<NavKey>(Screens.Loading(false))
+
+        openLink(backStack, mangaDexSettings, startingScreen = Screens.Feed)
+
+        assertEquals(Screens.Settings.MangaDex, openSettingsPage(backStack))
+        closeTopScreen(backStack)
+        assertEquals(listOf(Screens.Feed), backStack)
+    }
+
+    @Test
+    fun `given the reader below when it opens its settings then no other screen is below them`() {
+        val backStack = mutableListOf<NavKey>(Screens.Loading(false))
+
+        openLink(backStack, readerSettings, startingScreen = null)
+
+        assertEquals(1, backStack.size)
+        assertEquals(Screens.Settings.Reader, openSettingsPage(backStack))
+    }
+
+    @Test
+    fun `given the reader settings when another settings link opens then it replaces them`() {
+        val backStack = mutableListOf<NavKey>(Screens.Loading(false))
+        openLink(backStack, readerSettings, startingScreen = null)
+
+        openLink(backStack, mangaDexSettings, startingScreen = null)
+
+        assertEquals(1, backStack.size)
+        assertEquals(Screens.Settings.MangaDex, openSettingsPage(backStack))
+    }
+
+    @Test
+    fun `given open settings when a settings link opens then one Back leaves the settings`() {
+        val backStack = mutableListOf<NavKey>(Screens.Feed, Screens.Settings.Main())
+
+        openLink(backStack, mangaDexSettings, startingScreen = Screens.Library())
+
+        assertEquals(Screens.Settings.MangaDex, openSettingsPage(backStack))
+        closeTopScreen(backStack)
+        assertEquals(listOf(Screens.Feed), backStack)
+    }
+
+    @Test
+    fun `given settings from a link when the same link opens again then they get a new key`() {
+        val backStack = mutableListOf<NavKey>(Screens.Feed)
+        openLink(backStack, mangaDexSettings, startingScreen = Screens.Library())
+        val first = backStack.last()
+
+        openLink(backStack, mangaDexSettings, startingScreen = Screens.Library())
+
+        // Equal keys share their state, so the settings would stay on the page the user moved to
+        assertNotEquals(first, backStack.last())
+        assertEquals(Screens.Settings.MangaDex, openSettingsPage(backStack))
+        assertEquals(2, backStack.size)
+    }
+
+    @Test
+    fun `given open screens when a manga link opens then its screens replace them`() {
+        val backStack = mutableListOf<NavKey>(Screens.Feed, similar)
+
+        openLink(backStack, listOf(Screens.Library(), manga), startingScreen = Screens.Feed)
+
+        assertEquals(listOf(Screens.Library(), manga), backStack)
+    }
+
+    private fun openSettingsPage(backStack: List<NavKey>): NavKey? =
+        (backStack.last() as Screens.Settings.Main).deepLink
 
     private fun tapMoreItemTwice(item: AppBar.MainDropdown.() -> Unit): List<NavKey> {
         val backStack = mutableListOf<NavKey>(Screens.Feed)
