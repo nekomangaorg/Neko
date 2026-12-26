@@ -57,6 +57,7 @@ object Notifications {
             const val Progress = -1001
             const val LoggedOut = -1002
             const val Error = -1003
+            const val PushError = -1004
         }
 
         object Tracking {

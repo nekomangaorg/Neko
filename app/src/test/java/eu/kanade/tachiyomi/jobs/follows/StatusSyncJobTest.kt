@@ -15,9 +15,12 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
+import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.data.track.TrackManager
+import eu.kanade.tachiyomi.data.track.mdlist.MdList
 import eu.kanade.tachiyomi.jobs.library.LibraryRepairGate
 import eu.kanade.tachiyomi.network.services.MangaDexAuthorizedUserService
 import eu.kanade.tachiyomi.network.services.NetworkServices
@@ -44,19 +47,25 @@ import io.mockk.unmockkAll
 import io.mockk.verify
 import java.io.IOException
 import java.util.IdentityHashMap
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -67,6 +76,7 @@ import org.junit.Test
 import org.nekomanga.R
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.SourceManga
 import org.nekomanga.domain.network.ResultError
@@ -123,6 +133,7 @@ class StatusSyncJobTest {
                 every { mangaDexPullToLibraryIndices().get() } returns
                     setOf(FollowStatus.READING.int.toString())
                 every { followsPushIds() } returns this@StatusSyncJobTest.followsPushIds
+                every { readingSync().get() } returns false
             },
         )
         Injekt.addSingleton(
@@ -358,7 +369,7 @@ class StatusSyncJobTest {
 
             runJob(queuedRequest.captured.workSpec.input)
 
-            val error = failedPull("Http error code: 503")
+            val error = failedSync("Http error code: 503")
             assertEquals(listOf(error), screen.posted)
             assertEquals(listOf(error), screen.notifications.values.toList())
             assertEquals(listOf("Syncing follows failed"), screen.toasts)
@@ -380,7 +391,7 @@ class StatusSyncJobTest {
 
             coVerify(exactly = 1) { mangaRepository.getMangaByIds(listOf(5L, 7L)) }
             assertEquals(
-                listOf(failedPull("timeout")),
+                listOf(failedSync("timeout")),
                 screen.notifications.values.toList(),
             )
         }
@@ -400,6 +411,126 @@ class StatusSyncJobTest {
         assertEquals(emptyMap<Int, Posted>(), screen.notifications)
         assertEquals("Syncing follows complete", screen.posted.last().title)
         assertEquals("Pulled 0 new manga from MangaDex", screen.toasts.last())
+    }
+
+    @Test
+    fun `a pull that throws shows the reason`() = runTest {
+        val screen = recordScreen()
+        coEvery { mangaRepository.getMangaByUrls(any()) } throws IllegalStateException("disk full")
+        StatusSyncJob.startNow(context, StatusSyncJob.followsFromDex)
+
+        assertEquals(Result.failure(), runJob(queuedRequest.captured.workSpec.input))
+
+        assertEquals(listOf(failedSync("disk full")), screen.notifications.values.toList())
+        assertEquals(listOf("Syncing follows failed"), screen.toasts)
+    }
+
+    @Test
+    fun `a push that throws shows the reason`() = runTest {
+        val screen = recordScreen()
+        coEvery { mangaRepository.getLibraryList() } throws IllegalStateException("disk full")
+        StatusSyncJob.startNow(context, StatusSyncJob.entireLibraryToDex)
+
+        assertEquals(Result.failure(), runJob(queuedRequest.captured.workSpec.input))
+
+        assertEquals(listOf(failedSync("disk full")), screen.notifications.values.toList())
+        assertEquals(listOf("Syncing follows failed"), screen.toasts)
+    }
+
+    @Test
+    fun `a push that works removes the error of the push before it and leaves the one of a pull`() =
+        runTest {
+            val screen = recordScreen()
+            coEvery { mangaDex.fetchAllFollows() } returns Err(ResultError.Generic("timeout"))
+            coEvery { mangaRepository.getLibraryList() } throws
+                IllegalStateException("disk full") andThen
+                emptyList()
+            StatusSyncJob.startNow(context, StatusSyncJob.followsFromDex)
+            val pull = queuedRequest.captured.workSpec.input
+            StatusSyncJob.startNow(context, StatusSyncJob.entireLibraryToDex)
+            val push = queuedRequest.captured.workSpec.input
+
+            runJob(pull)
+            runJob(push)
+            assertEquals(
+                setOf(failedSync("timeout"), failedSync("disk full")),
+                screen.notifications.values.toSet(),
+            )
+            runJob(push)
+
+            assertEquals(listOf(failedSync("timeout")), screen.notifications.values.toList())
+        }
+
+    @Test
+    fun `quick titles give two progress updates a second with the newest title`() = runTest {
+        val screen = recordScreen()
+        selectForPush(List(20) { "title $it" to 70.milliseconds })
+
+        runJob(queuedRequest.captured.workSpec.input)
+
+        assertEquals(
+            listOf(
+                0L to progress("title 0", "0/20"),
+                500L to progress("title 7", "7/20"),
+                1000L to progress("title 14", "14/20"),
+                1400L to complete("Syncing Manga to Follows List complete"),
+            ),
+            screen.timeline,
+        )
+    }
+
+    @Test
+    fun `a slow title shows within half a second when quick titles came before it`() = runTest {
+        val screen = recordScreen()
+        selectForPush(
+            listOf(
+                "quick" to 10.milliseconds,
+                "quick too" to 10.milliseconds,
+                "slow" to 8.seconds,
+            ),
+        )
+
+        runJob(queuedRequest.captured.workSpec.input)
+
+        assertEquals(
+            listOf(
+                0L to progress("quick", "0/3"),
+                500L to progress("slow", "2/3"),
+                8020L to complete("Syncing Manga to Follows List complete"),
+            ),
+            screen.timeline,
+        )
+    }
+
+    @Test
+    fun `a push that completes while an update is being posted ends with its message`() = runTest {
+        val screen = recordScreen()
+        selectForPush(listOf("A title" to 10.milliseconds))
+        screen.whilePosting = { advanceTimeBy(1.seconds) }
+
+        runJob(queuedRequest.captured.workSpec.input)
+
+        assertEquals(
+            listOf("A title", "Syncing Manga to Follows List complete"),
+            screen.posted.map { it.title },
+        )
+    }
+
+    @Test
+    fun `a push that stops while an update is being posted leaves no notification`() = runTest {
+        val screen = recordScreen()
+        selectForPush(listOf("A title" to 8.seconds))
+        val push =
+            launch(start = CoroutineStart.LAZY) { runJob(queuedRequest.captured.workSpec.input) }
+        screen.whilePosting = {
+            push.cancel()
+            runCurrent()
+        }
+
+        push.join()
+
+        assertEquals(listOf("A title"), screen.posted.map { it.title })
+        assertEquals(emptyMap<Int, Posted>(), screen.notifications)
     }
 
     @Test
@@ -487,7 +618,7 @@ class StatusSyncJobTest {
     }
 
     @Test
-    fun `a sync while logged out says so without a Cancel until the next sync`() = runTest {
+    fun `a sync while logged out says so until a tap or the next sync`() = runTest {
         val screen = recordScreen()
         every { loginHelper.isLoggedIn() } returnsMany listOf(false, true)
         StatusSyncJob.startNow(context, StatusSyncJob.followsFromDex)
@@ -496,7 +627,12 @@ class StatusSyncJobTest {
         runJob(pull)
         assertEquals(
             mapOf(
-                Notifications.Id.Status.LoggedOut to Posted("Not logged into MangaDex cannot sync"),
+                Notifications.Id.Status.LoggedOut to
+                    Posted(
+                        "Not logged into MangaDex cannot sync",
+                        opens = mangaDexSettings,
+                        autoCancel = true,
+                    ),
             ),
             screen.notifications,
         )
@@ -566,6 +702,18 @@ class StatusSyncJobTest {
 
             assertEquals(Result.failure(), runJob(queuedRequest.captured.workSpec.input))
             assertEquals("", storedPushIds)
+        }
+
+    @Test
+    fun `a push that throws CancellationException without being stopped shows an error`() =
+        runTest {
+            val screen = recordScreen()
+            coEvery { mangaRepository.getMangaByIds(any()) } throws CancellationException("timeout")
+            StatusSyncJob.startSelectedNow(workManager, listOf(5L, 7L))
+
+            runJob(queuedRequest.captured.workSpec.input)
+
+            assertEquals(listOf(failedSync("timeout")), screen.notifications.values.toList())
         }
 
     @Test
@@ -645,6 +793,33 @@ class StatusSyncJobTest {
             displayTextRes = FollowStatus.READING.stringRes,
         )
 
+    /** Queues a push of these titles. MangaDex takes the given time to refuse each of them. */
+    private fun selectForPush(titles: List<Pair<String, Duration>>) {
+        val manga = titles.mapIndexed { index, (title, _) ->
+            Manga.create("/title/$index", title, 1L).apply { id = index.toLong() }
+        }
+        coEvery { mangaRepository.getMangaByIds(any()) } returns manga
+        Injekt.addSingleton(
+            mockk<TrackRepository> {
+                coEvery { getTracksForMangaByIds(any()) } returns emptyList()
+                coEvery { insertTrack(any()) } returns 1L
+            },
+        )
+        val mdListService =
+            mockk<MdList> { every { createInitialTracker(any()) } answers { callOriginal() } }
+        Injekt.addSingleton(mockk<TrackManager> { every { mdList } returns mdListService })
+        Injekt.addSingleton(
+            mockk<FollowsHandler> {
+                coEvery { updateFollowStatus(any(), any()) } coAnswers
+                    {
+                        delay(titles[firstArg<String>().toInt()].second)
+                        false
+                    }
+            },
+        )
+        StatusSyncJob.startSelectedNow(workManager, manga.mapNotNull { it.id })
+    }
+
     private suspend fun runJob(input: Data): Result = newJob(input).doWork()
 
     private fun newJob(input: Data): StatusSyncJob {
@@ -670,8 +845,8 @@ class StatusSyncJobTest {
      */
     private fun complete(title: String) = Posted(title, progress = "1/1")
 
-    /** Has no Cancel action, which would stop a later sync. Pull starts in the settings. */
-    private fun failedPull(reason: String) =
+    /** Has no Cancel action, which would stop a later sync. A sync starts in the settings. */
+    private fun failedSync(reason: String) =
         Posted(
             title = "Syncing follows failed",
             text = reason,
@@ -682,9 +857,16 @@ class StatusSyncJobTest {
 
     /** What the user sees. [notifications] holds the ones that are still up, by id. */
     private class Screen {
-        val posted = mutableListOf<Posted>()
+        /** Every notification the job posted, with its virtual time */
+        val timeline = mutableListOf<Pair<Long, Posted>>()
+        val posted
+            get() = timeline.map { it.second }
+
         val notifications = mutableMapOf<Int, Posted>()
         val toasts = mutableListOf<String>()
+
+        /** Runs once, while the job posts its next notification */
+        var whilePosting: (() -> Unit)? = null
 
         /** The one WorkManager keeps for the job while it runs in the foreground */
         var foreground: Posted? = null
@@ -699,7 +881,7 @@ class StatusSyncJobTest {
      * With [foreground] the job runs in the foreground, and Android does not let the app remove its
      * progress notification.
      */
-    private fun recordScreen(foreground: Boolean = false): Screen {
+    private fun TestScope.recordScreen(foreground: Boolean = false): Screen {
         val screen = Screen()
         val built = IdentityHashMap<Notification, Posted>()
         every { any<Context>().notificationBuilder(any(), any()) } answers
@@ -712,8 +894,9 @@ class StatusSyncJobTest {
             mockk<NotificationManager> {
                 every { notify(any<Int>(), any()) } answers
                     {
+                        screen.whilePosting.also { screen.whilePosting = null }?.invoke()
                         val posted = built.getValue(secondArg())
-                        screen.posted += posted
+                        screen.timeline += currentTime to posted
                         screen.notifications[firstArg()] = posted
                     }
                 every { cancel(any<Int>()) } answers
