@@ -520,7 +520,7 @@ class StatusSyncJobTest {
             }
         Injekt.addSingleton(mockk<NetworkServices> { every { authService } returns service })
         Injekt.addSingleton(StatusHandler())
-        // The real handler, because it turns the exception of a cancelled request into an error
+        // The real handler, because it must not turn a cancelled request into an error
         coEvery { mangaDex.fetchAllFollows() } coAnswers { FollowsHandler().fetchAllFollows() }
         StatusSyncJob.startNow(context, StatusSyncJob.followsFromDex)
 
