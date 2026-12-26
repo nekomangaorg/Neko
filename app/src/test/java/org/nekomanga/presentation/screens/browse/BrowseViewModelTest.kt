@@ -6,6 +6,7 @@ import com.github.michaelbull.result.Ok
 import eu.kanade.tachiyomi.data.database.models.BrowseFilterImpl
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
+import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import eu.kanade.tachiyomi.util.system.NetworkState
 import eu.kanade.tachiyomi.util.system.activeNetworkState
 import io.kotest.assertions.withClue
@@ -45,6 +46,7 @@ import org.nekomanga.data.database.repository.BrowseFilterRepository
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.repository.BrowseRepository
+import org.nekomanga.domain.browse.BrowseHomeSection
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter
@@ -200,7 +202,9 @@ class BrowseViewModelTest {
         every { mockSecurityPreferences.incognitoMode() } returns mockPreference(false)
 
         every { mockBrowseRepository.isLoggedInFlow() } returns flowOf(false)
-        coEvery { mockBrowseRepository.getHomePage() } returns Ok(emptyList())
+        // A homepage that loaded always has sections
+        coEvery { mockBrowseRepository.getHomePage() } returns
+            Ok(listOf(BrowseHomeSection(DisplayScreenType.RecentlyAdded, listOf(displayManga))))
         coEvery { mockBrowseRepository.getSearchPage(any(), any()) } returns
             Ok(false to listOf(displayManga))
 
