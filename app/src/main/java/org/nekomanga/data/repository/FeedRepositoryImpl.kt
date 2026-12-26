@@ -69,32 +69,6 @@ class FeedRepositoryImpl(
         }
     }
 
-    override suspend fun getUpdatedFeedItemForHistoryBySeries(feedItem: FeedItem): FeedItem {
-        val blockedGroups = mangaDexPreferences.blockedGroups().get()
-        val blockedUploaders = mangaDexPreferences.blockedUploaders().get()
-
-        val chapterHistories = historyRepository.getChapterHistoryByMangaId(feedItem.mangaId)
-        val simpleChapters = chapterHistories.mapNotNull { chpHistory ->
-            val chapter = chpHistory.chapter
-            if (blockedGroups.isNotEmpty() || blockedUploaders.isNotEmpty()) {
-                if (
-                    !chapterUseCases.validateChapterNotBlocked(
-                        chapter.scanlatorList(),
-                        chapter.uploader,
-                        blockedGroups,
-                        blockedUploaders,
-                    )
-                ) {
-                    return@mapNotNull null
-                }
-            }
-
-            chapter.toSimpleChapter(chpHistory.history.last_read)?.toChapterItem()
-        }
-
-        return feedItem.copy(chapters = simpleChapters)
-    }
-
     override suspend fun getSummaryUpdatesList(): Result<List<FeedItem>, ResultError.Generic> {
         return runCatchingCancelSafe {
             suspend fun lookup(current: List<Long>, offset: Int, limit: Int): List<FeedItem> {

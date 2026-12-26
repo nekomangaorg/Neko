@@ -37,18 +37,32 @@ data class HistoryScreenPagingState(
     val historyFeedMangaList: List<FeedManga> = listOf(),
     val searchHistoryFeedMangaList: List<FeedManga> = listOf(),
     val searchQuery: String = "",
-)
+) {
+    /** The results while a search is active, also when there are none. */
+    val shownFeedMangaList: List<FeedManga>
+        get() = if (searchQuery.isBlank()) historyFeedMangaList else searchHistoryFeedMangaList
+
+    val shownHasMoreResults: Boolean
+        get() = searchQuery.isBlank() && hasMoreResults
+}
 
 @Immutable
 data class UpdatesScreenPagingState(
     val offset: Int = 0,
     val hasMoreResults: Boolean = true,
     val pageLoading: Boolean = false,
-    val updatesSortedByFetch: Boolean = true,
+    val updatesSortedByFetch: Boolean,
     val updatesFeedMangaList: List<FeedManga> = listOf(),
     val searchUpdatesFeedMangaList: List<FeedManga> = listOf(),
     val searchQuery: String = "",
-)
+) {
+    /** The results while a search is active, also when there are none. */
+    val shownFeedMangaList: List<FeedManga>
+        get() = if (searchQuery.isBlank()) updatesFeedMangaList else searchUpdatesFeedMangaList
+
+    val shownHasMoreResults: Boolean
+        get() = searchQuery.isBlank() && hasMoreResults
+}
 
 @Immutable
 data class SummaryScreenPagingState(

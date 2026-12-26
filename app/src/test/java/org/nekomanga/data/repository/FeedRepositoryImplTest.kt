@@ -8,7 +8,6 @@ import eu.kanade.tachiyomi.data.database.models.MangaChapter
 import eu.kanade.tachiyomi.data.database.models.MangaChapterHistory
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.util.chapter.ChapterItemSort
-import eu.kanade.tachiyomi.util.manga.toDisplayManga
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
@@ -24,7 +23,6 @@ import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.chapter.toChapterItem
 import org.nekomanga.domain.chapter.toSimpleChapter
 import org.nekomanga.domain.feed.FeedHistoryGroup
-import org.nekomanga.domain.feed.FeedItem
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.usecases.chapters.ChapterUseCases
 import tachiyomi.core.preference.Preference
@@ -470,76 +468,6 @@ class FeedRepositoryImplTest {
         val list = result.get()
         list shouldNotBe null
         list!!.shouldBe(emptyList())
-    }
-
-    @Test
-    fun `getUpdatedFeedItemForHistoryBySeries filters out blocked scanlators`() = runTest {
-        val blockedGroupsPref =
-            mockk<Preference<Set<String>>> { every { get() } returns setOf("Blocked Group") }
-        val blockedUploadersPref =
-            mockk<Preference<Set<String>>> { every { get() } returns emptySet() }
-        every { mangaDexPreferences.blockedGroups() } returns blockedGroupsPref
-        every { mangaDexPreferences.blockedUploaders() } returns blockedUploadersPref
-
-        val manga =
-            Manga.create(1L).apply {
-                id = 1L
-                title = "Manga 1"
-                url = "/title/1"
-            }
-        val chapter1 =
-            Chapter.create().apply {
-                id = 101L
-                manga_id = 1L
-                name = "Ch 1"
-                url = "/ch/101"
-                scanlator = "Allowed Group"
-            }
-        val chapter2 =
-            Chapter.create().apply {
-                id = 102L
-                manga_id = 1L
-                name = "Ch 2"
-                url = "/ch/102"
-                scanlator = "Blocked Group"
-            }
-        val history1 = History.create(chapter1).apply { last_read = 1000L }
-        val history2 = History.create(chapter2).apply { last_read = 2000L }
-
-        val ch1 = MangaChapterHistory(manga, chapter1, history1)
-        val ch2 = MangaChapterHistory(manga, chapter2, history2)
-
-        coEvery { historyRepository.getChapterHistoryByMangaId(1L) } returns listOf(ch1, ch2)
-        every {
-            chapterUseCases.validateChapterNotBlocked(
-                listOf("Allowed Group"),
-                any(),
-                setOf("Blocked Group"),
-                emptySet(),
-            )
-        } returns true
-        every {
-            chapterUseCases.validateChapterNotBlocked(
-                listOf("Blocked Group"),
-                any(),
-                setOf("Blocked Group"),
-                emptySet(),
-            )
-        } returns false
-
-        val feedItem =
-            FeedItem(
-                mangaId = 1L,
-                mangaTitle = "Manga 1",
-                date = 1000L,
-                artwork = manga.toDisplayManga().currentArtwork,
-                chapters = emptyList(),
-            )
-
-        val updated = repository.getUpdatedFeedItemForHistoryBySeries(feedItem)
-
-        updated.chapters.size shouldBe 1
-        updated.chapters.first().chapter.id shouldBe 101L
     }
 
     @Test
