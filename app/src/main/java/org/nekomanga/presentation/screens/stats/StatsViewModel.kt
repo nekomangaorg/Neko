@@ -3,8 +3,6 @@ package org.nekomanga.presentation.screens.stats
 import android.icu.text.NumberFormat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import eu.kanade.tachiyomi.data.database.models.Chapter
-import eu.kanade.tachiyomi.data.database.models.History
 import eu.kanade.tachiyomi.data.database.models.LibraryManga
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -15,7 +13,8 @@ import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.roundToTwoDecimal
 import eu.kanade.tachiyomi.util.system.timeSpanFromNow
-import java.util.Calendar
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -24,10 +23,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.nekomanga.R
-import org.nekomanga.data.database.repository.ChapterRepository
-import org.nekomanga.data.database.repository.HistoryRepository
+import org.nekomanga.data.database.repository.MangaReadingStatSummary
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.MergeMangaRepository
+import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.MangaContentRating
@@ -47,10 +46,9 @@ import uy.kohesive.injekt.injectLazy
 
 class StatsViewModel() : ViewModel() {
     private val categoryUseCases: CategoryUseCases = Injekt.get()
-    private val historyRepository: HistoryRepository = Injekt.get()
+    private val readingHistoryStatRepository: ReadingHistoryStatRepository = Injekt.get()
     private val mangaRepository: MangaRepository = Injekt.get()
     private val mergeMangaRepository: MergeMangaRepository = Injekt.get()
-    private val chapterRepository: ChapterRepository = Injekt.get()
 
     private val trackRepository: TrackRepository = Injekt.get()
 
@@ -82,9 +80,13 @@ class StatsViewModel() : ViewModel() {
             } else {
                 val tracks = getTracks(libraryList)
                 val tracksByMangaId = tracks.groupBy { it.manga_id }
+                val statsByMangaUrl =
+                    readingHistoryStatRepository.getPerMangaSummaryByUrls(
+                        libraryList.map { it.url },
+                    )
 
-                getStatsState(libraryList, tracks, tracksByMangaId)
-                getDetailState(libraryList, tracksByMangaId)
+                getStatsState(libraryList, tracks, tracksByMangaId, statsByMangaUrl)
+                getDetailState(libraryList, tracksByMangaId, statsByMangaUrl)
             }
         }
     }
@@ -93,6 +95,7 @@ class StatsViewModel() : ViewModel() {
         libraryList: List<LibraryManga>,
         tracks: List<Track>,
         tracksByMangaId: Map<Long, List<Track>>,
+        statsByMangaUrl: Map<String, MangaReadingStatSummary>,
     ) {
         val lastUpdate = libraryPreferences.lastUpdateTimestamp().get()
         val lastUpdateAttempt = libraryPreferences.lastUpdateAttemptTimestamp().get()
@@ -111,7 +114,9 @@ class StatsViewModel() : ViewModel() {
 
         val mangaCount = libraryList.count()
         val chapterCount = libraryList.sumOf { it.totalChapters }
-        val readCount = libraryList.sumOf { it.read }
+        val readCount = libraryList.sumOf {
+            maxOf(it.read, statsByMangaUrl[it.url]?.distinctChaptersRead ?: 0)
+        }
         val bookmarkCount = libraryList.sumOf { it.bookmarkCount }
         val unavailableCount = libraryList.sumOf { it.unavailableCount }
         val trackedCount = getMangaByTrackCount(libraryList, tracks)
@@ -270,29 +275,16 @@ class StatsViewModel() : ViewModel() {
     private suspend fun getDetailState(
         libraryList: List<LibraryManga>,
         tracksByMangaId: Map<Long, List<Track>>,
+        statsByMangaUrl: Map<String, MangaReadingStatSummary>,
     ) {
-        val allHistories = getHistory(libraryList)
         val mangaCategoriesByMangaId =
             categoryUseCases.getCategories.getMangaCategories(libraryList.mapNotNull { it.id })
-        val allChapters = getChapters(libraryList)
-
-        val chapterToMangaMap =
-            allChapters
-                .mapNotNull { chapter ->
-                    val id = chapter.id ?: return@mapNotNull null
-                    val mangaId = chapter.manga_id ?: return@mapNotNull null
-                    id to mangaId
-                }
-                .toMap()
-        val historiesByMangaId =
-            allHistories
-                .filter { it.chapter_id in chapterToMangaMap }
-                .groupBy { chapterToMangaMap[it.chapter_id]!! }
+        val zoneId = ZoneId.systemDefault()
 
         val detailedStatMangaList =
             libraryList
                 .map {
-                    val history = historiesByMangaId[it.id] ?: emptyList()
+                    val statSummary = statsByMangaUrl[it.url]
                     val tracks = tracksByMangaId[it.id] ?: emptyList()
                     val mangaCats = mangaCategoriesByMangaId[it.id] ?: emptyList()
                     val catNames = mangaCats.map { it.name }
@@ -304,11 +296,11 @@ class StatsViewModel() : ViewModel() {
                         status = MangaStatus.fromStatus(it.status),
                         contentRating = MangaContentRating.getContentRating(it.getContentRating()),
                         totalChapters = it.totalChapters,
-                        readChapters = it.read,
+                        readChapters = maxOf(it.read, statSummary?.distinctChaptersRead ?: 0),
                         bookmarkedChapters = it.bookmarkCount,
                         unavailableChapters = it.unavailableCount,
-                        readDuration = getReadDurationFromHistory(history),
-                        startYear = getStartYear(history),
+                        readDuration = statSummary?.totalTimeRead ?: 0L,
+                        startYear = getStartYear(statSummary?.earliestReadAt, zoneId),
                         rating = it.rating?.toDoubleOrNull()?.roundToTwoDecimal(),
                         tags = (it.getGenres() ?: emptyList()).toList(),
                         userScore = getUserScore(tracks),
@@ -448,21 +440,15 @@ class StatsViewModel() : ViewModel() {
     }
 
     private suspend fun getReadDuration(): String {
-        val chaptersTime = historyRepository.getTotalReadDuration()
+        val chaptersTime = readingHistoryStatRepository.getTotalReadDuration()
         return chaptersTime.getReadDuration(prefs.context.getString(R.string.none))
     }
 
-    private fun getReadDurationFromHistory(history: List<History>): Long {
-        return history.sumOf { it.time_read }
-    }
-
-    private fun getStartYear(history: List<History>): Int? {
-        val oldestDate = history.filter { it.last_read > 0 }.minOfOrNull { it.last_read }
-        if (oldestDate == null || oldestDate <= 0L) {
+    private fun getStartYear(earliestReadAt: Long?, zoneId: ZoneId): Int? {
+        if (earliestReadAt == null || earliestReadAt <= 0L) {
             return null
-        } else {
-            return Calendar.getInstance().apply { timeInMillis = oldestDate }.get(Calendar.YEAR)
         }
+        return Instant.ofEpochMilli(earliestReadAt).atZone(zoneId).year
     }
 
     private fun getAverageMangaRating(libraryList: List<LibraryManga>): Double {
@@ -483,32 +469,6 @@ class StatsViewModel() : ViewModel() {
         return when (scores.isEmpty()) {
             true -> 0.0
             false -> scores.average().roundToTwoDecimal()
-        }
-    }
-
-    private suspend fun getHistory(mangaList: List<LibraryManga>): List<History> {
-        return coroutineScope {
-            mangaList
-                .asSequence()
-                .mapNotNull { it.id }
-                .chunked(900)
-                .map { chunk -> async { historyRepository.getHistoryByMangaIds(chunk) } }
-                .toList()
-                .awaitAll()
-                .flatten()
-        }
-    }
-
-    private suspend fun getChapters(mangaList: List<LibraryManga>): List<Chapter> {
-        return coroutineScope {
-            mangaList
-                .asSequence()
-                .mapNotNull { it.id }
-                .chunked(900)
-                .map { chunk -> async { chapterRepository.getChaptersForMangaIds(chunk) } }
-                .toList()
-                .awaitAll()
-                .flatten()
         }
     }
 }

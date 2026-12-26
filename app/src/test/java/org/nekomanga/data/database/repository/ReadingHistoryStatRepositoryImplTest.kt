@@ -1,0 +1,254 @@
+package org.nekomanga.data.database.repository
+
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.runs
+import io.mockk.slot
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.nekomanga.data.database.dao.DailyReadingStatSummaryTuple
+import org.nekomanga.data.database.dao.MangaReadDateBoundsTuple
+import org.nekomanga.data.database.dao.MangaReadingStatSummaryTuple
+import org.nekomanga.data.database.dao.ReadingHistoryStatDao
+import org.nekomanga.data.database.entity.ReadingHistoryStatEntity
+
+class ReadingHistoryStatRepositoryImplTest {
+
+    private val dao: ReadingHistoryStatDao = mockk()
+    private val repository = ReadingHistoryStatRepositoryImpl(dao)
+
+    @Test
+    fun `given empty url list when getPerMangaSummaryByUrls then returns emptyMap without calling dao`() =
+        runTest {
+            // When
+            val result = repository.getPerMangaSummaryByUrls(emptyList())
+
+            // Then
+            assertEquals(emptyMap<String, MangaReadingStatSummary>(), result)
+            coVerify(exactly = 0) { dao.getPerMangaSummaryByUrls(any()) }
+        }
+
+    @Test
+    fun `given over 999 urls with duplicates when getPerMangaSummaryByUrls then deduplicates and chunks at 900`() =
+        runTest {
+            // Given
+            val uniqueUrls = (1..2000).map { "/manga/$it" }
+            val inputWithDuplicates = uniqueUrls + uniqueUrls.take(500)
+            val capturedChunks = mutableListOf<List<String>>()
+            coEvery { dao.getPerMangaSummaryByUrls(capture(capturedChunks)) } answers
+                {
+                    firstArg<List<String>>().mapIndexed { index, url ->
+                        MangaReadingStatSummaryTuple(
+                            mangaUrl = url,
+                            totalTimeRead = (index + 1) * 1000L,
+                            earliestReadAt = 10_000L + index,
+                            distinctChaptersRead = index + 1,
+                        )
+                    }
+                }
+
+            // When
+            val result = repository.getPerMangaSummaryByUrls(inputWithDuplicates)
+
+            // Then
+            assertEquals(2000, result.size)
+            assertEquals(listOf(900, 900, 200), capturedChunks.map { it.size })
+            assertEquals(2000, capturedChunks.flatten().distinct().size)
+            assertEquals(1000L, result["/manga/1"]?.totalTimeRead)
+            assertEquals(200 * 1000L, result["/manga/2000"]?.totalTimeRead)
+        }
+
+    @Test
+    fun `given session parameters when recordReadingSession then delegates to dao upsertDailyRead`() =
+        runTest {
+            // Given
+            coEvery {
+                dao.upsertDailyRead(
+                    mangaUrl = any(),
+                    mangaId = any(),
+                    mangaTitle = any(),
+                    chapterUrl = any(),
+                    chapterId = any(),
+                    chapterNumber = any(),
+                    chapterName = any(),
+                    scanlator = any(),
+                    readDate = any(),
+                    readAt = any(),
+                    sessionDurationMs = any(),
+                    completed = any(),
+                )
+            } just runs
+
+            // When
+            repository.recordReadingSession(
+                mangaUrl = "/manga/1",
+                mangaId = 1L,
+                mangaTitle = "Test Manga",
+                chapterUrl = "/chapter/1",
+                chapterId = 10L,
+                chapterNumber = 1.5f,
+                chapterName = "Ch. 1.5",
+                scanlator = "Group",
+                readDate = "2026-12-25",
+                readAt = 123_456L,
+                sessionDurationMs = 5_000L,
+                completed = true,
+            )
+
+            // Then
+            coVerify(exactly = 1) {
+                dao.upsertDailyRead(
+                    mangaUrl = "/manga/1",
+                    mangaId = 1L,
+                    mangaTitle = "Test Manga",
+                    chapterUrl = "/chapter/1",
+                    chapterId = 10L,
+                    chapterNumber = 1.5f,
+                    chapterName = "Ch. 1.5",
+                    scanlator = "Group",
+                    readDate = "2026-12-25",
+                    readAt = 123_456L,
+                    sessionDurationMs = 5_000L,
+                    completed = true,
+                )
+            }
+        }
+
+    @Test
+    fun `when getTotalReadDuration then returns dao total`() = runTest {
+        // Given
+        coEvery { dao.getTotalReadDuration() } returns 98_765L
+
+        // When
+        val result = repository.getTotalReadDuration()
+
+        // Then
+        assertEquals(98_765L, result)
+    }
+
+    @Test
+    fun `given dao returns null or empty bounds when getDateBoundsForMangaUrl then returns null`() =
+        runTest {
+            // Given
+            coEvery { dao.getDateBoundsForMangaUrl("/missing") } returns null
+            coEvery { dao.getDateBoundsForMangaUrl("/empty") } returns
+                MangaReadDateBoundsTuple(earliestReadAt = null, latestReadAt = null)
+
+            // When & Then
+            assertNull(repository.getDateBoundsForMangaUrl("/missing"))
+            assertNull(repository.getDateBoundsForMangaUrl("/empty"))
+        }
+
+    @Test
+    fun `given dao returns bounds when getDateBoundsForMangaUrl then maps to MangaReadDateBounds`() =
+        runTest {
+            // Given
+            coEvery { dao.getDateBoundsForMangaUrl("/manga/1") } returns
+                MangaReadDateBoundsTuple(earliestReadAt = 100L, latestReadAt = 500L)
+
+            // When
+            val result = repository.getDateBoundsForMangaUrl("/manga/1")
+
+            // Then
+            assertEquals(MangaReadDateBounds(earliestReadAt = 100L, latestReadAt = 500L), result)
+        }
+
+    @Test
+    fun `given entities when getStatsForMangaUrl then maps entities to domain models`() = runTest {
+        // Given
+        val entity =
+            ReadingHistoryStatEntity(
+                id = 7L,
+                mangaUrl = "/manga/1",
+                mangaId = 1L,
+                mangaTitle = "Title",
+                chapterUrl = "/chapter/1",
+                chapterId = 11L,
+                chapterNumber = 2f,
+                chapterName = "Ch. 2",
+                scanlator = "Scan",
+                readDate = "2026-12-25",
+                firstReadAt = 100L,
+                lastReadAt = 200L,
+                timeRead = 3000L,
+                completed = true,
+                hiddenFromFeed = false,
+            )
+        coEvery { dao.getStatsForMangaUrl("/manga/1") } returns listOf(entity)
+
+        // When
+        val result = repository.getStatsForMangaUrl("/manga/1")
+
+        // Then
+        assertEquals(
+            listOf(
+                ReadingHistoryStat(
+                    id = 7L,
+                    mangaUrl = "/manga/1",
+                    mangaId = 1L,
+                    mangaTitle = "Title",
+                    chapterUrl = "/chapter/1",
+                    chapterId = 11L,
+                    chapterNumber = 2f,
+                    chapterName = "Ch. 2",
+                    scanlator = "Scan",
+                    readDate = "2026-12-25",
+                    firstReadAt = 100L,
+                    lastReadAt = 200L,
+                    timeRead = 3000L,
+                    completed = true,
+                    hiddenFromFeed = false,
+                ),
+            ),
+            result,
+        )
+    }
+
+    @Test
+    fun `given tuples when getDailySummary then maps tuples to domain models`() = runTest {
+        // Given
+        val startDate = slot<String>()
+        val endDate = slot<String>()
+        coEvery { dao.getDailySummary(capture(startDate), capture(endDate)) } returns
+            listOf(
+                DailyReadingStatSummaryTuple(
+                    readDate = "2026-12-25",
+                    distinctChaptersRead = 4,
+                    totalTimeRead = 12_000L,
+                ),
+            )
+
+        // When
+        val result = repository.getDailySummary("2026-12-01", "2026-12-31")
+
+        // Then
+        assertEquals("2026-12-01", startDate.captured)
+        assertEquals("2026-12-31", endDate.captured)
+        assertEquals(
+            listOf(
+                DailyReadingStatSummary(
+                    readDate = "2026-12-25",
+                    distinctChaptersRead = 4,
+                    totalTimeRead = 12_000L,
+                ),
+            ),
+            result,
+        )
+    }
+
+    @Test
+    fun `when deleteAllReadingStats then delegates to dao`() = runTest {
+        // Given
+        coEvery { dao.deleteAllReadingStats() } just runs
+
+        // When
+        repository.deleteAllReadingStats()
+
+        // Then
+        coVerify(exactly = 1) { dao.deleteAllReadingStats() }
+    }
+}

@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.track
 
 import eu.kanade.tachiyomi.data.database.models.Chapter
+import eu.kanade.tachiyomi.data.database.models.History
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
@@ -19,7 +20,9 @@ import org.junit.Before
 import org.junit.Test
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.HistoryRepository
+import org.nekomanga.data.database.repository.MangaReadDateBounds
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.InjektScope
@@ -31,6 +34,7 @@ class TrackServiceTest {
     private lateinit var chapterRepository: ChapterRepository
     private lateinit var mangaRepository: MangaRepository
     private lateinit var historyRepository: HistoryRepository
+    private lateinit var readingHistoryStatRepository: ReadingHistoryStatRepository
     private lateinit var preferences: PreferencesHelper
     private lateinit var networkService: NetworkHelper
     private lateinit var trackRepository: TrackRepository
@@ -100,6 +104,7 @@ class TrackServiceTest {
         chapterRepository = mockk(relaxed = true)
         mangaRepository = mockk(relaxed = true)
         historyRepository = mockk(relaxed = true)
+        readingHistoryStatRepository = mockk(relaxed = true)
         preferences = mockk(relaxed = true)
         networkService = mockk(relaxed = true)
         trackRepository = mockk(relaxed = true)
@@ -107,6 +112,7 @@ class TrackServiceTest {
         Injekt.addSingleton(chapterRepository)
         Injekt.addSingleton(mangaRepository)
         Injekt.addSingleton(historyRepository)
+        Injekt.addSingleton(readingHistoryStatRepository)
         Injekt.addSingleton(preferences)
         Injekt.addSingleton(networkService)
         Injekt.addSingleton(trackRepository)
@@ -278,6 +284,7 @@ class TrackServiceTest {
                     coEvery { isOneShotOrCompleted(chapterRepository, any()) } returns true
                     every { status } returns SManga.COMPLETED
                     every { last_chapter_number } returns 10
+                    every { url } returns "/manga/60"
                 }
             val mockChapters =
                 (1..10).map { num ->
@@ -392,5 +399,93 @@ class TrackServiceTest {
 
             val lastRead = testService.getLastChapterRead(track, chapters)
             assertEquals(2f, lastRead)
+        }
+
+    @Test
+    fun `given early chapters deleted leaving recent live history when getStartDate then returns earlier stat date`() =
+        runTest {
+            // Given
+            val mangaId = 100L
+            val mangaUrl = "/manga/100"
+            val track = Track.create(1).apply { manga_id = mangaId }
+            val recentLiveHistory =
+                History.create(
+                        Chapter.create().apply { id = 2L },
+                    )
+                    .apply { last_read = 200_000L }
+            coEvery { chapterRepository.getChaptersForManga(mangaId) } returns
+                listOf(
+                    Chapter.create().apply {
+                        id = 2L
+                        read = true
+                    },
+                )
+            coEvery { mangaRepository.getMangaById(mangaId) } returns
+                Manga.create(mangaUrl, "Title").apply { id = mangaId }
+            coEvery { historyRepository.getHistoryByMangaId(mangaId) } returns
+                listOf(recentLiveHistory)
+            coEvery { readingHistoryStatRepository.getDateBoundsForMangaUrl(mangaUrl) } returns
+                MangaReadDateBounds(
+                    earliestReadAt = 50_000L,
+                    latestReadAt = 200_000L,
+                )
+
+            // When
+            val startDate = testService.getStartDate(track)
+
+            // Then
+            assertEquals(50_000L, startDate)
+        }
+
+    @Test
+    fun `given latest chapter deleted leaving older live history when getCompletedDate then returns later stat date`() =
+        runTest {
+            // Given
+            val mangaId = 101L
+            val mangaUrl = "/manga/101"
+            val track = Track.create(1).apply { manga_id = mangaId }
+            val olderLiveHistory =
+                History.create(
+                        Chapter.create().apply { id = 1L },
+                    )
+                    .apply { last_read = 100_000L }
+            coEvery { mangaRepository.getMangaById(mangaId) } returns
+                Manga.create(mangaUrl, "Title").apply { id = mangaId }
+            coEvery { historyRepository.getHistoryByMangaId(mangaId) } returns
+                listOf(olderLiveHistory)
+            coEvery { readingHistoryStatRepository.getDateBoundsForMangaUrl(mangaUrl) } returns
+                MangaReadDateBounds(
+                    earliestReadAt = 100_000L,
+                    latestReadAt = 350_000L,
+                )
+
+            // When
+            val completedDate = testService.getCompletedDate(track, allRead = true)
+
+            // Then
+            assertEquals(350_000L, completedDate)
+        }
+
+    @Test
+    fun `given all live read chapters deleted when getStartDate then falls back to readingHistoryStatRepository`() =
+        runTest {
+            // Given
+            val mangaId = 102L
+            val mangaUrl = "/manga/102"
+            val track = Track.create(1).apply { manga_id = mangaId }
+            coEvery { mangaRepository.getMangaById(mangaId) } returns
+                Manga.create(mangaUrl, "Title").apply { id = mangaId }
+            coEvery { historyRepository.getHistoryByMangaId(mangaId) } returns emptyList()
+            coEvery { readingHistoryStatRepository.getDateBoundsForMangaUrl(mangaUrl) } returns
+                MangaReadDateBounds(
+                    earliestReadAt = 75_000L,
+                    latestReadAt = 150_000L,
+                )
+
+            // When
+            val startDate = testService.getStartDate(track, hasReadChapters = false)
+
+            // Then
+            assertEquals(75_000L, startDate)
         }
 }

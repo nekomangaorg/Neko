@@ -66,7 +66,10 @@ import eu.kanade.tachiyomi.util.system.launchNonCancellable
 import eu.kanade.tachiyomi.util.system.sharedCacheDir
 import eu.kanade.tachiyomi.util.system.withIOContext
 import eu.kanade.tachiyomi.util.system.withUIContext
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Date
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +103,7 @@ import org.nekomanga.data.database.AppDatabase
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.HistoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.chapter.ChapterItem as DomainChapterItem
 import org.nekomanga.domain.chapter.toSimpleChapter
@@ -138,6 +142,7 @@ constructor(
     private val appDatabase: AppDatabase = Injekt.get(),
     private val chapterRepository: ChapterRepository = Injekt.get(),
     private val historyRepository: HistoryRepository = Injekt.get(),
+    private val readingHistoryStatRepository: ReadingHistoryStatRepository = Injekt.get(),
     private val mangaRepository: MangaRepository = Injekt.get(),
     private val trackRepository: TrackRepository = Injekt.get(),
     private val sourceManager: SourceManager = Injekt.get(),
@@ -235,8 +240,8 @@ constructor(
     /** The chapter loader for the loaded manga. It'll be null until [manga] is set. */
     private var loader: ChapterLoader? = null
 
-    /** The time the chapter was started reading */
-    private var chapterReadStartTime: Long? = null
+    /** The time the chapter started being read, or 0L when no active timer is running. */
+    private val chapterReadStartTime = AtomicLong(0L)
 
     /**
      * Tracks the chapter ID currently being asynchronously loaded in onPageSelected to prevent
@@ -653,9 +658,9 @@ constructor(
         val loader = loader ?: return -1
 
         flushReadTimer()
-        restartReadTimer()
 
         getCurrentChapter()?.let { saveReadingProgress(it) }
+        restartReadTimer()
 
         val chapterList = getChapterList()
         val targetChapter = chapterList.find { it.chapter.id == chapter.chapter.id } ?: chapter
@@ -1062,12 +1067,21 @@ constructor(
         }
     }
 
+    /** Captures and resets the active chapter read timer synchronously on the calling thread. */
+    private fun captureReadSession(): Pair<Long, Long> {
+        val readAt = Date().time
+        val startTime = chapterReadStartTime.getAndSet(0L)
+        val sessionReadDuration = if (startTime > 0L) (readAt - startTime).coerceAtLeast(0L) else 0L
+        return readAt to sessionReadDuration
+    }
+
     /** Called when reader chapter is changed in reader or when activity is paused. */
     private fun saveReadingProgress(readerChapter: ReaderChapter) {
+        val (readAt, sessionReadDuration) = captureReadSession()
         viewModelScope.launchNonCancellable {
             appDatabase.withTransaction {
                 saveChapterProgress(readerChapter)
-                saveChapterHistory(readerChapter)
+                saveChapterHistory(readerChapter, readAt, sessionReadDuration)
             }
         }
     }
@@ -1091,11 +1105,13 @@ constructor(
         }
     }
 
-    /** Saves this [readerChapter] last read history. */
-    private suspend fun saveChapterHistory(readerChapter: ReaderChapter) {
+    /** Saves this [readerChapter] last read history and durable daily reading stats. */
+    private suspend fun saveChapterHistory(
+        readerChapter: ReaderChapter,
+        readAt: Long,
+        sessionReadDuration: Long,
+    ) {
         if (!securityPreferences.incognitoMode().get()) {
-            val readAt = Date().time
-            val sessionReadDuration = chapterReadStartTime?.let { readAt - it } ?: 0
             val history =
                 historyRepository.getHistoryByChapterUrl(readerChapter.chapter.url)
                     ?: History.create(readerChapter.chapter)
@@ -1107,16 +1123,42 @@ constructor(
                 time_read = sessionReadDuration + oldTimeRead
             }
             historyRepository.upsertHistory(history)
-            chapterReadStartTime = null
+
+            val currentManga = manga
+            if (currentManga != null) {
+                val readDate =
+                    Instant.ofEpochMilli(readAt)
+                        .atZone(ZoneId.systemDefault())
+                        .toLocalDate()
+                        .toString()
+                readingHistoryStatRepository.recordReadingSession(
+                    mangaUrl = currentManga.url,
+                    mangaId = currentManga.id,
+                    mangaTitle = currentManga.displayTitle(),
+                    chapterUrl = readerChapter.chapter.url,
+                    chapterId = readerChapter.chapter.id,
+                    chapterNumber = readerChapter.chapter.chapter_number,
+                    chapterName = readerChapter.chapter.name,
+                    scanlator = readerChapter.chapter.scanlator,
+                    readDate = readDate,
+                    readAt = readAt,
+                    sessionDurationMs = sessionReadDuration,
+                    completed = readerChapter.chapter.read,
+                )
+            }
         }
     }
 
     fun restartReadTimer() {
-        chapterReadStartTime = Date().time
+        chapterReadStartTime.set(Date().time)
     }
 
     fun flushReadTimer() {
-        getCurrentChapter()?.let { viewModelScope.launchNonCancellable { saveChapterHistory(it) } }
+        val currentChapter = getCurrentChapter() ?: return
+        val (readAt, sessionReadDuration) = captureReadSession()
+        viewModelScope.launchNonCancellable {
+            saveChapterHistory(currentChapter, readAt, sessionReadDuration)
+        }
     }
 
     /** Called from the activity to preload the given [chapter]. */

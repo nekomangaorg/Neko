@@ -13,6 +13,7 @@ import org.nekomanga.data.database.dao.MangaAggregateDao
 import org.nekomanga.data.database.dao.MangaCategoryDao
 import org.nekomanga.data.database.dao.MangaDao
 import org.nekomanga.data.database.dao.MergeMangaDao
+import org.nekomanga.data.database.dao.ReadingHistoryStatDao
 import org.nekomanga.data.database.dao.ScanlatorGroupDao
 import org.nekomanga.data.database.dao.SimilarDao
 import org.nekomanga.data.database.dao.TrackDao
@@ -27,6 +28,7 @@ import org.nekomanga.data.database.entity.MangaCategoryEntity
 import org.nekomanga.data.database.entity.MangaEntity
 import org.nekomanga.data.database.entity.MangaSimilarEntity
 import org.nekomanga.data.database.entity.MergeMangaEntity
+import org.nekomanga.data.database.entity.ReadingHistoryStatEntity
 import org.nekomanga.data.database.entity.ScanlatorGroupEntity
 import org.nekomanga.data.database.entity.TrackEntity
 import org.nekomanga.data.database.entity.UploaderEntity
@@ -49,8 +51,9 @@ import org.nekomanga.data.database.utils.MergeTypeConverter
             MangaSimilarEntity::class,
             UploaderEntity::class,
             MergeMangaEntity::class,
+            ReadingHistoryStatEntity::class,
         ],
-    version = 46, // Set higher than StorIO version 45
+    version = 47,
     exportSchema = true,
 )
 @TypeConverters(MergeTypeConverter::class, FollowStatusConverter::class)
@@ -74,6 +77,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun mangaDao(): MangaDao
 
     abstract fun mergeMangaDao(): MergeMangaDao
+
+    abstract fun readingHistoryStatDao(): ReadingHistoryStatDao
 
     abstract fun scanlatorGroupDao(): ScanlatorGroupDao
 
