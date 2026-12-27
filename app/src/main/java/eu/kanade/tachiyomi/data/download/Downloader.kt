@@ -304,6 +304,9 @@ class Downloader(
             }
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
+            // A cancelled download can still fail here. It must not stop the downloader, which can
+            // already run again for the other downloads.
+            ensureActive()
             TimberKt.e(e)
             notifier.onError(e.message)
             stop()
@@ -416,6 +419,9 @@ class Downloader(
 
         val chapterDirname = provider.getChapterDirName(dbChapter)
         val tmpDir = mangaDir.createDirectory(chapterDirname + TMP_DIR_SUFFIX)
+        // Deleting a manga cancels its downloads and removes their folder. A missing folder is not
+        // an error then.
+        currentCoroutineContext().ensureActive()
         if (tmpDir == null) {
             val errorMessage = context.getString(R.string.download_notifier_cannot_create_folder)
             download.errorMessage = errorMessage
@@ -516,21 +522,24 @@ class Downloader(
         // Delete temp file if it exists
         tmpFile?.delete()
 
-        // Try to find the image file
-        val imageFile =
-            tmpDir.listFiles()?.firstOrNull {
-                it.name!!.startsWith("$filename.") || it.name!!.startsWith("${filename}__001")
-            }
+        // Try to find the image file, or the parts that the image was split into
+        val files = tmpDir.listFiles().orEmpty()
+        val imageFile = files.firstOrNull { it.name!!.startsWith("$filename.") }
+        val parts = files.filter { it.name!!.startsWith("${filename}__") }
+        // The split deletes the image when all parts are saved. An image that is still there means
+        // that the split did not finish, so the parts are not complete.
+        if (imageFile != null) parts.forEach { it.delete() }
 
         try {
             // If the image is already downloaded, do nothing. Otherwise download from network
             val file =
                 imageFile
+                    ?: parts.firstOrNull()
                     ?: copyImageFromCache(context, chapterCache, page.imageUrl!!, tmpDir, filename)
                     ?: downloadImage(page, download.source, tmpDir, filename)
 
             // When the page is ready, set page path, progress (just in case) and status
-            splitTallImageIfNeeded(page, tmpDir)
+            splitTallImageIfNeeded(file, tmpDir, filename)
 
             page.uri = file.uri
             page.progress = 100
@@ -576,24 +585,14 @@ class Downloader(
             .first()
     }
 
-    private fun splitTallImageIfNeeded(page: Page, tmpDir: UniFile) {
+    private fun splitTallImageIfNeeded(imageFile: UniFile, tmpDir: UniFile, filename: String) {
         if (!readerPreferences.splitTallImagesDownload().get()) return
 
         try {
-            val fileName = "%03d".format(Locale.ENGLISH, page.number)
-            val imageFile =
-                tmpDir.listFiles()?.firstOrNull { it.name.orEmpty().startsWith(fileName) }
-                    ?: throw Error(
-                        context.getString(
-                            R.string.download_notifier_split_page_not_found,
-                            page.number,
-                        ),
-                    )
-
             // Check if the original page was previously split before then skip.
-            if (imageFile.name.orEmpty().startsWith("${fileName}__")) return
+            if (imageFile.name.orEmpty().startsWith("${filename}__")) return
 
-            ImageUtil.splitTallImage(tmpDir, imageFile, fileName)
+            ImageUtil.splitTallImage(tmpDir, imageFile, filename)
         } catch (e: Exception) {
             TimberKt.e(e) { "Failed to split downloaded image" }
         }
