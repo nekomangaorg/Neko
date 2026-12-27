@@ -383,6 +383,8 @@ class MainActivity : BaseMainActivity() {
                         val mangaRepository: MangaRepository = Injekt.get()
 
                         val downloadManager = Injekt.get<DownloadManager>()
+                        // The lookup can outlive this activity, so it uses the application context
+                        val appContext = applicationContext
                         // A rotation stops lifecycleScope, and the new activity does not open the
                         // link again
                         viewModel.viewModelScope.launch(Dispatchers.Default) {
@@ -403,11 +405,12 @@ class MainActivity : BaseMainActivity() {
                                 if (nextUnreadChapter != null) {
                                     val activity =
                                         ReaderActivity.newIntent(
-                                            this@MainActivity,
-                                            manga,
-                                            nextUnreadChapter.chapter.toDbChapter(),
-                                        )
-                                    startActivity(activity)
+                                                appContext,
+                                                manga,
+                                                nextUnreadChapter.chapter.toDbChapter(),
+                                            )
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    appContext.startActivity(activity)
                                 }
                             }
                         }
