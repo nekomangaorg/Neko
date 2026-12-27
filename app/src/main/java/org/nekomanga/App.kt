@@ -36,10 +36,9 @@ import eu.kanade.tachiyomi.crash.currentProcessName
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.cache.StartupCacheCleaner
 import eu.kanade.tachiyomi.data.coil.coilImageLoader
+import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import eu.kanade.tachiyomi.ui.main.DeepLinks
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.security.SecureActivityDelegate
 import eu.kanade.tachiyomi.util.manga.MangaCoverMetadata
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil
@@ -197,18 +196,7 @@ open class App :
                     Manifest.permission.POST_NOTIFICATIONS,
                 ) == PackageManager.PERMISSION_GRANTED
             ) {
-                val tapIntent =
-                    Intent(this, MainActivity::class.java).apply {
-                        action = DeepLinks.Actions.MangaDexSettings
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    }
-                val pendingIntent =
-                    PendingIntent.getActivity(
-                        this,
-                        Notifications.Id.Authentication.SessionExpired,
-                        tapIntent,
-                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                    )
+                val pendingIntent = NotificationHandler.openMangaDexSettingsPendingActivity(this)
                 val body = getString(R.string.mangadex_session_expired_body)
                 val notification =
                     notification(Notifications.Channel.Authentication) {
