@@ -59,6 +59,11 @@ class StartingTabTest {
         }
     }
 
+    @Test
+    fun `given an unknown setting when Neko starts then it opens the Library`() {
+        assertEquals(Screens.Library(), startingTabScreen(startingTab = 99, FEED))
+    }
+
     private companion object {
         const val LIBRARY = 0
         const val FEED = 1
