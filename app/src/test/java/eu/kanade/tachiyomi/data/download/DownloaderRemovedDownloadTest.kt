@@ -27,6 +27,7 @@ import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.nekomanga.data.database.repository.ChapterRepository
@@ -47,10 +48,18 @@ class DownloaderRemovedDownloadTest {
     private val downloaderThreads = DownloaderThreads()
 
     private val manga = Manga.create("/title/1", "Manga").apply { id = 1L }
+    private val otherManga = Manga.create("/title/2", "Other manga").apply { id = 2L }
 
     private val blockingWorkStarted = CountDownLatch(1)
     private val blockingWorkFailed = CountDownLatch(1)
     private val errorReported = CountDownLatch(1)
+
+    private val mangaDir =
+        mockk<UniFile> {
+            every { filePath } returns null
+            every { createDirectory(any()) } returns mockk()
+        }
+    private var openMangaDir: () -> UniFile = { mangaDir }
 
     @Before
     fun setup() {
@@ -59,9 +68,17 @@ class DownloaderRemovedDownloadTest {
         Injekt.addSingleton<Json>(Json)
         Injekt.addSingleton(mockk<ChapterItemFilter>())
         Injekt.addSingleton(mockk<PreferencesHelper>())
-        Injekt.addSingleton(mockk<MangaRepository> { coEvery { getMangaById(1L) } returns manga })
         Injekt.addSingleton(
-            mockk<ChapterRepository> { coEvery { getChapterById(1L) } returns chapter(1) },
+            mockk<MangaRepository> {
+                coEvery { getMangaById(1L) } returns manga
+                coEvery { getMangaById(2L) } returns otherManga
+            },
+        )
+        Injekt.addSingleton(
+            mockk<ChapterRepository> {
+                coEvery { getChapterById(1L) } returns chapter(1)
+                coEvery { getChapterById(2L) } returns chapter(2, otherManga)
+            },
         )
         Injekt.addSingleton(
             mockk<MangaDetailsPreferences> {
@@ -91,16 +108,12 @@ class DownloaderRemovedDownloadTest {
                 errorReported.countDown()
             }
 
-        val mangaDir =
-            mockk<UniFile> {
-                every { filePath } returns null
-                every { createDirectory(any()) } returns mockk()
-            }
         val provider =
             mockk<DownloadProvider> {
                 every { findMangaDir(any()) } returns null
                 every { chapterDirDoesNotExist(any(), any()) } returns true
-                every { getMangaDir(any()) } returns mangaDir
+                every { getMangaDir(manga) } answers { openMangaDir() }
+                every { getMangaDir(otherManga) } returns mangaDir
                 every { getChapterDirName(any()) } returns "Ch.1"
             }
         val source =
@@ -145,7 +158,50 @@ class DownloaderRemovedDownloadTest {
         assertEquals(Download.State.NOT_DOWNLOADED, download.status)
     }
 
-    private fun chapter(id: Long): Chapter =
+    @Test
+    fun `a removed download that finds no folder afterwards keeps the other downloads running`() {
+        removeWhileFolderOpens { throw Exception("invalid download location") }
+
+        assertFalse(errorReported.await(1, TimeUnit.SECONDS))
+        assertTrue(downloader.isRunning)
+    }
+
+    @Test
+    fun `a removed download that cannot create its folder afterwards reports no error`() {
+        val deletedMangaDir =
+            mockk<UniFile> {
+                every { filePath } returns null
+                every { createDirectory(any()) } returns null
+            }
+
+        removeWhileFolderOpens { deletedMangaDir }
+
+        assertFalse(errorReported.await(1, TimeUnit.SECONDS))
+        assertTrue(downloader.isRunning)
+    }
+
+    /**
+     * Removes the download of [manga] while its folder opens, then [result] is the folder. A
+     * download of [otherManga] is in the queue too.
+     */
+    private fun removeWhileFolderOpens(result: () -> UniFile) {
+        val folderOpens = CountDownLatch(1)
+        val removed = CountDownLatch(1)
+        openMangaDir = {
+            folderOpens.countDown()
+            check(removed.await(10, TimeUnit.SECONDS)) { "the download was not removed" }
+            result()
+        }
+        downloader.queueChapters(manga, listOf(chapter(1)), autoStart = true)
+        downloader.queueChapters(otherManga, listOf(chapter(2, otherManga)), autoStart = true)
+        downloader.start()
+        check(folderOpens.await(10, TimeUnit.SECONDS)) { "the download did not start" }
+
+        downloader.removeFromQueueAndRestart(manga)
+        removed.countDown()
+    }
+
+    private fun chapter(id: Long, manga: Manga = this.manga): Chapter =
         Chapter.create().apply {
             this.id = id
             manga_id = manga.id

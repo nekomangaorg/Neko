@@ -1147,7 +1147,6 @@
     <string name="visit_recents_for_download_queue">Visit the recents tab to access the download
         queue. You can also double tap or press and hold for quicker access</string>
     <string name="couldnt_download_low_space">Couldn\'t download chapters due to low disk space</string>
-    <string name="download_notifier_split_page_not_found">Page %d not found while splitting</string>
     <string name="download_notifier_split_failed">Couldn\'t split downloaded image</string>
     <string name="download_notifier_page_not_image">Downloaded page isn\'t an image</string>
     <string name="download_notifier_cannot_create_file">Couldn\'t create a file in the download folder</string>
