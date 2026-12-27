@@ -252,6 +252,7 @@ dependencies {
     testImplementation(kotlinx.coroutines.test)
     testImplementation(androidx.room.testing)
     testImplementation(libs.robolectric)
+    testImplementation(libs.bundles.asm)
     testImplementation(androidx.test.core)
     robolectricSdk(libs.robolectric.android.all)
 }
