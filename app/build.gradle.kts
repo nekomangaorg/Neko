@@ -76,6 +76,8 @@ android {
         }
     }
 
+    testOptions { unitTests.isIncludeAndroidResources = true }
+
     buildFeatures {
         compose = true
         // Disable some unused things
@@ -230,7 +232,15 @@ dependencies {
     testImplementation(libs.mockk) { exclude(group = "junit", module = "junit") }
     testImplementation(kotlinx.coroutines.test)
     testImplementation(androidx.room.testing)
+    testImplementation(libs.robolectric)
+    testImplementation(androidx.test.core)
 }
+
+configurations
+    .matching { it.name.contains("UnitTest", ignoreCase = true) }
+    .configureEach {
+        exclude(group = "org.conscrypt", module = "conscrypt-android")
+    }
 
 val isCi = providers.environmentVariable("CI").orNull == "true"
 
