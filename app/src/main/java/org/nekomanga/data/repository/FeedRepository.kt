@@ -12,8 +12,6 @@ import org.nekomanga.domain.feed.FeedPage
 import org.nekomanga.domain.network.ResultError
 
 interface FeedRepository {
-    suspend fun getUpdatedFeedItemForHistoryBySeries(feedItem: FeedItem): FeedItem
-
     suspend fun getSummaryUpdatesList(): Result<List<FeedItem>, ResultError.Generic>
 
     suspend fun getSummaryContinueReadingList(): Result<List<FeedItem>, ResultError.Generic>

@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchNonCancellable
+import eu.kanade.tachiyomi.util.system.withIOContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,9 +25,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
@@ -34,6 +37,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.nekomanga.R
 import org.nekomanga.core.preferences.observeAndUpdate
 import org.nekomanga.core.preferences.toggle
@@ -91,7 +96,10 @@ constructor(
             HistoryScreenPagingState(historyGrouping = preferences.historyChapterGrouping().get()),
         )
 
-    private val _updatesScreenPagingState = MutableStateFlow(UpdatesScreenPagingState())
+    private val _updatesScreenPagingState =
+        MutableStateFlow(
+            UpdatesScreenPagingState(updatesSortedByFetch = preferences.sortFetchedTime().get()),
+        )
 
     private val _summaryScreenPagingState = MutableStateFlow(SummaryScreenPagingState())
 
@@ -107,6 +115,15 @@ constructor(
         _summaryScreenPagingState.asStateFlow()
 
     private var searchJob: Job? = null
+    private var refreshHistoryJob: Job? = null
+    private var refreshUpdatesJob: Job? = null
+
+    /**
+     * Only one load of a list runs at a time. Two at once can lose a page or bring back old
+     * entries.
+     */
+    private val updatesMutex = Mutex()
+    private val historyMutex = Mutex()
 
     private val updatesPaginator =
         DefaultPaginator(
@@ -217,7 +234,13 @@ constructor(
         populateItems()
         observeDownloads()
 
-        LibraryUpdateJob.updateFlow.onEach(::onUpdateManga).launchIn(viewModelScope)
+        LibraryUpdateJob.updateFlow
+            .onEach(::onUpdateManga)
+            .filter { it != null && it != LibraryUpdateJob.STARTING_UPDATE_SOURCE }
+            // One refresh covers all manga that were updated while the last refresh was running.
+            .conflate()
+            .onEach { withIOContext { reloadUpdatesPages() } }
+            .launchIn(viewModelScope)
         viewModelScope.launchIO {
             val downloads =
                 downloadManager.queueState.value
@@ -279,15 +302,9 @@ constructor(
         }
 
         preferences.historyChapterGrouping().changes().drop(1).observeAndUpdate(viewModelScope) {
-            _historyScreenPagingState.update { state ->
-                state.copy(
-                    historyGrouping = it,
-                    offset = 0,
-                    historyFeedMangaList = listOf(),
-                )
-            }
-            historyPaginator.reset()
-            loadNextPage()
+            _historyScreenPagingState.update { state -> state.copy(historyGrouping = it) }
+            restartHistoryFeed()
+            refreshSearch()
         }
 
         preferences.feedViewType().changes().drop(1).observeAndUpdate(viewModelScope) { type ->
@@ -340,17 +357,9 @@ constructor(
         }
 
         preferences.sortFetchedTime().changes().drop(1).observeAndUpdate(viewModelScope) {
-            _updatesScreenPagingState.update { state ->
-                state.copy(
-                    updatesSortedByFetch = it,
-                    offset = 0,
-                    updatesFeedMangaList = listOf(),
-                    searchQuery = "",
-                    searchUpdatesFeedMangaList = listOf(),
-                )
-            }
-            updatesPaginator.reset()
-            loadNextPage()
+            _updatesScreenPagingState.update { state -> state.copy(updatesSortedByFetch = it) }
+            restartUpdatesFeed()
+            refreshSearch()
         }
     }
 
@@ -358,16 +367,8 @@ constructor(
         viewModelScope.launchIO {
             when (_feedScreenState.value.feedScreenType) {
                 FeedScreenType.Summary -> loadSummaryPage()
-                FeedScreenType.History -> {
-                    if (refreshHistoryJob?.isActive != true) {
-                        historyPaginator.loadNextItems()
-                    }
-                }
-                FeedScreenType.Updates -> {
-                    if (refreshUpdatesJob?.isActive != true) {
-                        updatesPaginator.loadNextItems()
-                    }
-                }
+                FeedScreenType.History -> historyMutex.withLock { historyPaginator.loadNextItems() }
+                FeedScreenType.Updates -> updatesMutex.withLock { updatesPaginator.loadNextItems() }
             }
         }
     }
@@ -460,8 +461,7 @@ constructor(
                 )
             }
             feedRepository.deleteAllHistory()
-            historyPaginator.reset()
-            historyPaginator.loadNextItems()
+            restartHistoryFeed()
             loadSummaryPage()
         }
     }
@@ -469,15 +469,7 @@ constructor(
     fun deleteAllHistory(feedManga: FeedManga) {
         viewModelScope.launchIO {
             feedRepository.deleteAllHistoryForManga(feedManga.mangaId)
-            _historyScreenPagingState.update {
-                it.copy(
-                    historyFeedMangaList =
-                        it.historyFeedMangaList
-                            .filter { fm -> fm.mangaId != feedManga.mangaId }
-                            .toList(),
-                )
-            }
-            loadSummaryPage()
+            onHistoryRemoved { entry -> entry.takeIf { it.mangaId != feedManga.mangaId } }
         }
     }
 
@@ -486,12 +478,6 @@ constructor(
             feedRepository.markChapter(simpleChapter.toChapterItem(), ChapterMarkActions.Unread())
 
             feedRepository.deleteHistoryForChapter(simpleChapter.url)
-            val index =
-                _historyScreenPagingState.value.historyFeedMangaList.indexOfFirst {
-                    it.mangaId == feedManga.mangaId
-                }
-            val mutableFeedManga =
-                _historyScreenPagingState.value.historyFeedMangaList.toMutableList()
 
             _summaryScreenPagingState.update { state ->
                 state.copy(
@@ -501,35 +487,30 @@ constructor(
                             .toList(),
                 )
             }
-
-            if (index >= 0) {
-                if (feedManga.chapters.size == 1) {
-                    mutableFeedManga.removeAt(index)
-                } else if (
-                    _historyScreenPagingState.value.historyGrouping == FeedHistoryGroup.Series
-                ) {
-                    val newFeedManga =
-                        feedRepository
-                            .getUpdatedFeedItemForHistoryBySeries(feedManga.toFeedItem())
-                            .toFeedManga()
-                    mutableFeedManga[index] = newFeedManga
-                } else {
-                    val newFeedManga = _historyScreenPagingState.value.historyFeedMangaList[index]
-                    mutableFeedManga[index] =
-                        newFeedManga.copy(
-                            chapters =
-                                newFeedManga.chapters
-                                    .filter { it.chapter.url != simpleChapter.url }
-                                    .toList(),
-                        )
-                }
-                _historyScreenPagingState.update {
-                    it.copy(historyFeedMangaList = mutableFeedManga.toList())
-                }
+            onHistoryRemoved { entry ->
+                entry
+                    .copy(chapters = entry.chapters.filter { it.chapter.id != simpleChapter.id })
+                    .takeIf { it.chapters.isNotEmpty() }
             }
-
-            loadSummaryPage()
         }
+    }
+
+    /**
+     * Shows the removal at once with [withoutRemoved], which returns null for an entry that is
+     * gone. The refresh is needed as well: the next page starts earlier now, and a series can move
+     * down.
+     */
+    private fun onHistoryRemoved(withoutRemoved: (FeedManga) -> FeedManga?) {
+        _historyScreenPagingState.update {
+            it.copy(
+                historyFeedMangaList = it.historyFeedMangaList.mapNotNull(withoutRemoved),
+                searchHistoryFeedMangaList =
+                    it.searchHistoryFeedMangaList.mapNotNull(withoutRemoved),
+            )
+        }
+        refreshHistoryFeed()
+        refreshSearch()
+        loadSummaryPage()
     }
 
     fun loadSummaryPage() {
@@ -630,6 +611,17 @@ constructor(
         }
     }
 
+    /** Runs the search of the open list again. */
+    private fun refreshSearch() {
+        // A search that is still running is newer than the one on screen.
+        if (searchJob?.isActive == true) return
+        when (_feedScreenState.value.feedScreenType) {
+            FeedScreenType.Summary -> Unit
+            FeedScreenType.History -> search(_historyScreenPagingState.value.searchQuery)
+            FeedScreenType.Updates -> search(_updatesScreenPagingState.value.searchQuery)
+        }
+    }
+
     fun downloadChapter(
         chapterItem: ChapterItem,
         feedManga: FeedManga,
@@ -666,7 +658,7 @@ constructor(
 
             feedRepository.downloadChapter(feedManga.toFeedItem(), chapterItem, downloadAction)
             if (isRemovalOrCancel) {
-                updateDownloadOnFeed(chapterItem.chapter.id, feedManga.mangaId, null)
+                updateDownloadOnFeed(chapterItem.chapter.id, null)
             }
         }
     }
@@ -726,105 +718,58 @@ constructor(
         viewModelScope.launchIO { preferences.downloadOnlyOverUnmetered().toggle() }
     }
 
-    /**
-     * Finds the manga in the given list, finds the matching chapters and updates the chapter and
-     * the list. Returning the updated list or false if the chapter didnt exist
-     */
-    /**
-     * Finds the manga in the given list, finds the matching chapter, and updates its download
-     * status. Returns a Pair containing a success flag and the updated list.
-     */
-    private fun updateChapterDownloadForManga(
-        chapterId: Long,
-        mangaId: Long,
-        download: Download?,
-        feedManga: List<FeedManga>,
-    ): Pair<Boolean, List<FeedManga>> {
-        val mangaIndex = feedManga.indexOfFirst { it.mangaId == mangaId }
-
-        if (mangaIndex == -1) {
-            return false to feedManga
-        }
-
-        val mangaToUpdate = feedManga[mangaIndex]
-
-        val chapterIndex = mangaToUpdate.chapters.indexOfFirst { it.chapter.id == chapterId }
-
-        if (chapterIndex == -1) {
-            return false to feedManga
-        }
-
-        val updatedChapters =
-            mangaToUpdate.chapters.mapIndexed { index, feedItem ->
-                if (index == chapterIndex) {
-                    feedItem.copy(
-                        downloadState = download?.status ?: Download.State.NOT_DOWNLOADED,
-                        downloadProgress = download?.progress ?: 0,
-                    )
-                } else {
-                    feedItem
-                }
-            }
-
-        val updatedFeedManga =
-            feedManga.toMutableList().apply {
-                this[mangaIndex] = mangaToUpdate.copy(chapters = updatedChapters.toList())
-            }
-
-        return true to updatedFeedManga
-    }
-
-    private fun updateChapterReadStatus(
-        updatedChapterItem: ChapterItem,
-        feedManga: List<FeedManga>,
-    ): Pair<Boolean, List<FeedManga>> {
-        var wasUpdated: Boolean = false
-        val updatedFeedManga = feedManga.mapIndexed { index, manga ->
-            if (
-                manga.mangaId == updatedChapterItem.chapter.mangaId &&
-                    manga.chapters.firstOrNull()?.chapter?.id == updatedChapterItem.chapter.id
-            ) {
-                wasUpdated = true
-                manga.copy(chapters = listOf(updatedChapterItem))
-            } else {
-                manga
-            }
-        }
-        return wasUpdated to updatedFeedManga
-    }
-
     private fun onUpdateManga(mangaId: Long?) {
-        viewModelScope.launchIO {
-            when (mangaId) {
-                null -> {
-                    _feedScreenState.update { it.copy(isRefreshing = false) }
-                }
-                LibraryUpdateJob.STARTING_UPDATE_SOURCE -> {
-                    _feedScreenState.update { it.copy(isRefreshing = true) }
-                }
-                else -> {
-                    _updatesScreenPagingState.update { state -> state.copy(offset = 0) }
-                    updatesPaginator.reset()
-                    updatesPaginator.loadNextItems()
-                }
-            }
+        when (mangaId) {
+            null -> _feedScreenState.update { it.copy(isRefreshing = false) }
+            LibraryUpdateJob.STARTING_UPDATE_SOURCE ->
+                _feedScreenState.update { it.copy(isRefreshing = true) }
+            else -> Unit
         }
     }
-
-    private var refreshHistoryJob: Job? = null
-    private var refreshUpdatesJob: Job? = null
 
     private fun refreshUpdatesFeed() {
         refreshUpdatesJob?.cancel()
-        refreshUpdatesJob = viewModelScope.launchIO {
-            if (_updatesScreenPagingState.value.updatesFeedMangaList.isEmpty()) {
-                return@launchIO
-            }
+        refreshUpdatesJob = viewModelScope.launchIO { reloadUpdatesPages() }
+    }
 
-            val currentOffset = _updatesScreenPagingState.value.offset
+    private fun refreshHistoryFeed() {
+        refreshHistoryJob?.cancel()
+        refreshHistoryJob = viewModelScope.launchIO { reloadHistoryPages() }
+    }
+
+    /** Empties Updates and loads its first page. */
+    private fun restartUpdatesFeed() {
+        viewModelScope.launchIO {
+            updatesMutex.withLock {
+                _updatesScreenPagingState.update { state ->
+                    state.copy(offset = 0, updatesFeedMangaList = listOf())
+                }
+                updatesPaginator.reset()
+                updatesPaginator.loadNextItems()
+            }
+        }
+    }
+
+    /** Empties the history and loads its first page. */
+    private fun restartHistoryFeed() {
+        viewModelScope.launchIO {
+            historyMutex.withLock {
+                _historyScreenPagingState.update { state ->
+                    state.copy(offset = 0, historyFeedMangaList = listOf())
+                }
+                historyPaginator.reset()
+                historyPaginator.loadNextItems()
+            }
+        }
+    }
+
+    /** Reads the loaded pages of Updates again, or the first page when none is loaded. */
+    private suspend fun reloadUpdatesPages() {
+        updatesMutex.withLock {
+            val currentState = _updatesScreenPagingState.value
             val mutableFeedManga = mutableListOf<FeedManga>()
             val limit = UPDATES_ENDLESS_LIMIT
-            val targetOffset = maxOf(limit, currentOffset)
+            val targetOffset = maxOf(limit, currentState.offset)
             var fetchFailed = false
             var lastHasNextPage = true
 
@@ -833,7 +778,7 @@ constructor(
                     .getUpdatesPage(
                         offset = i,
                         limit = limit,
-                        uploadsFetchSort = _updatesScreenPagingState.value.updatesSortedByFetch,
+                        uploadsFetchSort = currentState.updatesSortedByFetch,
                     )
                     .onOk { page ->
                         mutableFeedManga.addAll(page.items.toFeedMangaList())
@@ -851,34 +796,26 @@ constructor(
                     state.copy(
                         updatesFeedMangaList = mutableFeedManga.toList(),
                         hasMoreResults = lastHasNextPage,
-                        offset = maxOf(state.offset, limit),
+                        offset = targetOffset,
                     )
                 }
             }
         }
     }
 
-    private fun refreshHistoryFeed() {
-        refreshHistoryJob?.cancel()
-        refreshHistoryJob = viewModelScope.launchIO {
-            if (_historyScreenPagingState.value.historyFeedMangaList.isEmpty()) {
-                return@launchIO
-            }
-
-            val currentOffset = _historyScreenPagingState.value.offset
+    /** Reads the loaded pages of the history again, or the first page when none is loaded. */
+    private suspend fun reloadHistoryPages() {
+        historyMutex.withLock {
+            val currentState = _historyScreenPagingState.value
             val mutableFeedManga = mutableListOf<FeedManga>()
             val limit = HISTORY_ENDLESS_LIMIT
-            val targetOffset = maxOf(limit, currentOffset)
+            val targetOffset = maxOf(limit, currentState.offset)
             var fetchFailed = false
             var lastHasNextPage = true
 
             for (i in 0 until targetOffset step limit) {
                 val seenIds =
-                    if (
-                        i > 0 &&
-                            _historyScreenPagingState.value.historyGrouping ==
-                                FeedHistoryGroup.Series
-                    ) {
+                    if (i > 0 && currentState.historyGrouping == FeedHistoryGroup.Series) {
                         mutableFeedManga.map { it.mangaId }.toSet()
                     } else {
                         emptySet()
@@ -887,7 +824,7 @@ constructor(
                     .getHistoryPage(
                         offset = i,
                         limit = limit,
-                        group = _historyScreenPagingState.value.historyGrouping,
+                        group = currentState.historyGrouping,
                         seenMangaIds = seenIds,
                     )
                     .onOk { page ->
@@ -906,7 +843,7 @@ constructor(
                     state.copy(
                         historyFeedMangaList = mutableFeedManga.toList(),
                         hasMoreResults = lastHasNextPage,
-                        offset = maxOf(state.offset, limit),
+                        offset = targetOffset,
                     )
                 }
             }
@@ -917,24 +854,7 @@ constructor(
         if (!_feedScreenState.value.firstLoad) {
             viewModelScope.launchIO {
                 delay(500L)
-                if (_updatesScreenPagingState.value.searchUpdatesFeedMangaList.isNotEmpty()) {
-                    launch {
-                        getUpdatedSearchFeedMangaList(FeedScreenType.Updates) { feedMangaList ->
-                            _updatesScreenPagingState.update { state ->
-                                state.copy(searchUpdatesFeedMangaList = feedMangaList)
-                            }
-                        }
-                    }
-                }
-                if (_historyScreenPagingState.value.searchHistoryFeedMangaList.isNotEmpty()) {
-                    launch {
-                        getUpdatedSearchFeedMangaList(FeedScreenType.History) { feedMangaList ->
-                            _historyScreenPagingState.update { state ->
-                                state.copy(searchHistoryFeedMangaList = feedMangaList)
-                            }
-                        }
-                    }
-                }
+                refreshSearch()
                 when (feedScreenState.value.feedScreenType) {
                     FeedScreenType.Summary -> loadSummaryPage()
                     FeedScreenType.History -> refreshHistoryFeed()
@@ -944,207 +864,58 @@ constructor(
         }
     }
 
-    private suspend fun getUpdatedSearchFeedMangaList(
-        feedScreenType: FeedScreenType,
-        update: (List<FeedManga>) -> Unit,
-    ) {
-        if (feedScreenType == FeedScreenType.Updates) {
-                feedRepository.getUpdatesPage(
-                    searchQuery = _updatesScreenPagingState.value.searchQuery,
-                    offset = 0,
-                    limit = 100,
-                    uploadsFetchSort = _updatesScreenPagingState.value.updatesSortedByFetch,
-                )
-            } else {
-                feedRepository.getHistoryPage(
-                    searchQuery = _historyScreenPagingState.value.searchQuery,
-                    offset = 0,
-                    group = _historyScreenPagingState.value.historyGrouping,
-                )
-            }
-            .onOk { page -> update(page.items.toFeedMangaList()) }
-    }
-
     private fun updateReadOnFeed(chapterItem: ChapterItem) {
-
-        viewModelScope.launchIO {
-            val (searchHistoryUpdated, searchHistoryFeedMangaList) =
-                updateChapterReadStatus(
-                    chapterItem,
-                    _historyScreenPagingState.value.searchHistoryFeedMangaList,
-                )
-            if (searchHistoryUpdated) {
-                _historyScreenPagingState.update {
-                    it.copy(searchHistoryFeedMangaList = searchHistoryFeedMangaList.toList())
-                }
-            }
-        }
-        viewModelScope.launchIO {
-            val (searchUpdatesUpdated, searchUpdatesFeedMangaList) =
-                updateChapterReadStatus(
-                    chapterItem,
-                    _updatesScreenPagingState.value.searchUpdatesFeedMangaList,
-                )
-            if (searchUpdatesUpdated) {
-                _updatesScreenPagingState.update {
-                    it.copy(searchUpdatesFeedMangaList = searchUpdatesFeedMangaList.toList())
-                }
-            }
+        val chapter = chapterItem.chapter
+        updateChapterOnFeed(chapter.id) {
+            // Only the history knows when the chapter was read, and it needs that for its dates.
+            it.copy(chapter = chapter.copy(lastRead = it.chapter.lastRead))
         }
 
-        viewModelScope.launchIO {
-            val (historyFeedUpdated, historyFeedMangaList) =
-                updateChapterReadStatus(
-                    chapterItem,
-                    _historyScreenPagingState.value.historyFeedMangaList,
+        val summary = _summaryScreenPagingState.value
+        val isOnSummary =
+            listOf(
+                    summary.updatesFeedMangaList,
+                    summary.newlyAddedFeedMangaList,
+                    summary.continueReadingList,
                 )
-            if (historyFeedUpdated) {
-                _historyScreenPagingState.update {
-                    it.copy(historyFeedMangaList = historyFeedMangaList.toList())
-                }
-            }
-        }
-
-        viewModelScope.launchIO {
-            val (updatesFeedUpdated, updatesFeedMangaList) =
-                updateChapterReadStatus(
-                    chapterItem,
-                    _updatesScreenPagingState.value.updatesFeedMangaList,
-                )
-            if (updatesFeedUpdated) {
-                _updatesScreenPagingState.update {
-                    it.copy(updatesFeedMangaList = updatesFeedMangaList.toList())
-                }
-            }
-        }
-        viewModelScope.launchIO {
-            val (updatesFeedUpdated, updatesFeedMangaList) =
-                updateChapterReadStatus(
-                    chapterItem,
-                    _summaryScreenPagingState.value.updatesFeedMangaList,
-                )
-            if (updatesFeedUpdated) {
-                _summaryScreenPagingState.update {
-                    it.copy(updatesFeedMangaList = updatesFeedMangaList.toList())
-                }
-            }
-            val (newlyAddedFeedUpdated, newlyAddedFeedMangaList) =
-                updateChapterReadStatus(
-                    chapterItem,
-                    _summaryScreenPagingState.value.newlyAddedFeedMangaList,
-                )
-            if (newlyAddedFeedUpdated) {
-                _summaryScreenPagingState.update {
-                    it.copy(newlyAddedFeedMangaList = newlyAddedFeedMangaList.toList())
-                }
-            }
-
-            val (continueReadingFeedUpdated, continueReadingList) =
-                updateChapterReadStatus(
-                    chapterItem,
-                    _summaryScreenPagingState.value.continueReadingList,
-                )
-            if (continueReadingFeedUpdated) {
-                _summaryScreenPagingState.update {
-                    it.copy(continueReadingList = continueReadingList.toList())
-                }
-            }
-
-            if (updatesFeedUpdated || newlyAddedFeedUpdated || continueReadingFeedUpdated) {
-                loadSummaryPage()
-            }
+                .any { list -> list.any { it.hasChapter(chapter.id) } }
+        if (isOnSummary) {
+            loadSummaryPage()
         }
     }
 
-    private fun updateDownloadOnFeed(chapterId: Long, mangaId: Long, download: Download?) {
-
-        viewModelScope.launchIO {
-            val (searchHistoryFeedUpdated, searchHistoryFeedMangaList) =
-                updateChapterDownloadForManga(
-                    chapterId,
-                    mangaId,
-                    download,
-                    _historyScreenPagingState.value.searchHistoryFeedMangaList,
-                )
-            if (searchHistoryFeedUpdated) {
-                _historyScreenPagingState.update {
-                    it.copy(searchHistoryFeedMangaList = searchHistoryFeedMangaList.toList())
-                }
-            }
+    private fun updateDownloadOnFeed(chapterId: Long, download: Download?) {
+        updateChapterOnFeed(chapterId) {
+            it.copy(
+                downloadState = download?.status ?: Download.State.NOT_DOWNLOADED,
+                downloadProgress = download?.progress ?: 0,
+            )
         }
-        viewModelScope.launchIO {
-            val (searchUpdatesFeedUpdated, searchUpdatesFeedMangaList) =
-                updateChapterDownloadForManga(
-                    chapterId,
-                    mangaId,
-                    download,
-                    _updatesScreenPagingState.value.searchUpdatesFeedMangaList,
-                )
-            if (searchUpdatesFeedUpdated) {
-                _updatesScreenPagingState.update {
-                    it.copy(searchUpdatesFeedMangaList = searchUpdatesFeedMangaList.toList())
-                }
-            }
-        }
+    }
 
-        viewModelScope.launchIO {
-            val (historyFeedUpdated, historyFeedMangaList) =
-                updateChapterDownloadForManga(
-                    chapterId,
-                    mangaId,
-                    download,
-                    _historyScreenPagingState.value.historyFeedMangaList,
-                )
-            if (historyFeedUpdated) {
-                _historyScreenPagingState.update {
-                    it.copy(historyFeedMangaList = historyFeedMangaList.toList())
-                }
-            }
+    /** Changes the chapter in every list of the Feed that has it. */
+    private fun updateChapterOnFeed(chapterId: Long, change: (ChapterItem) -> ChapterItem) {
+        _historyScreenPagingState.update {
+            it.copy(
+                historyFeedMangaList = it.historyFeedMangaList.updateChapter(chapterId, change),
+                searchHistoryFeedMangaList =
+                    it.searchHistoryFeedMangaList.updateChapter(chapterId, change),
+            )
         }
-
-        viewModelScope.launchIO {
-            val (updatesFeedUpdated, updatesFeedMangaList) =
-                updateChapterDownloadForManga(
-                    chapterId,
-                    mangaId,
-                    download,
-                    _updatesScreenPagingState.value.updatesFeedMangaList,
-                )
-            if (updatesFeedUpdated) {
-                _updatesScreenPagingState.update {
-                    it.copy(updatesFeedMangaList = updatesFeedMangaList.toList())
-                }
-            }
+        _updatesScreenPagingState.update {
+            it.copy(
+                updatesFeedMangaList = it.updatesFeedMangaList.updateChapter(chapterId, change),
+                searchUpdatesFeedMangaList =
+                    it.searchUpdatesFeedMangaList.updateChapter(chapterId, change),
+            )
         }
-
-        viewModelScope.launchIO {
-            val (summaryUpdatesFeedUpdated, summaryUpdatesFeedMangaList) =
-                updateChapterDownloadForManga(
-                    chapterId,
-                    mangaId,
-                    download,
-                    _summaryScreenPagingState.value.updatesFeedMangaList,
-                )
-            if (summaryUpdatesFeedUpdated) {
-                _summaryScreenPagingState.update {
-                    it.copy(updatesFeedMangaList = summaryUpdatesFeedMangaList.toList())
-                }
-            }
-        }
-
-        viewModelScope.launchIO {
-            val (newlyAddedFeedUpdated, newlyAddedFeedMangaList) =
-                updateChapterDownloadForManga(
-                    chapterId,
-                    mangaId,
-                    download,
-                    _summaryScreenPagingState.value.newlyAddedFeedMangaList,
-                )
-            if (newlyAddedFeedUpdated) {
-                _summaryScreenPagingState.update {
-                    it.copy(newlyAddedFeedMangaList = newlyAddedFeedMangaList.toList())
-                }
-            }
+        _summaryScreenPagingState.update {
+            it.copy(
+                updatesFeedMangaList = it.updatesFeedMangaList.updateChapter(chapterId, change),
+                newlyAddedFeedMangaList =
+                    it.newlyAddedFeedMangaList.updateChapter(chapterId, change),
+                continueReadingList = it.continueReadingList.updateChapter(chapterId, change),
+            )
         }
     }
 
@@ -1229,7 +1000,7 @@ constructor(
                 .statusFlow()
                 .catch { error -> TimberKt.e(error) }
                 .collect { download ->
-                    updateDownloadOnFeed(download.chapterItem.id, download.mangaItem.id, download)
+                    updateDownloadOnFeed(download.chapterItem.id, download)
                     updateDownloadQueue(download)
                 }
         }
@@ -1239,7 +1010,7 @@ constructor(
                 .progressFlow()
                 .catch { error -> TimberKt.e(error) }
                 .collect { download ->
-                    updateDownloadOnFeed(download.chapterItem.id, download.mangaItem.id, download)
+                    updateDownloadOnFeed(download.chapterItem.id, download)
                     updateDownloadQueue(download)
                 }
         }
@@ -1262,21 +1033,24 @@ constructor(
         lastContinueReadingList = null
         lastSummaryNewlyAddedFeedMangaList = null
 
-        if (cachedUpdates != null) {
+        // An empty list is not restored. Its tab loads the first page when it opens.
+        if (!cachedUpdates.isNullOrEmpty()) {
             _updatesScreenPagingState.update {
                 it.copy(
                     updatesFeedMangaList = cachedUpdates,
                     offset = cachedUpdatesOffset ?: it.offset,
                 )
             }
+            refreshUpdatesFeed()
         }
-        if (cachedHistory != null) {
+        if (!cachedHistory.isNullOrEmpty()) {
             _historyScreenPagingState.update {
                 it.copy(
                     historyFeedMangaList = cachedHistory,
                     offset = cachedHistoryOffset ?: it.offset,
                 )
             }
+            refreshHistoryFeed()
         }
         if (
             cachedSummaryUpdates != null ||
@@ -1292,11 +1066,7 @@ constructor(
             }
         }
 
-        viewModelScope.launchIO {
-            loadSummaryPage()
-            refreshUpdatesFeed()
-            refreshHistoryFeed()
-        }
+        loadSummaryPage()
     }
 
     companion object {
@@ -1321,6 +1091,25 @@ constructor(
 
         const val HISTORY_ENDLESS_LIMIT = 15
         const val UPDATES_ENDLESS_LIMIT = 200
+    }
+}
+
+private fun FeedManga.hasChapter(chapterId: Long): Boolean = chapters.any {
+    it.chapter.id == chapterId
+}
+
+/** Changes the chapter in every entry that has it. A manga can have more than one entry. */
+private fun List<FeedManga>.updateChapter(
+    chapterId: Long,
+    change: (ChapterItem) -> ChapterItem,
+): List<FeedManga> = map { feedManga ->
+    if (feedManga.hasChapter(chapterId)) {
+        feedManga.copy(
+            chapters =
+                feedManga.chapters.map { if (it.chapter.id == chapterId) change(it) else it },
+        )
+    } else {
+        feedManga
     }
 }
 

@@ -9,10 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -125,7 +122,6 @@ private fun Grouped(
     }
 
     val now = Date().time
-    var timeSpan by remember { mutableStateOf("") }
     val groupedBySeries =
         remember(feedUpdatesMangaList) {
             feedUpdatesMangaList
@@ -153,37 +149,24 @@ private fun Grouped(
 
             // 3. Date Header Logic
             if (dateString.isNotEmpty()) {
-                // Find the global index of the first item in this date group
-                // to correctly trigger the header display once per date.
-                val firstItem = seriesListForDate.first()
-                val globalIndex = groupedBySeries.indexOf(firstItem)
-
-                // The 'timeSpan' state needs to track the date string globally to prevent duplicate
-                // headers
-                if (globalIndex == 0) timeSpan = "" // Reset tracker at the start
-
-                if (timeSpan != dateString) {
-                    timeSpan = dateString
-
-                    val prefix =
-                        when (updatesFetchSort) {
-                            true -> R.string.fetched_
-                            false -> R.string.updated_
-                        }
-
-                    item(key = dateString) {
-                        Text(
-                            text = stringResource(id = prefix, dateString),
-                            color = headerColor,
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier =
-                                Modifier.padding(
-                                    start = Size.small,
-                                    top = Size.small,
-                                    end = Size.small,
-                                ),
-                        )
+                val prefix =
+                    when (updatesFetchSort) {
+                        true -> R.string.fetched_
+                        false -> R.string.updated_
                     }
+
+                item(key = dateString) {
+                    Text(
+                        text = stringResource(id = prefix, dateString),
+                        color = headerColor,
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier =
+                            Modifier.padding(
+                                start = Size.small,
+                                top = Size.small,
+                                end = Size.small,
+                            ),
+                    )
                 }
             }
 
@@ -274,15 +257,12 @@ private fun Ungrouped(
     }
 
     val now = Date().time
-    var timeSpan by remember { mutableStateOf("") }
 
     LazyColumn(modifier = modifier, state = scrollState, contentPadding = contentPadding) {
         val groupedManga = feedUpdatesMangaList.groupBy { getDateString(it.date, now) }
 
         groupedManga.forEach { (dateString, mangaListForDate) ->
-            if (dateString.isNotEmpty() && timeSpan != dateString) {
-                timeSpan = dateString
-
+            if (dateString.isNotEmpty()) {
                 val prefix =
                     when (updatesFetchSort) {
                         true -> R.string.fetched_

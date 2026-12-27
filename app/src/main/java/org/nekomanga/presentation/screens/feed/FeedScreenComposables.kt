@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -74,39 +73,14 @@ fun FeedScreenContent(
         }
 
         val (feedManga, hasMoreResults) =
-            remember(
-                feedScreenState.feedScreenType,
-                historyPagingScreenState.searchHistoryFeedMangaList,
-                historyPagingScreenState.historyFeedMangaList,
-                updatesPagingScreenState.searchUpdatesFeedMangaList,
-                updatesPagingScreenState.updatesFeedMangaList,
-            ) {
-                when (feedScreenState.feedScreenType) {
-                    FeedScreenType.Summary -> {
-                        if (historyPagingScreenState.searchHistoryFeedMangaList.isNotEmpty()) {
-                            historyPagingScreenState.searchHistoryFeedMangaList to false
-                        } else {
-                            historyPagingScreenState.historyFeedMangaList to
-                                historyPagingScreenState.hasMoreResults
-                        }
-                    }
-                    FeedScreenType.History -> {
-                        if (historyPagingScreenState.searchHistoryFeedMangaList.isNotEmpty()) {
-                            historyPagingScreenState.searchHistoryFeedMangaList to false
-                        } else {
-                            historyPagingScreenState.historyFeedMangaList to
-                                historyPagingScreenState.hasMoreResults
-                        }
-                    }
-                    FeedScreenType.Updates -> {
-                        if (updatesPagingScreenState.searchUpdatesFeedMangaList.isNotEmpty()) {
-                            updatesPagingScreenState.searchUpdatesFeedMangaList to false
-                        } else {
-                            updatesPagingScreenState.updatesFeedMangaList to
-                                updatesPagingScreenState.hasMoreResults
-                        }
-                    }
-                }
+            when (feedScreenState.feedScreenType) {
+                FeedScreenType.Summary,
+                FeedScreenType.History ->
+                    historyPagingScreenState.shownFeedMangaList to
+                        historyPagingScreenState.shownHasMoreResults
+                FeedScreenType.Updates ->
+                    updatesPagingScreenState.shownFeedMangaList to
+                        updatesPagingScreenState.shownHasMoreResults
             }
 
         if (
