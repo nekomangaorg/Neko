@@ -95,4 +95,20 @@ class ReaderViewerPreferencesTest {
         assertNotEquals(base, base.copy(webtoonDisableGaps = !base.webtoonDisableGaps))
         assertNotEquals(base, base.copy(webtoonEnableZoomOut = !base.webtoonEnableZoomOut))
     }
+
+    @Test
+    fun `given a manga that is not a long strip, then the pages have gaps until they are disabled`() {
+        val prefs = ReaderViewerPreferences()
+
+        assertTrue(prefs.hasWebtoonGaps(isLongStrip = false))
+        assertFalse(prefs.copy(webtoonDisableGaps = true).hasWebtoonGaps(isLongStrip = false))
+    }
+
+    @Test
+    fun `given a long strip, then the pages never have gaps`() {
+        val prefs = ReaderViewerPreferences()
+
+        assertFalse(prefs.hasWebtoonGaps(isLongStrip = true))
+        assertFalse(prefs.copy(webtoonDisableGaps = true).hasWebtoonGaps(isLongStrip = true))
+    }
 }

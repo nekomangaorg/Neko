@@ -27,4 +27,8 @@ data class ReaderViewerPreferences(
     val webtoonSidePadding: Int = 0,
     val webtoonDisableGaps: Boolean = false,
     val webtoonEnableZoomOut: Boolean = false,
-)
+) {
+
+    /** Returns true if the webtoon viewer shows gaps between pages. A long strip has no gaps. */
+    fun hasWebtoonGaps(isLongStrip: Boolean): Boolean = !isLongStrip && !webtoonDisableGaps
+}

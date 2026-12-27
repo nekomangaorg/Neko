@@ -19,7 +19,7 @@ class ReaderSettingsSheetUiStateTest {
 
         assertEquals(0, state.selectedTab)
         assertFalse(state.isWebtoon)
-        assertFalse(state.hasMargins)
+        assertFalse(state.isLongStrip)
         assertFalse(state.hasCutout)
         assertEquals(ReadingModeType.DEFAULT, state.readingMode)
         assertEquals(OrientationType.DEFAULT, state.orientation)
@@ -31,6 +31,7 @@ class ReaderSettingsSheetUiStateTest {
         assertTrue(state.keepScreenOn)
         assertTrue(state.alwaysShowChapterTransition)
         assertFalse(state.cropBordersWebtoon)
+        assertFalse(state.webtoonDisableGaps)
         assertEquals(0, state.webtoonSidePadding)
         assertFalse(state.webtoonEnableZoomOut)
         assertEquals(0, state.webtoonNav)
@@ -127,7 +128,7 @@ class ReaderSettingsSheetUiStateTest {
 
         assertNotEquals(base, base.copy(selectedTab = 1))
         assertNotEquals(base, base.copy(isWebtoon = true))
-        assertNotEquals(base, base.copy(hasMargins = true))
+        assertNotEquals(base, base.copy(isLongStrip = true))
         assertNotEquals(base, base.copy(hasCutout = true))
         assertNotEquals(base, base.copy(readingMode = ReadingModeType.WEBTOON))
         assertNotEquals(base, base.copy(orientation = OrientationType.LOCKED_PORTRAIT))
@@ -137,6 +138,7 @@ class ReaderSettingsSheetUiStateTest {
         assertNotEquals(base, base.copy(keepScreenOn = false))
         assertNotEquals(base, base.copy(alwaysShowChapterTransition = false))
         assertNotEquals(base, base.copy(cropBordersWebtoon = true))
+        assertNotEquals(base, base.copy(webtoonDisableGaps = true))
         assertNotEquals(base, base.copy(webtoonSidePadding = 10))
         assertNotEquals(base, base.copy(webtoonEnableZoomOut = true))
         assertNotEquals(base, base.copy(webtoonNav = 1))
@@ -232,41 +234,6 @@ class ReaderSettingsSheetUiStateTest {
         assertEquals(0xBB, stateBlue.colorFilterRed)
         assertEquals(0xCC, stateBlue.colorFilterGreen)
         assertEquals(0x33, stateBlue.colorFilterBlue)
-    }
-
-    @Test
-    fun `given effectiveCropBorders, when hasMargins is true uses cropBorders else cropBordersWebtoon`() {
-        val marginsTrue =
-            ReaderSettingsUiState(
-                hasMargins = true,
-                cropBorders = true,
-                cropBordersWebtoon = false,
-            )
-        assertTrue(marginsTrue.effectiveCropBorders)
-
-        val marginsFalse =
-            ReaderSettingsUiState(
-                hasMargins = false,
-                cropBorders = true,
-                cropBordersWebtoon = false,
-            )
-        assertFalse(marginsFalse.effectiveCropBorders)
-
-        val marginsFalseWebtoonCrop =
-            ReaderSettingsUiState(
-                hasMargins = false,
-                cropBorders = false,
-                cropBordersWebtoon = true,
-            )
-        assertTrue(marginsFalseWebtoonCrop.effectiveCropBorders)
-
-        val marginsTrueWebtoonCrop =
-            ReaderSettingsUiState(
-                hasMargins = true,
-                cropBorders = false,
-                cropBordersWebtoon = true,
-            )
-        assertFalse(marginsTrueWebtoonCrop.effectiveCropBorders)
     }
 
     @Test

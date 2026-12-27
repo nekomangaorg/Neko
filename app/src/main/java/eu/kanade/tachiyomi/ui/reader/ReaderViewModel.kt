@@ -1733,6 +1733,7 @@ constructor(
                 keepScreenOn = readerPreferences.keepScreenOn().get(),
                 alwaysShowChapterTransition = readerPreferences.alwaysShowChapterTransition().get(),
                 cropBordersWebtoon = readerPreferences.cropBordersWebtoon().get(),
+                webtoonDisableGaps = readerPreferences.webtoonDisableGaps().get(),
                 webtoonSidePadding = readerPreferences.webtoonSidePadding().get(),
                 webtoonEnableZoomOut = readerPreferences.webtoonEnableZoomOut().get(),
                 webtoonNav = readerPreferences.navigationModeWebtoon().get(),
@@ -1789,6 +1790,7 @@ constructor(
                     _readerSettingsUiState.update { current ->
                         current.copy(
                             isWebtoon = isWebtoon,
+                            isLongStrip = manga?.isLongStrip() == true,
                             readingMode =
                                 ReadingModeType.fromPreference(manga?.readingModeType ?: 0),
                             orientation =
@@ -1818,6 +1820,9 @@ constructor(
                     },
                     readerPreferences.cropBordersWebtoon().changes().map {
                         { s: ReaderSettingsUiState -> s.copy(cropBordersWebtoon = it) }
+                    },
+                    readerPreferences.webtoonDisableGaps().changes().map {
+                        { s: ReaderSettingsUiState -> s.copy(webtoonDisableGaps = it) }
                     },
                     readerPreferences.cropBorders().changes().map {
                         { s: ReaderSettingsUiState -> s.copy(cropBorders = it) }
