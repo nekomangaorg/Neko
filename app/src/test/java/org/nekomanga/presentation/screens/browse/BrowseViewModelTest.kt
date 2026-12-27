@@ -6,6 +6,7 @@ import com.github.michaelbull.result.Ok
 import eu.kanade.tachiyomi.data.database.models.BrowseFilterImpl
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
+import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import eu.kanade.tachiyomi.util.system.NetworkState
 import eu.kanade.tachiyomi.util.system.activeNetworkState
 import io.kotest.assertions.withClue
@@ -45,6 +46,7 @@ import org.nekomanga.data.database.repository.BrowseFilterRepository
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.repository.BrowseRepository
+import org.nekomanga.domain.browse.BrowseHomeSection
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter
@@ -200,7 +202,9 @@ class BrowseViewModelTest {
         every { mockSecurityPreferences.incognitoMode() } returns mockPreference(false)
 
         every { mockBrowseRepository.isLoggedInFlow() } returns flowOf(false)
-        coEvery { mockBrowseRepository.getHomePage() } returns Ok(emptyList())
+        // A homepage that loaded always has sections
+        coEvery { mockBrowseRepository.getHomePage() } returns
+            Ok(listOf(BrowseHomeSection(DisplayScreenType.RecentlyAdded, listOf(displayManga))))
         coEvery { mockBrowseRepository.getSearchPage(any(), any()) } returns
             Ok(false to listOf(displayManga))
 
@@ -590,14 +594,11 @@ class BrowseViewModelTest {
         }
 
     @Test
-    fun `given a network error over loaded follows when retry is called online then loads the follows again`() =
+    fun `given My follows opened without a network when retry is called online then loads the follows`() =
         runTest {
             // Given
             coEvery { mockBrowseRepository.getFollows() } returns Ok(listOf(displayManga))
             val viewModel = BrowseViewModel()
-            viewModel.changeScreenType(BrowseScreenType.Follows)
-            advanceUntilIdle()
-            viewModel.changeScreenType(BrowseScreenType.Homepage)
             advanceUntilIdle()
             every { any<Context>().activeNetworkState() } returns offline
             viewModel.changeScreenType(BrowseScreenType.Follows)
@@ -615,7 +616,8 @@ class BrowseViewModelTest {
             state.screenType shouldBe BrowseScreenType.Follows
             state.error shouldBe null
             state.initialLoading shouldBe false
-            coVerify(exactly = 2) { mockBrowseRepository.getFollows() }
+            state.displayMangaHolder.allDisplayManga shouldContainExactly listOf(displayManga)
+            coVerify(exactly = 1) { mockBrowseRepository.getFollows() }
         }
 
     @Test
