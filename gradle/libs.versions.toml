@@ -1,5 +1,6 @@
 [versions]
 aboutlibVersion = "15.3.0"
+asmVersion = "9.9"
 cascadeComposeVersion = "2.3.0"
 cascadeVersion = "2.3.0"
 coilVersion = "3.7.0"
@@ -95,6 +96,13 @@ retrofit-scalars = { module = "com.squareup.retrofit2:converter-scalars", versio
 junit = "junit:junit:4.13.2"
 mockk = "io.mockk:mockk:1.14.13"
 kotest-assertions = "io.kotest:kotest-assertions-core-jvm:6.3.0"
+robolectric = "org.robolectric:robolectric:4.14.1"
+robolectric-android-all = "org.robolectric:android-all-instrumented:15-robolectric-12650502-i7"
+asm = { module = "org.ow2.asm:asm", version.ref = "asmVersion" }
+asm-analysis = { module = "org.ow2.asm:asm-analysis", version.ref = "asmVersion" }
+asm-commons = { module = "org.ow2.asm:asm-commons", version.ref = "asmVersion" }
+asm-tree = { module = "org.ow2.asm:asm-tree", version.ref = "asmVersion" }
+asm-util = { module = "org.ow2.asm:asm-util", version.ref = "asmVersion" }
 
 [plugins]
 about-libraries = { id = "com.mikepenz.aboutlibraries.plugin.android", version.ref = "aboutlibVersion" }
@@ -105,6 +113,7 @@ detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detektVersion" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "kspVersion" }
 
 [bundles]
+asm = ["asm", "asm-analysis", "asm-commons", "asm-tree", "asm-util"]
 coil = [ "coil3", "coil3-compose", "coil3-svg", "coil3-gif", "coil3-okhttp" ]
 fastadapter = ["fast-adapter", "fast-adapter-binding"]
 firebase = ["firebase-analytics", "firebase-crashlytics"]

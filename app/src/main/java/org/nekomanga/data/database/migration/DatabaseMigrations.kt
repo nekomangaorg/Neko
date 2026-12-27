@@ -30,6 +30,95 @@ object DatabaseMigrations {
             }
         }
 
+    val MIGRATION_46_47 =
+        object : Migration(46, 47) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `reading_history_stats` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `manga_url` TEXT NOT NULL,
+                        `manga_id` INTEGER,
+                        `manga_title` TEXT NOT NULL,
+                        `chapter_url` TEXT NOT NULL,
+                        `chapter_id` INTEGER,
+                        `chapter_number` REAL NOT NULL,
+                        `chapter_name` TEXT NOT NULL,
+                        `scanlator` TEXT,
+                        `read_date` TEXT NOT NULL,
+                        `first_read_at` INTEGER NOT NULL,
+                        `last_read_at` INTEGER NOT NULL,
+                        `time_read` INTEGER NOT NULL,
+                        `completed` INTEGER NOT NULL,
+                        `hidden_from_feed` INTEGER NOT NULL DEFAULT 0
+                    )
+                    """
+                        .trimIndent(),
+                )
+
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_reading_history_stats_chapter_url_read_date` ON `reading_history_stats` (`chapter_url`, `read_date`)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_reading_history_stats_manga_url` ON `reading_history_stats` (`manga_url`)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_reading_history_stats_manga_id` ON `reading_history_stats` (`manga_id`)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_reading_history_stats_read_date` ON `reading_history_stats` (`read_date`)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_reading_history_stats_last_read_at` ON `reading_history_stats` (`last_read_at`)",
+                )
+
+                // Group by (chapter_url, read_date) so duplicate chapter URLs merge without
+                // violating the unique index.
+                db.execSQL(
+                    """
+                    INSERT OR IGNORE INTO `reading_history_stats` (
+                        `manga_url`,
+                        `manga_id`,
+                        `manga_title`,
+                        `chapter_url`,
+                        `chapter_id`,
+                        `chapter_number`,
+                        `chapter_name`,
+                        `scanlator`,
+                        `read_date`,
+                        `first_read_at`,
+                        `last_read_at`,
+                        `time_read`,
+                        `completed`,
+                        `hidden_from_feed`
+                    )
+                    SELECT
+                        manga.url,
+                        manga.id,
+                        COALESCE(NULLIF(manga.user_title, ''), manga.title),
+                        chapters.url,
+                        chapters.id,
+                        chapters.chapter_number,
+                        chapters.name,
+                        chapters.scanlator,
+                        date(datetime(history.last_read / 1000, 'unixepoch', 'localtime')) AS read_date,
+                        MIN(history.last_read),
+                        MAX(history.last_read),
+                        SUM(CASE WHEN history.time_read > 0 THEN history.time_read ELSE 0 END),
+                        MAX(chapters.read),
+                        0
+                    FROM history
+                    JOIN chapters ON history.chapter_id = chapters.id
+                    JOIN manga ON chapters.manga_id = manga.id
+                    WHERE history.last_read > 0
+                      AND date(datetime(history.last_read / 1000, 'unixepoch', 'localtime')) IS NOT NULL
+                    GROUP BY chapters.url, date(datetime(history.last_read / 1000, 'unixepoch', 'localtime'))
+                    """
+                        .trimIndent(),
+                )
+            }
+        }
+
     private fun tableExists(db: SupportSQLiteDatabase, tableName: String): Boolean {
         db.query("SELECT name FROM sqlite_master WHERE type='table' AND name=?", arrayOf(tableName))
             .use { cursor ->

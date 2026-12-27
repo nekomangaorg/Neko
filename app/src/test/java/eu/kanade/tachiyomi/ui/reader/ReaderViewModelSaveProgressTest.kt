@@ -18,6 +18,7 @@ import eu.kanade.tachiyomi.ui.reader.settings.ReadingModeType
 import eu.kanade.tachiyomi.util.chapter.ChapterItemFilter
 import eu.kanade.tachiyomi.util.manga.MangaMappings
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -27,6 +28,8 @@ import io.mockk.mockkStatic
 import io.mockk.runs
 import io.mockk.slot
 import io.mockk.unmockkAll
+import java.time.Instant
+import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +55,9 @@ import org.junit.Test
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.AppDatabase
 import org.nekomanga.data.database.repository.ChapterRepository
+import org.nekomanga.data.database.repository.HistoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.orientationType
@@ -72,12 +77,15 @@ class ReaderViewModelSaveProgressTest {
     private val appDatabase: AppDatabase = mockk()
     private val chapterRepository: ChapterRepository = mockk(relaxed = true)
     private val downloadManager: DownloadManager = mockk(relaxed = true)
+    private val historyRepository: HistoryRepository = mockk(relaxed = true)
     private val mangaRepository: MangaRepository = mockk(relaxed = true)
+    private val readingHistoryStatRepository: ReadingHistoryStatRepository = mockk(relaxed = true)
 
     /** Chapter id and last_page_read of each chapter passed to updateChaptersProgress. */
     private val savedProgress = CopyOnWriteArrayList<Pair<Long?, Int>>()
 
     @Volatile private var incognito = true
+    @Volatile private var fakeClockMs = 1_700_000_000_000L
 
     private lateinit var viewModel: ReaderViewModel
 
@@ -160,7 +168,8 @@ class ReaderViewModelSaveProgressTest {
                 savedState = SavedStateHandle(),
                 appDatabase = appDatabase,
                 chapterRepository = chapterRepository,
-                historyRepository = mockk(relaxed = true),
+                historyRepository = historyRepository,
+                readingHistoryStatRepository = readingHistoryStatRepository,
                 mangaRepository = mangaRepository,
                 trackRepository = mockk(relaxed = true),
                 sourceManager = sourceManager,
@@ -173,6 +182,7 @@ class ReaderViewModelSaveProgressTest {
                 chapterItemFilter = chapterItemFilter,
                 storageManager = storageManager,
                 mangaDetailsPreferences = mangaDetailsPreferences,
+                clock = { fakeClockMs },
             )
     }
 
@@ -214,6 +224,188 @@ class ReaderViewModelSaveProgressTest {
         assertEquals(SELECTED_PAGE, chapter.requestedPage)
         assertEquals(listOf<Pair<Long?, Int>>(3L to SELECTED_PAGE), savedProgress.toList())
     }
+
+    @Test
+    fun `saving progress outside incognito records reading session with snapshot and completed flag`() =
+        runTest {
+            // Given
+            incognito = false
+            val chapter = openChapter()
+            chapter.chapter.chapter_number = 3f
+            chapter.chapter.scanlator = "Test Scanlator"
+            chapter.chapter.read = true
+            selectPage(chapter, SELECTED_PAGE)
+            viewModel.restartReadTimer()
+
+            val recordedReadDate = slot<String>()
+            val recordedReadAt = slot<Long>()
+            val recordedDuration = slot<Long>()
+
+            // When
+            awaitWork { viewModel.saveCurrentChapterReadingProgress() }
+
+            // Then
+            coVerify(exactly = 1) {
+                readingHistoryStatRepository.recordReadingSession(
+                    mangaUrl = "/title/$MANGA_UUID",
+                    mangaId = MANGA_ID,
+                    mangaTitle = "Title",
+                    chapterUrl = "/chapter/3",
+                    chapterId = 3L,
+                    chapterNumber = 3f,
+                    chapterName = "Ch.3",
+                    scanlator = "Test Scanlator",
+                    readDate = capture(recordedReadDate),
+                    readAt = capture(recordedReadAt),
+                    sessionDurationMs = capture(recordedDuration),
+                    completed = true,
+                )
+            }
+            val expectedDate =
+                Instant.ofEpochMilli(recordedReadAt.captured)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDate()
+                    .toString()
+            assertEquals(expectedDate, recordedReadDate.captured)
+            assertTrue(recordedDuration.captured >= 0L)
+        }
+
+    @Test
+    fun `saving progress in incognito writes zero rows to readingHistoryStatRepository`() =
+        runTest {
+            // Given
+            incognito = true
+            val chapter = openChapter()
+            selectPage(chapter, SELECTED_PAGE)
+            viewModel.restartReadTimer()
+
+            // When
+            awaitWork { viewModel.saveCurrentChapterReadingProgress() }
+
+            // Then
+            coVerify(exactly = 0) {
+                readingHistoryStatRepository.recordReadingSession(
+                    mangaUrl = any(),
+                    mangaId = any(),
+                    mangaTitle = any(),
+                    chapterUrl = any(),
+                    chapterId = any(),
+                    chapterNumber = any(),
+                    chapterName = any(),
+                    scanlator = any(),
+                    readDate = any(),
+                    readAt = any(),
+                    sessionDurationMs = any(),
+                    completed = any(),
+                )
+            }
+        }
+
+    @Test
+    fun `rapid flush and save captures timer once without double-counting duration`() = runTest {
+        // Given
+        incognito = false
+        val chapter = openChapter()
+        selectPage(chapter, SELECTED_PAGE)
+        viewModel.restartReadTimer()
+        fakeClockMs += 25L
+
+        val durations = mutableListOf<Long>()
+        coEvery {
+            readingHistoryStatRepository.recordReadingSession(
+                mangaUrl = any(),
+                mangaId = any(),
+                mangaTitle = any(),
+                chapterUrl = any(),
+                chapterId = any(),
+                chapterNumber = any(),
+                chapterName = any(),
+                scanlator = any(),
+                readDate = any(),
+                readAt = any(),
+                sessionDurationMs = capture(durations),
+                completed = any(),
+            )
+        } returns Unit
+
+        // When: flushReadTimer captures and resets timer, then saveCurrentChapterReadingProgress
+        // runs immediately without restarting timer
+        awaitWork { viewModel.flushReadTimer() }
+        awaitWork { viewModel.saveCurrentChapterReadingProgress() }
+
+        // Then
+        assertEquals(2, durations.size)
+        assertEquals(25L, durations[0])
+        assertEquals("Second save must not double-count reset timer", 0L, durations[1])
+    }
+
+    @Test
+    fun `save progress followed immediately by flushReadTimer writes once with exact elapsed duration`() =
+        runTest {
+            // Given
+            incognito = false
+            val chapter = openChapter()
+            selectPage(chapter, SELECTED_PAGE)
+            viewModel.restartReadTimer()
+            fakeClockMs += 250L
+
+            // When
+            awaitWork { viewModel.saveCurrentChapterReadingProgress() }
+            awaitWork { viewModel.flushReadTimer() }
+
+            // Then
+            coVerify(exactly = 1) { historyRepository.upsertHistory(any()) }
+            coVerify(exactly = 1) {
+                readingHistoryStatRepository.recordReadingSession(
+                    mangaUrl = "/title/$MANGA_UUID",
+                    mangaId = MANGA_ID,
+                    mangaTitle = "Title",
+                    chapterUrl = "/chapter/3",
+                    chapterId = 3L,
+                    chapterNumber = any(),
+                    chapterName = "Ch.3",
+                    scanlator = any(),
+                    readDate = any(),
+                    readAt = fakeClockMs,
+                    sessionDurationMs = 250L,
+                    completed = any(),
+                )
+            }
+        }
+
+    @Test
+    fun `standalone flushReadTimer with elapsed duration runs inside appDatabase withTransaction`() =
+        runTest {
+            // Given
+            incognito = false
+            val chapter = openChapter()
+            selectPage(chapter, SELECTED_PAGE)
+            viewModel.restartReadTimer()
+            fakeClockMs += 500L
+
+            // When
+            awaitWork { viewModel.flushReadTimer() }
+
+            // Then
+            coVerify(exactly = 1) { appDatabase.withTransaction(any<suspend () -> Any?>()) }
+            coVerify(exactly = 1) { historyRepository.upsertHistory(any()) }
+            coVerify(exactly = 1) {
+                readingHistoryStatRepository.recordReadingSession(
+                    mangaUrl = "/title/$MANGA_UUID",
+                    mangaId = MANGA_ID,
+                    mangaTitle = "Title",
+                    chapterUrl = "/chapter/3",
+                    chapterId = 3L,
+                    chapterNumber = any(),
+                    chapterName = "Ch.3",
+                    scanlator = any(),
+                    readDate = any(),
+                    readAt = fakeClockMs,
+                    sessionDurationMs = 500L,
+                    completed = any(),
+                )
+            }
+        }
 
     @Test
     fun `pausing after incognito is turned off keeps the page the reader is on`() = runTest {

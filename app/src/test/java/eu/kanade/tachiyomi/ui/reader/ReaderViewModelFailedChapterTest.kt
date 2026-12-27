@@ -37,6 +37,7 @@ import org.nekomanga.constants.Constants
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.reader.ReaderPreferences
@@ -125,6 +126,7 @@ class ReaderViewModelFailedChapterTest {
                 appDatabase = mockk(relaxed = true),
                 chapterRepository = chapterRepository,
                 historyRepository = mockk(relaxed = true),
+                readingHistoryStatRepository = mockk<ReadingHistoryStatRepository>(relaxed = true),
                 mangaRepository = mangaRepository,
                 trackRepository = mockk(relaxed = true),
                 sourceManager = sourceManager,
