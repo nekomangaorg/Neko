@@ -10,7 +10,6 @@ import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.withIOContext
 import java.util.concurrent.PriorityBlockingQueue
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.math.min
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,15 +17,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.suspendCancellableCoroutine
-import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.logging.TimberKt
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import uy.kohesive.injekt.injectLazy
 
 /** Loader used to load chapters from an online source. */
 class HttpPageLoader(
@@ -40,13 +35,7 @@ class HttpPageLoader(
     /** A queue used to manage requests one by one while allowing priorities. */
     private val queue = PriorityBlockingQueue<PriorityPage>()
 
-    private val readerPreferences by injectLazy<ReaderPreferences>()
-    private var preloadSize = readerPreferences.preloadPageAmount().get()
-
     init {
-        // Adding flow since we can reach reader settings after this is created
-        readerPreferences.preloadPageAmount().changes().onEach { preloadSize = it }.launchIn(scope)
-
         scope.launchIO {
             flow {
                 while (true) {
@@ -104,7 +93,6 @@ class HttpPageLoader(
             if (page.status == Page.State.QUEUE) {
                 priorityPage = PriorityPage(page, PriorityPage.DEFAULT).also { queue.offer(it) }
             }
-            preloadNextPages(page, preloadSize)
 
             suspendCancellableCoroutine<Nothing> { continuation ->
                 continuation.invokeOnCancellation {
@@ -112,25 +100,6 @@ class HttpPageLoader(
                         queue.remove(priorityPage)
                     }
                 }
-            }
-        }
-    }
-
-    /**
-     * Preloads the given [amount] of pages after the [currentPage] with a lower priority.
-     *
-     * @return a list of [PriorityPage] that were added to the [queue]
-     */
-    private fun preloadNextPages(currentPage: ReaderPage, amount: Int): List<PriorityPage> {
-        val pageIndex = currentPage.index
-        val pages = currentPage.chapter.pages ?: return emptyList()
-        if (pageIndex == pages.lastIndex) return emptyList()
-
-        return pages.subList(pageIndex + 1, min(pageIndex + 1 + amount, pages.size)).mapNotNull {
-            if (it.status == Page.State.QUEUE && !queue.any { queued -> queued.page == it }) {
-                PriorityPage(it, PriorityPage.ADJACENT).apply { queue.offer(this) }
-            } else {
-                null
             }
         }
     }
@@ -153,7 +122,6 @@ class HttpPageLoader(
 
             const val RETRY = 2
             const val DEFAULT = 1
-            const val ADJACENT = 0
         }
 
         private val identifier = idGenerator.incrementAndGet()

@@ -26,9 +26,9 @@ abstract class PageLoader {
     abstract suspend fun getPages(): List<ReaderPage>
 
     /**
-     * Loads the page. May also preload other pages. Progress of the page loading should be followed
-     * via [page.statusFlow]. [loadPage] is not currently guaranteed to complete, so it should be
-     * launched asynchronously.
+     * Loads this page only. [ReaderPreloadController] chooses the pages to load ahead. Progress of
+     * the page loading should be followed via [page.statusFlow]. [loadPage] is not currently
+     * guaranteed to complete, so it should be launched asynchronously.
      */
     abstract suspend fun loadPage(page: ReaderPage)
 

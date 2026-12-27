@@ -16,7 +16,6 @@ import io.mockk.verify
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -28,12 +27,6 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
-import org.nekomanga.domain.reader.ReaderPreferences
-import tachiyomi.core.preference.Preference
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
-import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 class HttpPageLoaderTest {
 
@@ -46,14 +39,6 @@ class HttpPageLoaderTest {
 
     @Before
     fun setUp() {
-        val preloadPageAmount = mockk<Preference<Int>>()
-        every { preloadPageAmount.get() } returns 0
-        every { preloadPageAmount.changes() } returns emptyFlow()
-        val readerPreferences = mockk<ReaderPreferences>()
-        every { readerPreferences.preloadPageAmount() } returns preloadPageAmount
-        Injekt = InjektScope(DefaultRegistrar())
-        Injekt.addSingleton(readerPreferences)
-
         cachedFile = File.createTempFile("page", ".0").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         every { chapterCache.isImageInCache(IMAGE_URL) } returns true
         every { chapterCache.getImageFile(IMAGE_URL) } returns cachedFile
@@ -69,7 +54,6 @@ class HttpPageLoaderTest {
         loader.recycle()
         cachedFile.delete()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
@@ -86,6 +70,27 @@ class HttpPageLoaderTest {
 
         coVerify(exactly = 0) { source.getImage(any()) }
     }
+
+    @Test
+    fun `loading a page leaves the pages after it alone`() =
+        runBlocking<Unit> {
+            val pages =
+                List(7) { index ->
+                    ReaderPage(index, imageUrl = "https://uploads.example.org/data/hash/$index.jpg")
+                        .apply { chapter = this@HttpPageLoaderTest.chapter }
+                }
+            every { chapter.pages } returns pages
+            coEvery { source.getImage(any()) } answers { okResponse() }
+
+            // The queue takes one page at a time, so a page queued next to 0 would load before 5.
+            for (index in listOf(0, 5)) {
+                val load = launch(Dispatchers.IO) { loader.loadPage(pages[index]) }
+                withTimeout(5_000) { pages[index].statusFlow.first { it == Page.State.READY } }
+                load.cancelAndJoin()
+            }
+
+            pages.filter { it.status != Page.State.QUEUE }.map { it.index } shouldBe listOf(0, 5)
+        }
 
     @Test
     fun `retry of a ready page downloads the image again even when it is cached`() = runBlocking {

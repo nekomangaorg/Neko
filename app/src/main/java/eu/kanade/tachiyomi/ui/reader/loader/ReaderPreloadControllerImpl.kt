@@ -56,7 +56,6 @@ class ReaderPreloadControllerImpl(
         const val MAX_CONCURRENT_DOWNLOADS = 3
         const val MAX_MEMORY_PRELOAD_PAGES = 4
         const val MAX_MEMORY_PRELOAD_SLICES = 12
-        const val MIN_MEMORY_PRELOAD_SLICES = 6
         const val DEBOUNCE_DELAY_MS = 50L
         const val DOWNLOAD_TIMEOUT_MS = 60_000L
         const val DOMAIN_KEY_PREFIX = "domain"
@@ -151,10 +150,11 @@ class ReaderPreloadControllerImpl(
                 }
 
                 // 3. Priority Re-ordering & Demotion of superseded requests
-                val activeDiskKeys =
-                    windowIndices.orderedIndices
-                        .mapNotNull { items.getOrNull(it)?.let(::itemDomainKey) }
-                        .toSet()
+                val windowItems =
+                    windowIndices.orderedIndices.mapNotNull { index ->
+                        items.getOrNull(index)?.let { it to (index in windowIndices.memoryIndices) }
+                    } + windowIndices.pagesPastItems.map { ReaderUiItem.Page(it) to false }
+                val activeDiskKeys = windowItems.map { (item, _) -> itemDomainKey(item) }.toSet()
                 val activeMemoryKeys = mutableSetOf<String>()
                 for (it in windowIndices.memoryIndices) {
                     val item = items.getOrNull(it) ?: continue
@@ -199,10 +199,8 @@ class ReaderPreloadControllerImpl(
                 memoryCacheWarmManager.cancelAllExcept(activeMemoryKeys)
 
                 // 4. Bounded Priority Execution: Network -> Disk -> Memory
-                for (index in windowIndices.orderedIndices) {
-                    val item = items.getOrNull(index) ?: continue
+                for ((item, shouldWarmMemory) in windowItems) {
                     val key = itemDomainKey(item)
-                    val shouldWarmMemory = index in windowIndices.memoryIndices
 
                     val isReadyOnDisk =
                         when (item) {
@@ -704,11 +702,13 @@ class ReaderPreloadControllerImpl(
         _state.value = ReaderPreloadState(isIdle = true)
     }
 
+    /** [pagesPastItems] are in the window, but the viewer has no item for them yet. */
     internal data class WindowIndices(
         val orderedIndices: List<Int>,
         val memoryIndices: Set<Int>,
         val diskRange: IntRange,
         val memoryRange: IntRange,
+        val pagesPastItems: List<ReaderPage> = emptyList(),
     )
 
     internal fun resolveWebtoonIndices(
@@ -728,18 +728,13 @@ class ReaderPreloadControllerImpl(
                 startIndex = safeStart,
                 items = items,
                 pageBudget = maxOf(1, preloadAmount),
-                minItems = maxOf(4, preloadAmount * 2),
             )
         val memoryEnd =
             calculateWindowEnd(
                 startIndex = safeStart,
                 items = items,
                 pageBudget = minOf(maxOf(2, preloadAmount), MAX_MEMORY_PRELOAD_PAGES),
-                minItems =
-                    minOf(
-                        maxOf(MIN_MEMORY_PRELOAD_SLICES, preloadAmount * 2),
-                        MAX_MEMORY_PRELOAD_SLICES,
-                    ),
+                maxItems = MAX_MEMORY_PRELOAD_SLICES,
             )
 
         val forward = (safeStart..windowEnd).toList()
@@ -763,10 +758,31 @@ class ReaderPreloadControllerImpl(
         preloadAmount: Int,
         isRtl: Boolean,
     ): WindowIndices {
+        // The amount is in pages. An item can hold two pages, half of one, or none.
+        val itemsAhead =
+            if (isRtl) items.take(safeStart).asReversed() else items.drop(safeStart + 1)
+        var lastPage = items[safeStart].pages().lastOrNull()
+        var itemsTaken = 0
+        var pagesTaken = 0
+        for (item in itemsAhead) {
+            if (pagesTaken >= preloadAmount) break
+            itemsTaken++
+            for (page in item.pages()) {
+                if (lastPage?.isFromSamePage(page) != true) pagesTaken++
+                lastPage = page
+            }
+        }
+        // The items hold only the first pages of the next chapter, so take the rest from it.
+        val pagesPastItems =
+            lastPage
+                ?.let { it.chapter.pages?.drop(it.index + 1) }
+                ?.take(maxOf(0, preloadAmount - pagesTaken))
+                .orEmpty()
+
         val ordered =
             ReaderPagerController.getPreloadIndices(
                 currentIndex = safeStart,
-                preloadAmount = preloadAmount,
+                preloadAmount = itemsTaken,
                 totalItems = items.size,
                 isRtl = isRtl,
             )
@@ -787,8 +803,16 @@ class ReaderPreloadControllerImpl(
             memoryIndices = memory,
             diskRange = diskRange,
             memoryRange = memoryRange,
+            pagesPastItems = pagesPastItems,
         )
     }
+
+    private fun ReaderUiItem.pages(): List<ReaderPage> =
+        when (this) {
+            is ReaderUiItem.Page -> listOfNotNull(page, extraPage)
+            is ReaderUiItem.SplitPage -> listOf(page)
+            is ReaderUiItem.Transition -> emptyList()
+        }
 
     internal fun calculateWindowStart(
         startIndex: Int,
@@ -825,7 +849,7 @@ class ReaderPreloadControllerImpl(
         startIndex: Int,
         items: List<ReaderUiItem>,
         pageBudget: Int,
-        minItems: Int,
+        maxItems: Int = Int.MAX_VALUE,
     ): Int {
         if (items.isEmpty()) return 0
         val safeStart = startIndex.coerceIn(0, items.lastIndex)
@@ -845,7 +869,7 @@ class ReaderPreloadControllerImpl(
                 lastPage = page
             }
             lastIdx = i
-            if (distinctPages > pageBudget && (i - safeStart) >= minItems) {
+            if (distinctPages > pageBudget || (i - safeStart) >= maxItems) {
                 break
             }
         }
