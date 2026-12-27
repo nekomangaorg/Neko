@@ -162,7 +162,8 @@ private fun WebtoonPageContent(
         page.chapter.pageLoader?.retryPage(page)
     }
 
-    val cropWidePages = doublePageSplit == null
+    // The split changes the request only while the borders are cropped
+    val cropWidePages = !cropBorders || doublePageSplit == null
     val model =
         remember(target, cropBorders, cropWidePages) {
             val modelData =
