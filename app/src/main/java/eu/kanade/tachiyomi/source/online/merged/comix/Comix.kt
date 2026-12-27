@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -39,6 +40,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.Buffer
 import org.jsoup.nodes.Document
+import org.nekomanga.R
 import org.nekomanga.core.network.GET
 import org.nekomanga.core.network.POST
 import org.nekomanga.core.network.interceptor.rateLimit
@@ -773,6 +775,20 @@ class Comix : ReducedHttpSource() {
                                 runCatching { view.evaluateJavascript(script, null) }
                             }
                         }
+
+                        // Android closes the app when a WebView does not handle this
+                        override fun onRenderProcessGone(
+                            view: WebView,
+                            detail: RenderProcessGoneDetail,
+                        ): Boolean {
+                            active.set(false)
+                            webView = null
+                            view.destroy()
+                            jsInterface.fail(
+                                context.getString(R.string.information_webview_crashed),
+                            )
+                            return true
+                        }
                     }
 
                 val retry =
@@ -858,7 +874,9 @@ class Comix : ReducedHttpSource() {
             }
 
         if (!completed) {
-            throw Exception("Timed out waiting for WebView payload (url=$lastUrl)")
+            throw Exception(
+                jsInterface.error ?: "Timed out waiting for WebView payload (url=$lastUrl)",
+            )
         }
         return jsInterface.payload ?: throw Exception("Failed to capture WebView payload")
     }
@@ -868,6 +886,10 @@ class Comix : ReducedHttpSource() {
 
         @Volatile
         var payload: String? = null
+            private set
+
+        @Volatile
+        var error: String? = null
             private set
 
         @JavascriptInterface
@@ -885,9 +907,14 @@ class Comix : ReducedHttpSource() {
             signal.release()
         }
 
+        fun fail(message: String) {
+            error = message
+            signal.release()
+        }
+
         fun await(timeout: Long, unit: TimeUnit): Boolean {
             while (payload == null) {
-                if (!signal.tryAcquire(timeout, unit)) return false
+                if (!signal.tryAcquire(timeout, unit) || error != null) return false
             }
             return true
         }

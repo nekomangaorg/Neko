@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Application
 import android.os.Handler
 import android.os.Looper
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -136,6 +137,16 @@ class MangaUpHandler {
                             view.destroy()
                         }
                     }
+
+                    // Android closes the app when a WebView does not handle this
+                    override fun onRenderProcessGone(
+                        view: WebView,
+                        detail: RenderProcessGoneDetail,
+                    ): Boolean {
+                        view.destroy()
+                        latch.countDown()
+                        return true
+                    }
                 }
             webView.loadDataWithBaseURL(
                 "https://global.$domain/",
@@ -171,6 +182,15 @@ class MangaUpHandler {
                             view.stopLoading()
                             view.destroy()
                         }
+                    }
+
+                    // Android closes the app when a WebView does not handle this
+                    override fun onRenderProcessGone(
+                        view: WebView,
+                        detail: RenderProcessGoneDetail,
+                    ): Boolean {
+                        view.destroy()
+                        return true
                     }
                 }
             webView.loadDataWithBaseURL(

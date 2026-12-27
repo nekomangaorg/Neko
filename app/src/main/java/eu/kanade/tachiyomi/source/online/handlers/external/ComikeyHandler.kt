@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -21,6 +22,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import org.nekomanga.R
 import org.nekomanga.core.network.GET
 import org.nekomanga.core.network.interceptor.rateLimit
 import tachiyomi.core.util.system.SecureWebViewClient
@@ -148,6 +150,20 @@ class ComikeyHandler {
                             response.headers.toMap(),
                             response.body.byteStream(),
                         )
+                    }
+
+                    // Android closes the app when a WebView does not handle this
+                    override fun onRenderProcessGone(
+                        view: WebView,
+                        detail: RenderProcessGoneDetail,
+                    ): Boolean {
+                        webView = null
+                        view.destroy()
+                        jsInterface.passError(
+                            Injekt.get<Application>()
+                                .getString(R.string.information_webview_crashed),
+                        )
+                        return true
                     }
                 }
 
