@@ -634,7 +634,8 @@ class ReaderActivity : BaseMainActivity() {
                             remember(prefs.webtoonSidePadding) {
                                 (prefs.webtoonSidePadding / 100f).coerceIn(0f, 0.25f)
                             }
-                        val hasMargins = currentViewer.hasMargins && !prefs.webtoonDisableGaps
+                        val hasMargins =
+                            prefs.hasWebtoonGaps(isLongStrip = !currentViewer.noWebtoonTag)
 
                         val onToggleMenuWebtoon = remember(currentViewer) { { toggleMenu() } }
                         val onRetryTransitionWebtoon =
@@ -811,10 +812,7 @@ class ReaderActivity : BaseMainActivity() {
                     val isSettingsVisible = true
 
                     val cropBordersPref =
-                        if (
-                            (viewer as? WebtoonViewer)?.hasMargins == true ||
-                                (viewer is PagerViewer)
-                        ) {
+                        if (viewer is PagerViewer) {
                             readerPreferences.cropBorders()
                         } else {
                             readerPreferences.cropBordersWebtoon()
@@ -1071,13 +1069,9 @@ class ReaderActivity : BaseMainActivity() {
                                             insets.displayCutout?.safeInsetBottom != null
                                     } else false
                                 } ?: false
-                            val hasMargins = (viewer as? WebtoonViewer)?.hasMargins ?: false
                             val currentSettingsUiState =
-                                remember(settingsUiState, hasMargins, hasCutout) {
-                                    settingsUiState.copy(
-                                        hasMargins = hasMargins,
-                                        hasCutout = hasCutout,
-                                    )
+                                remember(settingsUiState, hasCutout) {
+                                    settingsUiState.copy(hasCutout = hasCutout)
                                 }
                             ReaderSettingsSheet(
                                 uiState = currentSettingsUiState,
