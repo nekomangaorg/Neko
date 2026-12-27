@@ -4,7 +4,10 @@ import org.nekomanga.data.database.dao.DailyReadingStatSummaryTuple
 import org.nekomanga.data.database.dao.MangaReadDateBoundsTuple
 import org.nekomanga.data.database.dao.MangaReadingStatSummaryTuple
 import org.nekomanga.data.database.dao.ReadingHistoryStatDao
+import org.nekomanga.data.database.dao.ReadingHistoryStatFeedRow
 import org.nekomanga.data.database.entity.ReadingHistoryStatEntity
+import org.nekomanga.data.database.mapper.toChapter
+import org.nekomanga.data.database.mapper.toManga
 
 class ReadingHistoryStatRepositoryImpl(
     private val readingHistoryStatDao: ReadingHistoryStatDao,
@@ -76,6 +79,106 @@ class ReadingHistoryStatRepositoryImpl(
         readingHistoryStatDao.deleteAllReadingStats()
     }
 
+    override suspend fun getAllStats(): List<ReadingHistoryStat> {
+        return readingHistoryStatDao.getAllStats().map { it.toModel() }
+    }
+
+    override suspend fun upsertRestoredStats(stats: List<ReadingHistoryStat>) {
+        if (stats.isEmpty()) return
+        stats.chunked(UPSERT_CHUNK_SIZE).forEach { chunk ->
+            readingHistoryStatDao.upsertRestoredStats(chunk.map { it.toEntity() })
+        }
+    }
+
+    override suspend fun hideAllFromFeed() {
+        readingHistoryStatDao.hideAllFromFeed()
+    }
+
+    override suspend fun hideMangaFromFeed(mangaUrl: String) {
+        readingHistoryStatDao.hideMangaFromFeed(mangaUrl)
+    }
+
+    override suspend fun hideChapterFromFeed(chapterUrl: String) {
+        readingHistoryStatDao.hideChapterFromFeed(chapterUrl)
+    }
+
+    override suspend fun getFeedHistoryUngrouped(
+        search: String,
+        offset: Int,
+        limit: Int,
+    ): List<ReadingHistoryStatFeedItem> {
+        return readingHistoryStatDao
+            .getFeedHistoryUngrouped(
+                search = escapeLikeQuery(search),
+                offset = offset,
+                limit = limit,
+            )
+            .map { it.toModel() }
+    }
+
+    override suspend fun getFeedRecentMangaUrls(
+        search: String,
+        offset: Int,
+        limit: Int,
+    ): List<String> {
+        return readingHistoryStatDao.getFeedRecentMangaUrls(
+            search = escapeLikeQuery(search),
+            offset = offset,
+            limit = limit,
+        )
+    }
+
+    override suspend fun getFeedHistoryForMangaUrls(
+        mangaUrls: List<String>,
+    ): List<ReadingHistoryStatFeedItem> {
+        val distinctUrls = mangaUrls.distinct()
+        if (distinctUrls.isEmpty()) return emptyList()
+        val rows =
+            if (distinctUrls.size <= SQLITE_BIND_LIMIT) {
+                readingHistoryStatDao.getFeedHistoryForMangaUrls(distinctUrls)
+            } else {
+                distinctUrls
+                    .chunked(SQLITE_BIND_LIMIT)
+                    .flatMap { chunk -> readingHistoryStatDao.getFeedHistoryForMangaUrls(chunk) }
+                    .sortedByDescending { it.stat.lastReadAt }
+            }
+        return rows.map { it.toModel() }
+    }
+
+    private fun escapeLikeQuery(query: String): String {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return ""
+        return trimmed.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    }
+
+    private fun ReadingHistoryStat.toEntity(): ReadingHistoryStatEntity {
+        return ReadingHistoryStatEntity(
+            id = id,
+            mangaUrl = mangaUrl,
+            mangaId = mangaId,
+            mangaTitle = mangaTitle,
+            chapterUrl = chapterUrl,
+            chapterId = chapterId,
+            chapterNumber = chapterNumber,
+            chapterName = chapterName,
+            scanlator = scanlator,
+            readDate = readDate,
+            firstReadAt = firstReadAt,
+            lastReadAt = lastReadAt,
+            timeRead = timeRead,
+            completed = completed,
+            hiddenFromFeed = hiddenFromFeed,
+        )
+    }
+
+    private fun ReadingHistoryStatFeedRow.toModel(): ReadingHistoryStatFeedItem {
+        return ReadingHistoryStatFeedItem(
+            stat = stat.toModel(),
+            manga = manga?.toManga(),
+            chapter = chapter?.toChapter(),
+        )
+    }
+
     private fun ReadingHistoryStatEntity.toModel(): ReadingHistoryStat {
         return ReadingHistoryStat(
             id = id,
@@ -123,5 +226,6 @@ class ReadingHistoryStatRepositoryImpl(
 
     companion object {
         private const val SQLITE_BIND_LIMIT = 900
+        private const val UPSERT_CHUNK_SIZE = 500
     }
 }

@@ -21,6 +21,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupMergeManga
 import eu.kanade.tachiyomi.data.backup.models.BackupTracking
+import eu.kanade.tachiyomi.data.backup.models.toBackupReadingStat
 import eu.kanade.tachiyomi.data.database.models.Category
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.History
@@ -42,6 +43,7 @@ import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.HistoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.MergeMangaRepository
+import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.storage.StorageManager
 import org.nekomanga.logging.TimberKt
@@ -54,6 +56,7 @@ class BackupCreator(val context: Context) {
     internal val historyRepository: HistoryRepository by injectLazy()
     internal val mangaRepository: MangaRepository by injectLazy()
     internal val mergeMangaRepository: MergeMangaRepository by injectLazy()
+    internal val readingHistoryStatRepository: ReadingHistoryStatRepository by injectLazy()
     internal val trackRepository: TrackRepository by injectLazy()
     internal val sourceManager: SourceManager by injectLazy()
     internal val trackManager: TrackManager by injectLazy()
@@ -86,7 +89,19 @@ class BackupCreator(val context: Context) {
                 throw NoLibraryManga()
             }
 
-            backup = Backup(backupManga(databaseManga, flags), backupCategories())
+            val backupReadingStats =
+                if (flags and BACKUP_HISTORY_MASK == BACKUP_HISTORY) {
+                    readingHistoryStatRepository.getAllStats().map { it.toBackupReadingStat() }
+                } else {
+                    emptyList()
+                }
+
+            backup =
+                Backup(
+                    backupManga = backupManga(databaseManga, flags),
+                    backupCategories = backupCategories(),
+                    backupReadingStats = backupReadingStats,
+                )
         }
 
         var file: UniFile? = null

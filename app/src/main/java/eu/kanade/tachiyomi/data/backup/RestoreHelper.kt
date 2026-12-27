@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
+import eu.kanade.tachiyomi.data.backup.models.BackupReadingStat
 import eu.kanade.tachiyomi.data.database.models.Category
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.History
@@ -23,6 +24,8 @@ import eu.kanade.tachiyomi.util.lang.chop
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.notificationManager
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.max
 import org.nekomanga.R
 import org.nekomanga.data.database.AppDatabase
@@ -31,6 +34,8 @@ import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.HistoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.MergeMangaRepository
+import org.nekomanga.data.database.repository.ReadingHistoryStat
+import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.logging.TimberKt
 import uy.kohesive.injekt.injectLazy
@@ -43,6 +48,7 @@ class RestoreHelper(val context: Context) {
     val historyRepository: HistoryRepository by injectLazy()
     val mangaRepository: MangaRepository by injectLazy()
     val mergeMangaRepository: MergeMangaRepository by injectLazy()
+    val readingHistoryStatRepository: ReadingHistoryStatRepository by injectLazy()
     val trackRepository: TrackRepository by injectLazy()
     val trackManager: TrackManager by injectLazy()
 
@@ -295,51 +301,101 @@ class RestoreHelper(val context: Context) {
         }
     }
 
+    /** Restores durable reading stats directly without requiring live manga or chapter rows. */
+    internal suspend fun restoreReadingStats(backupReadingStats: List<BackupReadingStat>) {
+        if (backupReadingStats.isEmpty()) return
+        readingHistoryStatRepository.upsertRestoredStats(
+            backupReadingStats.map { it.toReadingHistoryStat() },
+        )
+    }
+
     /**
-     * Restore history from Json
+     * Restore history from backup and optionally seed durable reading stats for legacy backups.
      *
      * @param history list containing history to be restored
+     * @param seedReadingStats true when the backup has no top-level reading stats
      */
     internal suspend fun restoreHistoryForManga(
         history: List<BackupHistory>,
         manga: Manga,
         updatedChapters: List<Chapter>,
         preFetchedDbHistories: List<History>? = null,
+        seedReadingStats: Boolean = false,
+        preFetchedDbChapters: List<Chapter>? = null,
     ) {
         val mangaId = manga.id ?: return
 
         // List containing history to be updated
         val historyToBeUpdated = ArrayList<History>(history.size)
+        val statsToSeed =
+            if (seedReadingStats) ArrayList<ReadingHistoryStat>(history.size) else null
 
         val dbHistories =
             (preFetchedDbHistories ?: historyRepository.getHistoryByMangaId(mangaId)).associateBy {
                 it.chapter_id
             }
-        val dbChaptersMap = updatedChapters.associateBy { it.url }
+        val dbChaptersMap = buildMap {
+            preFetchedDbChapters?.forEach { put(it.url, it) }
+            updatedChapters.forEach { put(it.url, it) }
+        }
+        val resolvedMangaTitle = manga.displayTitle().ifBlank { manga.title }
 
         for ((url, lastRead, readDuration) in history) {
-            val chapter = dbChaptersMap[url] ?: continue
-            val dbHistory = dbHistories[chapter.id]
-            // Check if history already in database and update
-            if (dbHistory != null) {
-                dbHistory.apply {
-                    last_read = max(lastRead, dbHistory.last_read)
-                    time_read = max(readDuration, dbHistory.time_read)
-                }
-                historyToBeUpdated.add(dbHistory)
-            } else {
-                // If not in database create
-                val historyToAdd =
-                    History.create(chapter).apply {
-                        last_read = lastRead
-                        time_read = readDuration
+            val chapter = dbChaptersMap[url]
+            if (chapter != null) {
+                val dbHistory = dbHistories[chapter.id]
+                // Check if history already in database and update
+                if (dbHistory != null) {
+                    dbHistory.apply {
+                        last_read = max(lastRead, dbHistory.last_read)
+                        time_read = max(readDuration, dbHistory.time_read)
                     }
-                historyToBeUpdated.add(historyToAdd)
+                    historyToBeUpdated.add(dbHistory)
+                } else {
+                    // If not in database create
+                    val historyToAdd =
+                        History.create(chapter).apply {
+                            last_read = lastRead
+                            time_read = readDuration
+                        }
+                    historyToBeUpdated.add(historyToAdd)
+                }
+            }
+
+            if (statsToSeed != null && lastRead > 0L && url.isNotBlank()) {
+                val readDate =
+                    Instant.ofEpochMilli(lastRead)
+                        .atZone(ZoneId.systemDefault())
+                        .toLocalDate()
+                        .toString()
+                statsToSeed.add(
+                    ReadingHistoryStat(
+                        id = 0L,
+                        mangaUrl = manga.url,
+                        mangaId = mangaId,
+                        mangaTitle = resolvedMangaTitle,
+                        chapterUrl = url,
+                        chapterId = chapter?.id,
+                        chapterNumber = chapter?.chapter_number ?: -1f,
+                        chapterName = chapter?.name ?: "",
+                        scanlator = chapter?.scanlator,
+                        readDate = readDate,
+                        firstReadAt = lastRead,
+                        lastReadAt = lastRead,
+                        timeRead = readDuration.coerceAtLeast(0L),
+                        completed = chapter?.read ?: false,
+                        hiddenFromFeed = false,
+                    ),
+                )
             }
         }
 
         if (historyToBeUpdated.isNotEmpty()) {
             historyRepository.upsertHistoryList(historyToBeUpdated)
+        }
+
+        if (!statsToSeed.isNullOrEmpty()) {
+            readingHistoryStatRepository.upsertRestoredStats(statsToSeed)
         }
     }
 

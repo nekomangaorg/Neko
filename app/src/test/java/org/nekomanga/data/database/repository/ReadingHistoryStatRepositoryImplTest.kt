@@ -14,6 +14,7 @@ import org.nekomanga.data.database.dao.DailyReadingStatSummaryTuple
 import org.nekomanga.data.database.dao.MangaReadDateBoundsTuple
 import org.nekomanga.data.database.dao.MangaReadingStatSummaryTuple
 import org.nekomanga.data.database.dao.ReadingHistoryStatDao
+import org.nekomanga.data.database.dao.ReadingHistoryStatFeedRow
 import org.nekomanga.data.database.entity.ReadingHistoryStatEntity
 
 class ReadingHistoryStatRepositoryImplTest {
@@ -266,4 +267,144 @@ class ReadingHistoryStatRepositoryImplTest {
         // Then
         coVerify(exactly = 1) { dao.deleteAllReadingStats() }
     }
+
+    @Test
+    fun `when getAllStats then maps entities from dao`() = runTest {
+        val entity =
+            ReadingHistoryStatEntity(
+                id = 1L,
+                mangaUrl = "/m/1",
+                mangaId = 1L,
+                mangaTitle = "M1",
+                chapterUrl = "/c/1",
+                chapterId = 10L,
+                chapterNumber = 1f,
+                chapterName = "Ch 1",
+                scanlator = null,
+                readDate = "2026-12-27",
+                firstReadAt = 100L,
+                lastReadAt = 200L,
+                timeRead = 300L,
+                completed = true,
+                hiddenFromFeed = false,
+            )
+        coEvery { dao.getAllStats() } returns listOf(entity)
+
+        val result = repository.getAllStats()
+
+        assertEquals(1, result.size)
+        assertEquals("/c/1", result.single().chapterUrl)
+    }
+
+    @Test
+    fun `given empty and large lists when upsertRestoredStats then skips empty and chunks at 500`() =
+        runTest {
+            repository.upsertRestoredStats(emptyList())
+            coVerify(exactly = 0) { dao.upsertRestoredStats(any()) }
+
+            val capturedChunks = mutableListOf<List<ReadingHistoryStatEntity>>()
+            coEvery { dao.upsertRestoredStats(capture(capturedChunks)) } just runs
+            val largeList =
+                (1..1200).map { i ->
+                    ReadingHistoryStat(
+                        id = 0L,
+                        mangaUrl = "/m/$i",
+                        mangaId = null,
+                        mangaTitle = "M$i",
+                        chapterUrl = "/c/$i",
+                        chapterId = null,
+                        chapterNumber = 1f,
+                        chapterName = "C$i",
+                        scanlator = null,
+                        readDate = "2026-12-27",
+                        firstReadAt = 100L,
+                        lastReadAt = 200L,
+                        timeRead = 300L,
+                        completed = true,
+                        hiddenFromFeed = false,
+                    )
+                }
+
+            repository.upsertRestoredStats(largeList)
+
+            assertEquals(listOf(500, 500, 200), capturedChunks.map { it.size })
+        }
+
+    @Test
+    fun `when hide helpers called then delegate to dao`() = runTest {
+        coEvery { dao.hideAllFromFeed() } just runs
+        coEvery { dao.hideMangaFromFeed("/m/1") } just runs
+        coEvery { dao.hideChapterFromFeed("/c/1") } just runs
+
+        repository.hideAllFromFeed()
+        repository.hideMangaFromFeed("/m/1")
+        repository.hideChapterFromFeed("/c/1")
+
+        coVerify(exactly = 1) { dao.hideAllFromFeed() }
+        coVerify(exactly = 1) { dao.hideMangaFromFeed("/m/1") }
+        coVerify(exactly = 1) { dao.hideChapterFromFeed("/c/1") }
+    }
+
+    @Test
+    fun `given wildcard characters in search when querying feed then trims and escapes like wildcards`() =
+        runTest {
+            val capturedUngroupedSearch = slot<String>()
+            val capturedRecentSearch = slot<String>()
+            coEvery {
+                dao.getFeedHistoryUngrouped(capture(capturedUngroupedSearch), 0, 25)
+            } returns emptyList()
+            coEvery {
+                dao.getFeedRecentMangaUrls(capture(capturedRecentSearch), 0, 25)
+            } returns emptyList()
+
+            repository.getFeedHistoryUngrouped("  100%_\\test  ", 0, 25)
+            repository.getFeedRecentMangaUrls("  a_b%c\\d  ", 0, 25)
+
+            assertEquals("100\\%\\_\\\\test", capturedUngroupedSearch.captured)
+            assertEquals("a\\_b\\%c\\\\d", capturedRecentSearch.captured)
+        }
+
+    @Test
+    fun `given over 900 mangaUrls when getFeedHistoryForMangaUrls then chunks at 900 and sorts descending by lastReadAt`() =
+        runTest {
+            assertEquals(
+                emptyList<ReadingHistoryStatFeedItem>(),
+                repository.getFeedHistoryForMangaUrls(emptyList()),
+            )
+
+            val urls = (1..1000).map { "/m/$it" }
+            val capturedChunks = mutableListOf<List<String>>()
+            coEvery { dao.getFeedHistoryForMangaUrls(capture(capturedChunks)) } answers
+                {
+                    firstArg<List<String>>().take(1).mapIndexed { _, url ->
+                        ReadingHistoryStatFeedRow(
+                            stat =
+                                ReadingHistoryStatEntity(
+                                    id = 1L,
+                                    mangaUrl = url,
+                                    mangaId = null,
+                                    mangaTitle = url,
+                                    chapterUrl = "/c$url",
+                                    chapterId = null,
+                                    chapterNumber = 1f,
+                                    chapterName = "Ch",
+                                    scanlator = null,
+                                    readDate = "2026-12-27",
+                                    firstReadAt = 10L,
+                                    lastReadAt = if (url == "/m/1") 100L else 500L,
+                                    timeRead = 50L,
+                                    completed = true,
+                                    hiddenFromFeed = false,
+                                ),
+                            manga = null,
+                            chapter = null,
+                        )
+                    }
+                }
+
+            val result = repository.getFeedHistoryForMangaUrls(urls + "/m/1")
+
+            assertEquals(listOf(900, 100), capturedChunks.map { it.size })
+            assertEquals(listOf(500L, 100L), result.map { it.stat.lastReadAt })
+        }
 }

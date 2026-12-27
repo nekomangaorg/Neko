@@ -24,6 +24,7 @@ interface FeedRepository {
         limit: Int = 25,
         group: FeedHistoryGroup,
         seenMangaIds: Set<Long> = emptySet(),
+        seenMangaUrls: Set<String> = emptySet(),
     ): Result<FeedPage, ResultError.Generic>
 
     suspend fun getUpdatesPage(
@@ -37,7 +38,7 @@ interface FeedRepository {
 
     suspend fun deleteChapter(chapterItem: ChapterItem)
 
-    suspend fun deleteAllHistoryForManga(mangaId: Long)
+    suspend fun deleteAllHistoryForManga(mangaId: Long, mangaUrl: String = "")
 
     suspend fun deleteHistoryForChapter(chapterUrl: String)
 

@@ -36,6 +36,7 @@ data class SimpleChapter(
     val uploader: String,
     val isUnavailable: Boolean,
     val lastRead: Long = 0L,
+    val isRemoved: Boolean = false,
 ) {
     val isRecognizedNumber = chapterNumber >= 0f
 

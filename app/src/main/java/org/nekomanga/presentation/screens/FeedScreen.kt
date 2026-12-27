@@ -14,6 +14,8 @@ import androidx.compose.material.icons.filled.Downloading
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -129,8 +131,11 @@ fun FeedScreen(
             )
         }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
     val feedScreenActions =
-        remember(feedViewModel, openManga, context) {
+        remember(feedViewModel, openManga, context, snackbarHostState, scope) {
             FeedScreenActions(
                 mangaClick = openManga,
                 chapterClick = { mangaId, chapterId ->
@@ -144,6 +149,22 @@ fun FeedScreen(
                 downloadClick = feedViewModel::downloadChapter,
                 toggleShowingDownloads = feedViewModel::toggleShowingDownloads,
                 updateLibrary = feedViewModel::toggleLibraryUpdate,
+                removedMangaClick = {
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.manga_no_longer_available),
+                        )
+                    }
+                },
+                removedChapterClick = {
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.chapter_no_longer_available),
+                        )
+                    }
+                },
             )
         }
 
@@ -159,6 +180,7 @@ fun FeedScreen(
     FeedWrapper(
         navigationRail = navigationRail,
         bottomBar = bottomBar,
+        snackbarHostState = snackbarHostState,
         feedScreenState = feedScreenState,
         updatesScreenState = updatesScreenState,
         historyScreenState = historyScreenState,
@@ -177,6 +199,7 @@ fun FeedScreen(
 private fun FeedWrapper(
     navigationRail: @Composable () -> Unit,
     bottomBar: @Composable () -> Unit,
+    snackbarHostState: SnackbarHostState,
     feedScreenState: FeedScreenState,
     updatesScreenState: UpdatesScreenPagingState,
     historyScreenState: HistoryScreenPagingState,
@@ -279,6 +302,12 @@ private fun FeedWrapper(
             mainSettingsExpanded = mainDropdownShowing,
             navigationRail = navigationRail,
             bottomBar = bottomBar,
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = Size.huge),
+                )
+            },
             topBar = {
                 FeedScreenTopBar(
                     scrollBehavior = scrollBehavior,

@@ -11,4 +11,6 @@ data class FeedItem(
     val artwork: Artwork,
     val chapters: List<ChapterItem>,
     val lastReadChapter: String = "",
+    val mangaUrl: String = "",
+    val isMangaRemoved: Boolean = false,
 )

@@ -36,6 +36,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import jp.wasabeef.gap.Gap
 import org.nekomanga.R
 import org.nekomanga.domain.chapter.ChapterItem
@@ -62,16 +64,16 @@ fun HistoryCard(
     dynamicCover: Boolean,
     groupedBySeries: Boolean,
     mangaClick: () -> Unit,
-    chapterClick: (Long) -> Unit,
+    chapterClick: (SimpleChapter) -> Unit,
     deleteAllHistoryClick: () -> Unit,
     deleteHistoryClick: (SimpleChapter) -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val canExpand by remember { mutableStateOf(feedManga.chapters.size > 1) }
+    val canExpand = feedManga.chapters.size > 1
     val allChaptersRead = feedManga.chapters.all { it.chapter.read }
     val cardColor: Color by
         animateColorAsState(
-            if (expanded) MaterialTheme.colorScheme.surfaceColorAtElevation(Size.small)
+            if (expanded && canExpand) MaterialTheme.colorScheme.surfaceColorAtElevation(Size.small)
             else if (outlineCard) CardDefaults.outlinedCardColors().containerColor
             else CardDefaults.elevatedCardColors().containerColor,
             label = "historyCardExpansion",
@@ -90,7 +92,10 @@ fun HistoryCard(
         cardColor = cardColors,
     ) {
         val titleColor =
-            getReadTextColor(isRead = allChaptersRead, MaterialTheme.colorScheme.onSurfaceVariant)
+            getReadTextColor(
+                isRead = feedManga.isMangaRemoved || allChaptersRead,
+                MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
         Row {
             Column(modifier = Modifier.weight(2f)) {
@@ -108,7 +113,7 @@ fun HistoryCard(
                 HistoryRow(
                     modifier =
                         Modifier.fillMaxWidth()
-                            .clickable { chapterClick(feedManga.chapters.first().chapter.id) }
+                            .clickable { chapterClick(feedManga.chapters.first().chapter) }
                             .padding(start = Size.small),
                     artwork = feedManga.artwork,
                     chapterItem = feedManga.chapters.first(),
@@ -117,17 +122,18 @@ fun HistoryCard(
                     mangaClick = mangaClick,
                 )
             }
+            val firstChapterName = resolveChapterDisplayName(feedManga.chapters.first().chapter)
             DeleteExpandColumn(
                 canExpand = canExpand,
                 isExpanded = expanded,
                 expandClick = { expanded = !expanded },
-                chapterName = feedManga.chapters.first().chapter.name,
+                chapterName = firstChapterName,
                 deleteHistoryClick = { deleteHistoryClick(feedManga.chapters.first().chapter) },
                 deleteAllHistoryClick = deleteAllHistoryClick,
             )
         }
 
-        if (expanded) {
+        if (expanded && canExpand) {
             if (groupedBySeries) {
                 Gap(Size.small)
                 Text(
@@ -150,7 +156,7 @@ fun HistoryCard(
                     Column(
                         modifier =
                             Modifier.fillMaxWidth().padding(vertical = Size.small).clickable {
-                                chapterClick(chapterItem.chapter.id)
+                                chapterClick(chapterItem.chapter)
                             },
                     ) {
                         Row(
@@ -161,15 +167,18 @@ fun HistoryCard(
                                 modifier =
                                     Modifier.weight(1f).fillMaxWidth().padding(start = Size.small),
                             ) {
+                                val chapterTitle = resolveChapterDisplayName(chapterItem.chapter)
+                                val isMuted =
+                                    chapterItem.chapter.read || chapterItem.chapter.isRemoved
                                 val textColor =
                                     getReadTextColor(
-                                        isRead = chapterItem.chapter.read,
+                                        isRead = isMuted,
                                         lowContrastColor,
                                     )
                                 FeedChapterTitleLine(
                                     isBookmarked = chapterItem.chapter.bookmark,
                                     language = chapterItem.chapter.language,
-                                    title = chapterItem.chapter.name,
+                                    title = chapterTitle,
                                     style = MaterialTheme.typography.bodyLarge,
                                     textColor = textColor,
                                 )
@@ -183,7 +192,8 @@ fun HistoryCard(
                                 LastReadLine(
                                     lastRead = chapterItem.chapter.lastRead,
                                     hasPagesLeft =
-                                        !chapterItem.chapter.read &&
+                                        !chapterItem.chapter.isRemoved &&
+                                            !chapterItem.chapter.read &&
                                             chapterItem.chapter.pagesLeft > 0,
                                     pagesLeft = chapterItem.chapter.pagesLeft,
                                     style = MaterialTheme.typography.bodyMedium,
@@ -192,7 +202,7 @@ fun HistoryCard(
                             }
 
                             Buttons(
-                                chapterName = chapterItem.chapter.name,
+                                chapterName = resolveChapterDisplayName(chapterItem.chapter),
                                 deleteHistoryClick = { deleteHistoryClick(chapterItem.chapter) },
                                 deleteAllHistoryClick = deleteAllHistoryClick,
                             )
@@ -279,16 +289,17 @@ private fun ChapterInfo(
     updatedColor: Color,
 ) {
     Column(modifier = modifier) {
-        val textColor = getReadTextColor(isRead = chapterItem.chapter.read)
+        val isMuted = chapterItem.chapter.read || chapterItem.chapter.isRemoved
+        val textColor = getReadTextColor(isRead = isMuted)
 
         FeedChapterTitleLine(
             language = chapterItem.chapter.language,
             isBookmarked = chapterItem.chapter.bookmark,
-            title = chapterItem.chapter.name,
+            title = resolveChapterDisplayName(chapterItem.chapter),
             style = MaterialTheme.typography.bodyLarge,
             textColor = textColor,
         )
-        val readColor = getReadTextColor(isRead = chapterItem.chapter.read, updatedColor)
+        val readColor = getReadTextColor(isRead = isMuted, updatedColor)
         ScanlatorLine(
             scanlator = chapterItem.chapter.scanlator,
             style = MaterialTheme.typography.bodyMedium,
@@ -297,7 +308,10 @@ private fun ChapterInfo(
 
         LastReadLine(
             lastRead = chapterItem.chapter.lastRead,
-            hasPagesLeft = !chapterItem.chapter.read && chapterItem.chapter.pagesLeft > 0,
+            hasPagesLeft =
+                !chapterItem.chapter.isRemoved &&
+                    !chapterItem.chapter.read &&
+                    chapterItem.chapter.pagesLeft > 0,
             pagesLeft = chapterItem.chapter.pagesLeft,
             style = MaterialTheme.typography.bodyMedium,
             textColor = readColor,
@@ -369,4 +383,18 @@ private fun ScanlatorLine(scanlator: String, textColor: Color, style: TextStyle)
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+private val chapterDecimalFormat = ThreadLocal.withInitial {
+    DecimalFormat("#.###", DecimalFormatSymbols().apply { decimalSeparator = '.' })
+}
+
+@Composable
+private fun resolveChapterDisplayName(chapter: SimpleChapter): String {
+    if (chapter.name.isNotBlank()) return chapter.name
+    if (chapter.chapterNumber >= 0f) {
+        val number = chapterDecimalFormat.get()!!.format(chapter.chapterNumber.toDouble())
+        return stringResource(R.string.chapter_, number)
+    }
+    return ""
 }

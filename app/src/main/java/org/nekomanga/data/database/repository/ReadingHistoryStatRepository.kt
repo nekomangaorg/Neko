@@ -1,5 +1,8 @@
 package org.nekomanga.data.database.repository
 
+import eu.kanade.tachiyomi.data.database.models.Chapter
+import eu.kanade.tachiyomi.data.database.models.Manga
+
 data class ReadingHistoryStat(
     val id: Long,
     val mangaUrl: String,
@@ -58,6 +61,15 @@ data class MangaReadDateBounds(
     }
 }
 
+/**
+ * History Feed row combining a durable reading stat with optional live manga and chapter models.
+ */
+data class ReadingHistoryStatFeedItem(
+    val stat: ReadingHistoryStat,
+    val manga: Manga?,
+    val chapter: Chapter?,
+)
+
 interface ReadingHistoryStatRepository {
 
     suspend fun recordReadingSession(
@@ -88,4 +100,30 @@ interface ReadingHistoryStatRepository {
     suspend fun getDailySummary(startDate: String, endDate: String): List<DailyReadingStatSummary>
 
     suspend fun deleteAllReadingStats()
+
+    suspend fun getAllStats(): List<ReadingHistoryStat>
+
+    suspend fun upsertRestoredStats(stats: List<ReadingHistoryStat>)
+
+    suspend fun hideAllFromFeed()
+
+    suspend fun hideMangaFromFeed(mangaUrl: String)
+
+    suspend fun hideChapterFromFeed(chapterUrl: String)
+
+    suspend fun getFeedHistoryUngrouped(
+        search: String,
+        offset: Int,
+        limit: Int,
+    ): List<ReadingHistoryStatFeedItem>
+
+    suspend fun getFeedRecentMangaUrls(
+        search: String,
+        offset: Int,
+        limit: Int,
+    ): List<String>
+
+    suspend fun getFeedHistoryForMangaUrls(
+        mangaUrls: List<String>,
+    ): List<ReadingHistoryStatFeedItem>
 }
