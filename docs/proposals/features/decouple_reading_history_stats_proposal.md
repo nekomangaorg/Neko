@@ -4,7 +4,7 @@
 **Author:** Neko Development Team  
 **Date:** December 2026  
 **Target Milestone:** Neko 3.1 Analytics & Statistics  
-**Implementation State:** 🔴 Completely New Feature (Not Present in Codebase)  
+**Implementation State:** 🔴 Completely New Feature (Phase 1 & Phase 2 Planned)  
 
 ---
 
@@ -191,14 +191,63 @@ Do **not** write to `reading_history_stats` from `MarkChapters` or `MarkPrevious
 
 Per [Protobuf Backup Serialization and Wire Compatibility](../../adr/2021-03-03-protobuf-backup-serialization.md), `@ProtoNumber` tags are a permanent wire contract and cannot be reused or renumbered.
 
-Phase 1 intentionally omits changes to [`Backup.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/backup/models/Backup.kt) so the Room schema can stabilize in production first.
+Phase 1 intentionally omits changes to [`Backup.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/backup/models/Backup.kt) so the Room schema can stabilize in production first. Phase 2 adds `.tachibk` backup and restore support strictly for `reading_history_stats`.
 
-Planned Phase 2 backup work:
+#### 5.1.1 Protobuf Schema Extensions
 
-1. Add a Neko-range top-level field on `Backup` (for example, `@ProtoNumber(900) val backupReadingStats: List<BackupReadingStat> = emptyList()`).
-2. Export `reading_history_stats` rows during backup creation.
-3. Import `backupReadingStats` directly during restore without requiring matching rows in `chapters` or `manga`.
-4. For older backups without `backupReadingStats`, seed `reading_history_stats` from legacy `BackupManga.history` entries even when `dbChaptersMap[url]` is `null`.
+Create `BackupReadingStat` in `eu.kanade.tachiyomi.data.backup.models`:
+
+```kotlin
+@Serializable
+data class BackupReadingStat(
+    @ProtoNumber(1) val mangaUrl: String,
+    @ProtoNumber(2) val mangaTitle: String = "",
+    @ProtoNumber(3) val chapterUrl: String,
+    @ProtoNumber(4) val chapterNumber: Float = 0f,
+    @ProtoNumber(5) val chapterName: String = "",
+    @ProtoNumber(6) val scanlator: String? = null,
+    @ProtoNumber(7) val readDate: String,
+    @ProtoNumber(8) val firstReadAt: Long = 0L,
+    @ProtoNumber(9) val lastReadAt: Long = 0L,
+    @ProtoNumber(10) val timeRead: Long = 0L,
+    @ProtoNumber(11) val completed: Boolean = false,
+    @ProtoNumber(12) val hiddenFromFeed: Boolean = false,
+)
+```
+
+Extend [`Backup.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/backup/models/Backup.kt) with a Neko-range top-level field (leaving existing `@ProtoNumber(1)` and `@ProtoNumber(2)` untouched):
+
+```kotlin
+@Serializable
+data class Backup(
+    @ProtoNumber(1) val backupManga: List<BackupManga>,
+    @ProtoNumber(2) var backupCategories: List<BackupCategory> = emptyList(),
+    @ProtoNumber(900) val backupReadingStats: List<BackupReadingStat> = emptyList(),
+)
+```
+
+Because `backupReadingStats` defaults to `emptyList()`, older Neko builds ignore unknown field `900`, and newer Neko builds decode older backups without errors.
+
+#### 5.1.2 Backup Export (`BackupCreator` & `CreateBackupDialog`)
+
+1. In [`BackupConst.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/backup/BackupConst.kt), include reading statistics whenever `BACKUP_HISTORY` (`0x4`) is set, or add an explicit `BACKUP_READING_STATS = 0x40` flag enabled by default in [`CreateBackupDialog.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/dialog/CreateBackupDialog.kt) and included in automatic backups (`isAutoBackup = true`).
+2. In [`BackupCreator.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/backup/BackupCreator.kt), inject `ReadingHistoryStatRepository` and query all rows from `reading_history_stats` inside the backup transaction.
+3. Export every row directly without filtering by favorite or live `chapters` rows so statistics for deleted chapters and removed manga survive device transfers.
+
+#### 5.1.3 Backup Restore & Idempotent Merge (`BackupRestorer` & `RestoreHelper`)
+
+Update [`BackupRestorer.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/backup/BackupRestorer.kt) and [`RestoreHelper.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/backup/RestoreHelper.kt):
+
+1. **Direct Restore**: When `backup.backupReadingStats` is non-empty, upsert every row into `reading_history_stats` keyed by `(chapter_url, read_date)` without requiring matching rows in `chapters` or `manga`.
+2. **Idempotent Merge Rules**: When a `(chapter_url, read_date)` row already exists locally, merge deterministically so restoring the same backup twice never double-counts reading time:
+   - `first_read_at = minOf(existing.firstReadAt, incoming.firstReadAt)` (ignoring `0L`)
+   - `last_read_at = maxOf(existing.lastReadAt, incoming.lastReadAt)`
+   - `time_read = maxOf(existing.timeRead, incoming.timeRead)`
+   - `completed = existing.completed || incoming.completed`
+   - `hidden_from_feed = existing.hiddenFromFeed && incoming.hiddenFromFeed`
+   - Refresh `manga_id` and `chapter_id` if a matching live row exists in the restored database; otherwise leave them `null`.
+3. **Legacy Backup Fallback**: When `backup.backupReadingStats` is empty (older `.tachibk` files), seed `reading_history_stats` from `BackupManga.history` entries even when `dbChaptersMap[url]` is `null`. Derive `read_date` from `BackupHistory.lastRead` in the local timezone and populate snapshot fields from `BackupManga` and `BackupManga.chapters`.
+4. **R8 & Wire-Format Tests**: Keep `BackupReadingStat` under `eu.kanade.**` (covered by `app/proguard-rules.pro` `$$serializer` keep rules). Add unit tests for protobuf round-trip encoding, idempotent repeated restore, restore with deleted chapters, and legacy backup fallback seeding.
 
 ### 5.2 History Feed Dummy Entries for Removed Chapters
 
