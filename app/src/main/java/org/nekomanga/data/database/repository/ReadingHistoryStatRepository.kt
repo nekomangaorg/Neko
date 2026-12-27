@@ -18,6 +18,11 @@ data class ReadingHistoryStat(
     val hiddenFromFeed: Boolean,
 )
 
+/**
+ * Per-manga reading summary.
+ *
+ * [distinctChaptersRead] counts distinct chapters marked as completed (`completed = 1`).
+ */
 data class MangaReadingStatSummary(
     val mangaUrl: String,
     val totalTimeRead: Long,
@@ -25,16 +30,33 @@ data class MangaReadingStatSummary(
     val distinctChaptersRead: Int,
 )
 
+/**
+ * Daily reading summary across all manga.
+ *
+ * [distinctChaptersOpened] counts any chapter opened on [readDate], regardless of completion. By
+ * contrast, [MangaReadingStatSummary.distinctChaptersRead] counts only completed chapters
+ * (`completed = 1`).
+ */
 data class DailyReadingStatSummary(
     val readDate: String,
-    val distinctChaptersRead: Int,
+    val distinctChaptersOpened: Int,
     val totalTimeRead: Long,
 )
 
 data class MangaReadDateBounds(
     val earliestReadAt: Long?,
     val latestReadAt: Long?,
-)
+    val hasCompletedChapter: Boolean = false,
+) {
+    companion object {
+        val EMPTY =
+            MangaReadDateBounds(
+                earliestReadAt = null,
+                latestReadAt = null,
+                hasCompletedChapter = false,
+            )
+    }
+}
 
 interface ReadingHistoryStatRepository {
 

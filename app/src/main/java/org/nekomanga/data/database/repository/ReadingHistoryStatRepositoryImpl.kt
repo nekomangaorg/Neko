@@ -108,7 +108,7 @@ class ReadingHistoryStatRepositoryImpl(
     private fun DailyReadingStatSummaryTuple.toModel(): DailyReadingStatSummary {
         return DailyReadingStatSummary(
             readDate = readDate,
-            distinctChaptersRead = distinctChaptersRead,
+            distinctChaptersOpened = distinctChaptersOpened,
             totalTimeRead = totalTimeRead,
         )
     }
@@ -117,6 +117,7 @@ class ReadingHistoryStatRepositoryImpl(
         return MangaReadDateBounds(
             earliestReadAt = earliestReadAt,
             latestReadAt = latestReadAt,
+            hasCompletedChapter = hasCompletedChapter,
         )
     }
 

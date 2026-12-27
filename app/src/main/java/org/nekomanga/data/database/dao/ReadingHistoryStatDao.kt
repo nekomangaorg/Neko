@@ -15,15 +15,23 @@ data class MangaReadingStatSummaryTuple(
     @ColumnInfo(name = "distinct_chapters_read") val distinctChaptersRead: Int,
 )
 
+/**
+ * Daily reading summary row.
+ *
+ * [distinctChaptersOpened] counts every chapter opened on [readDate], regardless of completion. By
+ * contrast, [MangaReadingStatSummaryTuple.distinctChaptersRead] counts only completed chapters
+ * (`completed = 1`).
+ */
 data class DailyReadingStatSummaryTuple(
     @ColumnInfo(name = "read_date") val readDate: String,
-    @ColumnInfo(name = "distinct_chapters_read") val distinctChaptersRead: Int,
+    @ColumnInfo(name = "distinct_chapters_opened") val distinctChaptersOpened: Int,
     @ColumnInfo(name = "total_time_read") val totalTimeRead: Long,
 )
 
 data class MangaReadDateBoundsTuple(
     @ColumnInfo(name = "earliest_read_at") val earliestReadAt: Long?,
     @ColumnInfo(name = "latest_read_at") val latestReadAt: Long?,
+    @ColumnInfo(name = "has_completed_chapter") val hasCompletedChapter: Boolean,
 )
 
 @Dao
@@ -134,7 +142,8 @@ interface ReadingHistoryStatDao {
     @Query(
         """
         SELECT MIN(CASE WHEN first_read_at > 0 THEN first_read_at END) AS earliest_read_at,
-               MAX(CASE WHEN last_read_at > 0 THEN last_read_at END) AS latest_read_at
+               MAX(CASE WHEN last_read_at > 0 THEN last_read_at END) AS latest_read_at,
+               COALESCE(MAX(CASE WHEN completed = 1 THEN 1 ELSE 0 END), 0) AS has_completed_chapter
         FROM reading_history_stats
         WHERE manga_url = :mangaUrl
         """,
@@ -153,7 +162,7 @@ interface ReadingHistoryStatDao {
     @Query(
         """
         SELECT read_date,
-               COUNT(DISTINCT chapter_url) AS distinct_chapters_read,
+               COUNT(DISTINCT chapter_url) AS distinct_chapters_opened,
                COALESCE(SUM(time_read), 0) AS total_time_read
         FROM reading_history_stats
         WHERE read_date >= :startDate AND read_date <= :endDate

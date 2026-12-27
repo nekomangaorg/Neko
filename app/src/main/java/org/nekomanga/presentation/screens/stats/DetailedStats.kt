@@ -830,12 +830,15 @@ private fun StatCard(
     }
 }
 
-/** Creates a formatted percentage */
+/** Creates a formatted percentage, capped at 100%. */
 private fun percentage(count: Long, total: Long): String {
     val percentage =
         when (count == 0L || total == 0L) {
             true -> 0
-            false -> ((count.toDouble() / total.toDouble()) * 100).roundToTwoDecimal()
+            false ->
+                ((count.toDouble() / total.toDouble()) * 100)
+                    .coerceAtMost(100.0)
+                    .roundToTwoDecimal()
         }
     return "($percentage%)"
 }

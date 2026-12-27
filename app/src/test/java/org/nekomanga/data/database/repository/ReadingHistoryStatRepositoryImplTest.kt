@@ -136,7 +136,11 @@ class ReadingHistoryStatRepositoryImplTest {
             // Given
             coEvery { dao.getDateBoundsForMangaUrl("/missing") } returns null
             coEvery { dao.getDateBoundsForMangaUrl("/empty") } returns
-                MangaReadDateBoundsTuple(earliestReadAt = null, latestReadAt = null)
+                MangaReadDateBoundsTuple(
+                    earliestReadAt = null,
+                    latestReadAt = null,
+                    hasCompletedChapter = false,
+                )
 
             // When & Then
             assertNull(repository.getDateBoundsForMangaUrl("/missing"))
@@ -148,13 +152,24 @@ class ReadingHistoryStatRepositoryImplTest {
         runTest {
             // Given
             coEvery { dao.getDateBoundsForMangaUrl("/manga/1") } returns
-                MangaReadDateBoundsTuple(earliestReadAt = 100L, latestReadAt = 500L)
+                MangaReadDateBoundsTuple(
+                    earliestReadAt = 100L,
+                    latestReadAt = 500L,
+                    hasCompletedChapter = true,
+                )
 
             // When
             val result = repository.getDateBoundsForMangaUrl("/manga/1")
 
             // Then
-            assertEquals(MangaReadDateBounds(earliestReadAt = 100L, latestReadAt = 500L), result)
+            assertEquals(
+                MangaReadDateBounds(
+                    earliestReadAt = 100L,
+                    latestReadAt = 500L,
+                    hasCompletedChapter = true,
+                ),
+                result,
+            )
         }
 
     @Test
@@ -217,7 +232,7 @@ class ReadingHistoryStatRepositoryImplTest {
             listOf(
                 DailyReadingStatSummaryTuple(
                     readDate = "2026-12-25",
-                    distinctChaptersRead = 4,
+                    distinctChaptersOpened = 4,
                     totalTimeRead = 12_000L,
                 ),
             )
@@ -232,7 +247,7 @@ class ReadingHistoryStatRepositoryImplTest {
             listOf(
                 DailyReadingStatSummary(
                     readDate = "2026-12-25",
-                    distinctChaptersRead = 4,
+                    distinctChaptersOpened = 4,
                     totalTimeRead = 12_000L,
                 ),
             ),

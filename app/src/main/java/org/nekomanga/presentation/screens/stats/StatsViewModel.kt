@@ -259,18 +259,12 @@ class StatsViewModel() : ViewModel() {
     }
 
     /**
-     * MACRO-LEVEL PERFORMANCE OPTIMIZATION (Overclock):
+     * Builds the detailed statistics state using pre-fetched batch maps.
      *
-     * Why: Previously, [getDetailState] performed N+1 database queries inside an async mapping loop
-     * for every manga in the library. This included fetching history, tracking info, and categories
-     * per manga ID individually. For a library with 1,000+ items, this generated 3,000 parallel
-     * coroutine database queries, causing database connection pool thrashing, thread starvation,
-     * high CPU overhead, and UI stutter.
-     *
-     * Architecture: Replaced N+1 synchronous and individual async queries with chunked, batch
-     * database pre-fetching. We fetch all histories, tracks, category linkages, and full category
-     * lists up-front, chunking the manga IDs to respect SQLite bind parameter limits (900 limits).
-     * These collections are then mapped into memory using O(1) lookups via Map groupings.
+     * Callers fetch tracks and durable reading summaries up front with chunked batch queries,
+     * including [readingHistoryStatRepository.getPerMangaSummaryByUrls] (chunked to respect SQLite
+     * bind limits). This method fetches manga categories in one batch and maps each library item
+     * with O(1) lookups instead of per-manga N+1 queries.
      */
     private suspend fun getDetailState(
         libraryList: List<LibraryManga>,

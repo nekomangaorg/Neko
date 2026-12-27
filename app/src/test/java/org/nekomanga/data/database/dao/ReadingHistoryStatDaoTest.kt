@@ -430,6 +430,59 @@ class ReadingHistoryStatDaoTest {
             // Then
             assertEquals(2_000L, bounds?.earliestReadAt)
             assertEquals(8_500L, bounds?.latestReadAt)
+            assertTrue(bounds?.hasCompletedChapter == true)
+        }
+
+    @Test
+    fun `given completed flag transitions when getDateBoundsForMangaUrl then hasCompletedChapter reflects any completed row`() =
+        runTest {
+            // Given: only uncompleted rows exist
+            dao.upsertDailyRead(
+                mangaUrl = "/manga/peek",
+                mangaId = 4L,
+                mangaTitle = "Peek Manga",
+                chapterUrl = "/chapter/p1",
+                chapterId = 40L,
+                chapterNumber = 1f,
+                chapterName = "Ch 1",
+                scanlator = null,
+                readDate = "2026-12-20",
+                readAt = 3_000L,
+                sessionDurationMs = 1_000L,
+                completed = false,
+            )
+
+            // When
+            val uncompletedBounds = dao.getDateBoundsForMangaUrl("/manga/peek")
+
+            // Then
+            assertEquals(3_000L, uncompletedBounds?.earliestReadAt)
+            assertEquals(3_000L, uncompletedBounds?.latestReadAt)
+            assertFalse(uncompletedBounds?.hasCompletedChapter ?: true)
+
+            // Given: a completed row is added
+            dao.upsertDailyRead(
+                mangaUrl = "/manga/peek",
+                mangaId = 4L,
+                mangaTitle = "Peek Manga",
+                chapterUrl = "/chapter/p2",
+                chapterId = 41L,
+                chapterNumber = 2f,
+                chapterName = "Ch 2",
+                scanlator = null,
+                readDate = "2026-12-21",
+                readAt = 6_000L,
+                sessionDurationMs = 2_000L,
+                completed = true,
+            )
+
+            // When
+            val completedBounds = dao.getDateBoundsForMangaUrl("/manga/peek")
+
+            // Then
+            assertEquals(3_000L, completedBounds?.earliestReadAt)
+            assertEquals(6_000L, completedBounds?.latestReadAt)
+            assertTrue(completedBounds?.hasCompletedChapter == true)
         }
 
     @Test
@@ -479,7 +532,7 @@ class ReadingHistoryStatDaoTest {
                 sessionDurationMs = 4_000L,
                 completed = true,
             )
-            // End boundary: same chapter flushed twice -> distinctChaptersRead == 1
+            // End boundary: same chapter flushed twice -> distinctChaptersOpened == 1
             dao.upsertDailyRead(
                 mangaUrl = "/manga/1",
                 mangaId = 1L,

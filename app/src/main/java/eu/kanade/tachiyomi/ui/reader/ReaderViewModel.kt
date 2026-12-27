@@ -68,7 +68,6 @@ import eu.kanade.tachiyomi.util.system.withIOContext
 import eu.kanade.tachiyomi.util.system.withUIContext
 import java.time.Instant
 import java.time.ZoneId
-import java.util.Date
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
@@ -155,6 +154,7 @@ constructor(
     private val chapterItemFilter: ChapterItemFilter = Injekt.get(),
     private val storageManager: StorageManager = Injekt.get(),
     private val mangaDetailsPreferences: MangaDetailsPreferences = Injekt.get(),
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     private val parseChapterName: ParseChapterNameUseCase by injectLazy()
@@ -657,8 +657,6 @@ constructor(
     ): Int? {
         val loader = loader ?: return -1
 
-        flushReadTimer()
-
         getCurrentChapter()?.let { saveReadingProgress(it) }
         restartReadTimer()
 
@@ -898,7 +896,7 @@ constructor(
             loadingChapterId = chapterToLoad.chapter.id
             loadNewChapterJob?.cancel()
             TimberKt.d { "Setting ${chapterToLoad.chapter.url} as active" }
-            viewModelScope.launchNonCancellable { saveReadingProgress(currentChapters.currChapter) }
+            saveReadingProgress(currentChapters.currChapter)
             loadNewChapterJob = viewModelScope.launch {
                 try {
                     val navTarget =
@@ -1069,7 +1067,7 @@ constructor(
 
     /** Captures and resets the active chapter read timer synchronously on the calling thread. */
     private fun captureReadSession(): Pair<Long, Long> {
-        val readAt = Date().time
+        val readAt = clock()
         val startTime = chapterReadStartTime.getAndSet(0L)
         val sessionReadDuration = if (startTime > 0L) (readAt - startTime).coerceAtLeast(0L) else 0L
         return readAt to sessionReadDuration
@@ -1087,7 +1085,7 @@ constructor(
     }
 
     fun saveCurrentChapterReadingProgress() {
-        viewModelScope.launchNonCancellable { getCurrentChapter()?.let { saveReadingProgress(it) } }
+        getCurrentChapter()?.let { saveReadingProgress(it) }
     }
 
     /**
@@ -1150,14 +1148,17 @@ constructor(
     }
 
     fun restartReadTimer() {
-        chapterReadStartTime.set(Date().time)
+        chapterReadStartTime.set(clock())
     }
 
     fun flushReadTimer() {
         val currentChapter = getCurrentChapter() ?: return
         val (readAt, sessionReadDuration) = captureReadSession()
+        if (sessionReadDuration == 0L) return
         viewModelScope.launchNonCancellable {
-            saveChapterHistory(currentChapter, readAt, sessionReadDuration)
+            appDatabase.withTransaction {
+                saveChapterHistory(currentChapter, readAt, sessionReadDuration)
+            }
         }
     }
 

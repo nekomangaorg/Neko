@@ -185,6 +185,127 @@ class DatabaseMigrationsTest {
             assertTrue("Missing index $expectedIndex", indices.contains(expectedIndex))
         }
 
+        // Verify PRAGMA table_info(reading_history_stats) matches 47.json
+        val expectedColumns =
+            listOf(
+                ColumnInfo(name = "id", type = "INTEGER", notNull = 1, defaultValue = null, pk = 1),
+                ColumnInfo(
+                    name = "manga_url",
+                    type = "TEXT",
+                    notNull = 1,
+                    defaultValue = null,
+                    pk = 0,
+                ),
+                ColumnInfo(
+                    name = "manga_id",
+                    type = "INTEGER",
+                    notNull = 0,
+                    defaultValue = null,
+                    pk = 0,
+                ),
+                ColumnInfo(
+                    name = "manga_title",
+                    type = "TEXT",
+                    notNull = 1,
+                    defaultValue = null,
+                    pk = 0,
+                ),
+                ColumnInfo(
+                    name = "chapter_url",
+                    type = "TEXT",
+                    notNull = 1,
+                    defaultValue = null,
+                    pk = 0,
+                ),
+                ColumnInfo(
+                    name = "chapter_id",
+                    type = "INTEGER",
+                    notNull = 0,
+                    defaultValue = null,
+                    pk = 0,
+                ),
+                ColumnInfo(
+                    name = "chapter_number",
+                    type = "REAL",
+                    notNull = 1,
+                    defaultValue = null,
+                    pk = 0,
+                ),
+                ColumnInfo(
+                    name = "chapter_name",
+                    type = "TEXT",
+                    notNull = 1,
+                    defaultValue = null,
+                    pk = 0,
+                ),
+                ColumnInfo(
+                    name = "scanlator",
+                    type = "TEXT",
+                    notNull = 0,
+                    defaultValue = null,
+                    pk = 0,
+                ),
+                ColumnInfo(
+                    name = "read_date",
+                    type = "TEXT",
+                    notNull = 1,
+                    defaultValue = null,
+                    pk = 0,
+                ),
+                ColumnInfo(
+                    name = "first_read_at",
+                    type = "INTEGER",
+                    notNull = 1,
+                    defaultValue = null,
+                    pk = 0,
+                ),
+                ColumnInfo(
+                    name = "last_read_at",
+                    type = "INTEGER",
+                    notNull = 1,
+                    defaultValue = null,
+                    pk = 0,
+                ),
+                ColumnInfo(
+                    name = "time_read",
+                    type = "INTEGER",
+                    notNull = 1,
+                    defaultValue = null,
+                    pk = 0,
+                ),
+                ColumnInfo(
+                    name = "completed",
+                    type = "INTEGER",
+                    notNull = 1,
+                    defaultValue = null,
+                    pk = 0,
+                ),
+                ColumnInfo(
+                    name = "hidden_from_feed",
+                    type = "INTEGER",
+                    notNull = 1,
+                    defaultValue = "0",
+                    pk = 0,
+                ),
+            )
+        assertEquals(expectedColumns, queryTableInfo("reading_history_stats"))
+
+        // Verify PRAGMA index_list and PRAGMA index_info for all 5 indices
+        val expectedIndexDetails =
+            mapOf(
+                "index_reading_history_stats_chapter_url_read_date" to
+                    IndexDetails(unique = 1, columns = listOf("chapter_url", "read_date")),
+                "index_reading_history_stats_manga_url" to
+                    IndexDetails(unique = 0, columns = listOf("manga_url")),
+                "index_reading_history_stats_manga_id" to
+                    IndexDetails(unique = 0, columns = listOf("manga_id")),
+                "index_reading_history_stats_read_date" to
+                    IndexDetails(unique = 0, columns = listOf("read_date")),
+                "index_reading_history_stats_last_read_at" to
+                    IndexDetails(unique = 0, columns = listOf("last_read_at")),
+            )
+        assertEquals(expectedIndexDetails, queryIndexDetails("reading_history_stats"))
+
         // Verify migrated rows
         val rows = queryMigratedRows()
         assertEquals(4, rows.size)
@@ -398,6 +519,64 @@ class DatabaseMigrationsTest {
             }
         return names
     }
+
+    private fun queryTableInfo(tableName: String): List<ColumnInfo> {
+        val columns = mutableListOf<ColumnInfo>()
+        db.query("PRAGMA table_info(`$tableName`)").use { cursor ->
+            val nameIdx = cursor.getColumnIndexOrThrow("name")
+            val typeIdx = cursor.getColumnIndexOrThrow("type")
+            val notNullIdx = cursor.getColumnIndexOrThrow("notnull")
+            val defaultIdx = cursor.getColumnIndexOrThrow("dflt_value")
+            val pkIdx = cursor.getColumnIndexOrThrow("pk")
+            while (cursor.moveToNext()) {
+                columns.add(
+                    ColumnInfo(
+                        name = cursor.getString(nameIdx),
+                        type = cursor.getString(typeIdx),
+                        notNull = cursor.getInt(notNullIdx),
+                        defaultValue =
+                            if (cursor.isNull(defaultIdx)) null else cursor.getString(defaultIdx),
+                        pk = cursor.getInt(pkIdx),
+                    ),
+                )
+            }
+        }
+        return columns
+    }
+
+    private fun queryIndexDetails(tableName: String): Map<String, IndexDetails> {
+        val result = mutableMapOf<String, IndexDetails>()
+        db.query("PRAGMA index_list(`$tableName`)").use { cursor ->
+            val nameIdx = cursor.getColumnIndexOrThrow("name")
+            val uniqueIdx = cursor.getColumnIndexOrThrow("unique")
+            while (cursor.moveToNext()) {
+                val indexName = cursor.getString(nameIdx)
+                val unique = cursor.getInt(uniqueIdx)
+                val columns = mutableListOf<String>()
+                db.query("PRAGMA index_info(`$indexName`)").use { infoCursor ->
+                    val colNameIdx = infoCursor.getColumnIndexOrThrow("name")
+                    while (infoCursor.moveToNext()) {
+                        columns.add(infoCursor.getString(colNameIdx))
+                    }
+                }
+                result[indexName] = IndexDetails(unique = unique, columns = columns)
+            }
+        }
+        return result
+    }
+
+    private data class ColumnInfo(
+        val name: String,
+        val type: String,
+        val notNull: Int,
+        val defaultValue: String?,
+        val pk: Int,
+    )
+
+    private data class IndexDetails(
+        val unique: Int,
+        val columns: List<String>,
+    )
 
     private fun queryMigratedRows(): Map<String, MigratedRow> {
         val result = mutableMapOf<String, MigratedRow>()
