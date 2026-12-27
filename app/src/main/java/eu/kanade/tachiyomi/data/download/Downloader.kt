@@ -451,7 +451,7 @@ class Downloader(
             // Delete all temporary (unfinished) files
             tmpDir
                 .listFiles()
-                ?.filter { it.name!!.endsWith(TMP_FILE_SUFFIX) }
+                ?.filter { it.name.orEmpty().endsWith(TMP_FILE_SUFFIX) }
                 ?.forEach { it.delete() }
 
             download.status = Download.State.DOWNLOADING
@@ -524,8 +524,8 @@ class Downloader(
 
         // Try to find the image file, or the parts that the image was split into
         val files = tmpDir.listFiles().orEmpty()
-        val imageFile = files.firstOrNull { it.name!!.startsWith("$filename.") }
-        val parts = files.filter { it.name!!.startsWith("${filename}__") }
+        val imageFile = files.firstOrNull { it.name.orEmpty().startsWith("$filename.") }
+        val parts = files.filter { it.name.orEmpty().startsWith("${filename}__") }
         // The split deletes the image when all parts are saved. An image that is still there means
         // that the split did not finish, so the parts are not complete.
         if (imageFile != null) parts.forEach { it.delete() }
