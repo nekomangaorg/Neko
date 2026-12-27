@@ -1,12 +1,16 @@
 package eu.kanade.tachiyomi.ui.reader.loader
 
 import android.content.Context
+import coil3.transform.Transformation
+import eu.kanade.tachiyomi.data.coil.ReaderPageTransformations
+import eu.kanade.tachiyomi.data.coil.RotateWidePageTransformation
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.domain.CheckTallPageUseCase
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPageSplit
 import eu.kanade.tachiyomi.ui.reader.model.ReaderUiItem
+import eu.kanade.tachiyomi.ui.reader.model.ReaderViewerPreferences
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.ReaderPagerController
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
@@ -47,6 +51,7 @@ class ReaderPreloadControllerImpl(
         val windowHeightPx = (config.screenHeightDp * density).toInt()
         if (windowHeightPx > 0) windowHeightPx else context.resources.displayMetrics.heightPixels
     },
+    private val viewerPreferences: () -> ReaderViewerPreferences = { ReaderViewerPreferences() },
     private val onRequestPreloadChapter: ((ReaderChapter) -> Unit)? = null,
     private val maxConcurrentDownloads: Int = MAX_CONCURRENT_DOWNLOADS,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -84,6 +89,40 @@ class ReaderPreloadControllerImpl(
         activeOrchestratorJob?.isActive == true || activeDownloads.values.any { it.isActive }
 
     internal fun itemDomainKey(item: ReaderUiItem): String = item.key(DOMAIN_KEY_PREFIX)
+
+    /** The transformations that the viewer uses for [item]. */
+    private fun transformationsOf(item: ReaderUiItem, isWebtoon: Boolean): List<Transformation> {
+        if (item !is ReaderUiItem.Page) return emptyList()
+        val preferences = viewerPreferences()
+        if (isWebtoon) {
+            return ReaderPageTransformations.webtoon(
+                cropBorders = preferences.cropBordersWebtoon,
+                cropWidePages = !preferences.webtoonSplitDoublePages,
+            )
+        }
+        val screen = context.resources.configuration
+        return ReaderPageTransformations.pager(
+            page = item.page,
+            extraPage = item.extraPage,
+            cropBorders = preferences.cropBorders,
+            rotateWide =
+                RotateWidePageTransformation.shouldRotateForViewport(
+                    rotateWide = preferences.doublePageRotate,
+                    viewportWidth = screen.screenWidthDp.toFloat(),
+                    viewportHeight = screen.screenHeightDp.toFloat(),
+                ),
+            rotateReverse = preferences.doublePageRotateReverse,
+        )
+    }
+
+    /**
+     * The key of the memory preload of [item]. The transformations are part of it, so the item is
+     * preloaded again after a setting or the screen orientation changes them.
+     */
+    private fun memoryKey(item: ReaderUiItem, transformations: List<Transformation>): String =
+        transformations.joinToString(separator = "", prefix = itemDomainKey(item)) {
+            "_${it.cacheKey}"
+        }
 
     override fun onPositionChanged(
         currentIndex: Int,
@@ -158,7 +197,7 @@ class ReaderPreloadControllerImpl(
                 val activeMemoryKeys = mutableSetOf<String>()
                 for (it in windowIndices.memoryIndices) {
                     val item = items.getOrNull(it) ?: continue
-                    val key = itemDomainKey(item)
+                    val key = memoryKey(item, transformationsOf(item, isWebtoon))
                     activeMemoryKeys.add(key)
                     if (item is ReaderUiItem.Page && item.extraPage != null) {
                         activeMemoryKeys.add("${key}_extra")
@@ -221,10 +260,10 @@ class ReaderPreloadControllerImpl(
                         if (isWebtoon && isSplitTallPagesEnabled() && item is ReaderUiItem.Page) {
                             checkAndSplitTallPage(
                                 scope,
-                                item.page,
+                                item,
                                 preloadMemory = shouldWarmMemory,
                             )
-                        } else if (shouldWarmMemory && !preloadedMemoryKeys.contains(key)) {
+                        } else if (shouldWarmMemory) {
                             warmItemMemory(item, key, isWebtoon)
                         }
                         continue
@@ -232,7 +271,7 @@ class ReaderPreloadControllerImpl(
 
                     // If already on disk, check if it needs memory warm
                     if (preloadedDiskKeys.contains(key)) {
-                        if (shouldWarmMemory && !preloadedMemoryKeys.contains(key)) {
+                        if (shouldWarmMemory) {
                             warmItemMemory(item, key, isWebtoon)
                         }
                         continue
@@ -263,7 +302,7 @@ class ReaderPreloadControllerImpl(
                                         ) {
                                             checkAndSplitTallPage(
                                                 this,
-                                                item.page,
+                                                item,
                                                 preloadMemory = shouldWarmMemory,
                                             )
                                         } else if (shouldWarmMemory) {
@@ -462,40 +501,44 @@ class ReaderPreloadControllerImpl(
     }
 
     private fun warmItemMemory(item: ReaderUiItem, key: String, isWebtoon: Boolean) {
-        if (!preloadedMemoryKeys.add(key)) return
+        val transformations = transformationsOf(item, isWebtoon)
+        val memoryKey = memoryKey(item, transformations)
+        if (!preloadedMemoryKeys.add(memoryKey)) return
 
         updatePageStatus(key, PreloadPageStatus.MemoryDecoding)
 
         when (item) {
             is ReaderUiItem.Page -> {
                 memoryCacheWarmManager.warmMemoryCache(
-                    key = key,
+                    key = memoryKey,
                     data = item.page,
                     crossfade = !isWebtoon,
+                    transformations = transformations,
                     onSuccess = { updatePageStatus(key, PreloadPageStatus.MemoryReady) },
                     onError = { throwable ->
-                        preloadedMemoryKeys.remove(key)
+                        preloadedMemoryKeys.remove(memoryKey)
                         val count = retryCounts.getOrDefault(key, 0)
                         updatePageStatus(key, PreloadPageStatus.Error(throwable, count))
                     },
                 )
                 item.extraPage?.let { extra ->
-                    val extraKey = "${key}_extra"
+                    val extraKey = "${memoryKey}_extra"
                     memoryCacheWarmManager.warmMemoryCache(
                         key = extraKey,
                         data = extra,
                         crossfade = !isWebtoon,
+                        transformations = transformations,
                     )
                 }
             }
             is ReaderUiItem.SplitPage -> {
                 memoryCacheWarmManager.warmMemoryCache(
-                    key = key,
+                    key = memoryKey,
                     data = item.split,
                     crossfade = false,
                     onSuccess = { updatePageStatus(key, PreloadPageStatus.MemoryReady) },
                     onError = { throwable ->
-                        preloadedMemoryKeys.remove(key)
+                        preloadedMemoryKeys.remove(memoryKey)
                         val count = retryCounts.getOrDefault(key, 0)
                         updatePageStatus(key, PreloadPageStatus.Error(throwable, count))
                     },
@@ -509,9 +552,10 @@ class ReaderPreloadControllerImpl(
 
     private fun checkAndSplitTallPage(
         itemScope: CoroutineScope,
-        page: ReaderPage,
+        item: ReaderUiItem.Page,
         preloadMemory: Boolean,
     ) {
+        val page = item.page
         val precomputed = page.precomputedSplits
         if (precomputed != null) {
             checkedTallPages.add(page)
@@ -543,21 +587,7 @@ class ReaderPreloadControllerImpl(
                 }
                 onPageSplit?.invoke(page, precomputed)
             } else if (preloadMemory) {
-                val key = "${DOMAIN_KEY_PREFIX}_page_${page.chapter.chapter.id ?: 0}_${page.index}"
-                if (preloadedMemoryKeys.add(key)) {
-                    updatePageStatus(key, PreloadPageStatus.MemoryDecoding)
-                    memoryCacheWarmManager.warmMemoryCache(
-                        key = key,
-                        data = page,
-                        crossfade = false,
-                        onSuccess = { updatePageStatus(key, PreloadPageStatus.MemoryReady) },
-                        onError = { throwable ->
-                            preloadedMemoryKeys.remove(key)
-                            val count = retryCounts.getOrDefault(key, 0)
-                            updatePageStatus(key, PreloadPageStatus.Error(throwable, count))
-                        },
-                    )
-                }
+                warmItemMemory(item, itemDomainKey(item), isWebtoon = true)
             }
             return
         }
@@ -600,22 +630,7 @@ class ReaderPreloadControllerImpl(
                     }
                     onPageSplit?.invoke(page, splits)
                 } else if (preloadMemory) {
-                    val key =
-                        "${DOMAIN_KEY_PREFIX}_page_${page.chapter.chapter.id ?: 0}_${page.index}"
-                    if (preloadedMemoryKeys.add(key)) {
-                        updatePageStatus(key, PreloadPageStatus.MemoryDecoding)
-                        memoryCacheWarmManager.warmMemoryCache(
-                            key = key,
-                            data = page,
-                            crossfade = false,
-                            onSuccess = { updatePageStatus(key, PreloadPageStatus.MemoryReady) },
-                            onError = { throwable ->
-                                preloadedMemoryKeys.remove(key)
-                                val count = retryCounts.getOrDefault(key, 0)
-                                updatePageStatus(key, PreloadPageStatus.Error(throwable, count))
-                            },
-                        )
-                    }
+                    warmItemMemory(item, itemDomainKey(item), isWebtoon = true)
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) {
@@ -646,8 +661,9 @@ class ReaderPreloadControllerImpl(
         val key = itemDomainKey(item)
         val count = (retryCounts[key] ?: 0) + 1
         retryCounts[key] = count
+        val isWebtoon = item is ReaderUiItem.SplitPage || lastIsWebtoon
         preloadedDiskKeys.remove(key)
-        preloadedMemoryKeys.remove(key)
+        preloadedMemoryKeys.remove(memoryKey(item, transformationsOf(item, isWebtoon)))
         when (item) {
             is ReaderUiItem.Page -> {
                 item.page.chapter.pageLoader?.retryPage(item.page)
@@ -658,7 +674,6 @@ class ReaderPreloadControllerImpl(
             }
             is ReaderUiItem.Transition -> Unit
         }
-        val isWebtoon = item is ReaderUiItem.SplitPage || lastIsWebtoon
         val retryJob =
             scope.launch(ioDispatcher) {
                 updatePageStatus(key, PreloadPageStatus.DiskQueued)

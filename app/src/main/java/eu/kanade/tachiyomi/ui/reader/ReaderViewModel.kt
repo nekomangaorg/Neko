@@ -186,6 +186,7 @@ constructor(
             context = preferences.context,
             scope = viewModelScope,
             isSplitTallPagesEnabled = { readerPreferences.splitTallImagesReader().get() },
+            viewerPreferences = { state.value.viewerPreferences },
             onRequestPreloadChapter = { chapter -> viewModelScope.launch { preload(chapter) } },
         )
     }

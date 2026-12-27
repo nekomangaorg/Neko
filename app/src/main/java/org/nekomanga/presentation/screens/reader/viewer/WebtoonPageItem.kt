@@ -34,11 +34,11 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.request.maxBitmapSize
-import coil3.request.transformations
 import coil3.size.Precision
 import coil3.size.Size as CoilSize
-import eu.kanade.tachiyomi.data.coil.CropBordersTransformation
+import eu.kanade.tachiyomi.data.coil.ReaderPageTransformations
 import eu.kanade.tachiyomi.data.coil.maxBitmapBytes
+import eu.kanade.tachiyomi.data.coil.readerPageTransformations
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPageSplit
@@ -179,16 +179,9 @@ private fun WebtoonPageContent(
                 .maxBitmapBytes(GLUtil.MAX_CANVAS_BITMAP_BYTES)
                 .precision(Precision.EXACT)
                 .crossfade(true)
-                .apply {
-                    if (cropBorders) {
-                        transformations(
-                            CropBordersTransformation(
-                                cropTopBottom = false,
-                                cropWidePages = cropWidePages,
-                            ),
-                        )
-                    }
-                }
+                .readerPageTransformations(
+                    ReaderPageTransformations.webtoon(cropBorders, cropWidePages),
+                )
                 .build()
         }
 

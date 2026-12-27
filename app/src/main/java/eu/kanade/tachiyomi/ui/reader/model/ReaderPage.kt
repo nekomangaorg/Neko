@@ -5,6 +5,7 @@ import java.io.InputStream
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
 import org.nekomanga.presentation.screens.reader.viewer.CachedSmartBackground
 
 open class ReaderPage(
@@ -23,6 +24,9 @@ open class ReaderPage(
 
     /** Pre-calculated splits when tall page splitting is performed upstream. */
     var precomputedSplits: List<ReaderPageSplit>? = null
+
+    /** Held while a request loads the image of this page. */
+    open val imageLock = Mutex()
 
     /** Smart reader background picked for this page, so a page seen again draws it at once. */
     @Volatile var smartBackground: CachedSmartBackground? = null
@@ -86,4 +90,7 @@ data class ReaderPageSplit(
 ) {
     var displayedHeight: Int = 0
     var aspectRatio: Float = 0f
+
+    /** Held while a request loads the image of this slice. */
+    val imageLock = Mutex()
 }

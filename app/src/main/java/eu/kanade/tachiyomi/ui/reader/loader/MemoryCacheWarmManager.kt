@@ -9,7 +9,9 @@ import coil3.request.crossfade
 import coil3.request.maxBitmapSize
 import coil3.size.Precision
 import coil3.size.Size as CoilSize
+import coil3.transform.Transformation
 import eu.kanade.tachiyomi.data.coil.maxBitmapBytes
+import eu.kanade.tachiyomi.data.coil.readerPageTransformations
 import eu.kanade.tachiyomi.util.system.GLUtil
 import java.util.concurrent.ConcurrentHashMap
 
@@ -37,6 +39,7 @@ open class MemoryCacheWarmManager(
         crossfade: Boolean = false,
         onSuccess: (() -> Unit)? = null,
         onError: ((Throwable) -> Unit)? = null,
+        transformations: List<Transformation> = emptyList(),
     ) {
         if (isWarming(key)) return
 
@@ -58,6 +61,7 @@ open class MemoryCacheWarmManager(
                 .maxBitmapBytes(GLUtil.MAX_CANVAS_BITMAP_BYTES)
                 .precision(Precision.EXACT)
                 .crossfade(crossfade)
+                .readerPageTransformations(transformations)
                 .listener(
                     onSuccess = { _, _ ->
                         activeDisposables.remove(key)

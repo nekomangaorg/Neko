@@ -36,11 +36,11 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.request.maxBitmapSize
-import coil3.request.transformations
 import coil3.size.Precision
 import coil3.size.Size as CoilSize
-import eu.kanade.tachiyomi.data.coil.CropBordersTransformation
+import coil3.transform.Transformation
 import eu.kanade.tachiyomi.data.coil.maxBitmapBytes
+import eu.kanade.tachiyomi.data.coil.readerPageTransformations
 import eu.kanade.tachiyomi.ui.reader.domain.CheckWidePageUseCase
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerConfig
@@ -82,6 +82,7 @@ private data class DoublePageContentLocation(
 fun DoublePageLayout(
     page: ReaderPage,
     extraPage: ReaderPage,
+    transformations: List<Transformation>,
     config: PagerViewerConfigUiModel,
     zoomableState: ZoomableState,
     contentScale: ContentScale,
@@ -284,7 +285,7 @@ fun DoublePageLayout(
     }
 
     val firstModel =
-        remember(first, config.cropBorders) {
+        remember(first, transformations) {
             ImageRequest.Builder(context)
                 .data(first)
                 .size(CoilSize.ORIGINAL)
@@ -292,15 +293,11 @@ fun DoublePageLayout(
                 .maxBitmapBytes(GLUtil.MAX_CANVAS_BITMAP_BYTES)
                 .precision(Precision.EXACT)
                 .crossfade(true)
-                .apply {
-                    if (config.cropBorders) {
-                        transformations(CropBordersTransformation(cropTopBottom = true))
-                    }
-                }
+                .readerPageTransformations(transformations)
                 .build()
         }
     val secondModel =
-        remember(second, config.cropBorders) {
+        remember(second, transformations) {
             ImageRequest.Builder(context)
                 .data(second)
                 .size(CoilSize.ORIGINAL)
@@ -308,11 +305,7 @@ fun DoublePageLayout(
                 .maxBitmapBytes(GLUtil.MAX_CANVAS_BITMAP_BYTES)
                 .precision(Precision.EXACT)
                 .crossfade(true)
-                .apply {
-                    if (config.cropBorders) {
-                        transformations(CropBordersTransformation(cropTopBottom = true))
-                    }
-                }
+                .readerPageTransformations(transformations)
                 .build()
         }
 

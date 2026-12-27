@@ -46,6 +46,7 @@ fun coilImageLoader(context: Context) =
                 add(BufferedSourceFetcher.Factory())
                 add(ReaderPageFetcher.Factory())
                 add(ReaderPageSplitFetcher.Factory())
+                add(ReaderPageInterceptor())
             }
             diskCache(diskCacheInit)
             memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.40).build() }
