@@ -1620,6 +1620,10 @@ constructor(
                 preloadPageAmount = readerPreferences.preloadPageAmount().get(),
                 cropBorders = readerPreferences.cropBorders().get(),
                 cropBordersWebtoon = readerPreferences.cropBordersWebtoon().get(),
+                webtoonSplitDoublePages =
+                    readerPreferences.webtoonPageLayout().get() ==
+                        PageLayout.SPLIT_PAGES.webtoonValue,
+                webtoonInvertDoublePages = readerPreferences.webtoonInvertDoublePages().get(),
                 grayscale = readerPreferences.grayscale().get(),
                 invertedColors = readerPreferences.invertedColors().get(),
                 doublePageRotate = readerPreferences.doublePageRotate().get(),
@@ -1669,6 +1673,16 @@ constructor(
                     },
                     readerPreferences.cropBordersWebtoon().changes().map {
                         { p: ReaderViewerPreferences -> p.copy(cropBordersWebtoon = it) }
+                    },
+                    readerPreferences.webtoonPageLayout().changes().map {
+                        { p: ReaderViewerPreferences ->
+                            p.copy(
+                                webtoonSplitDoublePages = it == PageLayout.SPLIT_PAGES.webtoonValue,
+                            )
+                        }
+                    },
+                    readerPreferences.webtoonInvertDoublePages().changes().map {
+                        { p: ReaderViewerPreferences -> p.copy(webtoonInvertDoublePages = it) }
                     },
                     readerPreferences.grayscale().changes().map {
                         { p: ReaderViewerPreferences -> p.copy(grayscale = it) }
@@ -1738,7 +1752,9 @@ constructor(
                 webtoonNav = readerPreferences.navigationModeWebtoon().get(),
                 webtoonInvert = readerPreferences.webtoonNavInverted().get(),
                 webtoonPageLayout =
-                    PageLayout.fromPreference(readerPreferences.webtoonPageLayout().get()),
+                    PageLayout.fromWebtoonPreference(
+                        readerPreferences.webtoonPageLayout().get(),
+                    ),
                 webtoonInvertDoublePages = readerPreferences.webtoonInvertDoublePages().get(),
                 webtoonPageTransitions = readerPreferences.animatedPageTransitionsWebtoon().get(),
                 splitTallImages = readerPreferences.splitTallImagesReader().get(),
@@ -1836,7 +1852,7 @@ constructor(
                     },
                     readerPreferences.webtoonPageLayout().changes().map {
                         { s: ReaderSettingsUiState ->
-                            s.copy(webtoonPageLayout = PageLayout.fromPreference(it))
+                            s.copy(webtoonPageLayout = PageLayout.fromWebtoonPreference(it))
                         }
                     },
                     readerPreferences.webtoonInvertDoublePages().changes().map {

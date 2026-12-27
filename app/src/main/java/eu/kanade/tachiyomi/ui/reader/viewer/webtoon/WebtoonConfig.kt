@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.webtoon
 
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import eu.kanade.tachiyomi.ui.reader.settings.PageLayout
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerConfig
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation
 import eu.kanade.tachiyomi.ui.reader.viewer.navigation.DisabledNavigation
@@ -47,12 +46,7 @@ class WebtoonConfig(
 
     var zoomPropertyChangedListener: ((Boolean) -> Unit)? = null
 
-    var splitPages =
-        readerPreferences.webtoonPageLayout().get() == PageLayout.SPLIT_PAGES.webtoonValue
-
     var splitTallPages = readerPreferences.splitTallImagesReader().get()
-
-    var invertDoublePages = false
 
     var menuThreshold = PreferenceValues.ReaderHideThreshold.LOW.threshold
 
@@ -104,20 +98,11 @@ class WebtoonConfig(
             .webtoonEnableZoomOut()
             .register({ enableZoomOut = it }, { zoomPropertyChangedListener?.invoke(it) })
 
-        readerPreferences
-            .webtoonPageLayout()
-            .register(
-                { splitPages = it == PageLayout.SPLIT_PAGES.webtoonValue },
-                { imagePropertyChangedListener?.invoke() },
-            )
         readerPreferences.splitTallImagesReader().apply {
             register({ splitTallPages = it })
             changes().drop(1).onEach { reloadViewerListener?.invoke() }.launchIn(scope)
         }
         readerPreferences.webtoonReaderHideThreshold().register({ menuThreshold = it.threshold })
-        readerPreferences
-            .webtoonInvertDoublePages()
-            .register({ invertDoublePages = it }, { imagePropertyChangedListener?.invoke() })
 
         navigationOverlayForNewUser = preferences.showNavigationOverlayNewUserWebtoon().get()
         if (navigationOverlayForNewUser) {

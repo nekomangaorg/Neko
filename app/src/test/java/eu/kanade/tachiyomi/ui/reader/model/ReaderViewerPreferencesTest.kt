@@ -23,6 +23,8 @@ class ReaderViewerPreferencesTest {
         assertEquals(4, prefs.preloadPageAmount)
         assertFalse(prefs.cropBorders)
         assertFalse(prefs.cropBordersWebtoon)
+        assertFalse(prefs.webtoonSplitDoublePages)
+        assertFalse(prefs.webtoonInvertDoublePages)
         assertFalse(prefs.grayscale)
         assertFalse(prefs.invertedColors)
         assertFalse(prefs.doublePageRotate)
@@ -86,6 +88,14 @@ class ReaderViewerPreferencesTest {
         assertNotEquals(base, base.copy(preloadPageAmount = base.preloadPageAmount + 2))
         assertNotEquals(base, base.copy(cropBorders = !base.cropBorders))
         assertNotEquals(base, base.copy(cropBordersWebtoon = !base.cropBordersWebtoon))
+        assertNotEquals(
+            base,
+            base.copy(webtoonSplitDoublePages = !base.webtoonSplitDoublePages),
+        )
+        assertNotEquals(
+            base,
+            base.copy(webtoonInvertDoublePages = !base.webtoonInvertDoublePages),
+        )
         assertNotEquals(base, base.copy(grayscale = !base.grayscale))
         assertNotEquals(base, base.copy(invertedColors = !base.invertedColors))
         assertNotEquals(base, base.copy(doublePageRotate = !base.doublePageRotate))

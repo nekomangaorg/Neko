@@ -28,6 +28,8 @@ data class WebtoonViewerConfigUiModel(
     val longTapEnabled: Boolean = true,
     val menuVisible: Boolean = false,
     val cropBorders: Boolean = false,
+    val splitDoublePages: Boolean = false,
+    val invertDoublePages: Boolean = false,
     val navigator: ViewerNavigation,
     val onToggleMenu: () -> Unit = {},
     val onRetryTransition: (ReaderChapter) -> Unit = {},
@@ -35,4 +37,20 @@ data class WebtoonViewerConfigUiModel(
     val onNavigateToChapter: ((Chapter, ChapterNavTarget) -> Unit)? = null,
     val onRequestPreloadChapter: ((ReaderChapter) -> Unit)? = null,
     val onNavigateAdjacentChapter: ((forward: Boolean) -> Unit)? = null,
-)
+) {
+
+    /**
+     * How a double page is split, or null if it stays whole. The gap between the halves is the same
+     * as the gap between the pages.
+     */
+    val doublePageSplit: DoublePageSplit?
+        get() =
+            if (splitDoublePages) {
+                DoublePageSplit(
+                    rightHalfOnTop = invertDoublePages,
+                    gap = if (hasGaps) Size.medium else Size.none,
+                )
+            } else {
+                null
+            }
+}

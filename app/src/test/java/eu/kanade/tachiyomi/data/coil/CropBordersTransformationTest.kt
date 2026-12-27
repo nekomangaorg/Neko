@@ -1,9 +1,17 @@
 package eu.kanade.tachiyomi.data.coil
 
+import android.graphics.Bitmap
+import coil3.size.Size as CoilSize
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CropBordersTransformationTest {
@@ -323,14 +331,39 @@ class CropBordersTransformationTest {
     }
 
     @Test
+    fun `shouldCrop leaves out only a wide page when wide pages are not cropped`() {
+        assertFalse(CropBordersTransformation.shouldCrop(1600, 1100, cropWidePages = false))
+        assertTrue(CropBordersTransformation.shouldCrop(1000, 1000, cropWidePages = false))
+        assertTrue(CropBordersTransformation.shouldCrop(800, 1200, cropWidePages = false))
+        assertTrue(CropBordersTransformation.shouldCrop(1600, 1100, cropWidePages = true))
+    }
+
+    @Test
+    fun `transform returns a wide page as it is when wide pages are not cropped`() = runTest {
+        val page =
+            mockk<Bitmap>(relaxed = true) {
+                every { width } returns 1600
+                every { height } returns 1100
+            }
+
+        val result =
+            CropBordersTransformation(cropWidePages = false).transform(page, CoilSize.ORIGINAL)
+
+        assertSame(page, result)
+    }
+
+    @Test
     fun `CropBordersTransformation cacheKey incorporates all distinct configuration options`() {
         val t1 = CropBordersTransformation(cropTopBottom = true, tolerance = 15)
         val t2 = CropBordersTransformation(cropTopBottom = false, tolerance = 15)
         val t3 = CropBordersTransformation(cropTopBottom = true, tolerance = 25)
+        val t4 =
+            CropBordersTransformation(cropTopBottom = true, tolerance = 15, cropWidePages = false)
 
         assertNotEquals(t1.cacheKey, t2.cacheKey)
         assertNotEquals(t1.cacheKey, t3.cacheKey)
         assertNotEquals(t2.cacheKey, t3.cacheKey)
+        assertNotEquals(t1.cacheKey, t4.cacheKey)
     }
 
     @Test
@@ -342,6 +375,7 @@ class CropBordersTransformationTest {
         assertEquals(t1, t2)
         assertEquals(t1.hashCode(), t2.hashCode())
         assertNotEquals(t1, t3)
+        assertNotEquals(t1, CropBordersTransformation(cropWidePages = false))
     }
 
     @Test

@@ -59,6 +59,7 @@ fun WebtoonPageItem(
     page: ReaderPage,
     backgroundColor: Color,
     cropBorders: Boolean = false,
+    doublePageSplit: DoublePageSplit? = null,
     colorFilter: ColorFilter? = null,
     onLongClick: (() -> Unit)? = null,
     tapClaim: TapNavigationClaim? = null,
@@ -82,6 +83,7 @@ fun WebtoonPageItem(
         pageProgress = pageProgress,
         backgroundColor = backgroundColor,
         cropBorders = cropBorders,
+        doublePageSplit = doublePageSplit,
         colorFilter = colorFilter,
         onLongClick = onLongClick,
         tapClaim = tapClaim,
@@ -141,6 +143,7 @@ private fun WebtoonPageContent(
     pageProgress: Int,
     backgroundColor: Color,
     cropBorders: Boolean,
+    doublePageSplit: DoublePageSplit? = null,
     colorFilter: ColorFilter? = null,
     onLongClick: (() -> Unit)?,
     tapClaim: TapNavigationClaim?,
@@ -159,8 +162,9 @@ private fun WebtoonPageContent(
         page.chapter.pageLoader?.retryPage(page)
     }
 
+    val cropWidePages = doublePageSplit == null
     val model =
-        remember(target, cropBorders) {
+        remember(target, cropBorders, cropWidePages) {
             val modelData =
                 when (target) {
                     is WebtoonImageTarget.Page -> target.page
@@ -176,17 +180,24 @@ private fun WebtoonPageContent(
                 .crossfade(true)
                 .apply {
                     if (cropBorders) {
-                        transformations(CropBordersTransformation(cropTopBottom = false))
+                        transformations(
+                            CropBordersTransformation(
+                                cropTopBottom = false,
+                                cropWidePages = cropWidePages,
+                            ),
+                        )
                     }
                 }
                 .build()
         }
 
+    val pageSplit = doublePageSplit?.takeIf { isDoublePage(intrinsicRatio) }
     val sizeModifier =
-        if (intrinsicRatio > 0f) {
-            Modifier.aspectRatio(intrinsicRatio)
-        } else {
-            Modifier.heightIn(min = Size.extraLarge * 10)
+        when {
+            // The two halves give the height
+            pageSplit != null -> Modifier
+            intrinsicRatio > 0f -> Modifier.aspectRatio(intrinsicRatio)
+            else -> Modifier.heightIn(min = Size.extraLarge * 10)
         }
 
     // Read through state so a new lambda or claim does not restart the gesture mid press
@@ -255,8 +266,12 @@ private fun WebtoonPageContent(
                 modifier =
                     Modifier.fillMaxWidth()
                         .then(
-                            if (intrinsicRatio > 0f) Modifier.aspectRatio(intrinsicRatio)
-                            else Modifier,
+                            when {
+                                pageSplit != null ->
+                                    Modifier.stackedHalves(intrinsicRatio, pageSplit)
+                                intrinsicRatio > 0f -> Modifier.aspectRatio(intrinsicRatio)
+                                else -> Modifier
+                            },
                         ),
                 onSuccess = { state ->
                     loadError = false

@@ -678,6 +678,8 @@ class ReaderActivity : BaseMainActivity() {
                                 longTapEnabled = currentViewer.config.longTapEnabled,
                                 menuVisible = menuVisible,
                                 cropBorders = prefs.cropBordersWebtoon,
+                                splitDoublePages = prefs.webtoonSplitDoublePages,
+                                invertDoublePages = prefs.webtoonInvertDoublePages,
                                 navigator = currentViewer.config.navigator,
                                 onToggleMenu = onToggleMenuWebtoon,
                                 onRetryTransition = onRetryTransitionWebtoon,

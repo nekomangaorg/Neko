@@ -19,6 +19,8 @@ data class ReaderViewerPreferences(
     val preloadPageAmount: Int = 4,
     val cropBorders: Boolean = false,
     val cropBordersWebtoon: Boolean = false,
+    val webtoonSplitDoublePages: Boolean = false,
+    val webtoonInvertDoublePages: Boolean = false,
     val grayscale: Boolean = false,
     val invertedColors: Boolean = false,
     val doublePageRotate: Boolean = false,

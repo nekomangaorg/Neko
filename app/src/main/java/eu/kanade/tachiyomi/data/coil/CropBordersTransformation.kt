@@ -43,16 +43,21 @@ interface PixelRowColReader {
  *   readers (horizontal/vertical pages). Set to false for continuous webtoons to preserve vertical
  *   slice seam continuity.
  * @param tolerance Max luminance divergence (0-255) considered uniform margin.
+ * @param cropWidePages Whether a page that is wider than tall is cropped. Set to false when a wide
+ *   page is split at its center, because uneven margins move the center.
  */
 class CropBordersTransformation(
     val cropTopBottom: Boolean = true,
     val tolerance: Int = DEFAULT_TOLERANCE,
+    val cropWidePages: Boolean = true,
 ) : Transformation() {
 
-    override val cacheKey: String = "${this::class.java.name}_tb_${cropTopBottom}_tol_${tolerance}"
+    override val cacheKey: String =
+        "${this::class.java.name}_tb_${cropTopBottom}_tol_${tolerance}_wide_${cropWidePages}"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
         if (input.isRecycled) return input
+        if (!shouldCrop(input.width, input.height, cropWidePages)) return input
 
         // Defensively guard against Bitmap.Config.HARDWARE: Bitmap.getPixels throws
         // IllegalArgumentException
@@ -148,21 +153,29 @@ class CropBordersTransformation(
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is CropBordersTransformation) return false
-        return cropTopBottom == other.cropTopBottom && tolerance == other.tolerance
+        return cropTopBottom == other.cropTopBottom &&
+            tolerance == other.tolerance &&
+            cropWidePages == other.cropWidePages
     }
 
     override fun hashCode(): Int {
         var result = cropTopBottom.hashCode()
         result = 31 * result + tolerance.hashCode()
+        result = 31 * result + cropWidePages.hashCode()
         return result
     }
 
     override fun toString(): String {
-        return "CropBordersTransformation(cropTopBottom=$cropTopBottom, tolerance=$tolerance)"
+        return "CropBordersTransformation(cropTopBottom=$cropTopBottom, " +
+            "tolerance=$tolerance, cropWidePages=$cropWidePages)"
     }
 
     companion object {
         const val DEFAULT_TOLERANCE = 15
+
+        /** Returns true if a page of [width] x [height] is cropped. */
+        fun shouldCrop(width: Int, height: Int, cropWidePages: Boolean): Boolean =
+            cropWidePages || width <= height
 
         /**
          * Scans image boundaries inward up to 25% of dimensions and determines the bounding crop
