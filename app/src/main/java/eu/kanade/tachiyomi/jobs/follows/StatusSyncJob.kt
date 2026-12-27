@@ -22,6 +22,7 @@ import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.jobs.library.LibraryRepairGate
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.online.MangaDexLoginHelper
+import eu.kanade.tachiyomi.util.lang.toDisplayMessage
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notificationManager
 import eu.kanade.tachiyomi.util.system.toast
@@ -29,9 +30,15 @@ import eu.kanade.tachiyomi.util.system.tryToSetForeground
 import eu.kanade.tachiyomi.util.system.withUIContext
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.nekomanga.R
 import org.nekomanga.domain.site.MangaDexPreferences
@@ -61,6 +68,12 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
             )
         }
 
+    /** The title the sync is at. Null before the first one. */
+    private val progress = MutableStateFlow<Progress?>(null)
+
+    /** Posts [progress] while the sync runs */
+    private var progressUpdates: Job? = null
+
     /** Set when the sync is complete, and shown until the job ends */
     private var completeNotification: Notification? = null
 
@@ -85,14 +98,23 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
         tryToSetForeground()
         TimberKt.d { "Checking if logged in" }
         if (!loginHelper.isLoggedIn()) {
-            errorNotification()
+            showLoggedOut()
             // The pushes queued behind this job fail with it
             clearPushIds()
             return@coroutineScope Result.failure()
         }
+        val syncType = inputData.getString(SYNC_TYPE)
+        // A push leaves the error of a failed Pull up, because it does not run that Pull again
+        val errorId =
+            if (syncType == followsFromDex) {
+                Notifications.Id.Status.Error
+            } else {
+                Notifications.Id.Status.PushError
+            }
         var failed = false
+        progressUpdates = launch { postProgressUpdates() }
         try {
-            val syncType = inputData.getString(SYNC_TYPE)
+            context.notificationManager.cancel(errorId)
             when {
                 selected -> {
                     TimberKt.d { "sync selected manga to MangaDex" }
@@ -116,13 +138,11 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
                 }
                 syncType == followsFromDex -> {
                     TimberKt.d { "sync from MangaDex" }
-                    context.notificationManager.cancel(Notifications.Id.Status.Error)
-
                     // Null after a failed Pull. The job still succeeds then, because the pushes
                     // queued behind it would fail with it.
                     val total =
                         followsSyncProcessor.fromMangaDex(
-                            ::errorNotificationFromDex,
+                            { reason -> showFailed(errorId, reason) },
                             ::updateNotificationProgress,
                             ::completeNotificationFromDex,
                             ::updateManga,
@@ -155,11 +175,22 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
 
             return@coroutineScope Result.success()
         } catch (e: Exception) {
+            // A stopped sync did not fail. WorkManager runs it again, or the user cancelled it.
+            ensureActive()
             TimberKt.e(e) { "error syncing follows" }
             failed = true
+            showFailed(errorId, e.toDisplayMessage())
+            withUIContext {
+                applicationContext.toast(
+                    applicationContext.getString(R.string.sync_follows_failed),
+                    Toast.LENGTH_LONG,
+                )
+            }
             return@coroutineScope Result.failure()
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
+                // First, because a late update would bring the progress notification back
+                progressUpdates?.cancelAndJoin()
                 // The notification that says the sync is complete goes away with the job
                 if (completeNotification != null) delay(3.seconds.inWholeMilliseconds)
                 context.notificationManager.cancel(Notifications.Id.Status.Progress)
@@ -171,13 +202,25 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
         }
     }
 
-    private fun updateNotificationProgress(title: String, progress: Int, total: Int) {
-        val notification =
-            progressNotification.setContentTitle(title).setProgress(total, progress, false).build()
-        applicationContext.notificationManager.notify(
-            Notifications.Id.Status.Progress,
-            notification,
-        )
+    private fun updateNotificationProgress(title: String, done: Int, total: Int) {
+        progress.value = Progress(title, done, total)
+    }
+
+    /**
+     * Posts the newest title at most twice a second. A title that needs no request takes no time,
+     * and Android drops updates to a posted notification while an app posts more than five a
+     * second. A dropped update leaves an old title on screen.
+     */
+    private suspend fun postProgressUpdates() {
+        progress.filterNotNull().collect { (title, done, total) ->
+            val notification =
+                progressNotification.setContentTitle(title).setProgress(total, done, false).build()
+            applicationContext.notificationManager.notify(
+                Notifications.Id.Status.Progress,
+                notification,
+            )
+            delay(PROGRESS_INTERVAL_MS)
+        }
     }
 
     private suspend fun completeNotificationToDex(total: Int) {
@@ -205,6 +248,8 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
      * that one while the job runs in the foreground
      */
     private suspend fun showComplete(@StringRes title: Int) {
+        // First, because a late update would take the place of this notification
+        progressUpdates?.cancelAndJoin()
         val notification =
             finishedNotification(title)
                 // Android drops quick updates of a notification, but not one with a full bar
@@ -217,9 +262,8 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
         tryToSetForeground()
     }
 
-    private fun errorNotification() {
-        val notification =
-            finishedNotification(R.string.not_logged_into_mangadex_cannot_sync).build()
+    private fun showLoggedOut() {
+        val notification = errorNotification(R.string.not_logged_into_mangadex_cannot_sync).build()
         context.notificationManager.notify(Notifications.Id.Status.LoggedOut, notification)
     }
 
@@ -230,32 +274,32 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
             setSmallIcon(R.drawable.ic_neko_notification)
         }
 
+    /** A tap removes it and opens the MangaDex settings, which have the login and the syncs */
+    private fun errorNotification(@StringRes title: Int): NotificationCompat.Builder =
+        finishedNotification(title)
+            .setContentIntent(NotificationHandler.openMangaDexSettingsPendingActivity(context))
+            .setAutoCancel(true)
+
     /**
-     * Stays up after the job, so it has its own id. Every job clears Progress and LoggedOut when it
-     * ends, a push queued behind this Pull too.
+     * Stays up after the job, so it has its own ids. Every job clears Progress and LoggedOut when
+     * it ends, a push queued behind a failed Pull too.
      */
-    private fun errorNotificationFromDex(reason: String) {
+    private fun showFailed(id: Int, reason: String) {
         val notification =
-            context
-                .notificationBuilder(Notifications.Channel.Status) {
-                    setContentTitle(context.getString(R.string.sync_follows_failed))
-                    setContentText(reason)
-                    setStyle(NotificationCompat.BigTextStyle().bigText(reason))
-                    setSmallIcon(R.drawable.ic_neko_notification)
-                    // A tap removes the notification and opens the screen that starts a Pull
-                    setContentIntent(
-                        NotificationHandler.openMangaDexSettingsPendingActivity(context),
-                    )
-                    setAutoCancel(true)
-                }
+            errorNotification(R.string.sync_follows_failed)
+                .setContentText(reason)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(reason))
                 .build()
-        context.notificationManager.notify(Notifications.Id.Status.Error, notification)
+        context.notificationManager.notify(id, notification)
     }
+
+    private data class Progress(val title: String, val done: Int, val total: Int)
 
     companion object {
 
         val TAG = "follow_sync_job"
         private const val SYNC_TYPE = "sync_type"
+        private const val PROGRESS_INTERVAL_MS = 500L
 
         // The ids wait in followsPushIds, since WorkManager refuses input over 10240 bytes, about
         // 1500 ids
