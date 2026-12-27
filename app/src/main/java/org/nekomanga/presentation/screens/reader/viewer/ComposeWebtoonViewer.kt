@@ -395,6 +395,7 @@ fun ComposeWebtoonViewer(
                                 page = item.page,
                                 backgroundColor = config.backgroundColor,
                                 cropBorders = config.cropBorders,
+                                doublePageSplit = config.doublePageSplit,
                                 colorFilter = config.colorFilter,
                                 onLongClick = { onPageLongTap(item.page) },
                                 tapClaim = tapClaim,

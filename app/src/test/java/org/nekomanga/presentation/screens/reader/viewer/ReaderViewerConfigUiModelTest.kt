@@ -11,6 +11,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.nekomanga.presentation.theme.Size
 
 class ReaderViewerConfigUiModelTest {
 
@@ -30,6 +31,41 @@ class ReaderViewerConfigUiModelTest {
 
         assertNull(config.colorFilter)
         assertEquals(Color.Transparent, config.backgroundColor)
+    }
+
+    @Test
+    fun `given Split double pages is off, then the webtoon config keeps a double page whole`() {
+        val config =
+            WebtoonViewerConfigUiModel(navigator = DisabledNavigation(), invertDoublePages = true)
+
+        assertNull(config.doublePageSplit)
+    }
+
+    @Test
+    fun `given Split double pages is on, then the halves have the same gap as the pages`() {
+        val config =
+            WebtoonViewerConfigUiModel(navigator = DisabledNavigation(), splitDoublePages = true)
+
+        assertEquals(
+            DoublePageSplit(rightHalfOnTop = false, gap = Size.medium),
+            config.copy(hasGaps = true).doublePageSplit,
+        )
+        assertEquals(
+            DoublePageSplit(rightHalfOnTop = false, gap = Size.none),
+            config.copy(hasGaps = false).doublePageSplit,
+        )
+    }
+
+    @Test
+    fun `given Invert double pages is on, then the right half of a split page is on top`() {
+        val config =
+            WebtoonViewerConfigUiModel(
+                navigator = DisabledNavigation(),
+                splitDoublePages = true,
+                invertDoublePages = true,
+            )
+
+        assertEquals(true, config.doublePageSplit?.rightHalfOnTop)
     }
 
     @Test
