@@ -96,6 +96,7 @@ junit = "junit:junit:4.13.2"
 mockk = "io.mockk:mockk:1.14.13"
 kotest-assertions = "io.kotest:kotest-assertions-core-jvm:6.3.0"
 robolectric = "org.robolectric:robolectric:4.14.1"
+robolectric-android-all = "org.robolectric:android-all-instrumented:15-robolectric-12650502-i7"
 
 [plugins]
 about-libraries = { id = "com.mikepenz.aboutlibraries.plugin.android", version.ref = "aboutlibVersion" }

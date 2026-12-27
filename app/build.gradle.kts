@@ -26,6 +26,18 @@ class RoomSchemaArgProvider(
     override fun asArguments(): Iterable<String> = listOf("room.schemaLocation=${schemaDir.path}")
 }
 
+class RobolectricOfflineArgsProvider(
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val sdkDir: Provider<Directory>,
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> =
+        listOf(
+            "-Drobolectric.offline=true",
+            "-Drobolectric.dependency.dir=${sdkDir.get().asFile.absolutePath}",
+        )
+}
+
 val supportedAbis = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
 
 android {
@@ -151,6 +163,13 @@ composeCompiler {
     }
 }
 
+val robolectricSdk =
+    configurations.create("robolectricSdk") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        isTransitive = false
+    }
+
 dependencies {
     baselineProfile(projects.baselineprofile)
 
@@ -234,6 +253,7 @@ dependencies {
     testImplementation(androidx.room.testing)
     testImplementation(libs.robolectric)
     testImplementation(androidx.test.core)
+    robolectricSdk(libs.robolectric.android.all)
 }
 
 configurations
@@ -242,10 +262,20 @@ configurations
         exclude(group = "org.conscrypt", module = "conscrypt-android")
     }
 
+val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdks")
+
+val syncRobolectricSdks =
+    tasks.register<Sync>("syncRobolectricSdks") {
+        from(robolectricSdk)
+        into(robolectricSdkDir)
+    }
+
 val isCi = providers.environmentVariable("CI").orNull == "true"
 
 tasks.withType<Test>().configureEach {
     useJUnit()
+    dependsOn(syncRobolectricSdks)
+    jvmArgumentProviders.add(RobolectricOfflineArgsProvider(robolectricSdkDir))
     maxParallelForks =
         if (isCi) 2 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
     maxHeapSize = "1024m"
