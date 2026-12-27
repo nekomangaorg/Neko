@@ -679,7 +679,8 @@ class LibraryUpdateJob(private val context: Context, workerParameters: WorkerPar
         ensureActive()
         if (mangaDexLoginHelper.isLoggedIn()) {
             runCatching {
-                val readingStatus = statusHandler.fetchReadingStatusForAllManga()
+                val readingStatus =
+                    statusHandler.fetchReadingStatusForAllManga().getOrElse { emptyMap() }
                 if (readingStatus.isNotEmpty()) {
                     TimberKt.d { "Updating follow statuses" }
                     val mangaIds = mangaList.mapNotNull { it.id }
