@@ -13,11 +13,13 @@ import eu.kanade.tachiyomi.util.system.activeNetworkState
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.unmockkStatic
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
@@ -94,6 +96,9 @@ class BrowseViewModelTabTest {
     /** Page and text of each search request, in the order they were sent. */
     private val requestedPages = mutableListOf<Pair<Int, String>>()
     private var displayMode = LibraryEntryVisibility.SHOW_ALL
+
+    /** Runs at the next read of the display mode, to change Browse in the middle of a load. */
+    private var onDisplayModeRead: () -> Unit = {}
     private lateinit var mockMangaRepository: MangaRepository
 
     private val sections =
@@ -130,7 +135,13 @@ class BrowseViewModelTabTest {
         val mockPreferences = mockk<PreferencesHelper>()
         every { mockPreferences.context } returns mockk(relaxed = true)
         every { mockPreferences.browseAsList() } returns mockPreference(false)
-        every { mockPreferences.browseDisplayMode() } answers { mockPreference(displayMode) }
+        every { mockPreferences.browseDisplayMode() } answers
+            {
+                val action = onDisplayModeRead
+                onDisplayModeRead = {}
+                action()
+                mockPreference(displayMode)
+            }
         every { mockPreferences.useVividColorHeaders() } returns mockPreference(true)
 
         val mockLibraryPreferences = mockk<LibraryPreferences>()
@@ -237,6 +248,20 @@ class BrowseViewModelTabTest {
     private fun BrowseViewModel.search(text: String) {
         filterChanged(Filter.Query(text, QueryType.Title))
         search()
+    }
+
+    /** From now on, the library has every title that is read from it. A read waits for [answer]. */
+    private fun fillLibrary(answer: CompletableDeferred<Unit> = CompletableDeferred(Unit)) {
+        coEvery { mockMangaRepository.getMangaByIds(any()) } coAnswers
+            {
+                answer.await()
+                firstArg<List<Long>>().map { id ->
+                    Manga.create("/title/$id", "Title $id").apply {
+                        this.id = id
+                        favorite = true
+                    }
+                }
+            }
     }
 
     @Test
@@ -455,6 +480,54 @@ class BrowseViewModelTabTest {
             // Then 2
             homePage.count shouldBe 1
             viewModel.shouldLoad(BrowseScreenType.Homepage)
+
+            // When 3
+            viewModel.changeScreenType(BrowseScreenType.Filter)
+
+            // Then 3
+            searches.count shouldBe 1
+            viewModel.shouldLoad(BrowseScreenType.Filter)
+        }
+
+    @Test
+    fun `given a search is retried when My follows is opened before its request starts then shows the follows`() =
+        runTest {
+            // Given
+            val viewModel = BrowseViewModel()
+            viewModel.search("one")
+            searches.fail()
+            holdLaunches()
+            viewModel.retry()
+
+            // When
+            viewModel.changeScreenType(BrowseScreenType.Follows)
+            advanceUntilIdle()
+
+            // Then
+            viewModel.shouldLoad(BrowseScreenType.Follows)
+            follows.succeed(listOf(displayManga(2)))
+            advanceUntilIdle()
+            viewModel.shouldShowTitles(BrowseScreenType.Follows, 2)
+        }
+
+    @Test
+    fun `given My follows is loaded when its tab is opened again without a network then shows the follows`() =
+        runTest {
+            // Given
+            val viewModel = BrowseViewModel()
+            homePage.succeed(sections)
+            viewModel.changeScreenType(BrowseScreenType.Follows)
+            follows.succeed(listOf(displayManga(2)))
+            viewModel.changeScreenType(BrowseScreenType.Homepage)
+            setOnline(false)
+
+            // When
+            viewModel.changeScreenType(BrowseScreenType.Follows)
+
+            // Then
+            viewModel.shouldShowTitles(BrowseScreenType.Follows, 2)
+            viewModel.state.hideFooterButton shouldBe false
+            follows.count shouldBe 1
         }
 
     @Test
@@ -656,13 +729,7 @@ class BrowseViewModelTabTest {
             searches.succeed(true to listOf(displayManga(3)))
             viewModel.loadNextItems()
             val libraryRead = CompletableDeferred<Unit>()
-            coEvery { mockMangaRepository.getMangaByIds(any()) } coAnswers
-                {
-                    libraryRead.await()
-                    firstArg<List<Long>>().map { id ->
-                        Manga.create("/title/$id", "Title $id").apply { this.id = id }
-                    }
-                }
+            fillLibrary(libraryRead)
             viewModel.updateMangaForChanges()
 
             // When
@@ -671,5 +738,87 @@ class BrowseViewModelTabTest {
 
             // Then
             viewModel.shouldShowTitles(BrowseScreenType.Filter, 3, 4)
+            viewModel.state.displayMangaHolder.allDisplayManga.map {
+                it.inLibrary
+            } shouldContainExactly listOf(true, true)
+        }
+
+    @Test
+    fun `given My follows is loaded when the library is read again then the groups change too`() =
+        runTest {
+            // Given
+            val viewModel = BrowseViewModel()
+            viewModel.changeScreenType(BrowseScreenType.Follows)
+            follows.succeed(listOf(displayManga(2)))
+            fillLibrary()
+
+            // When
+            viewModel.updateMangaForChanges()
+
+            // Then
+            viewModel.shouldShowTitles(BrowseScreenType.Follows, 2)
+            val groups = viewModel.state.displayMangaHolder.groupedDisplayManga
+            groups.keys shouldContainExactly setOf(FollowStatus.READING.stringRes)
+            groups.values.single().map { it.inLibrary } shouldContainExactly listOf(true)
+        }
+
+    @Test
+    fun `given library titles are hidden when the library is read again then hides what it has`() =
+        runTest {
+            // Given
+            displayMode = LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY
+            val viewModel = BrowseViewModel()
+            viewModel.search("one")
+            searches.succeed(false to listOf(displayManga(3)))
+            viewModel.shouldShowTitles(BrowseScreenType.Filter, 3)
+            fillLibrary()
+
+            // When
+            viewModel.updateMangaForChanges()
+
+            // Then
+            viewModel.shouldShowTitles(BrowseScreenType.Filter)
+        }
+
+    @Test
+    fun `given the next page is added when the library is read meanwhile then keeps what was read`() =
+        runTest {
+            // Given
+            val viewModel = BrowseViewModel()
+            viewModel.search("one")
+            searches.succeed(true to listOf(displayManga(3)))
+            viewModel.loadNextItems()
+            fillLibrary()
+            onDisplayModeRead = { thread { viewModel.updateMangaForChanges() }.join() }
+
+            // When
+            searches.succeed(true to listOf(displayManga(4)))
+
+            // Then
+            viewModel.shouldShowTitles(BrowseScreenType.Filter, 3, 4)
+            viewModel.state.displayMangaHolder.allDisplayManga.map {
+                it.inLibrary
+            } shouldContainExactly listOf(true, false)
+        }
+
+    @Test
+    fun `given results are read from the library when the filters change then reads them only once`() =
+        runTest {
+            // Given
+            val viewModel = BrowseViewModel()
+            viewModel.search("one")
+            searches.succeed(true to listOf(displayManga(3)))
+            val libraryRead = CompletableDeferred<Unit>()
+            fillLibrary(libraryRead)
+            viewModel.updateMangaForChanges()
+
+            // When
+            viewModel.filterChanged(Filter.Query("two", QueryType.Title))
+            libraryRead.complete(Unit)
+
+            // Then
+            coVerify(exactly = 1) { mockMangaRepository.getMangaByIds(any()) }
+            viewModel.state.filters.query.text shouldBe "two"
+            viewModel.state.displayMangaHolder.allDisplayManga.single().inLibrary shouldBe true
         }
 }

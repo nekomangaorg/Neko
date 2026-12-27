@@ -161,12 +161,13 @@ class BrowseViewModel : ViewModel() {
                 }
             },
             onSuccess = { hasNextPage, items, nextKey ->
-                val allDisplayManga =
-                    (_browseScreenState.value.displayMangaHolder.allDisplayManga + items)
-                        .distinctBy { it.url }
-
-                val filteredDisplayManga = allDisplayManga.filterVisibility(preferences).toList()
+                var showsNothing = false
                 updateList(listId) { state ->
+                    val allDisplayManga =
+                        (state.displayMangaHolder.allDisplayManga + items).distinctBy { it.url }
+                    val filteredDisplayManga =
+                        allDisplayManga.filterVisibility(preferences).toList()
+                    showsNothing = filteredDisplayManga.isEmpty()
                     state.copy(
                         displayMangaHolder =
                             DisplayMangaHolder(
@@ -181,7 +182,7 @@ class BrowseViewModel : ViewModel() {
                     )
                 }
                 // The library filter can hide every title that is loaded so far
-                if (hasNextPage && filteredDisplayManga.isEmpty()) {
+                if (hasNextPage && showsNothing) {
                     loadNextItems()
                 }
             },
@@ -324,87 +325,77 @@ class BrowseViewModel : ViewModel() {
     private fun getFollows(forceUpdate: Boolean) {
         val oldState = _browseScreenState.value
         if (BrowseScreenType.Follows in oldState.loadingTabs) return
-        val needsLoad =
-            forceUpdate || oldState.displayMangaHolder.resultType != BrowseScreenType.Follows
+        // Before the network check, so that loaded follows also show without a network
+        if (!forceUpdate && oldState.displayMangaHolder.resultType == BrowseScreenType.Follows)
+            return
         val listId =
-            if (needsLoad) {
-                _browseScreenState.updateAndGet { it.withNewList(BrowseScreenType.Follows) }.listId
-            } else {
-                oldState.listId
-            }
+            _browseScreenState.updateAndGet { it.withNewList(BrowseScreenType.Follows) }.listId
         viewModelScope.launchIO {
             if (!isOnline(BrowseScreenType.Follows)) return@launchIO
-            if (needsLoad) {
-                browseRepository
-                    .getFollows()
-                    .onErr {
-                        updateList(listId) { state ->
-                            state.withError(
-                                BrowseScreenType.Follows,
-                                UiText.String(it.message()),
-                            )
-                        }
+            browseRepository
+                .getFollows()
+                .onErr {
+                    updateList(listId) { state ->
+                        state.withError(BrowseScreenType.Follows, UiText.String(it.message()))
                     }
-                    .onOk {
-                        val groupedManga =
-                            it.updateVisibility(preferences)
-                                .groupBy { manga -> manga.displayTextRes!! }
-                                .map { entry ->
-                                    entry.key to
-                                        entry.value
-                                            .map { manga -> manga.copy(displayTextRes = null) }
-                                            .toList()
-                                }
-                                .toMap()
-                                .toMap()
+                }
+                .onOk {
+                    val groupedManga =
+                        it.updateVisibility(preferences)
+                            .groupBy { manga -> manga.displayTextRes!! }
+                            .map { entry ->
+                                entry.key to
+                                    entry.value
+                                        .map { manga -> manga.copy(displayTextRes = null) }
+                                        .toList()
+                            }
+                            .toMap()
+                            .toMap()
 
-                        updateList(listId) { state ->
-                            state.copy(
-                                displayMangaHolder =
-                                    DisplayMangaHolder(
-                                        resultType = BrowseScreenType.Follows,
-                                        allDisplayManga =
-                                            it.distinctBy { manga -> manga.url }.toList(),
-                                        filteredDisplayManga =
-                                            it.filterVisibility(preferences).toList(),
-                                        groupedDisplayManga = groupedManga,
-                                    ),
-                                loadingTabs = state.loadingTabs - BrowseScreenType.Follows,
-                            )
-                        }
+                    updateList(listId) { state ->
+                        state.copy(
+                            displayMangaHolder =
+                                DisplayMangaHolder(
+                                    resultType = BrowseScreenType.Follows,
+                                    allDisplayManga = it.distinctBy { manga -> manga.url }.toList(),
+                                    filteredDisplayManga =
+                                        it.filterVisibility(preferences).toList(),
+                                    groupedDisplayManga = groupedManga,
+                                ),
+                            loadingTabs = state.loadingTabs - BrowseScreenType.Follows,
+                        )
                     }
-            }
+                }
         }
     }
 
     fun retry() {
         when (browseScreenState.value.screenType) {
             BrowseScreenType.Homepage -> getHomepage()
-            // Forced, because the network error can also cover follows that are loaded
             BrowseScreenType.Follows -> getFollows(forceUpdate = true)
             else -> getSearchPage()
         }
     }
 
     fun getSearchPage() {
+        // Select the tab before the network check, so that Retry runs the search again
+        val newState = _browseScreenState.updateAndGet { state ->
+            state
+                .withNewList(BrowseScreenType.Filter)
+                .copy(
+                    page = 1,
+                    screenType = BrowseScreenType.Filter,
+                    displayMangaHolder =
+                        DisplayMangaHolder(
+                            resultType = BrowseScreenType.Filter,
+                            allDisplayManga = listOf(),
+                            filteredDisplayManga = listOf(),
+                        ),
+                )
+        }
+        val searchPaginator = newPaginator(newState.listId)
+        paginator = searchPaginator
         viewModelScope.launchIO {
-            // Select the tab before the network check, so that Retry runs the search again
-            val newState = _browseScreenState.updateAndGet { state ->
-                state
-                    .withNewList(BrowseScreenType.Filter)
-                    .copy(
-                        page = 1,
-                        screenType = BrowseScreenType.Filter,
-                        displayMangaHolder =
-                            DisplayMangaHolder(
-                                resultType = BrowseScreenType.Filter,
-                                allDisplayManga = listOf(),
-                                filteredDisplayManga = listOf(),
-                            ),
-                    )
-            }
-            val searchPaginator = newPaginator(newState.listId)
-            paginator = searchPaginator
             if (!isOnline(BrowseScreenType.Filter)) return@launchIO
 
             searchPaginator.loadNextItems()
@@ -702,29 +693,30 @@ class BrowseViewModel : ViewModel() {
                         .updateVisibility(preferences)
                 _browseScreenState.update { it.copy(homePageManga = newHomePageManga) }
             }
-            viewModelScope.launchIO {
-                _browseScreenState.update {
-                    // Read inside the update, so that a list that changes meanwhile is read again
-                    val allDisplayManga =
-                        it.displayMangaHolder.allDisplayManga
-                            .resyncDisplayManga(mangaRepository)
-                            .unique()
-                    it.copy(
-                        displayMangaHolder =
-                            it.displayMangaHolder.copy(
-                                allDisplayManga = allDisplayManga.toList(),
-                                filteredDisplayManga =
-                                    allDisplayManga.filterVisibility(preferences).toList(),
-                                groupedDisplayManga =
-                                    it.displayMangaHolder.groupedDisplayManga.mapValues { (_, list)
-                                        ->
-                                        list.resyncDisplayManga(mangaRepository).toList()
-                                    },
-                            ),
-                    )
-                }
-            }
+            viewModelScope.launchIO { resyncList() }
         }
+    }
+
+    /** Reads the titles of the list from the library again. */
+    private suspend fun resyncList() {
+        do {
+            val oldList = _browseScreenState.value.displayMangaHolder
+            val allDisplayManga =
+                oldList.allDisplayManga.resyncDisplayManga(mangaRepository).unique()
+            val newList =
+                oldList.copy(
+                    allDisplayManga = allDisplayManga.toList(),
+                    filteredDisplayManga = allDisplayManga.filterVisibility(preferences).toList(),
+                    groupedDisplayManga =
+                        oldList.groupedDisplayManga.mapValues { (_, list) ->
+                            list.resyncDisplayManga(mangaRepository).toList()
+                        },
+                )
+            // A list that changed meanwhile, for example by the next page, is read again
+            val newState = _browseScreenState.updateAndGet {
+                if (it.displayMangaHolder === oldList) it.copy(displayMangaHolder = newList) else it
+            }
+        } while (newState.displayMangaHolder !== newList)
     }
 
     /** Check if can access internet. If not, [tab] shows the network error. */

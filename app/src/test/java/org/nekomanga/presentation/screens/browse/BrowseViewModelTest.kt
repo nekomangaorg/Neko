@@ -594,14 +594,11 @@ class BrowseViewModelTest {
         }
 
     @Test
-    fun `given a network error over loaded follows when retry is called online then loads the follows again`() =
+    fun `given My follows opened without a network when retry is called online then loads the follows`() =
         runTest {
             // Given
             coEvery { mockBrowseRepository.getFollows() } returns Ok(listOf(displayManga))
             val viewModel = BrowseViewModel()
-            viewModel.changeScreenType(BrowseScreenType.Follows)
-            advanceUntilIdle()
-            viewModel.changeScreenType(BrowseScreenType.Homepage)
             advanceUntilIdle()
             every { any<Context>().activeNetworkState() } returns offline
             viewModel.changeScreenType(BrowseScreenType.Follows)
@@ -619,7 +616,8 @@ class BrowseViewModelTest {
             state.screenType shouldBe BrowseScreenType.Follows
             state.error shouldBe null
             state.initialLoading shouldBe false
-            coVerify(exactly = 2) { mockBrowseRepository.getFollows() }
+            state.displayMangaHolder.allDisplayManga shouldContainExactly listOf(displayManga)
+            coVerify(exactly = 1) { mockBrowseRepository.getFollows() }
         }
 
     @Test
