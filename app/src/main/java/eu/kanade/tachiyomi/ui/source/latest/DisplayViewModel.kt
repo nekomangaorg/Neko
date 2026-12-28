@@ -15,8 +15,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import org.nekomanga.core.preferences.observeAndUpdate
 import org.nekomanga.core.security.SecurityPreferences
@@ -76,7 +79,8 @@ class DisplayViewModel(val displayScreenType: DisplayScreenType) : ViewModel() {
     private val paginator =
         DefaultPaginator(
             initialKey = _displayScreenState.value.page,
-            onLoadUpdated = { _displayScreenState.update { state -> state.copy(isLoading = it) } },
+            // loadNextItems starts the load, and onError and onSuccess end it
+            onLoadUpdated = {},
             onRequest = { nextPage ->
                 displayRepository.getPage(nextPage, displayScreenType).map { result ->
                     result.hasNextPage to listOf(result)
@@ -99,26 +103,34 @@ class DisplayViewModel(val displayScreenType: DisplayScreenType) : ViewModel() {
                 val isDisplayResult = _displayScreenState.value.isDisplayResult
 
                 if (isDisplayResult) {
-                    _displayScreenState.update {
-                        it.copy(
+                    val results = items.first().displayResult
+                    _displayScreenState.update { state ->
+                        state.copy(
                             isLoading = false,
                             page = newKey,
                             endReached = !hasNextPage,
-                            alternativeDisplay = items.first().displayResult,
+                            pagesWithoutNewItem =
+                                if (results.isEmpty()) state.pagesWithoutNewItem + 1 else 0,
+                            alternativeDisplay = results,
                         )
                     }
                 } else {
-                    _displayScreenState.update {
+                    _displayScreenState.update { state ->
                         val allDisplayManga =
-                            (_displayScreenState.value.allDisplayManga + items.first().displayManga)
-                                .distinctBy { it.mangaId }
-                        it.copy(
+                            (state.allDisplayManga + items.first().displayManga).distinctBy {
+                                it.mangaId
+                            }
+                        val filteredDisplayManga =
+                            allDisplayManga.filterVisibility(preferences).toList()
+                        val showsNewTitle = filteredDisplayManga.size > state.visibleItemCount
+                        state.copy(
                             isLoading = false,
                             page = newKey,
                             endReached = !hasNextPage,
+                            pagesWithoutNewItem =
+                                if (showsNewTitle) 0 else state.pagesWithoutNewItem + 1,
                             allDisplayManga = allDisplayManga.toList(),
-                            filteredDisplayManga =
-                                allDisplayManga.filterVisibility(preferences).toList(),
+                            filteredDisplayManga = filteredDisplayManga,
                         )
                     }
                 }
@@ -157,12 +169,22 @@ class DisplayViewModel(val displayScreenType: DisplayScreenType) : ViewModel() {
                     libraryEntryVisibility = visibility,
                     filteredDisplayManga =
                         it.allDisplayManga.filterVisibility(preferences).toList(),
+                    pagesWithoutNewItem = 0,
                 )
             }
         }
+
+        _displayScreenState
+            .map { state -> state.page.takeIf { state.needsNextPage } }
+            .observeAndUpdate(viewModelScope) { nextPage ->
+                if (nextPage != null) loadNextItems()
+            }
     }
 
+    /** Loads the next page, or the page that failed, unless a page loads already. */
     fun loadNextItems() {
+        val oldState = _displayScreenState.getAndUpdate { it.copy(isLoading = true, error = null) }
+        if (oldState.isLoading) return
         viewModelScope.launchIO { paginator.loadNextItems() }
     }
 
@@ -261,17 +283,19 @@ class DisplayViewModel(val displayScreenType: DisplayScreenType) : ViewModel() {
 
     fun updateMangaForChanges() {
         viewModelScope.launchIO {
-            val newDisplayManga =
-                _displayScreenState.value.allDisplayManga
-                    .resyncDisplayManga(mangaRepository)
-                    .unique()
-                    .toList()
-            _displayScreenState.update {
-                it.copy(
-                    allDisplayManga = newDisplayManga,
-                    filteredDisplayManga = newDisplayManga.filterVisibility(preferences).toList(),
-                )
-            }
+            do {
+                val oldList = _displayScreenState.value.allDisplayManga
+                val newList = oldList.resyncDisplayManga(mangaRepository).unique().toList()
+                // A list that changed meanwhile, for example by the next page, is read again
+                val newState = _displayScreenState.updateAndGet {
+                    if (it.allDisplayManga === oldList)
+                        it.copy(
+                            allDisplayManga = newList,
+                            filteredDisplayManga = newList.filterVisibility(preferences).toList(),
+                        )
+                    else it
+                }
+            } while (newState.allDisplayManga !== newList)
         }
     }
 }

@@ -138,7 +138,10 @@ class BrowseViewModel : ViewModel() {
     private fun newPaginator(listId: Int) =
         DefaultPaginator(
             initialKey = _browseScreenState.value.page,
-            onLoadUpdated = { updateList(listId) { state -> state.copy(pageLoading = it) } },
+            onLoadUpdated = { isLoading ->
+                // onError and onSuccess end the load. The next one can run already at this point.
+                if (isLoading) updateList(listId) { it.copy(pageLoading = true) }
+            },
             onRequest = {
                 browseRepository.getSearchPage(
                     browseScreenState.value.page,
@@ -161,13 +164,12 @@ class BrowseViewModel : ViewModel() {
                 }
             },
             onSuccess = { hasNextPage, items, nextKey ->
-                var showsNothing = false
                 updateList(listId) { state ->
                     val allDisplayManga =
                         (state.displayMangaHolder.allDisplayManga + items).distinctBy { it.url }
                     val filteredDisplayManga =
                         allDisplayManga.filterVisibility(preferences).toList()
-                    showsNothing = filteredDisplayManga.isEmpty()
+                    val showsNewTitle = filteredDisplayManga.size > state.visibleItemCount
                     state.copy(
                         displayMangaHolder =
                             DisplayMangaHolder(
@@ -179,11 +181,9 @@ class BrowseViewModel : ViewModel() {
                         pageLoading = false,
                         page = nextKey,
                         endReached = !hasNextPage,
+                        pagesWithoutNewItem =
+                            if (showsNewTitle) 0 else state.pagesWithoutNewItem + 1,
                     )
-                }
-                // The library filter can hide every title that is loaded so far
-                if (hasNextPage && showsNothing) {
-                    loadNextItems()
                 }
             },
         )
@@ -273,15 +273,25 @@ class BrowseViewModel : ViewModel() {
                                         }
                                         .toMap(),
                             ),
+                        pagesWithoutNewItem = 0,
                     )
                 }
             }
         }
+
+        _browseScreenState
+            .map { state -> (state.listId to state.page).takeIf { state.needsNextPage } }
+            .observeAndUpdate(viewModelScope) { nextPage ->
+                if (nextPage != null) loadNextItems()
+            }
     }
 
+    /** Loads the next page of the search, unless a page loads already. */
     fun loadNextItems() {
         // The results of a search that the user left are not shown again
         if (_browseScreenState.value.screenType != BrowseScreenType.Filter) return
+        val oldState = _browseScreenState.getAndUpdate { it.copy(pageLoading = true) }
+        if (oldState.pageLoading) return
         viewModelScope.launchIO { paginator.loadNextItems() }
     }
 
@@ -384,6 +394,7 @@ class BrowseViewModel : ViewModel() {
                 .withNewList(BrowseScreenType.Filter)
                 .copy(
                     page = 1,
+                    pagesWithoutNewItem = 0,
                     screenType = BrowseScreenType.Filter,
                     displayMangaHolder =
                         DisplayMangaHolder(
@@ -709,7 +720,10 @@ class BrowseViewModel : ViewModel() {
                     filteredDisplayManga = allDisplayManga.filterVisibility(preferences).toList(),
                     groupedDisplayManga =
                         oldList.groupedDisplayManga.mapValues { (_, list) ->
-                            list.resyncDisplayManga(mangaRepository).toList()
+                            list
+                                .resyncDisplayManga(mangaRepository)
+                                .updateVisibility(preferences)
+                                .toList()
                         },
                 )
             // A list that changed meanwhile, for example by the next page, is read again

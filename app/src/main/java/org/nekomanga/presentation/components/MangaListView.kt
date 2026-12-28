@@ -47,11 +47,12 @@ fun MangaList(
     onClick: (Long) -> Unit = {},
     onLongClick: (DisplayManga) -> Unit = {},
     lastPage: Boolean = true,
+    showLoadMore: Boolean = false,
     loadNextItems: () -> Unit = {},
 ) {
     val scrollState = rememberLazyListState()
 
-    if (!lastPage && mangaList.isNotEmpty()) {
+    if (!lastPage && !showLoadMore && mangaList.isNotEmpty()) {
         LaunchedEffect(scrollState, mangaList.size, lastPage) {
             snapshotFlow {
                 val layoutInfo = scrollState.layoutInfo
@@ -89,6 +90,9 @@ fun MangaList(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
+        }
+        if (showLoadMore) {
+            item(key = "load-more") { LoadMoreButton(onClick = loadNextItems) }
         }
     }
 }

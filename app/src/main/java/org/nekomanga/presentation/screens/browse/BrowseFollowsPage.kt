@@ -31,7 +31,8 @@ fun BrowseFollowsPage(
         collapsedGroups =
             if (groupId in collapsedGroups) collapsedGroups - groupId else collapsedGroups + groupId
     }
-    if (displayMangaHolder.allDisplayManga.isEmpty()) {
+    // The library filter can hide every title
+    if (displayMangaHolder.filteredDisplayManga.isEmpty()) {
         EmptyScreen(
             message = UiText.StringResource(resourceId = R.string.no_results_found),
             contentPadding = contentPadding,

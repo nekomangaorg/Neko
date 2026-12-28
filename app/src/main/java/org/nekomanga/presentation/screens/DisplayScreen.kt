@@ -226,7 +226,7 @@ private fun DisplayWrapper(
             val contentModifier =
                 if (isTablet) Modifier.widthIn(max = 800.dp) else Modifier.fillMaxSize()
             Box(modifier = contentModifier) {
-                if (displayScreenState.isLoading && displayScreenState.page == 1) {
+                if (displayScreenState.initialLoading) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         ContainedLoadingIndicator(modifier = Modifier.align(Alignment.Center))
                     }
@@ -235,11 +235,23 @@ private fun DisplayWrapper(
                         contentPadding = contentPadding,
                         message = UiText.String(displayScreenState.error),
                         actions =
-                            if (displayScreenState.page == 1)
+                            listOf(
+                                Action(
+                                    text = UiText.StringResource(R.string.retry),
+                                    onClick = retryClick,
+                                ),
+                            ),
+                    )
+                } else if (displayScreenState.visibleItemCount == 0) {
+                    EmptyScreen(
+                        contentPadding = contentPadding,
+                        message = UiText.StringResource(R.string.no_results_found),
+                        actions =
+                            if (displayScreenState.showLoadMore)
                                 listOf(
                                     Action(
-                                        text = UiText.StringResource(R.string.retry),
-                                        onClick = retryClick,
+                                        text = UiText.StringResource(R.string.load_more),
+                                        onClick = loadNextPage,
                                     ),
                                 )
                             else listOf(),
@@ -260,6 +272,7 @@ private fun DisplayWrapper(
                             onClick = openManga,
                             onLongClick = ::mangaLongClick,
                             lastPage = displayScreenState.endReached,
+                            showLoadMore = displayScreenState.showLoadMore,
                             loadNextItems = loadNextPage,
                         )
                     } else {
@@ -273,10 +286,11 @@ private fun DisplayWrapper(
                             onClick = openManga,
                             onLongClick = ::mangaLongClick,
                             lastPage = displayScreenState.endReached,
+                            showLoadMore = displayScreenState.showLoadMore,
                             loadNextItems = loadNextPage,
                         )
                     }
-                    if (displayScreenState.isLoading && displayScreenState.page != 1) {
+                    if (displayScreenState.isLoading || displayScreenState.needsNextPage) {
                         Box(Modifier.fillMaxSize()) {
                             val strokeWidth = with(LocalDensity.current) { Size.tiny.toPx() }
                             val stroke =
