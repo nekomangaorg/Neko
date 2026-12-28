@@ -26,6 +26,18 @@ class RoomSchemaArgProvider(
     override fun asArguments(): Iterable<String> = listOf("room.schemaLocation=${schemaDir.path}")
 }
 
+class RobolectricOfflineArgsProvider(
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val sdkDir: Provider<Directory>,
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> =
+        listOf(
+            "-Drobolectric.offline=true",
+            "-Drobolectric.dependency.dir=${sdkDir.get().asFile.absolutePath}",
+        )
+}
+
 val supportedAbis = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
 
 android {
@@ -41,8 +53,8 @@ android {
         minSdk = AndroidConfig.minSdkVersion
         targetSdk = AndroidConfig.targetSdkVersion
         applicationId = "org.nekomanga.neko"
-        versionCode = 3809
-        versionName = "3.8.9"
+        versionCode = 3900
+        versionName = "3.9.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("Boolean", "INCLUDE_UPDATER", "false")
 
@@ -75,6 +87,8 @@ android {
             proguardFiles("proguard-android-optimize.txt", "proguard-rules.pro")
         }
     }
+
+    testOptions { unitTests.isIncludeAndroidResources = true }
 
     buildFeatures {
         compose = true
@@ -148,6 +162,13 @@ composeCompiler {
         reportsDestination.set(buildDirPath)
     }
 }
+
+val robolectricSdk =
+    configurations.create("robolectricSdk") {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        isTransitive = false
+    }
 
 dependencies {
     baselineProfile(projects.baselineprofile)
@@ -230,16 +251,36 @@ dependencies {
     testImplementation(libs.mockk) { exclude(group = "junit", module = "junit") }
     testImplementation(kotlinx.coroutines.test)
     testImplementation(androidx.room.testing)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.bundles.asm)
+    testImplementation(androidx.test.core)
+    robolectricSdk(libs.robolectric.android.all)
 }
+
+configurations
+    .matching { it.name.contains("UnitTest", ignoreCase = true) }
+    .configureEach {
+        exclude(group = "org.conscrypt", module = "conscrypt-android")
+    }
+
+val robolectricSdkDir = layout.buildDirectory.dir("robolectric-sdks")
+
+val syncRobolectricSdks =
+    tasks.register<Sync>("syncRobolectricSdks") {
+        from(robolectricSdk)
+        into(robolectricSdkDir)
+    }
 
 val isCi = providers.environmentVariable("CI").orNull == "true"
 
 tasks.withType<Test>().configureEach {
     useJUnit()
+    dependsOn(syncRobolectricSdks)
+    jvmArgumentProviders.add(RobolectricOfflineArgsProvider(robolectricSdkDir))
     maxParallelForks =
         if (isCi) 2 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
     maxHeapSize = "1024m"
-    jvmArgs("-XX:+UseParallelGC")
+    jvmArgs("-XX:+UseParallelGC", "-Drobolectric.sqliteMode=NATIVE")
 }
 
 open class UnitTestForwarderTask : DefaultTask() {
@@ -264,6 +305,12 @@ open class UnitTestForwarderTask : DefaultTask() {
 tasks.register<UnitTestForwarderTask>("testDebugUnitTest") {
     description = "Run unit tests for the standardDebug build."
     group = "verification"
+}
+
+tasks.register("lintDebug") {
+    description = "Run Android lint for the standardDebug build."
+    group = "verification"
+    dependsOn("lintStandardDebug")
 }
 
 tasks.withType<KotlinCompile>().configureEach {

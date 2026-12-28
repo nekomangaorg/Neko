@@ -74,6 +74,7 @@ class ApiMangaParser {
             lastChapter?.let { manga.last_chapter_number = floor(it).toInt() }
             val lastVolume = mangaAttributesDto.lastVolume?.toIntOrNull()
             manga.last_volume_number = lastVolume
+            manga.year = mangaAttributesDto.year?.takeIf { it > 0 }
 
             val otherUrls = mutableListOf<String>()
             mangaAttributesDto.links?.asMdMap<String>()?.let { linkMap ->

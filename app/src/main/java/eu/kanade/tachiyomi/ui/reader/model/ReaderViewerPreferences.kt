@@ -19,6 +19,8 @@ data class ReaderViewerPreferences(
     val preloadPageAmount: Int = 4,
     val cropBorders: Boolean = false,
     val cropBordersWebtoon: Boolean = false,
+    val webtoonSplitDoublePages: Boolean = false,
+    val webtoonInvertDoublePages: Boolean = false,
     val grayscale: Boolean = false,
     val invertedColors: Boolean = false,
     val doublePageRotate: Boolean = false,
@@ -27,4 +29,8 @@ data class ReaderViewerPreferences(
     val webtoonSidePadding: Int = 0,
     val webtoonDisableGaps: Boolean = false,
     val webtoonEnableZoomOut: Boolean = false,
-)
+) {
+
+    /** Returns true if the webtoon viewer shows gaps between pages. A long strip has no gaps. */
+    fun hasWebtoonGaps(isLongStrip: Boolean): Boolean = !isLongStrip && !webtoonDisableGaps
+}

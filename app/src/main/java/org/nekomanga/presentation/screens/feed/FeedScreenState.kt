@@ -37,18 +37,32 @@ data class HistoryScreenPagingState(
     val historyFeedMangaList: List<FeedManga> = listOf(),
     val searchHistoryFeedMangaList: List<FeedManga> = listOf(),
     val searchQuery: String = "",
-)
+) {
+    /** The results while a search is active, also when there are none. */
+    val shownFeedMangaList: List<FeedManga>
+        get() = if (searchQuery.isBlank()) historyFeedMangaList else searchHistoryFeedMangaList
+
+    val shownHasMoreResults: Boolean
+        get() = searchQuery.isBlank() && hasMoreResults
+}
 
 @Immutable
 data class UpdatesScreenPagingState(
     val offset: Int = 0,
     val hasMoreResults: Boolean = true,
     val pageLoading: Boolean = false,
-    val updatesSortedByFetch: Boolean = true,
+    val updatesSortedByFetch: Boolean,
     val updatesFeedMangaList: List<FeedManga> = listOf(),
     val searchUpdatesFeedMangaList: List<FeedManga> = listOf(),
     val searchQuery: String = "",
-)
+) {
+    /** The results while a search is active, also when there are none. */
+    val shownFeedMangaList: List<FeedManga>
+        get() = if (searchQuery.isBlank()) updatesFeedMangaList else searchUpdatesFeedMangaList
+
+    val shownHasMoreResults: Boolean
+        get() = searchQuery.isBlank() && hasMoreResults
+}
 
 @Immutable
 data class SummaryScreenPagingState(
@@ -97,6 +111,8 @@ data class FeedScreenActions(
     val search: (String?) -> Unit,
     val downloadClick: (ChapterItem, FeedManga, MangaConstants.DownloadAction) -> Unit,
     val updateLibrary: (Boolean) -> Unit,
+    val removedMangaClick: () -> Unit = {},
+    val removedChapterClick: () -> Unit = {},
 )
 
 @Immutable
@@ -119,6 +135,8 @@ data class FeedManga(
     val artwork: Artwork,
     val chapters: List<ChapterItem>,
     val lastReadChapter: String = "",
+    val mangaUrl: String = "",
+    val isMangaRemoved: Boolean = false,
 )
 
 fun FeedItem.toFeedManga(): FeedManga =
@@ -129,6 +147,8 @@ fun FeedItem.toFeedManga(): FeedManga =
         artwork = artwork,
         chapters = chapters,
         lastReadChapter = lastReadChapter,
+        mangaUrl = mangaUrl,
+        isMangaRemoved = isMangaRemoved,
     )
 
 fun List<FeedItem>.toFeedMangaList(): List<FeedManga> = map { it.toFeedManga() }
@@ -141,4 +161,6 @@ fun FeedManga.toFeedItem(): FeedItem =
         artwork = artwork,
         chapters = chapters,
         lastReadChapter = lastReadChapter,
+        mangaUrl = mangaUrl,
+        isMangaRemoved = isMangaRemoved,
     )

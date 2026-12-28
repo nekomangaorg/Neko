@@ -230,15 +230,20 @@ private fun LayoutSettingsTab(
         Column(modifier = Modifier.fillMaxWidth()) {
             ReaderSwitchSetting(
                 label = stringResource(R.string.crop_borders),
-                checked = uiState.effectiveCropBorders,
-                onCheckedChange = {
-                    if (uiState.hasMargins) {
-                        onAction(ReaderSettingsAction.ToggleCropBorders(it))
-                    } else {
-                        onAction(ReaderSettingsAction.ToggleWebtoonCropBorders(it))
-                    }
-                },
+                checked = uiState.cropBordersWebtoon,
+                onCheckedChange = { onAction(ReaderSettingsAction.ToggleWebtoonCropBorders(it)) },
             )
+
+            // A long strip has no gaps
+            if (!uiState.isLongStrip) {
+                ReaderSwitchSetting(
+                    label = stringResource(R.string.disable_gaps),
+                    checked = uiState.webtoonDisableGaps,
+                    onCheckedChange = {
+                        onAction(ReaderSettingsAction.ToggleWebtoonDisableGaps(it))
+                    },
+                )
+            }
 
             ReaderSliderSetting(
                 label = stringResource(R.string.pref_webtoon_side_padding),

@@ -11,10 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import java.util.Date
@@ -69,20 +65,31 @@ fun FeedHistoryPage(
     }
 
     val now = Date().time
-    var timeSpan by remember { mutableStateOf("") }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = scrollState,
         contentPadding = contentPadding,
     ) {
-        feedHistoryMangaList.forEachIndexed { index, feedManga ->
+        var timeSpan = ""
+        val seenKeys = HashMap<String, Int>()
+        feedHistoryMangaList.forEach { feedManga ->
+            val firstChapter = feedManga.chapters.firstOrNull()?.chapter
+            val mangaKey = feedManga.mangaUrl.ifBlank { feedManga.mangaId.toString() }
+            val baseKey =
+                "$mangaKey-${firstChapter?.url.orEmpty()}-${firstChapter?.lastRead ?: feedManga.date}"
+            val occurrence = (seenKeys[baseKey] ?: 0) + 1
+            seenKeys[baseKey] = occurrence
+            val itemKey = if (occurrence == 1) baseKey else "$baseKey-$occurrence"
+
             val dateString =
-                getDateString(feedManga.chapters.first().chapter.lastRead, now, historyGrouping)
+                getDateString(firstChapter?.lastRead ?: feedManga.date, now, historyGrouping)
             if (dateString.isNotEmpty() && timeSpan != dateString) {
                 timeSpan = dateString
 
-                item(key = "header-$dateString") {
+                // A date can come twice. An entry that loses its first chapter can get an older
+                // date, and it keeps its place until the refresh.
+                item(key = "header-$itemKey") {
                     Text(
                         text = dateString,
                         color = MaterialTheme.colorScheme.primary,
@@ -91,19 +98,31 @@ fun FeedHistoryPage(
                     )
                 }
             } else {
-                item(key = "gap-$index") { Gap(Size.small) }
+                item(key = "gap-$itemKey") { Gap(Size.small) }
             }
 
-            item(key = "$index-${feedManga.mangaId}") {
+            item(key = itemKey) {
                 HistoryCard(
                     feedManga = feedManga,
                     outlineCover = outlineCovers,
                     dynamicCover = dynamicCovers,
                     outlineCard = outlineCards,
                     groupedBySeries = historyGrouping == FeedHistoryGroup.Series,
-                    mangaClick = { feedScreenActions.mangaClick(feedManga.mangaId) },
-                    chapterClick = { chapterId ->
-                        feedScreenActions.chapterClick(feedManga.mangaId, chapterId)
+                    mangaClick = {
+                        if (feedManga.isMangaRemoved) {
+                            feedScreenActions.removedMangaClick()
+                        } else {
+                            feedScreenActions.mangaClick(feedManga.mangaId)
+                        }
+                    },
+                    chapterClick = { simpleChapter ->
+                        if (feedManga.isMangaRemoved) {
+                            feedScreenActions.removedMangaClick()
+                        } else if (simpleChapter.isRemoved) {
+                            feedScreenActions.removedChapterClick()
+                        } else {
+                            feedScreenActions.chapterClick(feedManga.mangaId, simpleChapter.id)
+                        }
                     },
                     deleteAllHistoryClick = { feedScreenActions.deleteAllHistoryClick(feedManga) },
                     deleteHistoryClick = { chp ->

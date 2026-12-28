@@ -27,11 +27,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -79,6 +81,7 @@ fun LibraryScreen(
     bottomBar: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val currentResources by rememberUpdatedState(LocalResources.current)
     val lifecycleOwner = LocalLifecycleOwner.current
 
     LaunchedEffect(libraryViewModel, lifecycleOwner) {
@@ -94,7 +97,10 @@ fun LibraryScreen(
                                 }
                             try {
                                 context.startActivity(
-                                    Intent.createChooser(intent, context.getString(R.string.share)),
+                                    Intent.createChooser(
+                                        intent,
+                                        currentResources.getString(R.string.share),
+                                    ),
                                 )
                             } catch (e: ActivityNotFoundException) {
                                 TimberKt.e(e) { "Failed to launch share chooser" }

@@ -12,8 +12,6 @@ import org.nekomanga.domain.feed.FeedPage
 import org.nekomanga.domain.network.ResultError
 
 interface FeedRepository {
-    suspend fun getUpdatedFeedItemForHistoryBySeries(feedItem: FeedItem): FeedItem
-
     suspend fun getSummaryUpdatesList(): Result<List<FeedItem>, ResultError.Generic>
 
     suspend fun getSummaryContinueReadingList(): Result<List<FeedItem>, ResultError.Generic>
@@ -26,6 +24,7 @@ interface FeedRepository {
         limit: Int = 25,
         group: FeedHistoryGroup,
         seenMangaIds: Set<Long> = emptySet(),
+        seenMangaUrls: Set<String> = emptySet(),
     ): Result<FeedPage, ResultError.Generic>
 
     suspend fun getUpdatesPage(
@@ -39,7 +38,7 @@ interface FeedRepository {
 
     suspend fun deleteChapter(chapterItem: ChapterItem)
 
-    suspend fun deleteAllHistoryForManga(mangaId: Long)
+    suspend fun deleteAllHistoryForManga(mangaId: Long, mangaUrl: String = "")
 
     suspend fun deleteHistoryForChapter(chapterUrl: String)
 

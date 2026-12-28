@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.HotelClass
 import androidx.compose.material.icons.outlined._18UpRating
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +32,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.utils.MdLang
@@ -49,7 +54,11 @@ import org.nekomanga.presentation.components.dropdown.SimpleDropDownItem
 import org.nekomanga.presentation.components.dropdown.SimpleDropdownMenu
 import org.nekomanga.presentation.components.icons.MergeCheckIcon
 import org.nekomanga.presentation.components.theme.ThemeColorState
+import org.nekomanga.presentation.components.theme.defaultThemeColorState
 import org.nekomanga.presentation.theme.Size
+import org.nekomanga.presentation.theme.ThemeConfig
+import org.nekomanga.presentation.theme.ThemeConfigProvider
+import org.nekomanga.presentation.theme.ThemedPreviews
 
 @Composable
 fun InformationBlock(
@@ -61,6 +70,7 @@ fun InformationBlock(
     stats: Stats?,
     langFlag: String?,
     status: Int,
+    year: Int? = null,
     lastChapter: Pair<Int?, Int?>,
     isPornographic: Boolean,
     missingChapters: String?,
@@ -72,9 +82,6 @@ fun InformationBlock(
     creatorCopyClick: (String) -> Unit = {},
     creatorSearchClick: (String) -> Unit = {},
 ) {
-
-    val context = LocalContext.current
-
     val highAlpha =
         MaterialTheme.colorScheme.onSurface.copy(alpha = NekoColors.highAlphaLowContrast)
     val mediumAlpha =
@@ -93,33 +100,57 @@ fun InformationBlock(
             }
         }
 
-    val statusText =
-        remember(status, lastChapter) {
-            val statusLine = mutableListOf<String>()
-            if (status != 0) {
-                val statusRes =
-                    when (status) {
-                        SManga.ONGOING -> R.string.ongoing
-                        SManga.COMPLETED -> R.string.completed
-                        SManga.LICENSED -> R.string.licensed
-                        SManga.PUBLICATION_COMPLETE -> R.string.publication_complete
-                        SManga.HIATUS -> R.string.hiatus
-                        SManga.CANCELLED -> R.string.cancelled
-                        else -> R.string.unknown
-                    }
-                statusLine.add(context.getString(statusRes))
-            }
+    val statusString =
+        if (status != 0) {
+            val statusRes =
+                when (status) {
+                    SManga.ONGOING -> R.string.ongoing
+                    SManga.COMPLETED -> R.string.completed
+                    SManga.LICENSED -> R.string.licensed
+                    SManga.PUBLICATION_COMPLETE -> R.string.publication_complete
+                    SManga.HIATUS -> R.string.hiatus
+                    SManga.CANCELLED -> R.string.cancelled
+                    else -> R.string.unknown
+                }
+            stringResource(statusRes)
+        } else {
+            null
+        }
 
-            val (volume, chapter) = lastChapter
-            if (volume != null || chapter != null) {
-                val last = if (chapter != null) "Chapter" else "Volume"
-                val lastText =
-                    "Final $last: " +
-                        listOfNotNull(volume?.let { "Vol.$it" }, chapter?.let { "Ch.$it" })
-                            .joinToString()
-                statusLine.add(lastText)
+    val finalSummary =
+        remember(lastChapter) { formatFinalSummary(lastChapter.first, lastChapter.second) }
+    val finalText = finalSummary?.let { stringResource(id = R.string.final_status_label, it) }
+
+    val statusText =
+        remember(statusString, year, lastChapter, finalText) {
+            formatStatusLine(
+                statusString = statusString,
+                year = year,
+                lastVolume = lastChapter.first,
+                lastChapter = lastChapter.second,
+                finalFormatter = { finalText ?: it },
+            )
+        }
+
+    val formattedYearAccessibility =
+        if (year != null && year > 0) {
+            stringResource(id = R.string.publication_year_accessibility, year)
+        } else {
+            null
+        }
+
+    val statusContentDescription =
+        remember(statusString, year, lastChapter, formattedYearAccessibility, finalText) {
+            formattedYearAccessibility?.let { yearLabel ->
+                formatStatusLine(
+                    statusString = statusString,
+                    year = year,
+                    lastVolume = lastChapter.first,
+                    lastChapter = lastChapter.second,
+                    yearFormatter = { yearLabel },
+                    finalFormatter = { finalText ?: it },
+                )
             }
-            statusLine.joinToString(Constants.SEPARATOR)
         }
 
     Column(modifier = modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = Size.small)) {
@@ -161,8 +192,14 @@ fun InformationBlock(
 
         if (statusText.isNotEmpty()) {
             Gap(Size.tiny)
-            NoRippleText(
+            Text(
                 text = statusText,
+                modifier =
+                    if (statusContentDescription != null) {
+                        Modifier.semantics { contentDescription = statusContentDescription }
+                    } else {
+                        Modifier
+                    },
                 style = MaterialTheme.typography.bodyLarge,
                 color = mediumAlpha,
             )
@@ -247,6 +284,37 @@ fun InformationBlock(
     }
 }
 
+/** Formats the final volume and chapter numbers into a space-separated summary. */
+internal fun formatFinalSummary(lastVolume: Int?, lastChapter: Int?): String? =
+    listOfNotNull(lastVolume?.let { "Vol.$it" }, lastChapter?.let { "Ch.$it" })
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(" ")
+
+/** Formats the manga status, publication year, and final volume/chapter into a single line. */
+internal fun formatStatusLine(
+    statusString: String?,
+    year: Int?,
+    lastVolume: Int?,
+    lastChapter: Int?,
+    yearFormatter: (Int) -> String = Int::toString,
+    finalFormatter: (String) -> String = { "Final: $it" },
+): String {
+    val statusLine = mutableListOf<String>()
+    if (!statusString.isNullOrBlank()) {
+        statusLine.add(statusString)
+    }
+
+    if (year != null && year > 0) {
+        statusLine.add(yearFormatter(year))
+    }
+
+    formatFinalSummary(lastVolume, lastChapter)?.let { summary ->
+        statusLine.add(finalFormatter(summary))
+    }
+
+    return statusLine.joinToString(Constants.SEPARATOR)
+}
+
 // 3. Reusable Components: `StatItem` reduces code duplication significantly.
 @Composable
 private fun StatItem(text: String, color: Color, icon: @Composable () -> Unit) {
@@ -323,4 +391,79 @@ private fun CreatorDropdown(
                 }
                 .toList(),
     )
+}
+
+@Preview
+@Composable
+private fun InformationBlockWithoutYearPreview(
+    @PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig,
+) {
+    ThemedPreviews(themeConfig) {
+        InformationBlock(
+            themeColorState = defaultThemeColorState(),
+            title = "Sample Manga Title",
+            author = "Author Name",
+            artist = "Artist Name",
+            stats = Stats(rating = "8.75", follows = "12345", repliesCount = "42"),
+            langFlag = "ja",
+            status = SManga.COMPLETED,
+            year = null,
+            lastChapter = 12 to 105,
+            isPornographic = false,
+            missingChapters = null,
+            estimatedMissingChapters = null,
+            isExpanded = false,
+            showMergedIcon = false,
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun InformationBlockWithYearPreview(
+    @PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig,
+) {
+    ThemedPreviews(themeConfig) {
+        InformationBlock(
+            themeColorState = defaultThemeColorState(),
+            title = "Sample Manga Title",
+            author = "Author Name",
+            artist = "Artist Name",
+            stats = Stats(rating = "8.75", follows = "12345", repliesCount = "42"),
+            langFlag = "ja",
+            status = SManga.COMPLETED,
+            year = 2019,
+            lastChapter = 12 to 105,
+            isPornographic = false,
+            missingChapters = null,
+            estimatedMissingChapters = null,
+            isExpanded = false,
+            showMergedIcon = false,
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun InformationBlockYearOnlyPreview(
+    @PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig,
+) {
+    ThemedPreviews(themeConfig) {
+        InformationBlock(
+            themeColorState = defaultThemeColorState(),
+            title = "Sample Manga Title",
+            author = "Author Name",
+            artist = "Author Name",
+            stats = null,
+            langFlag = "ja",
+            status = SManga.UNKNOWN,
+            year = 2019,
+            lastChapter = null to null,
+            isPornographic = false,
+            missingChapters = null,
+            estimatedMissingChapters = null,
+            isExpanded = false,
+            showMergedIcon = false,
+        )
+    }
 }

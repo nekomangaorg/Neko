@@ -25,6 +25,7 @@ import eu.kanade.tachiyomi.util.system.notificationManager
 import java.io.File
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -140,6 +141,9 @@ class BackupRestorer(val context: Context, val notifier: BackupNotifier) {
             restoreAmount = dexManga.size
             totalAmount = restoreAmount + skippedAmount
 
+            val hasBackupReadingStats = backup.backupReadingStats.isNotEmpty()
+            val seedReadingStatsFromLegacyHistory = !hasBackupReadingStats
+
             if (backup.backupCategories.isNotEmpty()) {
                 restoreCategories(backup.backupCategories)
             }
@@ -229,6 +233,7 @@ class BackupRestorer(val context: Context, val notifier: BackupNotifier) {
                                 dbMergeMangaList = dbMergeMangaList,
                                 dbTracks = dbTracks,
                                 dbHistories = dbHistories,
+                                seedReadingStats = seedReadingStatsFromLegacyHistory,
                             )
 
                             if (!item.manga.user_cover.isNullOrBlank()) {
@@ -254,6 +259,16 @@ class BackupRestorer(val context: Context, val notifier: BackupNotifier) {
                 // Allows SQLite WAL Checkpoint to clear the disk queue and UI to draw
                 delay(200)
                 kotlinx.coroutines.yield()
+            }
+
+            if (hasBackupReadingStats) {
+                try {
+                    restoreHelper.restoreReadingStats(backup.backupReadingStats)
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    TimberKt.e(e) { "Error restoring reading stats" }
+                    errors.add("Reading stats - Restore Error: ${e.message}")
+                }
             }
 
             context.notificationManager.cancel(Notifications.ID_RESTORE_PROGRESS)
@@ -327,6 +342,7 @@ class BackupRestorer(val context: Context, val notifier: BackupNotifier) {
         dbMergeMangaList: List<MergeMangaImpl>,
         dbTracks: List<Track>,
         dbHistories: List<History>,
+        seedReadingStats: Boolean,
     ) {
         try {
             val manga = item.manga
@@ -349,7 +365,14 @@ class BackupRestorer(val context: Context, val notifier: BackupNotifier) {
                 item.backupCategories,
                 dbCategories,
             )
-            restoreHelper.restoreHistoryForManga(item.history, manga, updatedChapters, dbHistories)
+            restoreHelper.restoreHistoryForManga(
+                history = item.history,
+                manga = manga,
+                updatedChapters = updatedChapters,
+                preFetchedDbHistories = dbHistories,
+                seedReadingStats = seedReadingStats,
+                preFetchedDbChapters = dbChapters,
+            )
             restoreHelper.restoreTrackForManga(manga, item.tracks, dbTracks)
         } catch (e: Exception) {
             TimberKt.e(e)

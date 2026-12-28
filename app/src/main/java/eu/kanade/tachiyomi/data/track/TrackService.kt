@@ -19,7 +19,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import okhttp3.OkHttpClient
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.HistoryRepository
+import org.nekomanga.data.database.repository.MangaReadDateBounds
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.track.TrackItem
 import uy.kohesive.injekt.injectLazy
@@ -30,6 +32,7 @@ abstract class TrackService(val id: Int) {
     val networkService: NetworkHelper by injectLazy()
     val chapterRepository: ChapterRepository by injectLazy()
     val historyRepository: HistoryRepository by injectLazy()
+    val readingHistoryStatRepository: ReadingHistoryStatRepository by injectLazy()
     val mangaRepository: MangaRepository by injectLazy()
     val trackRepository: TrackRepository by injectLazy()
 
@@ -184,12 +187,22 @@ abstract class TrackService(val id: Int) {
                         if (track.manga_id != 0L)
                             historyRepository.getHistoryByMangaId(track.manga_id)
                         else emptyList()
+                    val dateBounds =
+                        mangaModel
+                            ?.url
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let {
+                                readingHistoryStatRepository.getDateBoundsForMangaUrl(it)
+                                    ?: MangaReadDateBounds.EMPTY
+                            }
                     if (needsFinishDate) {
                         val completedDate =
                             getCompletedDate(
                                 track,
                                 allChaptersRead || isCompleted,
                                 history = history,
+                                mangaUrl = mangaModel?.url,
+                                dateBounds = dateBounds,
                             )
                         track.finished_reading_date =
                             if (completedDate > 0L) completedDate else System.currentTimeMillis()
@@ -200,13 +213,20 @@ abstract class TrackService(val id: Int) {
                                 track,
                                 hasReadChapters = mangaChapters.any { it.read },
                                 history = history,
+                                mangaUrl = mangaModel?.url,
+                                dateBounds = dateBounds,
                             )
                         track.started_reading_date =
                             if (startDate > 0L) startDate else track.finished_reading_date
                     }
                 }
             } else if (track.status == readingStatus() && track.started_reading_date <= 0L) {
-                val startDate = getStartDate(track, hasReadChapters = mangaChapters.any { it.read })
+                val startDate =
+                    getStartDate(
+                        track,
+                        hasReadChapters = mangaChapters.any { it.read },
+                        mangaUrl = mangaModel?.url,
+                    )
                 track.started_reading_date =
                     if (startDate > 0L) startDate else System.currentTimeMillis()
             }
@@ -250,16 +270,46 @@ suspend fun TrackService.updateNewTrackInfo(track: Track, planningStatus: Int) {
         manga?.isOneShotOrCompleted(chapterRepository, chapters) == true &&
             chapters.isNotEmpty() &&
             chapters.all { it.read }
+    val hasReadChapters = chapters.any { it.read }
+    track.last_chapter_read =
+        getLastChapterRead(track, chapters).takeUnless { it == 0f && allRead } ?: 1f
     if (supportsReadingDates) {
         val history =
             if (track.manga_id != 0L) historyRepository.getHistoryByMangaId(track.manga_id)
             else emptyList()
+        val dateBounds =
+            if (hasReadChapters || allRead) {
+                manga
+                    ?.url
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let {
+                        readingHistoryStatRepository.getDateBoundsForMangaUrl(it)
+                            ?: MangaReadDateBounds.EMPTY
+                    }
+            } else {
+                null
+            }
         track.started_reading_date =
-            getStartDate(track, hasReadChapters = chapters.any { it.read }, history = history)
-        track.finished_reading_date = getCompletedDate(track, allRead, history = history)
+            if (track.last_chapter_read == 0f && !allRead) {
+                0L
+            } else {
+                getStartDate(
+                    track,
+                    hasReadChapters = hasReadChapters,
+                    history = history,
+                    mangaUrl = manga?.url,
+                    dateBounds = dateBounds,
+                )
+            }
+        track.finished_reading_date =
+            getCompletedDate(
+                track,
+                allRead,
+                history = history,
+                mangaUrl = manga?.url,
+                dateBounds = dateBounds,
+            )
     }
-    track.last_chapter_read =
-        getLastChapterRead(track, chapters).takeUnless { it == 0f && allRead } ?: 1f
     if (track.last_chapter_read == 0f) {
         track.status = planningStatus
     }
@@ -284,33 +334,58 @@ suspend fun TrackService.getStartDate(
     track: Track,
     hasReadChapters: Boolean? = null,
     history: List<History>? = null,
+    mangaUrl: String? = null,
+    dateBounds: MangaReadDateBounds? = null,
 ): Long {
-    if (track.manga_id != 0L) {
-        val hasRead =
-            hasReadChapters ?: chapterRepository.getChaptersForManga(track.manga_id).any { it.read }
-        if (hasRead) {
-            val chapters =
-                (history ?: historyRepository.getHistoryByMangaId(track.manga_id)).filter {
-                    it.last_read > 0
-                }
-            val date = chapters.minOfOrNull { it.last_read } ?: return 0L
-            return if (date <= 0L) 0L else date
-        }
+    if (track.manga_id == 0L) return 0L
+
+    val hasRead =
+        hasReadChapters ?: chapterRepository.getChaptersForManga(track.manga_id).any { it.read }
+    val resolvedDateBounds =
+        dateBounds
+            ?: (mangaUrl?.takeIf { it.isNotBlank() }
+                    ?: mangaRepository.getMangaById(track.manga_id)?.url)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { readingHistoryStatRepository.getDateBoundsForMangaUrl(it) }
+    val statEarliest = resolvedDateBounds?.earliestReadAt?.takeIf { it > 0L }
+
+    if (!hasRead && resolvedDateBounds?.hasCompletedChapter != true) {
+        return 0L
     }
-    return 0L
+
+    val liveMin =
+        (history ?: historyRepository.getHistoryByMangaId(track.manga_id))
+            .asSequence()
+            .filter { it.last_read > 0L }
+            .minOfOrNull { it.last_read }
+
+    return listOfNotNull(liveMin, statEarliest).minOrNull() ?: 0L
 }
 
 suspend fun TrackService.getCompletedDate(
     track: Track,
     allRead: Boolean,
     history: List<History>? = null,
+    mangaUrl: String? = null,
+    dateBounds: MangaReadDateBounds? = null,
 ): Long {
-    if (allRead && track.manga_id != 0L) {
-        val chapters = history ?: historyRepository.getHistoryByMangaId(track.manga_id)
-        val date = chapters.filter { it.last_read > 0 }.maxOfOrNull { it.last_read } ?: return 0L
-        return if (date <= 0L) 0L else date
-    }
-    return 0L
+    if (!allRead || track.manga_id == 0L) return 0L
+
+    val liveMax =
+        (history ?: historyRepository.getHistoryByMangaId(track.manga_id))
+            .asSequence()
+            .filter { it.last_read > 0L }
+            .maxOfOrNull { it.last_read }
+
+    val resolvedDateBounds =
+        dateBounds
+            ?: (mangaUrl?.takeIf { it.isNotBlank() }
+                    ?: mangaRepository.getMangaById(track.manga_id)?.url)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { readingHistoryStatRepository.getDateBoundsForMangaUrl(it) }
+    val statLatest = resolvedDateBounds?.latestReadAt?.takeIf { it > 0L }
+
+    return listOfNotNull(liveMax, statLatest).maxOrNull() ?: 0L
 }
 
 suspend fun TrackService.getLastChapterRead(

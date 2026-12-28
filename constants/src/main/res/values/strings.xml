@@ -75,6 +75,8 @@
     <string name="chapters_removed">Chapters removed.</string>
     <string name="chapter_not_found">Chapter not found</string>
     <string name="manga_not_found">Manga not found</string>
+    <string name="chapter_no_longer_available">This chapter is no longer available</string>
+    <string name="manga_no_longer_available">This manga is no longer available</string>
     <string name="no_chapters_error">No chapters found</string>
     <string name="no_pages_found">No pages found</string>
     <string name="remove_all_downloads">Remove all downloads?</string>
@@ -1147,7 +1149,6 @@
     <string name="visit_recents_for_download_queue">Visit the recents tab to access the download
         queue. You can also double tap or press and hold for quicker access</string>
     <string name="couldnt_download_low_space">Couldn\'t download chapters due to low disk space</string>
-    <string name="download_notifier_split_page_not_found">Page %d not found while splitting</string>
     <string name="download_notifier_split_failed">Couldn\'t split downloaded image</string>
     <string name="download_notifier_page_not_image">Downloaded page isn\'t an image</string>
     <string name="download_notifier_cannot_create_file">Couldn\'t create a file in the download folder</string>
@@ -1274,6 +1275,8 @@
 
     <!-- Webview -->
     <string name="information_cloudflare_bypass_failure">Failed to bypass Cloudflare</string>
+    <!-- Do not translate "WebView" -->
+    <string name="information_webview_crashed">WebView stopped working</string>
     <string name="information_webview_outdated">Please update the WebView app for better compatibility</string>
     <!-- Do not translate "WebView" -->
     <string name="information_webview_required">WebView is required for Neko</string>
@@ -1677,4 +1680,6 @@
     <string name="chapter_not_available">Chapter is not available</string>
     <string name="error_updating_tracked_chapter_">Error updating tracked chapter: %1$s</string>
     <string name="error_syncing_read_chapters_">Error syncing read chapters from MangaDex: %1$s</string>
+    <string name="publication_year_accessibility">Published %1$d</string>
+    <string name="final_status_label">Final: %1$s</string>
 </resources>

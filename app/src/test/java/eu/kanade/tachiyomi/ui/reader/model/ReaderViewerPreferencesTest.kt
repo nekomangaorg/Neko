@@ -23,6 +23,8 @@ class ReaderViewerPreferencesTest {
         assertEquals(4, prefs.preloadPageAmount)
         assertFalse(prefs.cropBorders)
         assertFalse(prefs.cropBordersWebtoon)
+        assertFalse(prefs.webtoonSplitDoublePages)
+        assertFalse(prefs.webtoonInvertDoublePages)
         assertFalse(prefs.grayscale)
         assertFalse(prefs.invertedColors)
         assertFalse(prefs.doublePageRotate)
@@ -86,6 +88,14 @@ class ReaderViewerPreferencesTest {
         assertNotEquals(base, base.copy(preloadPageAmount = base.preloadPageAmount + 2))
         assertNotEquals(base, base.copy(cropBorders = !base.cropBorders))
         assertNotEquals(base, base.copy(cropBordersWebtoon = !base.cropBordersWebtoon))
+        assertNotEquals(
+            base,
+            base.copy(webtoonSplitDoublePages = !base.webtoonSplitDoublePages),
+        )
+        assertNotEquals(
+            base,
+            base.copy(webtoonInvertDoublePages = !base.webtoonInvertDoublePages),
+        )
         assertNotEquals(base, base.copy(grayscale = !base.grayscale))
         assertNotEquals(base, base.copy(invertedColors = !base.invertedColors))
         assertNotEquals(base, base.copy(doublePageRotate = !base.doublePageRotate))
@@ -94,5 +104,21 @@ class ReaderViewerPreferencesTest {
         assertNotEquals(base, base.copy(webtoonSidePadding = base.webtoonSidePadding + 5))
         assertNotEquals(base, base.copy(webtoonDisableGaps = !base.webtoonDisableGaps))
         assertNotEquals(base, base.copy(webtoonEnableZoomOut = !base.webtoonEnableZoomOut))
+    }
+
+    @Test
+    fun `given a manga that is not a long strip, then the pages have gaps until they are disabled`() {
+        val prefs = ReaderViewerPreferences()
+
+        assertTrue(prefs.hasWebtoonGaps(isLongStrip = false))
+        assertFalse(prefs.copy(webtoonDisableGaps = true).hasWebtoonGaps(isLongStrip = false))
+    }
+
+    @Test
+    fun `given a long strip, then the pages never have gaps`() {
+        val prefs = ReaderViewerPreferences()
+
+        assertFalse(prefs.hasWebtoonGaps(isLongStrip = true))
+        assertFalse(prefs.copy(webtoonDisableGaps = true).hasWebtoonGaps(isLongStrip = true))
     }
 }

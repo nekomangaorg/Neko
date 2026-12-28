@@ -46,9 +46,6 @@ class WebtoonViewer(val activity: ReaderActivity, val noWebtoonTag: Boolean = fa
     /** Delta scroll to synchronize with Compose LazyList. */
     var requestedScrollDelta by mutableStateOf<Int?>(null)
 
-    val hasMargins: Boolean
-        get() = noWebtoonTag && !config.disableGaps
-
     /** Controller used for pure domain item building and split page calculations. */
     val controller = ReaderWebtoonController()
 

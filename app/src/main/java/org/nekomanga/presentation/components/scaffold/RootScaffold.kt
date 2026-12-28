@@ -20,6 +20,7 @@ fun RootScaffold(
     mainSettingsExpanded: Boolean,
     navigationRail: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
     topBar: @Composable () -> Unit,
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -42,6 +43,7 @@ fun RootScaffold(
                         .clearFocusOnTap(),
                 topBar = topBar,
                 bottomBar = bottomBar,
+                snackbarHost = snackbarHost,
             ) { contentPadding ->
                 content(contentPadding)
             }

@@ -36,6 +36,7 @@ import org.nekomanga.constants.MdConstants
 import org.nekomanga.data.database.AppDatabase
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.reader.ReaderPreferences
@@ -131,6 +132,7 @@ class ReaderViewModelChapterLinkTest {
                 appDatabase = appDatabase,
                 chapterRepository = chapterRepository,
                 historyRepository = mockk(relaxed = true),
+                readingHistoryStatRepository = mockk<ReadingHistoryStatRepository>(relaxed = true),
                 mangaRepository = mangaRepository,
                 trackRepository = mockk(relaxed = true),
                 sourceManager = sourceManager,

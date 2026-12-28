@@ -145,12 +145,11 @@ class MainActivityViewModel : ViewModel() {
         viewModelScope.launch { preferences.hasShownOnboarding().set(true) }
     }
 
-    fun saveExtras(currentTabIsLibrary: Boolean) {
-        viewModelScope.launch {
-            val startingTab = if (currentTabIsLibrary) 0 else 1
-            preferences.lastUsedStartingTab().set(startingTab)
-        }
+    fun saveLastUsedTab(tab: Int) {
+        preferences.lastUsedStartingTab().set(tab)
+    }
 
+    fun saveExtras() {
         viewModelScope.launch {
             mangaShortcutManager.updateShortcuts()
             MangaCoverMetadata.savePrefs()

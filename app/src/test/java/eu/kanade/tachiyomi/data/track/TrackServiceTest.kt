@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.track
 
 import eu.kanade.tachiyomi.data.database.models.Chapter
+import eu.kanade.tachiyomi.data.database.models.History
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
@@ -19,7 +20,9 @@ import org.junit.Before
 import org.junit.Test
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.HistoryRepository
+import org.nekomanga.data.database.repository.MangaReadDateBounds
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.InjektScope
@@ -31,6 +34,7 @@ class TrackServiceTest {
     private lateinit var chapterRepository: ChapterRepository
     private lateinit var mangaRepository: MangaRepository
     private lateinit var historyRepository: HistoryRepository
+    private lateinit var readingHistoryStatRepository: ReadingHistoryStatRepository
     private lateinit var preferences: PreferencesHelper
     private lateinit var networkService: NetworkHelper
     private lateinit var trackRepository: TrackRepository
@@ -100,6 +104,7 @@ class TrackServiceTest {
         chapterRepository = mockk(relaxed = true)
         mangaRepository = mockk(relaxed = true)
         historyRepository = mockk(relaxed = true)
+        readingHistoryStatRepository = mockk(relaxed = true)
         preferences = mockk(relaxed = true)
         networkService = mockk(relaxed = true)
         trackRepository = mockk(relaxed = true)
@@ -107,6 +112,7 @@ class TrackServiceTest {
         Injekt.addSingleton(chapterRepository)
         Injekt.addSingleton(mangaRepository)
         Injekt.addSingleton(historyRepository)
+        Injekt.addSingleton(readingHistoryStatRepository)
         Injekt.addSingleton(preferences)
         Injekt.addSingleton(networkService)
         Injekt.addSingleton(trackRepository)
@@ -278,6 +284,7 @@ class TrackServiceTest {
                     coEvery { isOneShotOrCompleted(chapterRepository, any()) } returns true
                     every { status } returns SManga.COMPLETED
                     every { last_chapter_number } returns 10
+                    every { url } returns "/manga/60"
                 }
             val mockChapters =
                 (1..10).map { num ->
@@ -392,5 +399,245 @@ class TrackServiceTest {
 
             val lastRead = testService.getLastChapterRead(track, chapters)
             assertEquals(2f, lastRead)
+        }
+
+    @Test
+    fun `given early chapters deleted leaving recent live history when getStartDate then returns earlier stat date`() =
+        runTest {
+            // Given
+            val mangaId = 100L
+            val mangaUrl = "/manga/100"
+            val track = Track.create(1).apply { manga_id = mangaId }
+            val recentLiveHistory =
+                History.create(
+                        Chapter.create().apply { id = 2L },
+                    )
+                    .apply { last_read = 200_000L }
+            coEvery { chapterRepository.getChaptersForManga(mangaId) } returns
+                listOf(
+                    Chapter.create().apply {
+                        id = 2L
+                        read = true
+                    },
+                )
+            coEvery { mangaRepository.getMangaById(mangaId) } returns
+                Manga.create(mangaUrl, "Title").apply { id = mangaId }
+            coEvery { historyRepository.getHistoryByMangaId(mangaId) } returns
+                listOf(recentLiveHistory)
+            coEvery { readingHistoryStatRepository.getDateBoundsForMangaUrl(mangaUrl) } returns
+                MangaReadDateBounds(
+                    earliestReadAt = 50_000L,
+                    latestReadAt = 200_000L,
+                    hasCompletedChapter = true,
+                )
+
+            // When
+            val startDate = testService.getStartDate(track)
+
+            // Then
+            assertEquals(50_000L, startDate)
+        }
+
+    @Test
+    fun `given latest chapter deleted leaving older live history when getCompletedDate then returns later stat date`() =
+        runTest {
+            // Given
+            val mangaId = 101L
+            val mangaUrl = "/manga/101"
+            val track = Track.create(1).apply { manga_id = mangaId }
+            val olderLiveHistory =
+                History.create(
+                        Chapter.create().apply { id = 1L },
+                    )
+                    .apply { last_read = 100_000L }
+            coEvery { mangaRepository.getMangaById(mangaId) } returns
+                Manga.create(mangaUrl, "Title").apply { id = mangaId }
+            coEvery { historyRepository.getHistoryByMangaId(mangaId) } returns
+                listOf(olderLiveHistory)
+            coEvery { readingHistoryStatRepository.getDateBoundsForMangaUrl(mangaUrl) } returns
+                MangaReadDateBounds(
+                    earliestReadAt = 100_000L,
+                    latestReadAt = 350_000L,
+                    hasCompletedChapter = true,
+                )
+
+            // When
+            val completedDate = testService.getCompletedDate(track, allRead = true)
+
+            // Then
+            assertEquals(350_000L, completedDate)
+        }
+
+    @Test
+    fun `given all live read chapters deleted when getStartDate then falls back to readingHistoryStatRepository`() =
+        runTest {
+            // Given
+            val mangaId = 102L
+            val mangaUrl = "/manga/102"
+            val track = Track.create(1).apply { manga_id = mangaId }
+            coEvery { mangaRepository.getMangaById(mangaId) } returns
+                Manga.create(mangaUrl, "Title").apply { id = mangaId }
+            coEvery { historyRepository.getHistoryByMangaId(mangaId) } returns emptyList()
+            coEvery { readingHistoryStatRepository.getDateBoundsForMangaUrl(mangaUrl) } returns
+                MangaReadDateBounds(
+                    earliestReadAt = 75_000L,
+                    latestReadAt = 150_000L,
+                    hasCompletedChapter = true,
+                )
+
+            // When
+            val startDate = testService.getStartDate(track, hasReadChapters = false)
+
+            // Then
+            assertEquals(75_000L, startDate)
+        }
+
+    @Test
+    fun `given peeked chapter with no completed chapters when getStartDate and updateNewTrackInfo then returns 0L and sets planning status`() =
+        runTest {
+            // Given
+            val mangaId = 103L
+            val mangaUrl = "/manga/103"
+            val track = Track.create(1).apply { manga_id = mangaId }
+            val unreadChapter =
+                mockk<Chapter>(relaxed = true) {
+                    every { id } returns 1L
+                    every { chapter_number } returns 1f
+                    every { read } returns false
+                    every { isRecognizedNumber } returns true
+                }
+            val mockManga =
+                mockk<Manga>(relaxed = true) {
+                    every { id } returns mangaId
+                    every { url } returns mangaUrl
+                    every { title } returns "Peeked Manga"
+                    coEvery { isOneShotOrCompleted(chapterRepository, any()) } returns false
+                }
+            coEvery { mangaRepository.getMangaById(mangaId) } returns mockManga
+            coEvery { chapterRepository.getChaptersForManga(mangaId) } returns listOf(unreadChapter)
+            coEvery { historyRepository.getHistoryByMangaId(mangaId) } returns emptyList()
+            coEvery { readingHistoryStatRepository.getDateBoundsForMangaUrl(mangaUrl) } returns
+                MangaReadDateBounds(
+                    earliestReadAt = 60_000L,
+                    latestReadAt = 60_000L,
+                    hasCompletedChapter = false,
+                )
+
+            // When
+            val startDate = testService.getStartDate(track, hasReadChapters = false)
+            testService.updateNewTrackInfo(track, planningStatus = testService.planningStatus())
+
+            // Then
+            assertEquals(0L, startDate)
+            assertEquals(testService.planningStatus(), track.status)
+            assertEquals(0L, track.started_reading_date)
+        }
+
+    @Test
+    fun `given deleted completed chapter when getStartDate then returns earliestReadAt`() =
+        runTest {
+            // Given
+            val mangaId = 104L
+            val mangaUrl = "/manga/104"
+            val track = Track.create(1).apply { manga_id = mangaId }
+            coEvery { mangaRepository.getMangaById(mangaId) } returns
+                Manga.create(mangaUrl, "Deleted Completed").apply { id = mangaId }
+            coEvery { historyRepository.getHistoryByMangaId(mangaId) } returns emptyList()
+            coEvery { readingHistoryStatRepository.getDateBoundsForMangaUrl(mangaUrl) } returns
+                MangaReadDateBounds(
+                    earliestReadAt = 42_000L,
+                    latestReadAt = 84_000L,
+                    hasCompletedChapter = true,
+                )
+
+            // When
+            val startDate = testService.getStartDate(track, hasReadChapters = false)
+
+            // Then
+            assertEquals(42_000L, startDate)
+        }
+
+    @Test
+    fun `given null date bounds when updateTrackStatus then readingHistoryStatRepository is queried at most once`() =
+        runTest {
+            // Given
+            val mangaId = 105L
+            val mangaUrl = "/manga/105"
+            val track =
+                Track.create(1).apply {
+                    manga_id = mangaId
+                    status = testService.readingStatus()
+                    last_chapter_read = 10f
+                    total_chapters = 10
+                    started_reading_date = 0L
+                    finished_reading_date = 0L
+                }
+            val manga =
+                mockk<Manga>(relaxed = true) {
+                    every { id } returns mangaId
+                    every { url } returns mangaUrl
+                    every { title } returns "Manga 105"
+                }
+            val chapters =
+                listOf(
+                    mockk<Chapter>(relaxed = true) {
+                        every { id } returns 1L
+                        every { chapter_number } returns 10f
+                        every { read } returns true
+                        every { isRecognizedNumber } returns true
+                    },
+                )
+            coEvery { historyRepository.getHistoryByMangaId(mangaId) } returns emptyList()
+            coEvery { readingHistoryStatRepository.getDateBoundsForMangaUrl(mangaUrl) } returns null
+
+            // When
+            testService.updateTrackStatus(
+                track,
+                setToReadStatus = true,
+                mustReadToComplete = true,
+                manga = manga,
+                chapters = chapters,
+            )
+
+            // Then
+            coVerify(exactly = 1) {
+                readingHistoryStatRepository.getDateBoundsForMangaUrl(mangaUrl)
+            }
+        }
+
+    @Test
+    fun `given null date bounds when updateNewTrackInfo then readingHistoryStatRepository is queried at most once`() =
+        runTest {
+            // Given
+            val mangaId = 106L
+            val mangaUrl = "/manga/106"
+            val track = Track.create(1).apply { manga_id = mangaId }
+            val manga =
+                mockk<Manga>(relaxed = true) {
+                    every { id } returns mangaId
+                    every { url } returns mangaUrl
+                    every { last_chapter_number } returns 1
+                    coEvery { isOneShotOrCompleted(chapterRepository, any()) } returns true
+                }
+            val chapters =
+                listOf(
+                    mockk<Chapter>(relaxed = true) {
+                        every { chapter_number } returns 1f
+                        every { read } returns true
+                        every { isRecognizedNumber } returns true
+                    },
+                )
+            coEvery { mangaRepository.getMangaById(mangaId) } returns manga
+            coEvery { chapterRepository.getChaptersForManga(mangaId) } returns chapters
+            coEvery { historyRepository.getHistoryByMangaId(mangaId) } returns emptyList()
+            coEvery { readingHistoryStatRepository.getDateBoundsForMangaUrl(mangaUrl) } returns null
+
+            // When
+            testService.updateNewTrackInfo(track, planningStatus = testService.planningStatus())
+
+            // Then
+            coVerify(exactly = 1) {
+                readingHistoryStatRepository.getDateBoundsForMangaUrl(mangaUrl)
+            }
         }
 }

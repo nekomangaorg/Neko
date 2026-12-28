@@ -3,6 +3,7 @@ package tachiyomi.core.network.interceptors
 import android.annotation.SuppressLint
 import android.content.Context
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -144,6 +145,17 @@ class CloudflareInterceptor(
                                 latch.countDown()
                             }
                         }
+                    }
+
+                    // Android closes the app when a WebView does not handle this
+                    override fun onRenderProcessGone(
+                        view: WebView,
+                        detail: RenderProcessGoneDetail,
+                    ): Boolean {
+                        webview = null
+                        view.destroy()
+                        latch.countDown()
+                        return true
                     }
                 }
 

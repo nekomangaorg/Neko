@@ -16,7 +16,7 @@ const val COLOR_FILTER_BLUE_MASK: Int = 0x000000FF
 data class ReaderSettingsUiState(
     val selectedTab: Int = 0,
     val isWebtoon: Boolean = false,
-    val hasMargins: Boolean = false,
+    val isLongStrip: Boolean = false,
     val hasCutout: Boolean = false,
     val readingMode: ReadingModeType = ReadingModeType.DEFAULT,
     val orientation: OrientationType = OrientationType.DEFAULT,
@@ -26,6 +26,7 @@ data class ReaderSettingsUiState(
     val keepScreenOn: Boolean = true,
     val alwaysShowChapterTransition: Boolean = true,
     val cropBordersWebtoon: Boolean = false,
+    val webtoonDisableGaps: Boolean = false,
     val webtoonSidePadding: Int = 0,
     val webtoonEnableZoomOut: Boolean = false,
     val webtoonNav: Int = 0,
@@ -61,9 +62,6 @@ data class ReaderSettingsUiState(
 
     val rotationIndex: Int
         get() = orientation.prefValue
-
-    val effectiveCropBorders: Boolean
-        get() = if (hasMargins) cropBorders else cropBordersWebtoon
 
     val isCutoutVisible: Boolean
         get() = imageScaleType in listOf(2, 4, 6) && hasCutout && keepScreenOn

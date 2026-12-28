@@ -44,6 +44,7 @@ fun MangaEntity.toManga(): MangaImpl {
         merge_manga_url = this@toManga.mergeMangaUrl
         last_volume_number = this@toManga.lastVolumeNumber
         last_chapter_number = this@toManga.lastChapterNumber
+        year = this@toManga.year
         merge_manga_image_url = this@toManga.mergeMangaImageUrl
         alt_titles = this@toManga.altTitles
         user_cover = this@toManga.userCover
@@ -91,6 +92,7 @@ fun Manga.toEntity(): MangaEntity {
         mergeMangaUrl = this.merge_manga_url,
         lastVolumeNumber = this.last_volume_number,
         lastChapterNumber = this.last_chapter_number,
+        year = this.year,
         mergeMangaImageUrl = this.merge_manga_image_url,
         altTitles = this.alt_titles,
         userCover = this.user_cover,

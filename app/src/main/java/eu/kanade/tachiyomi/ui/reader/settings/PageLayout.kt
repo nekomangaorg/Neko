@@ -19,5 +19,9 @@ enum class PageLayout(
     companion object {
         fun fromPreference(preference: Int): PageLayout =
             values().find { it.value == preference } ?: SINGLE_PAGE
+
+        /** Returns the layout of the webtoon setting, which stores [webtoonValue], not [value]. */
+        fun fromWebtoonPreference(preference: Int): PageLayout =
+            values().find { it.webtoonValue == preference } ?: SINGLE_PAGE
     }
 }

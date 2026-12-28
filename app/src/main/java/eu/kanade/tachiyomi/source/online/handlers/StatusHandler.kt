@@ -1,7 +1,8 @@
 package eu.kanade.tachiyomi.source.online.handlers
 
 import androidx.core.text.isDigitsOnly
-import com.github.michaelbull.result.mapBoth
+import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.map
 import com.skydoves.sandwich.onFailure
 import com.skydoves.sandwich.suspendOnFailure
 import com.skydoves.sandwich.suspendOnSuccess
@@ -13,6 +14,7 @@ import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.online.MergedServerSource
 import eu.kanade.tachiyomi.source.online.models.dto.MarkStatusDto
+import eu.kanade.tachiyomi.source.online.models.dto.asMdMap
 import eu.kanade.tachiyomi.util.getOrResultError
 import eu.kanade.tachiyomi.util.log
 import eu.kanade.tachiyomi.util.system.withIOContext
@@ -20,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import org.nekomanga.domain.network.ResultError
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
@@ -30,12 +33,12 @@ class StatusHandler {
         Injekt.get<NetworkServices>().authService
     }
 
-    suspend fun fetchReadingStatusForAllManga(): Map<String, String?> {
+    suspend fun fetchReadingStatusForAllManga(): Result<Map<String, String?>, ResultError> {
         return withContext(Dispatchers.IO) {
             return@withContext authService
                 .readingStatusAllManga()
                 .getOrResultError("getting reading status")
-                .mapBoth(success = { it.statuses }, failure = { emptyMap() })
+                .map { it.statuses.asMdMap<String?>() }
         }
     }
 

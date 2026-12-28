@@ -340,6 +340,31 @@ internal fun openScreen(backStack: MutableList<NavKey>, from: NavKey, screen: Na
 }
 
 /**
+ * Opens the [screens] of a link. Settings open on top of the other screens, so Back returns to
+ * them. When no other screen is open, [startingScreen] goes below the settings. It is null when the
+ * reader is below, because Back must return to the reader. All other links replace the open
+ * screens.
+ */
+internal fun openLink(
+    backStack: MutableList<NavKey>,
+    screens: List<NavKey>,
+    startingScreen: NavKey?,
+) {
+    val settings = screens.singleOrNull() as? Screens.Settings.Main
+    if (settings == null) {
+        backStack.clear()
+        backStack.addAll(screens)
+        return
+    }
+    val openSettings = backStack.filterIsInstance<Screens.Settings.Main>().lastOrNull()
+    backStack.removeAll { it is Screens.Settings.Main || it is Screens.Loading }
+    if (backStack.isEmpty() && startingScreen != null) {
+        backStack.add(startingScreen)
+    }
+    backStack.add(settings.copy(visit = (openSettings?.visit ?: 0) + 1))
+}
+
+/**
  * The More menu of the tab [from]. Its items open their screen only while [from] is on top, see
  * [openScreen].
  */

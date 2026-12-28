@@ -18,7 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import jp.wasabeef.gap.Gap
 import org.nekomanga.R
@@ -35,7 +34,7 @@ fun SaveFilterDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    val context = LocalContext.current
+    val filterExistsError = stringResource(R.string.filter_with_name_exists)
     var saveFilterText by remember { mutableStateOf("") }
     var saveEnabled by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf("") }
@@ -44,13 +43,13 @@ fun SaveFilterDialog(
         LocalRippleConfiguration provides themeColorState.rippleConfiguration,
         LocalTextSelectionColors provides themeColorState.textSelectionColors,
     ) {
-        LaunchedEffect(saveFilterText, currentSavedFilters) {
+        LaunchedEffect(saveFilterText, currentSavedFilters, filterExistsError) {
             if (saveFilterText.isEmpty()) {
                 saveEnabled = false
                 errorMessage = ""
             } else if (currentSavedFilters.any { it.name.equals(saveFilterText, true) }) {
                 saveEnabled = false
-                errorMessage = context.getString(R.string.filter_with_name_exists)
+                errorMessage = filterExistsError
             } else {
                 saveEnabled = true
                 errorMessage = ""
