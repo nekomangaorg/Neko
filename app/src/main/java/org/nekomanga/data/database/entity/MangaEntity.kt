@@ -42,6 +42,7 @@ data class MangaEntity(
     @ColumnInfo(name = "merge_manga_url") val mergeMangaUrl: String?,
     @ColumnInfo(name = "manga_last_volume") val lastVolumeNumber: Int?,
     @ColumnInfo(name = "manga_last_chapter") val lastChapterNumber: Int?,
+    @ColumnInfo(name = "manga_year") val year: Int? = null,
     @ColumnInfo(name = "merge_manga_image_url") val mergeMangaImageUrl: String?,
     @ColumnInfo(name = "alt_titles") val altTitles: String?,
     @ColumnInfo(name = "user_cover") val userCover: String?,

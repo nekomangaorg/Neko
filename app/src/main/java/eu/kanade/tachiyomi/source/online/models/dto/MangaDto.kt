@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.source.online.models.dto
 
 import eu.kanade.tachiyomi.source.online.utils.MdUtil
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -37,7 +38,7 @@ data class MangaAttributesDto(
     val contentRating: String?,
     val publicationDemographic: String?,
     val status: String?,
-    val year: Int?,
+    @SerialName("year") val year: Int? = null,
     val tags: List<TagDto>,
 )
 

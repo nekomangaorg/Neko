@@ -96,6 +96,7 @@ object MangaConstants {
         val stats: Stats? = null,
         val lastVolume: Int? = null,
         val lastChapter: Int? = null,
+        val year: Int? = null,
         val externalLinks: List<ExternalLink> = listOf(),
         val currentArtwork: Artwork,
         val alternativeArtwork: List<Artwork> = listOf(),

@@ -46,6 +46,7 @@ data class MangaItem(
     val users: String = "",
     val lastVolumeNumber: Int? = null,
     val lastChapterNumber: Int? = null,
+    val year: Int? = null,
     val altTitles: List<String> = listOf(),
     val userCover: String = "",
     val dynamicCover: String = "",
@@ -88,6 +89,7 @@ fun MangaItem.toManga(): Manga {
     manga.users = this.users.takeIf { it.isNotBlank() }
     manga.last_volume_number = this.lastVolumeNumber
     manga.last_chapter_number = this.lastChapterNumber
+    manga.year = this.year
     manga.alt_titles = MangaUtil.altTitlesToString(this.altTitles)
     manga.dynamic_cover = this.dynamicCover.takeIf { it.isNotBlank() }
     manga.user_cover = this.userCover.takeIf { it.isNotBlank() }
@@ -132,6 +134,7 @@ fun Manga.toMangaItem(): MangaItem {
         users = this.users ?: "",
         lastVolumeNumber = this.last_volume_number,
         lastChapterNumber = this.last_chapter_number,
+        year = this.year,
         altTitles = this.getAltTitles().toList(),
         dynamicCover = this.dynamic_cover ?: "",
         userCover = this.user_cover ?: "",

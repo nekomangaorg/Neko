@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -357,6 +358,85 @@ class DatabaseMigrationsTest {
         assertEquals(0L, chNegDur.timeRead)
         assertEquals(0, chNegDur.completed)
         assertEquals(0, chNegDur.hiddenFromFeed)
+    }
+
+    @Test
+    fun `given MIGRATION_47_48 when migrate then adds nullable manga_year column, preserves existing rows, and allows updates`() {
+        // Given: populated v47 database (v46 + MIGRATION_46_47)
+        insertManga(id = 1L, url = "/manga/1", title = "Berserk", userTitle = null)
+        insertManga(id = 2L, url = "/manga/2", title = "Monster", userTitle = "My Monster")
+        DatabaseMigrations.MIGRATION_46_47.migrate(db)
+
+        // When
+        val migration = DatabaseMigrations.MIGRATION_47_48
+        migration.migrate(db)
+
+        // Then: migration version bounds and PRAGMA table_info(manga)
+        assertEquals(47, migration.startVersion)
+        assertEquals(48, migration.endVersion)
+
+        val mangaColumns = queryTableInfo("manga")
+        val yearColumn = mangaColumns.firstOrNull { it.name == "manga_year" }
+        assertEquals(
+            ColumnInfo(
+                name = "manga_year",
+                type = "INTEGER",
+                notNull = 0,
+                defaultValue = null,
+                pk = 0,
+            ),
+            yearColumn,
+        )
+
+        // Existing rows preserve data with manga_year IS NULL
+        db.query(
+                "SELECT id, source, url, title, status, favorite, initialized, viewer, chapter_flags, follow_status, user_title, manga_year FROM manga ORDER BY id",
+            )
+            .use { cursor ->
+                assertTrue(cursor.moveToNext())
+                assertEquals(1L, cursor.getLong(0))
+                assertEquals(1L, cursor.getLong(1))
+                assertEquals("/manga/1", cursor.getString(2))
+                assertEquals("Berserk", cursor.getString(3))
+                assertEquals(0, cursor.getInt(4))
+                assertEquals(1, cursor.getInt(5))
+                assertEquals(1, cursor.getInt(6))
+                assertEquals(0, cursor.getInt(7))
+                assertEquals(0, cursor.getInt(8))
+                assertEquals(0, cursor.getInt(9))
+                assertTrue(cursor.isNull(10))
+                assertTrue(cursor.isNull(11))
+
+                assertTrue(cursor.moveToNext())
+                assertEquals(2L, cursor.getLong(0))
+                assertEquals(1L, cursor.getLong(1))
+                assertEquals("/manga/2", cursor.getString(2))
+                assertEquals("Monster", cursor.getString(3))
+                assertEquals(0, cursor.getInt(4))
+                assertEquals(1, cursor.getInt(5))
+                assertEquals(1, cursor.getInt(6))
+                assertEquals(0, cursor.getInt(7))
+                assertEquals(0, cursor.getInt(8))
+                assertEquals(0, cursor.getInt(9))
+                assertEquals("My Monster", cursor.getString(10))
+                assertTrue(cursor.isNull(11))
+
+                assertFalse(cursor.moveToNext())
+            }
+
+        // Subsequent updates and reads of non-null manga_year succeed while other rows remain NULL
+        db.execSQL("UPDATE manga SET manga_year = ? WHERE id = ?", arrayOf<Any>(1989, 1L))
+        db.query("SELECT id, manga_year FROM manga ORDER BY id").use { cursor ->
+            assertTrue(cursor.moveToNext())
+            assertEquals(1L, cursor.getLong(0))
+            assertEquals(1989, cursor.getInt(1))
+
+            assertTrue(cursor.moveToNext())
+            assertEquals(2L, cursor.getLong(0))
+            assertTrue(cursor.isNull(1))
+
+            assertFalse(cursor.moveToNext())
+        }
     }
 
     private fun createV46Tables(db: SupportSQLiteDatabase) {

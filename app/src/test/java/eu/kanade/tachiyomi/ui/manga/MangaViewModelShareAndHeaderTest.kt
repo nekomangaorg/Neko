@@ -574,6 +574,40 @@ class MangaViewModelShareAndHeaderTest {
             viewModel.mangaDetailScreenState.value.manga.uuid shouldBe MANGA_UUID
         }
 
+    @Test
+    fun `given initialized manga with year when flows emit then state exposes year and resets to null when uninitialized`() =
+        runTest(testDispatcher) {
+            // Given: initialized manga with publication year 1989
+            emitMangaRow(createManga(initialized = true, year = 1989))
+            val viewModel = MangaViewModel(MANGA_ID)
+            advanceUntilIdle()
+
+            // Then: state exposes year
+            viewModel.mangaDetailScreenState.value.manga.year shouldBe 1989
+
+            // When: manga becomes uninitialized
+            emitMangaRow(createManga(initialized = false, year = 1989))
+            advanceUntilIdle()
+
+            // Then: year is reset to null while uninitialized
+            viewModel.mangaDetailScreenState.value.manga.year shouldBe null
+
+            // When: manga is initialized again with updated year
+            emitMangaRow(createManga(initialized = true, year = 1990))
+            advanceUntilIdle()
+
+            // Then: state exposes updated year
+            viewModel.mangaDetailScreenState.value.manga.year shouldBe 1990
+
+            // When: initialized manga emits null year
+            emitMangaRow(createManga(initialized = true, year = null))
+            advanceUntilIdle()
+
+            // Then: previously exposed year is cleared while remaining initialized
+            viewModel.mangaDetailScreenState.value.manga.initialized shouldBe true
+            viewModel.mangaDetailScreenState.value.manga.year shouldBe null
+        }
+
     private fun emitMangaRow(manga: Manga?) {
         currentMangaRow = manga
         mangaRowFlow.tryEmit(manga)
@@ -582,11 +616,13 @@ class MangaViewModelShareAndHeaderTest {
     private fun createManga(
         initialized: Boolean = true,
         favorite: Boolean = false,
+        year: Int? = null,
     ): Manga {
         return Manga.create("/title/$MANGA_UUID", "Berserk").apply {
             id = MANGA_ID
             this.initialized = initialized
             this.favorite = favorite
+            this.year = year
             thumbnail_url = "https://uploads.mangadex.org/covers/default.jpg"
         }
     }

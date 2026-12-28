@@ -53,7 +53,7 @@ import org.nekomanga.data.database.utils.MergeTypeConverter
             MergeMangaEntity::class,
             ReadingHistoryStatEntity::class,
         ],
-    version = 47,
+    version = 48,
     exportSchema = true,
 )
 @TypeConverters(MergeTypeConverter::class, FollowStatusConverter::class)
