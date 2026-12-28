@@ -12,7 +12,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> [`AndroidManifest.xml`](../../../app/src/main/AndroidManifest.xml) currently registers no `AppWidgetProvider` components, and [`gradle/androidx.versions.toml`](../../../gradle/androidx.versions.toml) does not yet include Jetpack Glance. Neko already exposes recent reading history and updates via [`FeedRepository.kt`](../../../app/src/main/java/org/nekomanga/data/repository/FeedRepository.kt) and privacy settings via `SecurityPreferences`. Durable daily reading buckets (`reading_history_stats` / `ReadingHistoryStatDao`) are specified in [Decoupled Reading History for Statistics](decouple_reading_history_stats_proposal.md).
+> [`AndroidManifest.xml`](../../../app/src/main/AndroidManifest.xml) currently registers no `AppWidgetProvider` components, and [`gradle/androidx.versions.toml`](../../../gradle/androidx.versions.toml) does not yet include Jetpack Glance. Neko already exposes recent reading history and updates via [`FeedRepository.kt`](../../../app/src/main/java/org/nekomanga/data/repository/FeedRepository.kt) and privacy settings via `SecurityPreferences`. Durable daily reading buckets live in [`ReadingHistoryStatEntity.kt`](../../../app/src/main/java/org/nekomanga/data/database/entity/ReadingHistoryStatEntity.kt) and [`ReadingHistoryStatDao.kt`](../../../app/src/main/java/org/nekomanga/data/database/dao/ReadingHistoryStatDao.kt).
 >
 > **What This Proposal Adds:**
 > This proposal adds three Material You Android home screen widgets built with Jetpack Glance: **Continue Reading**, **Recent Library Updates**, and **Reading Streak & Daily Goal**.
