@@ -28,12 +28,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.request.transformations
 import coil3.size.Precision
 import coil3.size.Scale
-import coil3.transform.Transformation
-import eu.kanade.tachiyomi.data.coil.CropBordersTransformation
+import eu.kanade.tachiyomi.data.coil.ReaderPageTransformations
 import eu.kanade.tachiyomi.data.coil.RotateWidePageTransformation
+import eu.kanade.tachiyomi.data.coil.readerPageTransformations
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerConfig
@@ -272,6 +271,24 @@ fun PagerPageItem(
             colorFilter = config.colorFilter,
         )
 
+        val transformations =
+            remember(
+                page,
+                page.firstHalf,
+                extraPage,
+                config.cropBorders,
+                shouldRotateWide,
+                config.doublePageRotateReverse,
+            ) {
+                ReaderPageTransformations.pager(
+                    page = page,
+                    extraPage = extraPage,
+                    cropBorders = config.cropBorders,
+                    rotateWide = shouldRotateWide,
+                    rotateReverse = config.doublePageRotateReverse,
+                )
+            }
+
         // A retry does not change the image requests, and the images load again only for a
         // changed request, so each retry gets new images.
         key(retryGeneration) {
@@ -279,6 +296,7 @@ fun PagerPageItem(
                 DoublePageLayout(
                     page = page,
                     extraPage = extraPage,
+                    transformations = transformations,
                     config = config,
                     zoomableState = zoomableState,
                     contentScale = contentScale,
@@ -364,13 +382,7 @@ fun PagerPageItem(
                 }
 
                 val model =
-                    remember(
-                        page,
-                        loadErrors,
-                        config.cropBorders,
-                        shouldRotateWide,
-                        config.doublePageRotateReverse,
-                    ) {
+                    remember(page, loadErrors, transformations) {
                         ImageRequest.Builder(context)
                             .data(page)
                             .readerPageSizeLimits(GLUtil.maxTextureSize)
@@ -385,25 +397,7 @@ fun PagerPageItem(
                                 },
                                 onSuccess = { _, _ -> loadErrors.onSuccess(page) },
                             )
-                            .apply {
-                                val transformations = mutableListOf<Transformation>()
-                                if (config.cropBorders) {
-                                    transformations.add(
-                                        CropBordersTransformation(cropTopBottom = true),
-                                    )
-                                }
-                                if (shouldRotateWide) {
-                                    transformations.add(
-                                        RotateWidePageTransformation(
-                                            rotateWide = true,
-                                            reverse = config.doublePageRotateReverse,
-                                        ),
-                                    )
-                                }
-                                if (transformations.isNotEmpty()) {
-                                    transformations(transformations)
-                                }
-                            }
+                            .readerPageTransformations(transformations)
                             .build()
                     }
 
