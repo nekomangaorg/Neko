@@ -1,0 +1,199 @@
+package org.nekomanga.presentation.screens.similar
+
+import eu.kanade.tachiyomi.data.preference.PreferencesHelper
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.maps.shouldBeEmpty
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkAll
+import io.mockk.unmockkStatic
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Before
+import org.junit.Test
+import org.nekomanga.R
+import org.nekomanga.core.security.SecurityPreferences
+import org.nekomanga.data.database.repository.CategoryRepository
+import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.data.repository.SimilarMangaRepository
+import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.domain.manga.Artwork
+import org.nekomanga.domain.manga.DisplayManga
+import org.nekomanga.domain.similar.SimilarMangaGroup
+import org.nekomanga.domain.similar.SimilarMangaGroupType
+import org.nekomanga.presentation.screens.library.LibraryDisplayMode
+import org.nekomanga.usecases.category.CategoryUseCases
+import org.nekomanga.usecases.manga.MangaUseCases
+import tachiyomi.core.preference.Preference
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.InjektScope
+import uy.kohesive.injekt.api.addSingleton
+import uy.kohesive.injekt.registry.default.DefaultRegistrar
+
+class SimilarViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+
+    private lateinit var mockSimilarMangaRepository: SimilarMangaRepository
+    private lateinit var mockPreferences: PreferencesHelper
+    private lateinit var mockLibraryPreferences: LibraryPreferences
+    private lateinit var mockMangaDetailsPreferences: MangaDetailsPreferences
+    private lateinit var mockSecurityPreferences: SecurityPreferences
+    private lateinit var mockMangaRepository: MangaRepository
+    private lateinit var mockCategoryRepository: CategoryRepository
+    private lateinit var mockMangaUseCases: MangaUseCases
+
+    private fun <T> mockPreference(defaultValue: T): Preference<T> {
+        val pref = mockk<Preference<T>>()
+        every { pref.get() } returns defaultValue
+        every { pref.changes() } returns flowOf(defaultValue)
+        return pref
+    }
+
+    private fun displayManga(id: Long, title: String): DisplayManga {
+        return DisplayManga(
+            mangaId = id,
+            inLibrary = false,
+            currentArtwork = Artwork(mangaId = id),
+            url = "/manga/$id",
+            originalTitle = title,
+            userTitle = "",
+        )
+    }
+
+    @Before
+    fun setup() {
+        mockkStatic(Dispatchers::class)
+        every { Dispatchers.IO } returns testDispatcher
+        Dispatchers.setMain(testDispatcher)
+
+        Injekt = InjektScope(DefaultRegistrar())
+
+        mockSimilarMangaRepository = mockk()
+        mockPreferences = mockk()
+        mockLibraryPreferences = mockk()
+        mockMangaDetailsPreferences = mockk()
+        mockSecurityPreferences = mockk()
+        mockMangaRepository = mockk()
+        mockCategoryRepository = mockk()
+        mockMangaUseCases = mockk(relaxed = true)
+
+        every { mockPreferences.browseAsList() } returns mockPreference(false)
+        every { mockPreferences.browseDisplayMode() } returns mockPreference(0)
+        every { mockLibraryPreferences.outlineOnCovers() } returns mockPreference(false)
+        every { mockLibraryPreferences.layout() } returns
+            mockPreference(LibraryDisplayMode.ComfortableGrid)
+        every { mockLibraryPreferences.gridSize() } returns mockPreference(2f)
+        every { mockLibraryPreferences.defaultCategory() } returns mockPreference(-1)
+        every { mockMangaDetailsPreferences.dynamicCovers() } returns mockPreference(false)
+        every { mockSecurityPreferences.incognitoMode() } returns mockPreference(false)
+
+        coEvery { mockCategoryRepository.getCategories() } returns emptyList()
+
+        val categoryUseCases =
+            CategoryUseCases(
+                mangaRepository = mockMangaRepository,
+                categoryRepository = mockCategoryRepository,
+                libraryPreferences = mockLibraryPreferences,
+            )
+
+        Injekt.addSingleton(mockSimilarMangaRepository)
+        Injekt.addSingleton(mockPreferences)
+        Injekt.addSingleton(mockLibraryPreferences)
+        Injekt.addSingleton(mockMangaDetailsPreferences)
+        Injekt.addSingleton(mockSecurityPreferences)
+        Injekt.addSingleton(mockMangaRepository)
+        Injekt.addSingleton(categoryUseCases)
+        Injekt.addSingleton(mockMangaUseCases)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+        unmockkAll()
+        unmockkStatic(Dispatchers::class)
+        Injekt = InjektScope(DefaultRegistrar())
+    }
+
+    @Test
+    fun `given all 6 SimilarMangaGroupType values when initialized then maps each group to its exact string resource ID`() =
+        runTest {
+            // Given
+            val uuid = "manga-uuid-123"
+            val groups =
+                listOf(
+                    SimilarMangaGroup(
+                        type = SimilarMangaGroupType.Related,
+                        manga = listOf(displayManga(1L, "Related")),
+                    ),
+                    SimilarMangaGroup(
+                        type = SimilarMangaGroupType.Recommended,
+                        manga = listOf(displayManga(2L, "Recommended")),
+                    ),
+                    SimilarMangaGroup(
+                        type = SimilarMangaGroupType.Similar,
+                        manga = listOf(displayManga(3L, "Similar")),
+                    ),
+                    SimilarMangaGroup(
+                        type = SimilarMangaGroupType.MangaUpdates,
+                        manga = listOf(displayManga(4L, "MangaUpdates")),
+                    ),
+                    SimilarMangaGroup(
+                        type = SimilarMangaGroupType.Anilist,
+                        manga = listOf(displayManga(5L, "Anilist")),
+                    ),
+                    SimilarMangaGroup(
+                        type = SimilarMangaGroupType.MyAnimeList,
+                        manga = listOf(displayManga(6L, "MyAnimeList")),
+                    ),
+                )
+            coEvery { mockSimilarMangaRepository.fetchSimilar(uuid, false) } returns groups
+
+            // When
+            val viewModel = SimilarViewModel(uuid)
+            advanceUntilIdle()
+
+            // Then
+            val allDisplayManga = viewModel.similarScreenState.value.allDisplayManga
+            allDisplayManga.keys shouldContainExactlyInAnyOrder
+                listOf(
+                    R.string.related_type,
+                    R.string.recommended_type,
+                    R.string.similar_type,
+                    R.string.manga_updates,
+                    R.string.anilist,
+                    R.string.myanimelist,
+                )
+            assertEquals(1L, allDisplayManga[R.string.related_type]?.single()?.mangaId)
+            assertEquals(2L, allDisplayManga[R.string.recommended_type]?.single()?.mangaId)
+            assertEquals(3L, allDisplayManga[R.string.similar_type]?.single()?.mangaId)
+            assertEquals(4L, allDisplayManga[R.string.manga_updates]?.single()?.mangaId)
+            assertEquals(5L, allDisplayManga[R.string.anilist]?.single()?.mangaId)
+            assertEquals(6L, allDisplayManga[R.string.myanimelist]?.single()?.mangaId)
+            assertFalse(viewModel.similarScreenState.value.isRefreshing)
+        }
+
+    @Test
+    fun `given empty mangaUUID when initialized then skips fetchSimilar`() = runTest {
+        // Given / When
+        val viewModel = SimilarViewModel("")
+        advanceUntilIdle()
+
+        // Then
+        coVerify(exactly = 0) { mockSimilarMangaRepository.fetchSimilar(any(), any()) }
+        viewModel.similarScreenState.value.allDisplayManga.shouldBeEmpty()
+        assertFalse(viewModel.similarScreenState.value.isRefreshing)
+    }
+}

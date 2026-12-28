@@ -1,11 +1,7 @@
-package eu.kanade.tachiyomi.ui.source.latest
+package org.nekomanga.data.repository
 
-import androidx.compose.ui.state.ToggleableState
-import com.github.michaelbull.result.Err
-import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.map
-import com.github.michaelbull.result.mapBoth
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.online.MangaDex
 import eu.kanade.tachiyomi.source.online.utils.getBlockedScanlatorGroupUUIDs
@@ -14,6 +10,8 @@ import eu.kanade.tachiyomi.util.manga.toDisplayManga
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.ScanlatorGroupRepository
 import org.nekomanga.data.database.repository.UploaderRepository
+import org.nekomanga.domain.display.DisplayPageQuery
+import org.nekomanga.domain.display.DisplayPageResult
 import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter
 import org.nekomanga.domain.manga.MangaContentRating
@@ -23,30 +21,29 @@ import org.nekomanga.domain.toDisplayResult
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class DisplayRepository(
+class DisplayRepositoryImpl(
     private val mangaDex: MangaDex = Injekt.get<SourceManager>().mangaDex,
     private val mangaRepository: MangaRepository = Injekt.get(),
     private val scanlatorGroupRepository: ScanlatorGroupRepository = Injekt.get(),
     private val uploaderRepository: UploaderRepository = Injekt.get(),
     private val mangaDexPreferences: MangaDexPreferences = Injekt.get(),
-) {
+) : DisplayRepository {
 
-    suspend fun getPage(
+    override suspend fun getPage(
         page: Int,
-        displayScreenType: DisplayScreenType,
+        query: DisplayPageQuery,
     ): Result<DisplayPageResult, ResultError> {
-        return when (displayScreenType) {
-            is DisplayScreenType.LatestChapters -> getLatestChapterPage(page)
-            is DisplayScreenType.List -> getListPage(displayScreenType.listUUID)
-            is DisplayScreenType.RecentlyAdded -> getRecentlyAddedPage(page)
-            is DisplayScreenType.PopularNewTitles -> getPopularNewTitles(page)
-            is DisplayScreenType.FeedUpdates -> getFeedUpdatesPage(page)
-            is DisplayScreenType.Tag -> getTagPage(displayScreenType.title.str, page)
-            is DisplayScreenType.AuthorByName -> getAuthorPage(displayScreenType.title.str)
-            is DisplayScreenType.AuthorWithUuid ->
-                getAuthorManga(page, displayScreenType.authorUUID)
-            is DisplayScreenType.GroupByName -> getGroupPage(displayScreenType.title.str)
-            is DisplayScreenType.GroupByUuid -> getGroupManga(page, displayScreenType.groupUUID)
+        return when (query) {
+            is DisplayPageQuery.LatestChapters -> getLatestChapterPage(page)
+            is DisplayPageQuery.MangaList -> getListPage(query.listUuid)
+            is DisplayPageQuery.RecentlyAdded -> getRecentlyAddedPage(page)
+            is DisplayPageQuery.PopularNewTitles -> getPopularNewTitles(page)
+            is DisplayPageQuery.FeedUpdates -> getFeedUpdatesPage(page)
+            is DisplayPageQuery.Tag -> getTagPage(query.tag, page)
+            is DisplayPageQuery.AuthorByName -> getAuthorPage(query.name)
+            is DisplayPageQuery.AuthorByUuid -> getAuthorManga(page, query.authorUuid)
+            is DisplayPageQuery.GroupByName -> getGroupPage(query.name)
+            is DisplayPageQuery.GroupByUuid -> getGroupManga(page, query.groupUuid)
         }
     }
 
@@ -76,7 +73,6 @@ class DisplayRepository(
         page: Int,
         authorUUID: String,
     ): Result<DisplayPageResult, ResultError> {
-
         return mangaDex
             .search(page, createContentRatingFilter().copy(authorId = Filter.AuthorId(authorUUID)))
             .map { mangaListPage ->
@@ -118,21 +114,15 @@ class DisplayRepository(
         val blockedUploaderUUIDs =
             getBlockedUploaderUUIDs(mangaDexPreferences, uploaderRepository, mangaDex)
 
-        return mangaDex
-            .feedUpdates(page, blockedGroupUUIDs, blockedUploaderUUIDs)
-            .mapBoth(
-                success = { mangaListPage ->
-                    val displayMangaList =
-                        mangaListPage.sourceManga.toDisplayManga(mangaRepository, mangaDex.id)
-                    Ok(
-                        DisplayPageResult(
-                            hasNextPage = mangaListPage.hasNextPage,
-                            displayManga = displayMangaList.toList(),
-                        ),
-                    )
-                },
-                failure = { Err(it) },
+        return mangaDex.feedUpdates(page, blockedGroupUUIDs, blockedUploaderUUIDs).map {
+            mangaListPage ->
+            val displayMangaList =
+                mangaListPage.sourceManga.toDisplayManga(mangaRepository, mangaDex.id)
+            DisplayPageResult(
+                hasNextPage = mangaListPage.hasNextPage,
+                displayManga = displayMangaList.toList(),
             )
+        }
     }
 
     private suspend fun getLatestChapterPage(page: Int): Result<DisplayPageResult, ResultError> {
@@ -141,56 +131,37 @@ class DisplayRepository(
         val blockedUploaderUUIDs =
             getBlockedUploaderUUIDs(mangaDexPreferences, uploaderRepository, mangaDex)
 
-        return mangaDex
-            .latestChapters(page, blockedGroupUUIDs, blockedUploaderUUIDs)
-            .mapBoth(
-                success = { mangaListPage ->
-                    val displayMangaList =
-                        mangaListPage.sourceManga.toDisplayManga(mangaRepository, mangaDex.id)
-                    Ok(
-                        DisplayPageResult(
-                            hasNextPage = mangaListPage.hasNextPage,
-                            displayManga = displayMangaList.toList(),
-                        ),
-                    )
-                },
-                failure = { Err(it) },
+        return mangaDex.latestChapters(page, blockedGroupUUIDs, blockedUploaderUUIDs).map {
+            mangaListPage ->
+            val displayMangaList =
+                mangaListPage.sourceManga.toDisplayManga(mangaRepository, mangaDex.id)
+            DisplayPageResult(
+                hasNextPage = mangaListPage.hasNextPage,
+                displayManga = displayMangaList.toList(),
             )
+        }
     }
 
     private suspend fun getListPage(listUUID: String): Result<DisplayPageResult, ResultError> {
-        return mangaDex
-            .fetchAllList(listUUID)
-            .mapBoth(
-                success = { listResults ->
-                    val displayMangaList =
-                        listResults.sourceManga.toDisplayManga(mangaRepository, mangaDex.id)
-                    Ok(DisplayPageResult(displayManga = displayMangaList.toList()))
-                },
-                failure = { Err(it) },
-            )
+        return mangaDex.fetchAllList(listUUID).map { listResults ->
+            val displayMangaList =
+                listResults.sourceManga.toDisplayManga(mangaRepository, mangaDex.id)
+            DisplayPageResult(displayManga = displayMangaList.toList())
+        }
     }
 
     private suspend fun getRecentlyAddedPage(page: Int): Result<DisplayPageResult, ResultError> {
-        return mangaDex
-            .recentlyAdded(page)
-            .mapBoth(
-                success = { listResults ->
-                    val displayMangaList =
-                        listResults.sourceManga.toDisplayManga(mangaRepository, mangaDex.id)
-                    Ok(
-                        DisplayPageResult(
-                            hasNextPage = listResults.hasNextPage,
-                            displayManga = displayMangaList.toList(),
-                        ),
-                    )
-                },
-                failure = { Err(it) },
+        return mangaDex.recentlyAdded(page).map { listResults ->
+            val displayMangaList =
+                listResults.sourceManga.toDisplayManga(mangaRepository, mangaDex.id)
+            DisplayPageResult(
+                hasNextPage = listResults.hasNextPage,
+                displayManga = displayMangaList.toList(),
             )
+        }
     }
 
     private suspend fun getTagPage(tag: String, page: Int): Result<DisplayPageResult, ResultError> {
-
         val enabledContentRatings = mangaDexPreferences.visibleContentRatings().get()
         val contentRatings =
             MangaContentRating.getOrdered()
@@ -216,47 +187,29 @@ class DisplayRepository(
                 blankFilter.copy(
                     tags =
                         blankFilter.tags
-                            .map {
-                                if (it.tag.prettyPrint.equals(tag, true))
-                                    it.copy(state = ToggleableState.On)
-                                else it
-                            }
+                            .map { if (it.tag.prettyPrint.equals(tag, true)) it.include() else it }
                             .toList(),
                 )
             }
 
-        return mangaDex
-            .search(page, filters)
-            .mapBoth(
-                success = { mangaListPage ->
-                    val displayMangaList =
-                        mangaListPage.sourceManga.toDisplayManga(mangaRepository, mangaDex.id)
-                    Ok(
-                        DisplayPageResult(
-                            hasNextPage = mangaListPage.hasNextPage,
-                            displayManga = displayMangaList.toList(),
-                        ),
-                    )
-                },
-                failure = { Err(it) },
+        return mangaDex.search(page, filters).map { mangaListPage ->
+            val displayMangaList =
+                mangaListPage.sourceManga.toDisplayManga(mangaRepository, mangaDex.id)
+            DisplayPageResult(
+                hasNextPage = mangaListPage.hasNextPage,
+                displayManga = displayMangaList.toList(),
             )
+        }
     }
 
     private suspend fun getPopularNewTitles(page: Int): Result<DisplayPageResult, ResultError> {
-        return mangaDex
-            .popularNewTitles(page)
-            .mapBoth(
-                success = { listResults ->
-                    val displayMangaList =
-                        listResults.sourceManga.toDisplayManga(mangaRepository, mangaDex.id)
-                    Ok(
-                        DisplayPageResult(
-                            hasNextPage = listResults.hasNextPage,
-                            displayManga = displayMangaList.toList(),
-                        ),
-                    )
-                },
-                failure = { Err(it) },
+        return mangaDex.popularNewTitles(page).map { listResults ->
+            val displayMangaList =
+                listResults.sourceManga.toDisplayManga(mangaRepository, mangaDex.id)
+            DisplayPageResult(
+                hasNextPage = listResults.hasNextPage,
+                displayManga = displayMangaList.toList(),
             )
+        }
     }
 }

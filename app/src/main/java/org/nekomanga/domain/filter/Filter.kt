@@ -55,7 +55,9 @@ sealed class Filter {
     data class Status(val status: MangaStatus, val state: Boolean) : Filter()
 
     @kotlinx.serialization.Serializable
-    data class Tag(val tag: MangaTag, val state: ToggleableState) : Filter()
+    data class Tag(val tag: MangaTag, val state: ToggleableState) : Filter() {
+        fun include(): Tag = copy(state = ToggleableState.On)
+    }
 
     @kotlinx.serialization.Serializable
     data class HasAvailableChapters(val state: Boolean = false) : Filter()
