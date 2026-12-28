@@ -119,6 +119,13 @@ object DatabaseMigrations {
             }
         }
 
+    val MIGRATION_47_48 =
+        object : Migration(47, 48) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE manga ADD COLUMN manga_year INTEGER")
+            }
+        }
+
     private fun tableExists(db: SupportSQLiteDatabase, tableName: String): Boolean {
         db.query("SELECT name FROM sqlite_master WHERE type='table' AND name=?", arrayOf(tableName))
             .use { cursor ->

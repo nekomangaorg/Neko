@@ -61,6 +61,8 @@ interface SManga : Serializable {
 
     var last_chapter_number: Int?
 
+    var year: Int?
+
     var alt_titles: String?
 
     fun setAltTitles(altTitles: List<String>?) {
@@ -126,6 +128,8 @@ interface SManga : Serializable {
         last_volume_number = other.last_volume_number
 
         last_chapter_number = other.last_chapter_number
+
+        year = other.year
 
         missing_chapters = other.missing_chapters
 

@@ -359,6 +359,57 @@ class DatabaseMigrationsTest {
         assertEquals(0, chNegDur.hiddenFromFeed)
     }
 
+    @Test
+    fun `given MIGRATION_47_48 when migrate then adds nullable manga_year column, preserves existing rows, and allows updates`() {
+        // Given: populated v47 database (v46 + MIGRATION_46_47)
+        insertManga(id = 1L, url = "/manga/1", title = "Berserk", userTitle = null)
+        insertManga(id = 2L, url = "/manga/2", title = "Monster", userTitle = "My Monster")
+        DatabaseMigrations.MIGRATION_46_47.migrate(db)
+
+        // When
+        val migration = DatabaseMigrations.MIGRATION_47_48
+        migration.migrate(db)
+
+        // Then: migration version bounds and PRAGMA table_info(manga)
+        assertEquals(47, migration.startVersion)
+        assertEquals(48, migration.endVersion)
+
+        val mangaColumns = queryTableInfo("manga")
+        val yearColumn = mangaColumns.firstOrNull { it.name == "manga_year" }
+        assertEquals(
+            ColumnInfo(
+                name = "manga_year",
+                type = "INTEGER",
+                notNull = 0,
+                defaultValue = null,
+                pk = 0,
+            ),
+            yearColumn,
+        )
+
+        // Existing rows preserve data with manga_year IS NULL
+        db.query("SELECT id, title, user_title, manga_year FROM manga ORDER BY id").use { cursor ->
+            assertTrue(cursor.moveToNext())
+            assertEquals(1L, cursor.getLong(0))
+            assertEquals("Berserk", cursor.getString(1))
+            assertTrue(cursor.isNull(2))
+            assertTrue(cursor.isNull(3))
+
+            assertTrue(cursor.moveToNext())
+            assertEquals(2L, cursor.getLong(0))
+            assertEquals("Monster", cursor.getString(1))
+            assertEquals("My Monster", cursor.getString(2))
+            assertTrue(cursor.isNull(3))
+        }
+
+        // Subsequent updates and reads of non-null manga_year succeed
+        db.execSQL("UPDATE manga SET manga_year = ? WHERE id = ?", arrayOf<Any>(1989, 1L))
+        db.query("SELECT manga_year FROM manga WHERE id = ?", arrayOf<Any>(1L)).use { cursor ->
+            assertTrue(cursor.moveToNext())
+            assertEquals(1989, cursor.getInt(0))
+        }
+    }
+
     private fun createV46Tables(db: SupportSQLiteDatabase) {
         db.execSQL(
             """

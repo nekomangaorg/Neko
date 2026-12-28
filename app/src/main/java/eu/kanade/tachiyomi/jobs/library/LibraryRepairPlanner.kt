@@ -135,6 +135,7 @@ class LibraryRepairPlanner(
             repliesCount = donor.repliesCount,
             lastVolumeNumber = donor.lastVolumeNumber,
             lastChapterNumber = donor.lastChapterNumber,
+            year = donor.year,
             dynamicCover = donor.dynamicCover,
             initialized = donor.initialized,
             userTitle = rows.firstSet(keeper) { it.userTitle },

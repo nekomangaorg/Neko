@@ -102,6 +102,7 @@ fun MangaDetailsHeader(
                         stats = mangaDetailScreenState.manga.stats,
                         langFlag = mangaDetailScreenState.manga.langFlag,
                         status = mangaDetailScreenState.manga.status,
+                        year = mangaDetailScreenState.manga.year,
                         lastChapter =
                             mangaDetailScreenState.manga.lastVolume to
                                 mangaDetailScreenState.manga.lastChapter,

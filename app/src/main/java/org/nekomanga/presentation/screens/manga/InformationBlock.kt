@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.utils.MdLang
@@ -49,7 +51,11 @@ import org.nekomanga.presentation.components.dropdown.SimpleDropDownItem
 import org.nekomanga.presentation.components.dropdown.SimpleDropdownMenu
 import org.nekomanga.presentation.components.icons.MergeCheckIcon
 import org.nekomanga.presentation.components.theme.ThemeColorState
+import org.nekomanga.presentation.components.theme.defaultThemeColorState
 import org.nekomanga.presentation.theme.Size
+import org.nekomanga.presentation.theme.ThemeConfig
+import org.nekomanga.presentation.theme.ThemeConfigProvider
+import org.nekomanga.presentation.theme.ThemedPreviews
 
 @Composable
 fun InformationBlock(
@@ -61,6 +67,7 @@ fun InformationBlock(
     stats: Stats?,
     langFlag: String?,
     status: Int,
+    year: Int? = null,
     lastChapter: Pair<Int?, Int?>,
     isPornographic: Boolean,
     missingChapters: String?,
@@ -72,9 +79,6 @@ fun InformationBlock(
     creatorCopyClick: (String) -> Unit = {},
     creatorSearchClick: (String) -> Unit = {},
 ) {
-
-    val context = LocalContext.current
-
     val highAlpha =
         MaterialTheme.colorScheme.onSurface.copy(alpha = NekoColors.highAlphaLowContrast)
     val mediumAlpha =
@@ -93,21 +97,32 @@ fun InformationBlock(
             }
         }
 
+    val statusString =
+        if (status != 0) {
+            val statusRes =
+                when (status) {
+                    SManga.ONGOING -> R.string.ongoing
+                    SManga.COMPLETED -> R.string.completed
+                    SManga.LICENSED -> R.string.licensed
+                    SManga.PUBLICATION_COMPLETE -> R.string.publication_complete
+                    SManga.HIATUS -> R.string.hiatus
+                    SManga.CANCELLED -> R.string.cancelled
+                    else -> R.string.unknown
+                }
+            stringResource(statusRes)
+        } else {
+            null
+        }
+
     val statusText =
-        remember(status, lastChapter) {
+        remember(statusString, year, lastChapter) {
             val statusLine = mutableListOf<String>()
-            if (status != 0) {
-                val statusRes =
-                    when (status) {
-                        SManga.ONGOING -> R.string.ongoing
-                        SManga.COMPLETED -> R.string.completed
-                        SManga.LICENSED -> R.string.licensed
-                        SManga.PUBLICATION_COMPLETE -> R.string.publication_complete
-                        SManga.HIATUS -> R.string.hiatus
-                        SManga.CANCELLED -> R.string.cancelled
-                        else -> R.string.unknown
-                    }
-                statusLine.add(context.getString(statusRes))
+            if (statusString != null) {
+                statusLine.add(statusString)
+            }
+
+            if (year != null && year > 0) {
+                statusLine.add(year.toString())
             }
 
             val (volume, chapter) = lastChapter
@@ -323,4 +338,79 @@ private fun CreatorDropdown(
                 }
                 .toList(),
     )
+}
+
+@Preview
+@Composable
+private fun InformationBlockWithoutYearPreview(
+    @PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig,
+) {
+    ThemedPreviews(themeConfig) {
+        InformationBlock(
+            themeColorState = defaultThemeColorState(),
+            title = "Sample Manga Title",
+            author = "Author Name",
+            artist = "Artist Name",
+            stats = Stats(rating = "8.75", follows = "12345", repliesCount = "42"),
+            langFlag = "ja",
+            status = SManga.COMPLETED,
+            year = null,
+            lastChapter = 12 to 105,
+            isPornographic = false,
+            missingChapters = null,
+            estimatedMissingChapters = null,
+            isExpanded = false,
+            showMergedIcon = false,
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun InformationBlockWithYearPreview(
+    @PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig,
+) {
+    ThemedPreviews(themeConfig) {
+        InformationBlock(
+            themeColorState = defaultThemeColorState(),
+            title = "Sample Manga Title",
+            author = "Author Name",
+            artist = "Artist Name",
+            stats = Stats(rating = "8.75", follows = "12345", repliesCount = "42"),
+            langFlag = "ja",
+            status = SManga.COMPLETED,
+            year = 2019,
+            lastChapter = 12 to 105,
+            isPornographic = false,
+            missingChapters = null,
+            estimatedMissingChapters = null,
+            isExpanded = false,
+            showMergedIcon = false,
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun InformationBlockYearOnlyPreview(
+    @PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig,
+) {
+    ThemedPreviews(themeConfig) {
+        InformationBlock(
+            themeColorState = defaultThemeColorState(),
+            title = "Sample Manga Title",
+            author = "Author Name",
+            artist = "Author Name",
+            stats = null,
+            langFlag = "ja",
+            status = SManga.UNKNOWN,
+            year = 2019,
+            lastChapter = null to null,
+            isPornographic = false,
+            missingChapters = null,
+            estimatedMissingChapters = null,
+            isExpanded = false,
+            showMergedIcon = false,
+        )
+    }
 }

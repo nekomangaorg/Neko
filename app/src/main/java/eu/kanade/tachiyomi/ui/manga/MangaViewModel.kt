@@ -310,6 +310,7 @@ class MangaViewModel(
                             stats = coreManga.stats,
                             lastVolume = coreManga.lastVolume,
                             lastChapter = coreManga.lastChapter,
+                            year = coreManga.year,
                             externalLinks = coreManga.externalLinks,
                             currentArtwork = controllers.artwork.currentArtwork,
                             alternativeArtwork = controllers.artwork.alternativeArtwork,
@@ -371,6 +372,7 @@ class MangaViewModel(
                             status = mangaItem.status,
                             lastVolume = mangaItem.lastVolumeNumber,
                             lastChapter = mangaItem.lastChapterNumber,
+                            year = mangaItem.year,
                         )
                     }
                 }
@@ -805,6 +807,7 @@ class MangaViewModel(
         val stats: Stats? = null,
         val lastVolume: Int? = null,
         val lastChapter: Int? = null,
+        val year: Int? = null,
         val externalLinks: List<ExternalLink> = emptyList(),
     )
 

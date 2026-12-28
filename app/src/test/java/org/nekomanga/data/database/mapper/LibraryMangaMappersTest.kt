@@ -218,11 +218,37 @@ class LibraryMangaMappersTest {
         result.read shouldBe 4
     }
 
+    @Test
+    fun `given LibraryMangaRaw with year and null year when mapped to LibraryManga then year is preserved`() {
+        // Given
+        val rawWithYear = createLibraryMangaRaw(unread = "", hasRead = "", year = 2019)
+        val rawWithoutYear = createLibraryMangaRaw(unread = "", hasRead = "", year = null)
+
+        // When
+        val mappedWithYear =
+            rawWithYear.toLibraryManga(
+                blockedGroups = emptySet(),
+                blockedUploaders = emptySet(),
+                scanlatorFilterOption = ScanlatorFilterOption.ALL,
+            )
+        val mappedWithoutYear =
+            rawWithoutYear.toLibraryManga(
+                blockedGroups = emptySet(),
+                blockedUploaders = emptySet(),
+                scanlatorFilterOption = ScanlatorFilterOption.ALL,
+            )
+
+        // Then
+        mappedWithYear.year shouldBe 2019
+        mappedWithoutYear.year shouldBe null
+    }
+
     private fun createLibraryMangaRaw(
         unread: String,
         hasRead: String,
         filteredScanlators: String? = null,
         isMerged: Boolean = false,
+        year: Int? = null,
     ): LibraryMangaRaw {
         val mangaEntity =
             MangaEntity(
@@ -260,6 +286,7 @@ class LibraryMangaMappersTest {
                 mergeMangaUrl = null,
                 lastVolumeNumber = null,
                 lastChapterNumber = null,
+                year = year,
                 mergeMangaImageUrl = null,
                 altTitles = null,
                 userCover = null,

@@ -77,6 +77,8 @@ open class MangaImpl : Manga {
 
     override var last_chapter_number: Int? = null
 
+    override var year: Int? = null
+
     override var alt_titles: String? = null
 
     override var user_cover: String? = null

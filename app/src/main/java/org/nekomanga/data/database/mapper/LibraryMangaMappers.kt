@@ -54,6 +54,7 @@ fun LibraryMangaRaw.toLibraryManga(
         this.merge_manga_url = baseManga.merge_manga_url
         this.last_volume_number = baseManga.last_volume_number
         this.last_chapter_number = baseManga.last_chapter_number
+        this.year = baseManga.year
         this.merge_manga_image_url = baseManga.merge_manga_image_url
         this.alt_titles = baseManga.alt_titles
         this.user_cover = baseManga.user_cover
