@@ -25,17 +25,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
 
-    <!-- Allows resolving the default browser for opening external links -->
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="https" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="http" />
-        </intent>
-    </queries>
+    <!-- Allows PackageManager to resolve installed browser packages on Android 11+ so MangaDex
+         links open in the user's default browser instead of re-opening Neko via deep links. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
 
 
     <!-- Remove permission from Firebase dependency -->
