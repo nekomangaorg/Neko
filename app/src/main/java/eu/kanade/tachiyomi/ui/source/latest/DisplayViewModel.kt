@@ -103,12 +103,15 @@ class DisplayViewModel(val displayScreenType: DisplayScreenType) : ViewModel() {
                 val isDisplayResult = _displayScreenState.value.isDisplayResult
 
                 if (isDisplayResult) {
-                    _displayScreenState.update {
-                        it.copy(
+                    val results = items.first().displayResult
+                    _displayScreenState.update { state ->
+                        state.copy(
                             isLoading = false,
                             page = newKey,
                             endReached = !hasNextPage,
-                            alternativeDisplay = items.first().displayResult,
+                            pagesWithoutNewItem =
+                                if (results.isEmpty()) state.pagesWithoutNewItem + 1 else 0,
+                            alternativeDisplay = results,
                         )
                     }
                 } else {

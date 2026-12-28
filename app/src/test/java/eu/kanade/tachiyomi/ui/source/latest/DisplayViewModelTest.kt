@@ -574,6 +574,42 @@ class DisplayViewModelTest {
         }
 
     @Test
+    fun `given a name search with empty pages when 10 pages showed nothing then waits for the user`() =
+        runTest {
+            // Given
+            val result = DisplayResult(title = "One", information = "", uuid = "1")
+            coEvery { mockDisplayRepository.getPage(any(), any()) } coAnswers
+                {
+                    val page = firstArg<Int>()
+                    requestedPages += page
+                    delay(1.seconds)
+                    Ok(
+                        DisplayPageResult(
+                            hasNextPage = true,
+                            displayResult = if (page == 12) listOf(result) else emptyList(),
+                        ),
+                    )
+                }
+
+            // When 1
+            val viewModel = DisplayViewModel(DisplayScreenType.AuthorByName(UiText.String("One")))
+            advanceUntilIdle()
+
+            // Then 1
+            requestedPages shouldContainExactly (1..10).toList()
+            viewModel.state.loadingPaused shouldBe true
+
+            // When 2
+            viewModel.loadNextItems()
+            advanceUntilIdle()
+
+            // Then 2
+            requestedPages shouldContainExactly (1..12).toList()
+            viewModel.state.visibleItemCount shouldBe 1
+            viewModel.state.showLoadMore shouldBe false
+        }
+
+    @Test
     fun `given a list or a name search without results when it ends then has nothing to show`() =
         runTest {
             listOf(
