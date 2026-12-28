@@ -12,7 +12,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko records reading session duration (`time_read`) in [`HistoryEntity.kt`](../../../app/src/main/java/org/nekomanga/data/database/entity/HistoryEntity.kt) and durable daily reading buckets in [Decoupled Reading History for Statistics](decouple_reading_history_stats_proposal.md). [`ChapterEntity.kt`](../../../app/src/main/java/org/nekomanga/data/database/entity/ChapterEntity.kt) tracks `last_page_read` and `pages_left`, and [`ReaderViewModel.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderViewModel.kt) knows the loaded page count of the active chapter.
+> Neko records reading session duration (`time_read`) in [`HistoryEntity.kt`](../../../app/src/main/java/org/nekomanga/data/database/entity/HistoryEntity.kt) and durable daily reading buckets in [`ReadingHistoryStatEntity.kt`](../../../app/src/main/java/org/nekomanga/data/database/entity/ReadingHistoryStatEntity.kt). [`ChapterEntity.kt`](../../../app/src/main/java/org/nekomanga/data/database/entity/ChapterEntity.kt) tracks `last_page_read` and `pages_left`, and [`ReaderViewModel.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderViewModel.kt) knows the loaded page count of the active chapter.
 >
 > **What This Proposal Adds:**
 > Neko currently displays only total lifetime duration in Statistics and raw unread chapter counts on Manga Details. It does not estimate how long a chapter or unread backlog will take to finish. This proposal adds a personal **Reading Speed & Time-Remaining Estimator** for Manga Details and the Reader overlay.
