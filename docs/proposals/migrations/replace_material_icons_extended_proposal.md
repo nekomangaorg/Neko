@@ -78,7 +78,7 @@ Each unique icon gets one row sorted by usage count (highest first), making high
 To keep call sites clean and easy to refactor:
 
 - Prefer `ImageVector.vectorResource(R.drawable.ic_...)` or `painterResource(R.drawable.ic_...)` inside `Icon(...)` calls.
-- Where a data model or state object requires a non-composable icon identifier (for example, navigation tabs, toolbar actions, or settings items), pass `@DrawableRes val iconRes: Int` instead of `ImageVector`. This also helps resolve layer inversions tracked in Phase 5 Step 17 of [docs/proposals/README.md](../README.md).
+- Where a data model or state object requires a non-composable icon identifier (for example, navigation tabs, toolbar actions, or settings items), pass `@DrawableRes val iconRes: Int` instead of `ImageVector`. This also helps resolve layer inversions tracked in Phase 5 Step 17 of [docs/README.md](../../README.md).
 - Ensure every replacement XML drawable uses `android:tint="?attr/colorControlNormal"` or `#FFFFFFFF` path fills so Material 3 `Icon(tint = ...)` applies theme colors accurately.
 
 ### 4.2 Incremental Batching

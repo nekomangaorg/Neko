@@ -14,7 +14,7 @@
 > **Current Codebase Baseline:**
 > [`settings.gradle.kts`](../../../settings.gradle.kts) currently defines four modules: `:app`, `:core`, `:constants`, and `:baselineprofile`. Nearly all domain models, UseCases, Room entities/DAOs, repositories, network clients, trackers, merged sources, and Jetpack Compose UI screens live together inside `:app`.
 >
-> **Prerequisites**: [docs/proposals/README.md](../README.md) Phase 5 (Step 16: Decouple Remaining Presentation Repositories; Step 17: Eliminate Data & Domain Layer Inversions) removes Compose and presentation imports from `org.nekomanga.domain.*` and `org.nekomanga.data.*`. Those cleanups directly prepare `:app` for physical module extraction.
+> **Prerequisites**: [docs/README.md](../../README.md) Phase 5 (Step 16: Decouple Remaining Presentation Repositories; Step 17: Eliminate Data & Domain Layer Inversions) removes Compose and presentation imports from `org.nekomanga.domain.*` and `org.nekomanga.data.*`. Those cleanups directly prepare `:app` for physical module extraction.
 >
 > **What This Proposal Adds:**
 > This proposal defines the target multi-module Gradle graph (`:constants`, `:core`, `:domain`, `:data`, `:app`, `:baselineprofile`) and a low-risk, strangler-fig extraction sequence so architecture boundaries are enforced by the compiler.
@@ -93,7 +93,7 @@ graph TD
 
 ## 4. Phased Extraction Roadmap
 
-- [ ] **Phase 0 (Prerequisite)**: Finish Decoupling Phase 5 Steps 16–17 from [docs/proposals/README.md](../README.md) so `domain/` and `data/` have zero `ui/` or `presentation/` imports.
+- [ ] **Phase 0 (Prerequisite)**: Finish Decoupling Phase 5 Steps 16–17 from [docs/README.md](../../README.md) so `domain/` and `data/` have zero `ui/` or `presentation/` imports.
 - [ ] **Phase 1**: Create empty `:domain` (`kotlin("jvm")`) module in [`settings.gradle.kts`](../../../settings.gradle.kts) and wire `compose_compiler_config.conf`. Move pure domain enums, models, and pure UseCases + their JVM unit tests into `:domain`.
 - [ ] **Phase 2**: Move repository interfaces into `:domain` (decoupling them from legacy `eu.kanade.tachiyomi.data.database.models.*` types as [Legacy Database Models Migration Plan](../../migrations/legacy_database_models_migration_plan.md) progresses).
 - [ ] **Phase 3**: Create `:data` (`com.android.library`) module. Move Room `AppDatabase`, entities, DAOs, migrations, and exported schema JSONs (preserving Room migration tests and KSP `schemaDirectory` config).
