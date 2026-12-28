@@ -14,7 +14,7 @@
 > **Current Codebase Baseline:**
 > Neko has already moved actual page rendering into Jetpack Compose via [`ComposePagerViewer.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposePagerViewer.kt) and [`ComposeWebtoonViewer.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposeWebtoonViewer.kt). However, [`ReaderActivity.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt) still instantiates and calls imperative viewer wrappers: [`BaseViewer.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/BaseViewer.kt), [`PagerViewer.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/pager/PagerViewer.kt) (`L2RPagerViewer`, `R2LPagerViewer`, `VerticalPagerViewer`), and [`WebtoonViewer.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/webtoon/WebtoonViewer.kt), which still hold direct `ReaderActivity` references and `Injekt.get()` calls.
 >
-> **Coordination Note**: Aligns directly with [Reader Domain Controller Migration Plan](../../migrations/reader_domain_controller_migration_plan.md) and Phase 6 Step 20 of [docs/proposals/README.md](../README.md).
+> **Coordination Note**: Aligns directly with [Reader Domain Controller Migration Plan](../../migrations/reader_domain_controller_migration_plan.md) and Phase 6 Step 20 of [docs/README.md](../../README.md).
 >
 > **What This Proposal Adds:**
 > This proposal eliminates the legacy imperative `BaseViewer` adapter shell so `ReaderActivity` renders `ComposePagerViewer` and `ComposeWebtoonViewer` directly from `ReaderViewModel`'s unidirectional Compose state and event flows.

@@ -60,7 +60,7 @@ flowchart TD
     LegacyInjekt --> OldSlice["Remaining Unmigrated Classes"]
 ```
 
-1. **Prerequisites First**: Complete Decoupling Phases 5–7 from [docs/proposals/README.md](../README.md) so UI Composables, `BroadcastReceiver`s, and helper functions no longer call `Injekt.get()` directly.
+1. **Prerequisites First**: Complete Decoupling Phases 5–7 from [docs/README.md](../../README.md) so UI Composables, `BroadcastReceiver`s, and helper functions no longer call `Injekt.get()` directly.
 2. **Phase 1 — Build Proof of Concept & Publish ADR**:
    - Prototype `AppGraph` on one vertical slice (for example, `StatsViewModel` + `ReadingHistoryStatRepository` + `AggregateDetailedStatsUseCase`) with both candidates (or selected candidate) to measure incremental compile impact.
    - Publish `docs/adr/yyyy-mm-dd-<chosen-di>.md` superseding `2016-06-14-injekt-dependency-injection.md`.
