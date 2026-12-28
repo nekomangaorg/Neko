@@ -6,11 +6,14 @@ import org.nekomanga.presentation.screens.settings.widgets.SearchTerm
 
 /** One row in the list of a settings page. */
 internal sealed interface PreferenceRow {
-    /** Unique in the list, also for two settings with the same title in different groups. */
+    /**
+     * Unique in the list, also for a setting and a group with the same title, and for two settings
+     * with the same title in different groups.
+     */
     val key: String
 
     data class Header(val title: String) : PreferenceRow {
-        override val key = title
+        override val key = "header:$title"
     }
 
     data class Setting(
@@ -18,7 +21,8 @@ internal sealed interface PreferenceRow {
         val group: String?,
         val cardType: ListCardType,
     ) : PreferenceRow {
-        override val key = if (group == null) item.title else "$group-${item.title}"
+        override val key =
+            if (group == null) "setting:${item.title}" else "setting:$group-${item.title}"
     }
 }
 

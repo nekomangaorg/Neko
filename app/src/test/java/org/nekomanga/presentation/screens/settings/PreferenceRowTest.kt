@@ -151,6 +151,13 @@ class PreferenceRowTest {
     }
 
     @Test
+    fun `given a setting and a group with the same title when the page is shown then each row has its own key`() {
+        val rows = listOf(TextPreference(title = "Webtoon"), webtoon).toRows()
+
+        assertEquals(rows.size, rows.map { it.key }.toSet().size)
+    }
+
+    @Test
     fun `given a group when the page is shown then its cards join from the first to the last one`() {
         val single = PreferenceGroup("Navigation", preferenceItems = listOf(TextPreference("Pan")))
         val rows = listOf(TextPreference(title = "Debug"), webtoon, single).toRows()

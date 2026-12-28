@@ -1,6 +1,7 @@
 package org.nekomanga.presentation.screens.settings
 
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
@@ -28,26 +29,26 @@ import org.nekomanga.presentation.theme.Size
 /**
  * Preference Screen composable which contains a list of [Preference] items
  *
- * @param title the title of the page. A search result with this title belongs to the page
+ * @param titleRes the title of the page. A search result with this title belongs to the page
  * @param items [Preference] items which should be displayed on the preference screen. An item can
  *   be a single [PreferenceItem] or a group ([Preference.PreferenceGroup])
  * @param modifier [Modifier] to be applied to the preferenceScreen layout
  */
 @Composable
 fun PreferenceScreen(
-    title: String,
+    @StringRes titleRes: Int,
     items: List<Preference>,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val state = rememberLazyListState()
-    val rows = items.toRows()
+    val rows = remember(items) { items.toRows() }
     val currentRows by rememberUpdatedState(rows)
     var highlightedRow by remember { mutableStateOf<String?>(null) }
     val activity = LocalActivity.current
 
     // With two panes, the page that closes and the page that opens are on screen together
-    val result = SearchableSettings.openedResult?.takeIf { it.pageTitle == title }
+    val result = SearchableSettings.openedResult?.takeIf { it.pageTitleRes == titleRes }
     LaunchedEffect(result) {
         if (result == null) return@LaunchedEffect
         try {

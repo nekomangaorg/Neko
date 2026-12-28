@@ -39,7 +39,7 @@ internal abstract class SearchableSettings(
             },
         ) { contentPadding ->
             PreferenceScreen(
-                title = title,
+                titleRes = getTitleRes(),
                 items = getPreferences(),
                 contentPadding = contentPadding,
             )
@@ -56,4 +56,4 @@ internal abstract class SearchableSettings(
  * A search result that the user tapped. It is not a data class, because each tap must scroll to the
  * setting again.
  */
-internal class OpenedSearchResult(val pageTitle: String, val term: SearchTerm)
+internal class OpenedSearchResult(@StringRes val pageTitleRes: Int, val term: SearchTerm)

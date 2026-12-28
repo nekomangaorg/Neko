@@ -12,7 +12,7 @@ import org.nekomanga.presentation.screens.settings.highlightBackground
 import org.nekomanga.presentation.theme.Size
 
 @Composable
-fun PreferenceGroupHeader(title: String, highlighted: Boolean) {
+fun PreferenceGroupHeader(title: String, highlighted: Boolean = false) {
     Box(
         contentAlignment = Alignment.CenterStart,
         modifier =

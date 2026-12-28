@@ -13,7 +13,7 @@ import eu.kanade.tachiyomi.util.system.getActivity
 import java.util.Date
 import org.nekomanga.R
 import org.nekomanga.core.security.SecurityPreferences
-import org.nekomanga.presentation.extensions.collectAsState
+import org.nekomanga.presentation.extensions.collectAsStateWithLifecycle
 import org.nekomanga.presentation.screens.settings.Preference
 import org.nekomanga.presentation.screens.settings.widgets.SearchTerm
 
@@ -28,7 +28,7 @@ internal class SecuritySettingsScreen(
     @Composable
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
-        val requireUnlock by securityPreferences.useBiometrics().collectAsState()
+        val requireUnlock by securityPreferences.useBiometrics().collectAsStateWithLifecycle()
         return listOf(
             Preference.PreferenceItem.SwitchPreference(
                 pref = securityPreferences.useBiometrics(),

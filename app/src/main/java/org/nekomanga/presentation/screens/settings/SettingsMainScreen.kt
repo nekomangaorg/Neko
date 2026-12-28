@@ -1,5 +1,6 @@
 package org.nekomanga.presentation.screens.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -93,7 +94,7 @@ fun SettingsMainScreen(
             SearchResult(contentPadding = contentPadding, searchKey = searchText) { result ->
                 SearchableSettings.openedResult =
                     OpenedSearchResult(
-                        pageTitle = result.settingsStringTitle,
+                        pageTitleRes = result.titleRes,
                         term = result.searchTerm,
                     )
                 val route =
@@ -310,7 +311,7 @@ private fun SearchResult(
                             // Map result data
                             .map { searchTerm ->
                                 SearchResultItem(
-                                    settingsStringTitle = settingsData.settingsStringTitle,
+                                    titleRes = settingsData.titleRes,
                                     settingScreenType = settingsData.settingScreenType,
                                     searchTerm = searchTerm,
                                 )
@@ -357,73 +358,74 @@ private fun searchTerms() =
     listOf(
         SettingsData(
             settingScreenType = SettingsScreenType.General,
-            settingsStringTitle = stringResource(R.string.general),
+            titleRes = R.string.general,
             contents = GeneralSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Appearance,
-            settingsStringTitle = stringResource(R.string.appearance),
+            titleRes = R.string.appearance,
             contents = AppearanceSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Library,
-            settingsStringTitle = stringResource(R.string.library),
+            titleRes = R.string.library,
             contents = LibrarySettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.DataAndStorage,
-            settingsStringTitle = stringResource(R.string.data_storage),
+            titleRes = R.string.data_storage,
             contents = DataStorageSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.MangaDex,
-            settingsStringTitle = stringResource(R.string.site_specific_settings),
+            titleRes = R.string.site_specific_settings,
             contents = MangaDexSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.MergeSource,
-            settingsStringTitle = stringResource(R.string.merge_source_settings),
+            titleRes = R.string.merge_source_settings,
             contents = MergeSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Reader,
-            settingsStringTitle = stringResource(R.string.reader_settings),
+            titleRes = R.string.reader_settings,
             contents = ReaderSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Downloads,
-            settingsStringTitle = stringResource(R.string.downloads),
+            titleRes = R.string.downloads,
             contents = DownloadSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Tracking,
-            settingsStringTitle = stringResource(R.string.tracking),
+            titleRes = R.string.tracking,
             contents = TrackingSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Security,
-            settingsStringTitle = stringResource(R.string.security),
+            titleRes = R.string.security,
             contents = SecuritySettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Advanced,
-            settingsStringTitle = stringResource(R.string.advanced),
+            titleRes = R.string.advanced,
             contents = AdvancedSettingsScreen.getSearchTerms(),
         ),
     )
 
 private data class SettingsData(
     val settingScreenType: SettingsScreenType,
-    val settingsStringTitle: String,
+    @StringRes val titleRes: Int,
     val contents: List<SearchTerm>,
 )
 
 private data class SearchResultItem(
-    val settingsStringTitle: String,
+    @StringRes val titleRes: Int,
     val settingScreenType: SettingsScreenType,
     val searchTerm: SearchTerm,
 ) {
+    @Composable
     fun footer(): String {
-        return listOf(settingsStringTitle, searchTerm.group).mapNotNull { it }.joinToString(" → ")
+        return listOfNotNull(stringResource(titleRes), searchTerm.group).joinToString(" → ")
     }
 }
