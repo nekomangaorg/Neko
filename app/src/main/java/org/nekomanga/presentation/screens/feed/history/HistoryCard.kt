@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
+import java.util.Locale
 import jp.wasabeef.gap.Gap
 import org.nekomanga.R
 import org.nekomanga.domain.chapter.ChapterItem
@@ -386,7 +387,7 @@ private fun ScanlatorLine(scanlator: String, textColor: Color, style: TextStyle)
 }
 
 private val chapterDecimalFormat = ThreadLocal.withInitial {
-    DecimalFormat("#.###", DecimalFormatSymbols().apply { decimalSeparator = '.' })
+    DecimalFormat("#.###", DecimalFormatSymbols.getInstance(Locale.ROOT))
 }
 
 @Composable

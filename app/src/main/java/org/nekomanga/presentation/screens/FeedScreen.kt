@@ -136,6 +136,12 @@ fun FeedScreen(
 
     val feedScreenActions =
         remember(feedViewModel, openManga, context, snackbarHostState, scope) {
+            fun showSnackbarMessage(messageRes: Int) {
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(context.getString(messageRes))
+                }
+            }
             FeedScreenActions(
                 mangaClick = openManga,
                 chapterClick = { mangaId, chapterId ->
@@ -149,22 +155,8 @@ fun FeedScreen(
                 downloadClick = feedViewModel::downloadChapter,
                 toggleShowingDownloads = feedViewModel::toggleShowingDownloads,
                 updateLibrary = feedViewModel::toggleLibraryUpdate,
-                removedMangaClick = {
-                    scope.launch {
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        snackbarHostState.showSnackbar(
-                            context.getString(R.string.manga_no_longer_available),
-                        )
-                    }
-                },
-                removedChapterClick = {
-                    scope.launch {
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        snackbarHostState.showSnackbar(
-                            context.getString(R.string.chapter_no_longer_available),
-                        )
-                    }
-                },
+                removedMangaClick = { showSnackbarMessage(R.string.manga_no_longer_available) },
+                removedChapterClick = { showSnackbarMessage(R.string.chapter_no_longer_available) },
             )
         }
 
