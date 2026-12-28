@@ -21,9 +21,11 @@ import org.nekomanga.data.database.entity.MangaEntity
 import org.nekomanga.data.database.entity.ReadingHistoryStatEntity
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.SQLiteMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
+@SQLiteMode(SQLiteMode.Mode.NATIVE)
 class ReadingHistoryStatDaoTest {
 
     private lateinit var db: AppDatabase

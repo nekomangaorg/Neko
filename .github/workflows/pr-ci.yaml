@@ -33,8 +33,24 @@ jobs:
       - name: Install Android Build Tools
         run: echo "y" | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;29.0.3"
 
+      - name: Cache Gradle dependency JARs and Robolectric SDKs
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches/modules-2/files-2.1
+            ~/.gradle/caches/modules-2/metadata-*
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+            app/build/robolectric-sdks
+          key: gradle-jars-${{ runner.os }}-${{ hashFiles('gradle/*.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/build.gradle.kts', 'settings.gradle.kts') }}
+          restore-keys: |
+            gradle-jars-${{ runner.os }}-
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          cache-read-only: false
 
       - name: Run unit tests and build debug app
         run: ./gradlew testDebugUnitTest :app:assembleDebug

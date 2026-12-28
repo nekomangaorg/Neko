@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import com.hippo.unifile.UniFile
@@ -28,6 +29,7 @@ fun storageLocationPicker(
     storageDirPref: Preference<String>,
 ): ManagedActivityResultLauncher<Uri?, Uri?> {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     return rememberLauncherForActivityResult(
@@ -59,7 +61,7 @@ fun storageLocationPicker(
                     } else {
                         withUIContext {
                             context.toast(
-                                context.getString(
+                                resources.getString(
                                     R.string.invalid_location,
                                     directory.displayablePath,
                                 ),

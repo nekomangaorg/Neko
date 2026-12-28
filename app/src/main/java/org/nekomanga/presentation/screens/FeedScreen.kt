@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -96,6 +97,7 @@ fun FeedScreen(
     windowSizeClass: WindowSizeClass,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentUpdateMangaForChanges by rememberUpdatedState(feedViewModel::updateMangaForChanges)
 
@@ -137,13 +139,13 @@ fun FeedScreen(
     val scope = rememberCoroutineScope()
 
     val feedScreenActions =
-        remember(feedViewModel, openManga, context, snackbarHostState, scope) {
+        remember(feedViewModel, openManga, context, resources, snackbarHostState, scope) {
             var snackbarJob: Job? = null
             fun showSnackbarMessage(@StringRes messageRes: Int) {
                 snackbarJob?.cancel()
                 snackbarJob = scope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(context.getString(messageRes))
+                    snackbarHostState.showSnackbar(resources.getString(messageRes))
                 }
             }
             FeedScreenActions(

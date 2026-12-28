@@ -280,7 +280,7 @@ tasks.withType<Test>().configureEach {
     maxParallelForks =
         if (isCi) 2 else (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
     maxHeapSize = "1024m"
-    jvmArgs("-XX:+UseParallelGC")
+    jvmArgs("-XX:+UseParallelGC", "-Drobolectric.sqliteMode=NATIVE")
 }
 
 open class UnitTestForwarderTask : DefaultTask() {
@@ -305,6 +305,12 @@ open class UnitTestForwarderTask : DefaultTask() {
 tasks.register<UnitTestForwarderTask>("testDebugUnitTest") {
     description = "Run unit tests for the standardDebug build."
     group = "verification"
+}
+
+tasks.register("lintDebug") {
+    description = "Run Android lint for the standardDebug build."
+    group = "verification"
+    dependsOn("lintStandardDebug")
 }
 
 tasks.withType<KotlinCompile>().configureEach {
