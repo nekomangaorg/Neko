@@ -26,16 +26,17 @@ internal class SecuritySettingsScreen(
     @Composable
     override fun getPreferences(): List<Preference> {
         val context = LocalContext.current
+        val lockWithBiometricsTitle = stringResource(R.string.lock_with_biometrics)
         return listOf(
             Preference.PreferenceItem.SwitchPreference(
                 pref = securityPreferences.useBiometrics(),
-                title = stringResource(R.string.lock_with_biometrics),
+                title = lockWithBiometricsTitle,
                 enabled = context.isAuthenticationSupported(),
                 onValueChanged = {
                     val activity = context.getActivity() as? FragmentActivity
                     val authenticated =
                         activity?.authenticate(
-                            title = context.getString(R.string.lock_with_biometrics),
+                            title = lockWithBiometricsTitle,
                         ) ?: false
                     if (authenticated) {
                         SecureActivityDelegate.locked = false
