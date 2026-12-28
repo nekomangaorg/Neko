@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -388,25 +389,53 @@ class DatabaseMigrationsTest {
         )
 
         // Existing rows preserve data with manga_year IS NULL
-        db.query("SELECT id, title, user_title, manga_year FROM manga ORDER BY id").use { cursor ->
+        db.query(
+                "SELECT id, source, url, title, status, favorite, initialized, viewer, chapter_flags, follow_status, user_title, manga_year FROM manga ORDER BY id",
+            )
+            .use { cursor ->
+                assertTrue(cursor.moveToNext())
+                assertEquals(1L, cursor.getLong(0))
+                assertEquals(1L, cursor.getLong(1))
+                assertEquals("/manga/1", cursor.getString(2))
+                assertEquals("Berserk", cursor.getString(3))
+                assertEquals(0, cursor.getInt(4))
+                assertEquals(1, cursor.getInt(5))
+                assertEquals(1, cursor.getInt(6))
+                assertEquals(0, cursor.getInt(7))
+                assertEquals(0, cursor.getInt(8))
+                assertEquals(0, cursor.getInt(9))
+                assertTrue(cursor.isNull(10))
+                assertTrue(cursor.isNull(11))
+
+                assertTrue(cursor.moveToNext())
+                assertEquals(2L, cursor.getLong(0))
+                assertEquals(1L, cursor.getLong(1))
+                assertEquals("/manga/2", cursor.getString(2))
+                assertEquals("Monster", cursor.getString(3))
+                assertEquals(0, cursor.getInt(4))
+                assertEquals(1, cursor.getInt(5))
+                assertEquals(1, cursor.getInt(6))
+                assertEquals(0, cursor.getInt(7))
+                assertEquals(0, cursor.getInt(8))
+                assertEquals(0, cursor.getInt(9))
+                assertEquals("My Monster", cursor.getString(10))
+                assertTrue(cursor.isNull(11))
+
+                assertFalse(cursor.moveToNext())
+            }
+
+        // Subsequent updates and reads of non-null manga_year succeed while other rows remain NULL
+        db.execSQL("UPDATE manga SET manga_year = ? WHERE id = ?", arrayOf<Any>(1989, 1L))
+        db.query("SELECT id, manga_year FROM manga ORDER BY id").use { cursor ->
             assertTrue(cursor.moveToNext())
             assertEquals(1L, cursor.getLong(0))
-            assertEquals("Berserk", cursor.getString(1))
-            assertTrue(cursor.isNull(2))
-            assertTrue(cursor.isNull(3))
+            assertEquals(1989, cursor.getInt(1))
 
             assertTrue(cursor.moveToNext())
             assertEquals(2L, cursor.getLong(0))
-            assertEquals("Monster", cursor.getString(1))
-            assertEquals("My Monster", cursor.getString(2))
-            assertTrue(cursor.isNull(3))
-        }
+            assertTrue(cursor.isNull(1))
 
-        // Subsequent updates and reads of non-null manga_year succeed
-        db.execSQL("UPDATE manga SET manga_year = ? WHERE id = ?", arrayOf<Any>(1989, 1L))
-        db.query("SELECT manga_year FROM manga WHERE id = ?", arrayOf<Any>(1L)).use { cursor ->
-            assertTrue(cursor.moveToNext())
-            assertEquals(1989, cursor.getInt(0))
+            assertFalse(cursor.moveToNext())
         }
     }
 

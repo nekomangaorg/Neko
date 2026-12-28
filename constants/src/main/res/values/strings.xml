@@ -1678,4 +1678,6 @@
     <string name="chapter_not_available">Chapter is not available</string>
     <string name="error_updating_tracked_chapter_">Error updating tracked chapter: %1$s</string>
     <string name="error_syncing_read_chapters_">Error syncing read chapters from MangaDex: %1$s</string>
+    <string name="publication_year_accessibility">Published %1$d</string>
+    <string name="final_status_label">Final: %1$s</string>
 </resources>

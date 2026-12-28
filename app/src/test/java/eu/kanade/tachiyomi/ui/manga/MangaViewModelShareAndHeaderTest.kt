@@ -598,6 +598,14 @@ class MangaViewModelShareAndHeaderTest {
 
             // Then: state exposes updated year
             viewModel.mangaDetailScreenState.value.manga.year shouldBe 1990
+
+            // When: initialized manga emits null year
+            emitMangaRow(createManga(initialized = true, year = null))
+            advanceUntilIdle()
+
+            // Then: previously exposed year is cleared while remaining initialized
+            viewModel.mangaDetailScreenState.value.manga.initialized shouldBe true
+            viewModel.mangaDetailScreenState.value.manga.year shouldBe null
         }
 
     private fun emitMangaRow(manga: Manga?) {

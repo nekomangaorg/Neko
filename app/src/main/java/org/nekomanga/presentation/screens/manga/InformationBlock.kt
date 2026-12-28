@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.HotelClass
 import androidx.compose.material.icons.outlined._18UpRating
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -114,27 +117,40 @@ fun InformationBlock(
             null
         }
 
+    val finalSummary =
+        remember(lastChapter) { formatFinalSummary(lastChapter.first, lastChapter.second) }
+    val finalText = finalSummary?.let { stringResource(id = R.string.final_status_label, it) }
+
     val statusText =
-        remember(statusString, year, lastChapter) {
-            val statusLine = mutableListOf<String>()
-            if (statusString != null) {
-                statusLine.add(statusString)
-            }
+        remember(statusString, year, lastChapter, finalText) {
+            formatStatusLine(
+                statusString = statusString,
+                year = year,
+                lastVolume = lastChapter.first,
+                lastChapter = lastChapter.second,
+                finalFormatter = { finalText ?: it },
+            )
+        }
 
-            if (year != null && year > 0) {
-                statusLine.add(year.toString())
-            }
+    val formattedYearAccessibility =
+        if (year != null && year > 0) {
+            stringResource(id = R.string.publication_year_accessibility, year)
+        } else {
+            null
+        }
 
-            val (volume, chapter) = lastChapter
-            if (volume != null || chapter != null) {
-                val last = if (chapter != null) "Chapter" else "Volume"
-                val lastText =
-                    "Final $last: " +
-                        listOfNotNull(volume?.let { "Vol.$it" }, chapter?.let { "Ch.$it" })
-                            .joinToString()
-                statusLine.add(lastText)
+    val statusContentDescription =
+        remember(statusString, year, lastChapter, formattedYearAccessibility, finalText) {
+            formattedYearAccessibility?.let { yearLabel ->
+                formatStatusLine(
+                    statusString = statusString,
+                    year = year,
+                    lastVolume = lastChapter.first,
+                    lastChapter = lastChapter.second,
+                    yearFormatter = { yearLabel },
+                    finalFormatter = { finalText ?: it },
+                )
             }
-            statusLine.joinToString(Constants.SEPARATOR)
         }
 
     Column(modifier = modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = Size.small)) {
@@ -176,8 +192,14 @@ fun InformationBlock(
 
         if (statusText.isNotEmpty()) {
             Gap(Size.tiny)
-            NoRippleText(
+            Text(
                 text = statusText,
+                modifier =
+                    if (statusContentDescription != null) {
+                        Modifier.semantics { contentDescription = statusContentDescription }
+                    } else {
+                        Modifier
+                    },
                 style = MaterialTheme.typography.bodyLarge,
                 color = mediumAlpha,
             )
@@ -260,6 +282,37 @@ fun InformationBlock(
             }
         }
     }
+}
+
+/** Formats the final volume and chapter numbers into a space-separated summary. */
+internal fun formatFinalSummary(lastVolume: Int?, lastChapter: Int?): String? =
+    listOfNotNull(lastVolume?.let { "Vol.$it" }, lastChapter?.let { "Ch.$it" })
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(" ")
+
+/** Formats the manga status, publication year, and final volume/chapter into a single line. */
+internal fun formatStatusLine(
+    statusString: String?,
+    year: Int?,
+    lastVolume: Int?,
+    lastChapter: Int?,
+    yearFormatter: (Int) -> String = Int::toString,
+    finalFormatter: (String) -> String = { "Final: $it" },
+): String {
+    val statusLine = mutableListOf<String>()
+    if (!statusString.isNullOrBlank()) {
+        statusLine.add(statusString)
+    }
+
+    if (year != null && year > 0) {
+        statusLine.add(yearFormatter(year))
+    }
+
+    formatFinalSummary(lastVolume, lastChapter)?.let { summary ->
+        statusLine.add(finalFormatter(summary))
+    }
+
+    return statusLine.joinToString(Constants.SEPARATOR)
 }
 
 // 3. Reusable Components: `StatItem` reduces code duplication significantly.

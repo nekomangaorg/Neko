@@ -4,11 +4,12 @@ import com.github.michaelbull.result.get
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.online.models.dto.MangaAttributesDto
 import eu.kanade.tachiyomi.source.online.models.dto.MangaDataDto
+import eu.kanade.tachiyomi.source.online.utils.MdUtil
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import io.mockk.unmockkAll
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.After
 import org.junit.Before
@@ -23,7 +24,7 @@ import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 class ApiMangaParserTest {
 
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = MdUtil.jsonParser
     private lateinit var parser: ApiMangaParser
 
     @Before
@@ -84,7 +85,8 @@ class ApiMangaParserTest {
         val result = parser.mangaDetailsParse(mangaDto, Stats())
 
         // Then
-        result.get()?.year shouldBe 2019
+        val manga = result.get().shouldNotBeNull()
+        manga.year shouldBe 2019
     }
 
     @Test
@@ -96,7 +98,8 @@ class ApiMangaParserTest {
         val result = parser.mangaDetailsParse(mangaDto, Stats())
 
         // Then
-        result.get()?.year.shouldBeNull()
+        val manga = result.get().shouldNotBeNull()
+        manga.year.shouldBeNull()
     }
 
     @Test
@@ -108,7 +111,8 @@ class ApiMangaParserTest {
         val result = parser.mangaDetailsParse(mangaDto, Stats())
 
         // Then
-        result.get()?.year.shouldBeNull()
+        val manga = result.get().shouldNotBeNull()
+        manga.year.shouldBeNull()
     }
 
     @Test
@@ -120,7 +124,8 @@ class ApiMangaParserTest {
         val result = parser.mangaDetailsParse(mangaDto, Stats())
 
         // Then
-        result.get()?.year.shouldBeNull()
+        val manga = result.get().shouldNotBeNull()
+        manga.year.shouldBeNull()
     }
 
     private fun attributesJson(yearField: String): String {

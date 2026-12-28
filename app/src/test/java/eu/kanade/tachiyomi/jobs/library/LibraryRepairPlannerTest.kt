@@ -129,8 +129,8 @@ class LibraryRepairPlannerTest {
 
     @Test
     fun `given a damaged keeper and a healthy copy when planGroup then the keeper id stays with MangaDex details`() {
-        val keeperRow = manga(1, source = -1L, title = "Old").copy(description = null)
-        val copy = manga(2, "/manga/$U", title = "New").copy(description = "d")
+        val keeperRow = manga(1, source = -1L, title = "Old").copy(description = null, year = 1999)
+        val copy = manga(2, "/manga/$U", title = "New").copy(description = "d", year = 2019)
 
         val changes =
             (planner.planGroup(group(keeperRow, copy), emptySet()) as GroupPlan.Apply).changes
@@ -139,6 +139,7 @@ class LibraryRepairPlannerTest {
         changes.keeper.source shouldBe MANGADEX
         changes.keeper.title shouldBe "New"
         changes.keeper.description shouldBe "d"
+        changes.keeper.year shouldBe 2019
         changes.deletedRows.map { it.id } shouldBe listOf(2L)
     }
 
