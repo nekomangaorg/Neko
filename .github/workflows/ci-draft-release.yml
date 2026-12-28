@@ -64,6 +64,10 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest
 
+      # Flush test-phase classloaders and Metaspace before the release R8 and Crashlytics build.
+      - name: Stop Gradle daemon
+        run: ./gradlew --stop
+
       - name: Write google-services.json
         uses: DamianReeves/write-file-action@v1.3
         with:
