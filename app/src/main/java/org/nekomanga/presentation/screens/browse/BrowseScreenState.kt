@@ -9,6 +9,7 @@ import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.util.paging.PagedListState
 
 @Immutable
 data class BrowseScreenState(
@@ -19,7 +20,7 @@ data class BrowseScreenState(
     val useVividColorHeaders: Boolean = true,
     val title: UiText = UiText.StringResource(R.string.browse),
     val hideFooterButton: Boolean = false,
-    val pageLoading: Boolean = false,
+    override val pageLoading: Boolean = false,
     val isLoggedIn: Boolean = false,
     val incognitoMode: Boolean = false,
     val screenType: BrowseScreenType = BrowseScreenType.Homepage,
@@ -31,7 +32,8 @@ data class BrowseScreenState(
     val listId: Int = 0,
     val homePageManga: List<HomePageManga> = listOf(),
     val otherResults: List<DisplayResult> = listOf(),
-    val endReached: Boolean = false,
+    override val endReached: Boolean = false,
+    override val pagesWithoutNewItem: Int = 0,
     val page: Int = 1,
     val deepLinkHandled: Boolean = false,
     val isList: Boolean,
@@ -51,10 +53,21 @@ data class BrowseScreenState(
     val firstLoad: Boolean = true,
     val savedFilters: List<SavedFilterUiModel> = listOf(),
     val categories: List<CategoryItem> = listOf(),
-) {
+) : PagedListState {
+    override val visibleItemCount: Int
+        get() = displayMangaHolder.filteredDisplayManga.size
+
+    /** Only the Search tab has pages. The tab is in [loadingTabs] while its first page loads. */
+    override val needsNextPage: Boolean
+        get() =
+            screenType == BrowseScreenType.Filter &&
+                screenType !in loadingTabs &&
+                error == null &&
+                super.needsNextPage
+
     /** The open tab shows a loading indicator in place of its content. */
     val initialLoading: Boolean
-        get() = screenType in loadingTabs
+        get() = screenType in loadingTabs || (needsNextPage && visibleItemCount == 0)
 
     /** The open tab shows this error in place of its content. */
     val error: UiText?

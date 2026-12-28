@@ -4,6 +4,7 @@ import android.content.Context
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import eu.kanade.tachiyomi.data.database.models.BrowseFilterImpl
+import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
@@ -23,13 +24,19 @@ import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.unmockkStatic
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -155,6 +162,44 @@ class BrowseViewModelTest {
                 else Ok(pages.getOrNull(page - 1) ?: (false to emptyList()))
             }
     }
+
+    private fun title(number: Int, inLibrary: Boolean = false) =
+        displayManga.copy(
+            mangaId = number.toLong(),
+            url = "/title/$number",
+            inLibrary = inLibrary,
+        )
+
+    /**
+     * Makes a search of [lastPage] pages. Page n has only title n, and takes [time] to load. The
+     * library has the titles with the numbers in [inLibrary].
+     */
+    private fun answerSearchByPage(
+        lastPage: Int,
+        inLibrary: IntRange = IntRange.EMPTY,
+        time: Duration = 1.seconds,
+    ) {
+        coEvery { mockBrowseRepository.getSearchPage(any(), any()) } coAnswers
+            {
+                val page = firstArg<Int>()
+                requestedPages += page
+                delay(time)
+                Ok((page < lastPage) to listOf(title(page, inLibrary = page in inLibrary)))
+            }
+    }
+
+    /** Sets the library filter. The view model can switch this one. */
+    private fun setLibraryFilter(visibility: Int) {
+        val filter = MutableStateFlow(visibility)
+        val pref = mockk<Preference<Int>>()
+        every { pref.get() } answers { filter.value }
+        every { pref.changes() } returns filter
+        every { pref.set(any()) } answers { filter.value = firstArg() }
+        every { mockPreferences.browseDisplayMode() } returns pref
+    }
+
+    private val BrowseViewModel.shownTitles: List<Long>
+        get() = browseScreenState.value.displayMangaHolder.filteredDisplayManga.map { it.mangaId }
 
     @Before
     fun setup() {
@@ -820,5 +865,368 @@ class BrowseViewModelTest {
             state.displayMangaHolder.filteredDisplayManga.shouldBeEmpty()
             state.endReached shouldBe true
             state.error shouldBe null
+        }
+
+    @Test
+    fun `given search results when the library filter hides them all then loads pages until a title shows`() =
+        runTest {
+            // Given
+            setLibraryFilter(LibraryEntryVisibility.SHOW_ALL)
+            answerSearchByPage(lastPage = 30, inLibrary = 1..3)
+            val viewModel = BrowseViewModel()
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+            requestedPages shouldContainExactly listOf(1)
+
+            // When
+            viewModel.switchLibraryEntryVisibility(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+            advanceUntilIdle()
+
+            // Then
+            requestedPages shouldContainExactly listOf(1, 2, 3, 4)
+            viewModel.shownTitles shouldContainExactly listOf(4L)
+        }
+
+    @Test
+    fun `given one visible title when the user adds it to the library then loads the next page`() =
+        runTest {
+            // Given
+            setLibraryFilter(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+            answerSearchByPage(lastPage = 30)
+            coEvery { mockMangaUseCases.toggleMangaFavorite(1L, any(), any()) } returns true
+            val viewModel = BrowseViewModel()
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+            viewModel.shownTitles shouldContainExactly listOf(1L)
+
+            // When
+            viewModel.toggleFavorite(1L, emptyList())
+            advanceUntilIdle()
+
+            // Then
+            requestedPages shouldContainExactly listOf(1, 2)
+            viewModel.shownTitles shouldContainExactly listOf(2L)
+        }
+
+    @Test
+    fun `given one visible title when the library has it after a visit then loads the next page`() =
+        runTest {
+            // Given
+            setLibraryFilter(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+            answerSearchByPage(lastPage = 30)
+            val viewModel = BrowseViewModel()
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+            viewModel.shownTitles shouldContainExactly listOf(1L)
+            coEvery { mockMangaRepository.getMangaByIds(any()) } returns
+                listOf(
+                    Manga.create("/title/1", "Title").apply {
+                        id = 1L
+                        favorite = true
+                    },
+                )
+
+            // When
+            viewModel.updateMangaForChanges()
+            advanceUntilIdle()
+
+            // Then
+            requestedPages shouldContainExactly listOf(1, 2)
+            viewModel.shownTitles shouldContainExactly listOf(2L)
+        }
+
+    @Test
+    fun `given visible titles when the next pages show no new one then loads pages until one shows`() =
+        runTest {
+            // Given
+            setLibraryFilter(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+            answerSearchByPage(lastPage = 30, inLibrary = 2..4)
+            val viewModel = BrowseViewModel()
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+            requestedPages shouldContainExactly listOf(1)
+
+            // When
+            viewModel.loadNextItems()
+            advanceTimeBy(1.5.seconds)
+
+            // Then
+            requestedPages shouldContainExactly listOf(1, 2, 3)
+            viewModel.shownTitles shouldContainExactly listOf(1L)
+            viewModel.browseScreenState.value.initialLoading shouldBe false
+            advanceUntilIdle()
+            requestedPages shouldContainExactly listOf(1, 2, 3, 4, 5)
+            viewModel.shownTitles shouldContainExactly listOf(1L, 5L)
+        }
+
+    @Test
+    fun `given search results when the next page is asked for twice at once then loads one page`() =
+        runTest {
+            // Given
+            answerSearchByPage(lastPage = 30, time = Duration.ZERO)
+            val viewModel = BrowseViewModel()
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+
+            // When
+            viewModel.loadNextItems()
+            viewModel.loadNextItems()
+            advanceUntilIdle()
+
+            // Then
+            requestedPages shouldContainExactly listOf(1, 2)
+            viewModel.shownTitles shouldContainExactly listOf(1L, 2L)
+        }
+
+    @Test
+    fun `given the user left the search results when their next page is asked for then loads nothing`() =
+        runTest {
+            // Given
+            answerSearchByPage(lastPage = 30)
+            val viewModel = BrowseViewModel()
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+            viewModel.changeScreenType(BrowseScreenType.Homepage)
+
+            // When
+            viewModel.loadNextItems()
+            advanceUntilIdle()
+
+            // Then
+            requestedPages shouldContainExactly listOf(1)
+            viewModel.browseScreenState.value.pageLoading shouldBe false
+        }
+
+    @Test
+    fun `given a library filter that hides page after page when 10 pages showed nothing then waits for the user`() =
+        runTest {
+            // Given
+            setLibraryFilter(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+            answerSearchByPage(lastPage = 30, inLibrary = 1..30)
+            val viewModel = BrowseViewModel()
+
+            // When 1
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+
+            // Then 1
+            requestedPages shouldContainExactly (1..10).toList()
+            viewModel.browseScreenState.value.loadingPaused shouldBe true
+            viewModel.browseScreenState.value.initialLoading shouldBe false
+
+            // When 2
+            viewModel.loadNextItems()
+            advanceTimeBy(0.5.seconds)
+
+            // Then 2
+            viewModel.browseScreenState.value.loadingPaused shouldBe false
+            viewModel.browseScreenState.value.initialLoading shouldBe true
+            advanceUntilIdle()
+            requestedPages shouldContainExactly (1..20).toList()
+            viewModel.browseScreenState.value.loadingPaused shouldBe true
+
+            // When 3
+            viewModel.loadNextItems()
+            advanceUntilIdle()
+
+            // Then 3
+            requestedPages shouldContainExactly (1..30).toList()
+            viewModel.browseScreenState.value.endReached shouldBe true
+            viewModel.browseScreenState.value.loadingPaused shouldBe false
+        }
+
+    @Test
+    fun `given visible titles when 10 more pages show no new one then waits for the user`() =
+        runTest {
+            // Given
+            setLibraryFilter(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+            answerSearchByPage(lastPage = 30, inLibrary = 2..12)
+            val viewModel = BrowseViewModel()
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+
+            // When 1
+            viewModel.loadNextItems()
+            advanceUntilIdle()
+
+            // Then 1
+            requestedPages shouldContainExactly (1..11).toList()
+            viewModel.browseScreenState.value.loadingPaused shouldBe true
+
+            // When 2
+            viewModel.loadNextItems()
+            advanceUntilIdle()
+
+            // Then 2
+            requestedPages shouldContainExactly (1..13).toList()
+            viewModel.shownTitles shouldContainExactly listOf(1L, 13L)
+            viewModel.browseScreenState.value.loadingPaused shouldBe false
+        }
+
+    @Test
+    fun `given a search that waits for the user when it loads more then the button stays until a new title shows`() =
+        runTest {
+            // Given
+            setLibraryFilter(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+            answerSearchByPage(lastPage = 30, inLibrary = 2..22)
+            val viewModel = BrowseViewModel()
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+            // The number of requested pages at each change of the button
+            val buttonChanges = mutableListOf<Pair<Int, Boolean>>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.browseScreenState
+                    .map { it.showLoadMore }
+                    .distinctUntilChanged()
+                    .collect { buttonChanges += requestedPages.size to it }
+            }
+
+            // When 1
+            viewModel.loadNextItems()
+            advanceUntilIdle()
+
+            // Then 1
+            requestedPages shouldContainExactly (1..11).toList()
+            buttonChanges shouldContainExactly listOf(1 to false, 11 to true)
+
+            // When 2
+            viewModel.loadNextItems()
+            advanceUntilIdle()
+
+            // Then 2
+            requestedPages shouldContainExactly (1..21).toList()
+            buttonChanges shouldContainExactly listOf(1 to false, 11 to true)
+
+            // When 3
+            viewModel.loadNextItems()
+            advanceUntilIdle()
+
+            // Then 3
+            requestedPages shouldContainExactly (1..23).toList()
+            viewModel.shownTitles shouldContainExactly listOf(1L, 23L)
+            buttonChanges shouldContainExactly listOf(1 to false, 11 to true, 23 to false)
+        }
+
+    @Test
+    fun `given a search that waits for the user when the library filter changes then loads pages again`() =
+        runTest {
+            // Given
+            setLibraryFilter(LibraryEntryVisibility.SHOW_IN_LIBRARY)
+            answerSearchByPage(lastPage = 30)
+            val viewModel = BrowseViewModel()
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+            viewModel.browseScreenState.value.loadingPaused shouldBe true
+
+            // When 1
+            viewModel.switchLibraryEntryVisibility(LibraryEntryVisibility.SHOW_ALL)
+            advanceUntilIdle()
+
+            // Then 1
+            requestedPages shouldContainExactly (1..10).toList()
+            viewModel.shownTitles shouldHaveSize 10
+            viewModel.browseScreenState.value.loadingPaused shouldBe false
+
+            // When 2
+            viewModel.switchLibraryEntryVisibility(LibraryEntryVisibility.SHOW_IN_LIBRARY)
+            advanceUntilIdle()
+
+            // Then 2
+            requestedPages shouldContainExactly (1..20).toList()
+            viewModel.browseScreenState.value.loadingPaused shouldBe true
+        }
+
+    @Test
+    fun `given a search that showed nothing when the user searches again then loads 10 pages before it waits`() =
+        runTest {
+            // Given
+            setLibraryFilter(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+            answerSearchByPage(lastPage = 3, inLibrary = 1..3)
+            val viewModel = BrowseViewModel()
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+            requestedPages shouldContainExactly listOf(1, 2, 3)
+
+            // When
+            requestedPages.clear()
+            answerSearchByPage(lastPage = 30, inLibrary = 1..30)
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+
+            // Then
+            requestedPages shouldContainExactly (1..10).toList()
+            viewModel.browseScreenState.value.loadingPaused shouldBe true
+        }
+
+    @Test
+    fun `given a library filter that hides the first pages when the next one loads then the tab still loads`() =
+        runTest {
+            // Given
+            setLibraryFilter(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+            answerSearchByPage(lastPage = 30, inLibrary = 1..2)
+            val viewModel = BrowseViewModel()
+
+            // When
+            viewModel.getSearchPage()
+
+            // Then
+            listOf(0.5, 1.5, 2.5).forEach { time ->
+                withClue("after $time seconds") {
+                    advanceTimeBy((time * 1000).toLong() - testScheduler.currentTime)
+                    viewModel.browseScreenState.value.initialLoading shouldBe true
+                    viewModel.browseScreenState.value.pageLoading shouldBe true
+                }
+            }
+            advanceUntilIdle()
+            viewModel.shownTitles shouldContainExactly listOf(3L)
+            viewModel.browseScreenState.value.initialLoading shouldBe false
+            viewModel.browseScreenState.value.pageLoading shouldBe false
+        }
+
+    @Test
+    fun `given a library filter that hides page after page when a page fails then shows the error`() =
+        runTest {
+            // Given
+            setLibraryFilter(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+            val hiddenPage = true to listOf(title(1, inLibrary = true))
+            answerSearch(hiddenPage, hiddenPage, hiddenPage, hiddenPage, hiddenPage)
+            val viewModel = BrowseViewModel()
+
+            // When
+            viewModel.getSearchPage()
+            advanceUntilIdle()
+
+            // Then
+            requestedPages shouldContainExactly (1..6).toList()
+            viewModel.browseScreenState.value.error shouldBe UiText.String("page 6")
+            viewModel.browseScreenState.value.initialLoading shouldBe false
+        }
+
+    @Test
+    fun `given library titles are hidden when My follows is read from the library again then hides the new library titles`() =
+        runTest {
+            // Given
+            setLibraryFilter(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+            coEvery { mockBrowseRepository.getFollows() } returns Ok(listOf(title(1), title(2)))
+            val viewModel = BrowseViewModel()
+            viewModel.changeScreenType(BrowseScreenType.Follows)
+            advanceUntilIdle()
+            coEvery { mockMangaRepository.getMangaByIds(any()) } returns
+                listOf(1L to true, 2L to false).map { (mangaId, isFavorite) ->
+                    Manga.create("/title/$mangaId", "Title").apply {
+                        id = mangaId
+                        favorite = isFavorite
+                    }
+                }
+
+            // When
+            viewModel.updateMangaForChanges()
+            advanceUntilIdle()
+
+            // Then
+            val groups = viewModel.browseScreenState.value.displayMangaHolder.groupedDisplayManga
+            groups.values.single().map { it.mangaId to it.isVisible } shouldContainExactly
+                listOf(1L to false, 2L to true)
+            viewModel.shownTitles shouldContainExactly listOf(2L)
         }
 }

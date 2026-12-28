@@ -316,8 +316,11 @@ private fun BrowseWrapper(
                                 outlineCovers = browseScreenState.outlineCovers,
                                 dynamicCovers = browseScreenState.dynamicCovers,
                                 rawColumnCount = browseScreenState.rawColumnCount,
-                                pageLoading = browseScreenState.pageLoading,
+                                pageLoading =
+                                    browseScreenState.pageLoading ||
+                                        browseScreenState.needsNextPage,
                                 lastPage = browseScreenState.endReached,
+                                showLoadMore = browseScreenState.showLoadMore,
                                 contentPadding = recyclerContentPadding,
                                 onClick = openManga,
                                 onLongClick = ::mangaLongClick,

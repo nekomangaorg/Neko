@@ -20,6 +20,7 @@ import org.nekomanga.presentation.components.MangaGrid
 import org.nekomanga.presentation.components.MangaList
 import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.functions.numberOfColumns
+import org.nekomanga.presentation.screens.Action
 import org.nekomanga.presentation.screens.EmptyScreen
 import org.nekomanga.presentation.theme.Size
 
@@ -33,16 +34,25 @@ fun BrowseFilterPage(
     rawColumnCount: Float,
     pageLoading: Boolean,
     lastPage: Boolean,
+    showLoadMore: Boolean,
     contentPadding: PaddingValues = PaddingValues(),
     onClick: (Long) -> Unit,
     onLongClick: (DisplayManga) -> Unit,
     loadNextPage: () -> Unit,
 ) {
-    // On the last page, the library filter can still hide every result
-    val allResultsHidden = lastPage && displayMangaHolder.filteredDisplayManga.isEmpty()
-    if (displayMangaHolder.allDisplayManga.isEmpty() || allResultsHidden) {
+    // The library filter can hide every result
+    if (displayMangaHolder.filteredDisplayManga.isEmpty()) {
         EmptyScreen(
             message = UiText.StringResource(resourceId = R.string.no_results_found),
+            actions =
+                if (showLoadMore)
+                    listOf(
+                        Action(
+                            text = UiText.StringResource(R.string.load_more),
+                            onClick = loadNextPage,
+                        ),
+                    )
+                else listOf(),
             contentPadding = contentPadding,
         )
     } else {
@@ -56,6 +66,7 @@ fun BrowseFilterPage(
                     onClick = onClick,
                     onLongClick = onLongClick,
                     lastPage = lastPage,
+                    showLoadMore = showLoadMore,
                     loadNextItems = loadNextPage,
                 )
             } else {
@@ -69,6 +80,7 @@ fun BrowseFilterPage(
                     onClick = onClick,
                     onLongClick = onLongClick,
                     lastPage = lastPage,
+                    showLoadMore = showLoadMore,
                     loadNextItems = loadNextPage,
                 )
             }

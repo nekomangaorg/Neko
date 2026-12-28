@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -121,16 +122,18 @@ fun MangaGrid(
     onClick: (Long) -> Unit = {},
     onLongClick: (DisplayManga) -> Unit = {},
     lastPage: Boolean = true,
+    showLoadMore: Boolean = false,
     loadNextItems: () -> Unit = {},
 ) {
     val cells = GridCells.Fixed(columns)
 
     val scrollState = rememberLazyGridState()
 
-    if (!lastPage && mangaList.isNotEmpty()) {
+    if (!lastPage && !showLoadMore && mangaList.isNotEmpty()) {
         // Optimize: Use snapshotFlow to observe scroll state for pagination instead of
         // attaching LaunchedEffect to every item, which causes unnecessary composition overhead.
-        LaunchedEffect(scrollState, lastPage) {
+        // It starts again with each new title, because the end can still be visible after a page.
+        LaunchedEffect(scrollState, mangaList.size, lastPage) {
             snapshotFlow {
                 val layoutInfo = scrollState.layoutInfo
                 val totalItems = layoutInfo.totalItemsCount
@@ -162,6 +165,11 @@ fun MangaGrid(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
+        }
+        if (showLoadMore) {
+            item(key = "load-more", span = { GridItemSpan(maxLineSpan) }) {
+                LoadMoreButton(onClick = loadNextItems)
+            }
         }
     }
 }

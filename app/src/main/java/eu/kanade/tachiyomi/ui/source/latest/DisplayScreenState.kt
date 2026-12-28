@@ -6,6 +6,7 @@ import org.nekomanga.domain.DisplayResult
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.util.paging.PagedListState
 
 @Immutable
 data class DisplayScreenState(
@@ -16,7 +17,8 @@ data class DisplayScreenState(
     val allDisplayManga: List<DisplayManga> = listOf(),
     val filteredDisplayManga: List<DisplayManga> = listOf(),
     val error: String? = null,
-    val endReached: Boolean = false,
+    override val endReached: Boolean = false,
+    override val pagesWithoutNewItem: Int = 0,
     val page: Int = 1,
     val isList: Boolean,
     val isDisplayResult: Boolean = false,
@@ -27,7 +29,20 @@ data class DisplayScreenState(
     val promptForCategories: Boolean = false,
     val libraryEntryVisibility: Int,
     val categories: List<CategoryItem> = listOf(),
-)
+) : PagedListState {
+    override val pageLoading: Boolean
+        get() = isLoading
+
+    override val visibleItemCount: Int
+        get() = if (isDisplayResult) alternativeDisplay.size else filteredDisplayManga.size
+
+    override val needsNextPage: Boolean
+        get() = error == null && super.needsNextPage
+
+    /** The screen shows a loading indicator in place of the list. */
+    val initialLoading: Boolean
+        get() = needsNextPage && visibleItemCount == 0
+}
 
 @Immutable
 data class DisplayPageResult(
