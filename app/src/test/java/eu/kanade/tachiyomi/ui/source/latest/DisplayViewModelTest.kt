@@ -10,6 +10,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -38,8 +39,11 @@ import org.junit.Test
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.data.repository.DisplayRepository
 import org.nekomanga.domain.DisplayResult
 import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.domain.display.DisplayPageQuery
+import org.nekomanga.domain.display.DisplayPageResult
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.DisplayManga
@@ -717,5 +721,48 @@ class DisplayViewModelTest {
             viewModel.state.allDisplayManga.map { it.mangaId to it.inLibrary } shouldContainExactly
                 listOf(1L to true, 2L to true)
             viewModel.shownTitles shouldContainExactly listOf(1L, 2L)
+        }
+
+    @Test
+    fun `given all DisplayScreenType variants when initialized then maps each to expected DisplayPageQuery`() =
+        runTest {
+            // Given
+            val cases =
+                listOf(
+                    DisplayScreenType.LatestChapters to DisplayPageQuery.LatestChapters,
+                    DisplayScreenType.FeedUpdates to DisplayPageQuery.FeedUpdates,
+                    DisplayScreenType.RecentlyAdded to DisplayPageQuery.RecentlyAdded,
+                    DisplayScreenType.PopularNewTitles to DisplayPageQuery.PopularNewTitles,
+                    DisplayScreenType.List(
+                        title = UiText.String("Staff Picks"),
+                        listUUID = "list-uuid-1",
+                    ) to DisplayPageQuery.MangaList("list-uuid-1"),
+                    DisplayScreenType.AuthorByName(
+                        title = UiText.String("Naoki Urasawa"),
+                    ) to DisplayPageQuery.AuthorByName("Naoki Urasawa"),
+                    DisplayScreenType.AuthorWithUuid(
+                        title = UiText.String("Naoki Urasawa"),
+                        authorUUID = "author-uuid-1",
+                    ) to DisplayPageQuery.AuthorByUuid("author-uuid-1"),
+                    DisplayScreenType.GroupByName(
+                        title = UiText.String("ScanGroup"),
+                    ) to DisplayPageQuery.GroupByName("ScanGroup"),
+                    DisplayScreenType.GroupByUuid(
+                        title = UiText.String("ScanGroup"),
+                        groupUUID = "group-uuid-1",
+                    ) to DisplayPageQuery.GroupByUuid("group-uuid-1"),
+                    DisplayScreenType.Tag(
+                        title = UiText.String("Action"),
+                    ) to DisplayPageQuery.Tag("Action"),
+                )
+
+            cases.forEach { (screenType, expectedQuery) ->
+                // When
+                DisplayViewModel(screenType)
+                advanceUntilIdle()
+
+                // Then
+                coVerify(exactly = 1) { mockDisplayRepository.getPage(1, expectedQuery) }
+            }
         }
 }

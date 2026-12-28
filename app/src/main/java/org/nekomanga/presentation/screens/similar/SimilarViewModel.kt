@@ -1,24 +1,29 @@
 package org.nekomanga.presentation.screens.similar
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.util.category.CategoryUtil
 import eu.kanade.tachiyomi.util.system.launchIO
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.nekomanga.R
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.core.preferences.observeAndUpdate
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.data.repository.SimilarMangaRepository
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.DisplayManga
+import org.nekomanga.domain.similar.SimilarMangaGroupType
 import org.nekomanga.presentation.screens.browse.LibraryEntryVisibility
 import org.nekomanga.presentation.screens.library.LibraryDisplayMode
 import org.nekomanga.usecases.category.CategoryUseCases
@@ -35,7 +40,7 @@ class SimilarViewModel(val mangaUUID: String) : ViewModel() {
         }
     }
 
-    private val repo: SimilarRepo = Injekt.get()
+    private val repo: SimilarMangaRepository = Injekt.get()
     private val categoryUseCases: CategoryUseCases by injectLazy()
     private val mangaRepository: MangaRepository = Injekt.get()
     private val preferences: PreferencesHelper = Injekt.get()
@@ -59,6 +64,8 @@ class SimilarViewModel(val mangaUUID: String) : ViewModel() {
         )
 
     val similarScreenState: StateFlow<SimilarScreenState> = _similarScreenState.asStateFlow()
+
+    private var fetchJob: Job? = null
 
     init {
         getSimilarManga()
@@ -91,7 +98,8 @@ class SimilarViewModel(val mangaUUID: String) : ViewModel() {
     }
 
     private fun getSimilarManga(forceRefresh: Boolean = false) {
-        viewModelScope.launch {
+        fetchJob?.cancel()
+        fetchJob = viewModelScope.launch {
             if (mangaUUID.isNotEmpty()) {
                 _similarScreenState.update {
                     it.copy(
@@ -102,8 +110,9 @@ class SimilarViewModel(val mangaUUID: String) : ViewModel() {
                 }
 
                 val list = repo.fetchSimilar(mangaUUID, forceRefresh)
-                val allDisplayManga =
-                    list.associate { group -> group.type to group.manga.toList() }.toMap()
+                val allDisplayManga = list.associate { group ->
+                    group.type.toTitleRes() to group.manga.toList()
+                }
                 _similarScreenState.update {
                     it.copy(
                         isRefreshing = false,
@@ -227,4 +236,15 @@ class SimilarViewModel(val mangaUUID: String) : ViewModel() {
             }
         }
     }
+
+    @StringRes
+    private fun SimilarMangaGroupType.toTitleRes(): Int =
+        when (this) {
+            SimilarMangaGroupType.Related -> R.string.related_type
+            SimilarMangaGroupType.Recommended -> R.string.recommended_type
+            SimilarMangaGroupType.Similar -> R.string.similar_type
+            SimilarMangaGroupType.MangaUpdates -> R.string.manga_updates
+            SimilarMangaGroupType.Anilist -> R.string.anilist
+            SimilarMangaGroupType.MyAnimeList -> R.string.myanimelist
+        }
 }

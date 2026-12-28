@@ -44,13 +44,6 @@ data class DisplayScreenState(
         get() = needsNextPage && visibleItemCount == 0
 }
 
-@Immutable
-data class DisplayPageResult(
-    val hasNextPage: Boolean = false,
-    val displayResult: List<DisplayResult> = listOf(),
-    val displayManga: List<DisplayManga> = listOf(),
-)
-
 sealed interface DisplayScreenType {
     // All types now have a common `title` property
     val title: UiText

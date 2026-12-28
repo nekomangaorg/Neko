@@ -1,4 +1,4 @@
-package org.nekomanga.presentation.screens.similar
+package org.nekomanga.data.repository
 
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.database.models.MangaSimilar
@@ -10,6 +10,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -20,12 +21,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import org.nekomanga.R
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.SimilarRepository
 import org.nekomanga.domain.manga.SourceManga
+import org.nekomanga.domain.similar.SimilarMangaGroupType
 
-class SimilarRepoTest {
+class SimilarMangaRepositoryImplTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var similarHandler: SimilarHandler
@@ -33,7 +34,7 @@ class SimilarRepoTest {
     private lateinit var similarRepository: SimilarRepository
     private lateinit var sourceManager: SourceManager
     private lateinit var mangaDex: MangaDex
-    private lateinit var similarRepo: SimilarRepo
+    private lateinit var similarRepo: SimilarMangaRepositoryImpl
 
     private val dexId = "test-uuid-1234"
     private val sourceId = 1L
@@ -51,7 +52,7 @@ class SimilarRepoTest {
         every { mangaDex.id } returns sourceId
 
         similarRepo =
-            SimilarRepo(
+            SimilarMangaRepositoryImpl(
                 similarHandler = similarHandler,
                 mangaRepository = mangaRepository,
                 similarRepository = similarRepository,
@@ -154,12 +155,12 @@ class SimilarRepoTest {
 
             // Assert
             assertEquals(2, result.size)
-            assertEquals(R.string.related_type, result[0].type)
+            assertEquals(SimilarMangaGroupType.Related, result[0].type)
             assertEquals(1, result[0].manga.size)
             assertEquals(101L, result[0].manga[0].mangaId)
             assertEquals("Related 1", result[0].manga[0].originalTitle)
 
-            assertEquals(R.string.recommended_type, result[1].type)
+            assertEquals(SimilarMangaGroupType.Recommended, result[1].type)
             assertEquals(2, result[1].manga.size)
             assertEquals(102L, result[1].manga[0].mangaId)
             assertEquals(103L, result[1].manga[1].mangaId)
@@ -203,7 +204,7 @@ class SimilarRepoTest {
 
             // Assert
             assertEquals(1, result.size)
-            assertEquals(R.string.similar_type, result[0].type)
+            assertEquals(SimilarMangaGroupType.Similar, result[0].type)
             assertEquals(1, result[0].manga.size)
             assertEquals(201L, result[0].manga[0].mangaId)
             assertEquals("New Manga 1", result[0].manga[0].originalTitle)
@@ -333,7 +334,7 @@ class SimilarRepoTest {
         }
 
     @Test
-    fun `given a source throws exception when fetchSimilar called then gracefully returns results from other sources`() =
+    fun `given a source throws RuntimeException when fetchSimilar called then gracefully returns results from other sources`() =
         runTest {
             // Arrange
             val mockSimilarDb = mockk<MangaSimilar>()
@@ -370,8 +371,171 @@ class SimilarRepoTest {
 
             // Assert
             assertEquals(1, result.size)
-            assertEquals(R.string.myanimelist, result[0].type)
+            assertEquals(SimilarMangaGroupType.MyAnimeList, result[0].type)
             assertEquals(1, result[0].manga.size)
             assertEquals(301L, result[0].manga[0].mangaId)
+        }
+
+    @Test(expected = CancellationException::class)
+    fun `given a source throws CancellationException when fetchSimilar called then rethrows CancellationException`() =
+        runTest {
+            // Arrange
+            val mockSimilarDb = mockk<MangaSimilar>()
+            coEvery { similarRepository.getSimilar(dexId) } returns mockSimilarDb
+
+            coEvery { similarHandler.fetchRelated(dexId, false) } throws
+                CancellationException("Coroutine cancelled")
+            coEvery { similarHandler.fetchRecommended(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchSimilar(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchSimilarExternalMUManga(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchAnilist(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchSimilarExternalMalManga(dexId, false) } returns
+                emptyList()
+
+            // Act
+            similarRepo.fetchSimilar(dexId, forceRefresh = false)
+        }
+
+    @Test
+    fun `given null cached similar entry when fetchSimilar called with forceRefresh false then passes actualRefresh true to all handlers`() =
+        runTest {
+            // Arrange
+            coEvery { similarRepository.getSimilar(dexId) } returns null
+            coEvery { similarHandler.fetchRelated(dexId, true) } returns emptyList()
+            coEvery { similarHandler.fetchRecommended(dexId, true) } returns emptyList()
+            coEvery { similarHandler.fetchSimilar(dexId, true) } returns emptyList()
+            coEvery { similarHandler.fetchSimilarExternalMUManga(dexId, true) } returns emptyList()
+            coEvery { similarHandler.fetchAnilist(dexId, true) } returns emptyList()
+            coEvery { similarHandler.fetchSimilarExternalMalManga(dexId, true) } returns emptyList()
+
+            // Act
+            val result = similarRepo.fetchSimilar(dexId, forceRefresh = false)
+
+            // Assert
+            assertTrue(result.isEmpty())
+            coVerify(exactly = 1) { similarHandler.fetchRelated(dexId, true) }
+            coVerify(exactly = 1) { similarHandler.fetchRecommended(dexId, true) }
+            coVerify(exactly = 1) { similarHandler.fetchSimilar(dexId, true) }
+            coVerify(exactly = 1) { similarHandler.fetchSimilarExternalMUManga(dexId, true) }
+            coVerify(exactly = 1) { similarHandler.fetchAnilist(dexId, true) }
+            coVerify(exactly = 1) { similarHandler.fetchSimilarExternalMalManga(dexId, true) }
+        }
+
+    @Test
+    fun `given existing cached similar entry when fetchSimilar called with forceRefresh false then passes actualRefresh false to all handlers`() =
+        runTest {
+            // Arrange
+            val mockSimilarDb = mockk<MangaSimilar>()
+            coEvery { similarRepository.getSimilar(dexId) } returns mockSimilarDb
+            coEvery { similarHandler.fetchRelated(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchRecommended(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchSimilar(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchSimilarExternalMUManga(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchAnilist(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchSimilarExternalMalManga(dexId, false) } returns
+                emptyList()
+
+            // Act
+            similarRepo.fetchSimilar(dexId, forceRefresh = false)
+
+            // Assert
+            coVerify(exactly = 1) { similarHandler.fetchRelated(dexId, false) }
+            coVerify(exactly = 1) { similarHandler.fetchRecommended(dexId, false) }
+            coVerify(exactly = 1) { similarHandler.fetchSimilar(dexId, false) }
+            coVerify(exactly = 1) { similarHandler.fetchSimilarExternalMUManga(dexId, false) }
+            coVerify(exactly = 1) { similarHandler.fetchAnilist(dexId, false) }
+            coVerify(exactly = 1) { similarHandler.fetchSimilarExternalMalManga(dexId, false) }
+        }
+
+    @Test
+    fun `given existing manga with blank title when fetchSimilar called with non-blank title then backfills title and calls updateMangaList`() =
+        runTest {
+            // Arrange
+            val mockSimilarDb = mockk<MangaSimilar>()
+            coEvery { similarRepository.getSimilar(dexId) } returns mockSimilarDb
+
+            val uuid = "00000000-0000-4000-8000-000000000004"
+            val sourceManga =
+                SourceManga(
+                    url = "/manga/$uuid",
+                    currentThumbnail = "https://thumb/backfill.jpg",
+                    title = "Backfilled Title",
+                    displayText = "95% match",
+                )
+
+            coEvery { similarHandler.fetchRelated(dexId, false) } returns listOf(sourceManga)
+            coEvery { similarHandler.fetchRecommended(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchSimilar(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchSimilarExternalMUManga(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchAnilist(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchSimilarExternalMalManga(dexId, false) } returns
+                emptyList()
+
+            val existingBlankManga =
+                Manga.create("/manga/$uuid", "", sourceId).apply {
+                    id = 601L
+                    thumbnail_url = "https://thumb/backfill.jpg"
+                }
+            coEvery { mangaRepository.getMangaByUrls(listOf("/manga/$uuid")) } returns
+                listOf(existingBlankManga)
+            val updatedSlot = slot<List<Manga>>()
+            coEvery { mangaRepository.updateMangaList(capture(updatedSlot)) } returns Unit
+
+            // Act
+            val result = similarRepo.fetchSimilar(dexId, forceRefresh = false)
+
+            // Assert
+            assertEquals(1, updatedSlot.captured.size)
+            assertEquals(601L, updatedSlot.captured.single().id)
+            assertEquals("Backfilled Title", updatedSlot.captured.single().title)
+            assertEquals("Backfilled Title", result.single().manga.single().originalTitle)
+            coVerify(exactly = 0) { mangaRepository.insertMangaList(any()) }
+            coVerify(exactly = 1) { mangaRepository.updateMangaList(any()) }
+        }
+
+    @Test
+    fun `given newly created manga with blank title repeated with non-blank title when fetchSimilar called then is not redundantly added to updateMangaList`() =
+        runTest {
+            // Arrange
+            val mockSimilarDb = mockk<MangaSimilar>()
+            coEvery { similarRepository.getSimilar(dexId) } returns mockSimilarDb
+
+            val uuid = "00000000-0000-4000-8000-000000000005"
+            coEvery { similarHandler.fetchRelated(dexId, false) } returns
+                listOf(
+                    SourceManga(
+                        url = "/manga/$uuid",
+                        currentThumbnail = "https://thumb/new.jpg",
+                        title = "",
+                    ),
+                )
+            coEvery { similarHandler.fetchRecommended(dexId, false) } returns
+                listOf(
+                    SourceManga(
+                        url = "/manga/$uuid",
+                        currentThumbnail = "https://thumb/new.jpg",
+                        title = "Non-Blank Title",
+                    ),
+                )
+            coEvery { similarHandler.fetchSimilar(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchSimilarExternalMUManga(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchAnilist(dexId, false) } returns emptyList()
+            coEvery { similarHandler.fetchSimilarExternalMalManga(dexId, false) } returns
+                emptyList()
+
+            coEvery { mangaRepository.getMangaByUrls(listOf("/manga/$uuid")) } returns emptyList()
+            val insertedSlot = slot<List<Manga>>()
+            coEvery { mangaRepository.insertMangaList(capture(insertedSlot)) } returns listOf(701L)
+
+            // Act
+            val result = similarRepo.fetchSimilar(dexId, forceRefresh = false)
+
+            // Assert
+            assertEquals(1, insertedSlot.captured.size)
+            assertEquals(2, result.size)
+            assertEquals(701L, result[0].manga.single().mangaId)
+            assertEquals(701L, result[1].manga.single().mangaId)
+            coVerify(exactly = 1) { mangaRepository.insertMangaList(any()) }
+            coVerify(exactly = 0) { mangaRepository.updateMangaList(any()) }
         }
 }

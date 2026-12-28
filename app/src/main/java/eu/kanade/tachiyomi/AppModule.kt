@@ -38,7 +38,6 @@ import eu.kanade.tachiyomi.source.online.handlers.external.MangaUpHandler
 import eu.kanade.tachiyomi.source.online.handlers.external.NamiComiHandler
 import eu.kanade.tachiyomi.ui.main.AppSnackbarManager
 import eu.kanade.tachiyomi.ui.manga.MangaUpdateCoordinator
-import eu.kanade.tachiyomi.ui.source.latest.DisplayRepository
 import eu.kanade.tachiyomi.util.chapter.ChapterItemFilter
 import eu.kanade.tachiyomi.util.manga.MangaMappings
 import eu.kanade.tachiyomi.util.manga.MangaShortcutManager
@@ -77,8 +76,12 @@ import org.nekomanga.data.database.repository.UploaderRepository
 import org.nekomanga.data.database.repository.UploaderRepositoryImpl
 import org.nekomanga.data.repository.BrowseRepository
 import org.nekomanga.data.repository.BrowseRepositoryImpl
+import org.nekomanga.data.repository.DisplayRepository
+import org.nekomanga.data.repository.DisplayRepositoryImpl
 import org.nekomanga.data.repository.FeedRepository
 import org.nekomanga.data.repository.FeedRepositoryImpl
+import org.nekomanga.data.repository.SimilarMangaRepository
+import org.nekomanga.data.repository.SimilarMangaRepositoryImpl
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.reader.ReaderPreferences
@@ -87,7 +90,6 @@ import org.nekomanga.domain.storage.StorageManager
 import org.nekomanga.domain.storage.StoragePreferences
 import org.nekomanga.domain.track.store.DelayedTrackingStore
 import org.nekomanga.logging.TimberKt
-import org.nekomanga.presentation.screens.similar.SimilarRepo
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.chapters.CalculateChapterFilterUseCase
 import org.nekomanga.usecases.chapters.ChapterUseCases
@@ -273,11 +275,11 @@ class AppModule(val app: Application) : InjektModule {
 
         addSingletonFactory { LibraryRepairer.create() }
 
-        addSingleton(SimilarRepo())
+        addSingletonFactory<SimilarMangaRepository> { SimilarMangaRepositoryImpl() }
 
         addSingleton(MangaUpdateCoordinator())
 
-        addSingleton(DisplayRepository())
+        addSingletonFactory<DisplayRepository> { DisplayRepositoryImpl() }
 
         addSingletonFactory<BrowseRepository> { BrowseRepositoryImpl() }
 

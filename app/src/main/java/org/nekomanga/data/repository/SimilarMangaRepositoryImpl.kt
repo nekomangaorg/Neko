@@ -1,6 +1,5 @@
-package org.nekomanga.presentation.screens.similar
+package org.nekomanga.data.repository
 
-import androidx.annotation.StringRes
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.online.MangaDex
@@ -9,24 +8,26 @@ import eu.kanade.tachiyomi.source.online.utils.MdUtil
 import eu.kanade.tachiyomi.util.manga.libraryEntryOrOldestByUuid
 import eu.kanade.tachiyomi.util.manga.toDisplayManga
 import eu.kanade.tachiyomi.util.system.logTimeTaken
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
-import org.nekomanga.R
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.SimilarRepository
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.manga.SourceManga
+import org.nekomanga.domain.similar.SimilarMangaGroup
+import org.nekomanga.domain.similar.SimilarMangaGroupType
 import org.nekomanga.logging.TimberKt
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class SimilarRepo(
+class SimilarMangaRepositoryImpl(
     private val similarHandler: SimilarHandler = Injekt.get(),
     private val mangaRepository: MangaRepository = Injekt.get(),
     private val similarRepository: SimilarRepository = Injekt.get(),
     private val sourceManager: SourceManager = Injekt.get(),
-) {
+) : SimilarMangaRepository {
 
     private val mangaDex: MangaDex
         get() = sourceManager.mangaDex
@@ -55,9 +56,9 @@ class SimilarRepo(
      * query), eliminating database lock contention, write races, and significantly speeding up
      * screen load times.
      */
-    suspend fun fetchSimilar(
+    override suspend fun fetchSimilar(
         dexId: String,
-        forceRefresh: Boolean = false,
+        forceRefresh: Boolean,
     ): List<SimilarMangaGroup> {
         return withContext(Dispatchers.IO) {
             val similarDbEntry = similarRepository.getSimilar(dexId)
@@ -70,63 +71,84 @@ class SimilarRepo(
             val related = async {
                 runCatching {
                     logTimeTaken(" Related Rec:") {
-                        R.string.related_type to similarHandler.fetchRelated(dexId, actualRefresh)
+                        SimilarMangaGroupType.Related to
+                            similarHandler.fetchRelated(dexId, actualRefresh)
                     }
                 }
-                    .onFailure { TimberKt.e(it) { "Failed to get related" } }
+                    .onFailure {
+                        if (it is CancellationException) throw it
+                        TimberKt.e(it) { "Failed to get related" }
+                    }
                     .getOrNull()
             }
 
             val recommended = async {
                 runCatching {
                     logTimeTaken(" Recommended Rec:") {
-                        R.string.recommended_type to
+                        SimilarMangaGroupType.Recommended to
                             similarHandler.fetchRecommended(dexId, actualRefresh)
                     }
                 }
-                    .onFailure { TimberKt.e(it) { "Failed to get recommended" } }
+                    .onFailure {
+                        if (it is CancellationException) throw it
+                        TimberKt.e(it) { "Failed to get recommended" }
+                    }
                     .getOrNull()
             }
 
             val similar = async {
                 runCatching {
                     logTimeTaken("Similar Recs:") {
-                        R.string.similar_type to similarHandler.fetchSimilar(dexId, actualRefresh)
+                        SimilarMangaGroupType.Similar to
+                            similarHandler.fetchSimilar(dexId, actualRefresh)
                     }
                 }
-                    .onFailure { TimberKt.e(it) { "Failed to get similar" } }
+                    .onFailure {
+                        if (it is CancellationException) throw it
+                        TimberKt.e(it) { "Failed to get similar" }
+                    }
                     .getOrNull()
             }
 
             val mu = async {
                 runCatching {
                     logTimeTaken("MU Recs:") {
-                        R.string.manga_updates to
+                        SimilarMangaGroupType.MangaUpdates to
                             similarHandler.fetchSimilarExternalMUManga(dexId, actualRefresh)
                     }
                 }
-                    .onFailure { TimberKt.e(it) { "Failed to get MU recs" } }
+                    .onFailure {
+                        if (it is CancellationException) throw it
+                        TimberKt.e(it) { "Failed to get MU recs" }
+                    }
                     .getOrNull()
             }
 
             val anilist = async {
                 runCatching {
                     logTimeTaken("Anilist Recs:") {
-                        R.string.anilist to similarHandler.fetchAnilist(dexId, actualRefresh)
+                        SimilarMangaGroupType.Anilist to
+                            similarHandler.fetchAnilist(dexId, actualRefresh)
                     }
                 }
-                    .onFailure { TimberKt.e(it) { "Failed to get anilist recs" } }
+                    .onFailure {
+                        if (it is CancellationException) throw it
+                        TimberKt.e(it) { "Failed to get anilist recs" }
+                    }
                     .getOrNull()
             }
 
             val mal = async {
                 runCatching {
                     logTimeTaken("Mal Recs:") {
-                        R.string.myanimelist to
+                        SimilarMangaGroupType.MyAnimeList to
                             similarHandler.fetchSimilarExternalMalManga(dexId, actualRefresh)
                     }
                 }
-                    .onFailure { TimberKt.e(it) { "Failed to get mal recs" } }
+                    .onFailure {
+                        if (it is CancellationException) throw it
+                        TimberKt.e(it) { "Failed to get mal recs" }
+                    }
                     .getOrNull()
             }
 
@@ -167,7 +189,11 @@ class SimilarRepo(
                         }
                     newMangasList.add(newManga)
                     newlyCreatedByUuid[uuid] = newManga
-                } else if (localManga.title.isBlank() && sourceManga.title.isNotBlank()) {
+                } else if (
+                    uuid !in newlyCreatedByUuid &&
+                        localManga.title.isBlank() &&
+                        sourceManga.title.isNotBlank()
+                ) {
                     localManga.title = sourceManga.title
                     updateMangasList.add(localManga)
                 }
@@ -184,7 +210,7 @@ class SimilarRepo(
             existingMangas.putAll(newlyCreatedByUuid)
             val allMangasByUuid = existingMangas
 
-            rawGroups.mapNotNull { (groupId, sourceMangaList) ->
+            rawGroups.mapNotNull { (groupType, sourceMangaList) ->
                 val groupDisplayManga = sourceMangaList.mapNotNull { sourceManga ->
                     val localManga = allMangasByUuid[MdUtil.getMangaUUID(sourceManga.url)]
                     if (localManga == null) {
@@ -196,11 +222,9 @@ class SimilarRepo(
                 if (groupDisplayManga.isEmpty()) {
                     null
                 } else {
-                    SimilarMangaGroup(groupId, groupDisplayManga)
+                    SimilarMangaGroup(groupType, groupDisplayManga)
                 }
             }
         }
     }
 }
-
-data class SimilarMangaGroup(@param:StringRes val type: Int, val manga: List<DisplayManga>)

@@ -24,8 +24,10 @@ import kotlinx.coroutines.launch
 import org.nekomanga.core.preferences.observeAndUpdate
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.data.repository.DisplayRepository
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.domain.display.DisplayPageQuery
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.presentation.screens.library.LibraryDisplayMode
@@ -82,7 +84,7 @@ class DisplayViewModel(val displayScreenType: DisplayScreenType) : ViewModel() {
             // loadNextItems starts the load, and onError and onSuccess end it
             onLoadUpdated = {},
             onRequest = { nextPage ->
-                displayRepository.getPage(nextPage, displayScreenType).map { result ->
+                displayRepository.getPage(nextPage, displayScreenType.toPageQuery()).map { result ->
                     result.hasNextPage to listOf(result)
                 }
             },
@@ -94,7 +96,8 @@ class DisplayViewModel(val displayScreenType: DisplayScreenType) : ViewModel() {
                         error =
                             when (resultError) {
                                 is ResultError.Generic -> resultError.errorString
-                                else -> (resultError as ResultError.HttpError).message
+                                is ResultError.HttpError -> resultError.message
+                                null -> ""
                             },
                     )
                 }
@@ -298,4 +301,18 @@ class DisplayViewModel(val displayScreenType: DisplayScreenType) : ViewModel() {
             } while (newState.allDisplayManga !== newList)
         }
     }
+
+    private fun DisplayScreenType.toPageQuery(): DisplayPageQuery =
+        when (this) {
+            is DisplayScreenType.LatestChapters -> DisplayPageQuery.LatestChapters
+            is DisplayScreenType.FeedUpdates -> DisplayPageQuery.FeedUpdates
+            is DisplayScreenType.RecentlyAdded -> DisplayPageQuery.RecentlyAdded
+            is DisplayScreenType.PopularNewTitles -> DisplayPageQuery.PopularNewTitles
+            is DisplayScreenType.List -> DisplayPageQuery.MangaList(listUUID)
+            is DisplayScreenType.AuthorByName -> DisplayPageQuery.AuthorByName(title.str)
+            is DisplayScreenType.AuthorWithUuid -> DisplayPageQuery.AuthorByUuid(authorUUID)
+            is DisplayScreenType.GroupByName -> DisplayPageQuery.GroupByName(title.str)
+            is DisplayScreenType.GroupByUuid -> DisplayPageQuery.GroupByUuid(groupUUID)
+            is DisplayScreenType.Tag -> DisplayPageQuery.Tag(title.str)
+        }
 }
