@@ -102,13 +102,7 @@ class ReaderPreloadEngineTest {
 
     @Test
     fun `calculateWindowEnd returns 0 for empty items`() {
-        val end =
-            engine.calculateWindowEnd(
-                startIndex = 5,
-                items = emptyList(),
-                pageBudget = 4,
-                minItems = 8,
-            )
+        val end = engine.calculateWindowEnd(startIndex = 5, items = emptyList(), pageBudget = 4)
         assertEquals(0, end)
     }
 
@@ -116,8 +110,7 @@ class ReaderPreloadEngineTest {
     fun `calculateWindowEnd clamps negative startIndex to 0`() {
         val chapter = createChapter(1L, 10)
         val items = chapter.pages!!.map { ReaderUiItem.Page(it) }
-        val end =
-            engine.calculateWindowEnd(startIndex = -5, items = items, pageBudget = 1, minItems = 3)
+        val end = engine.calculateWindowEnd(startIndex = -5, items = items, pageBudget = 1)
         assertTrue(end >= 0)
     }
 
@@ -125,8 +118,7 @@ class ReaderPreloadEngineTest {
     fun `calculateWindowEnd clamps out of bounds startIndex to items lastIndex`() {
         val chapter = createChapter(1L, 10)
         val items = chapter.pages!!.map { ReaderUiItem.Page(it) }
-        val end =
-            engine.calculateWindowEnd(startIndex = 50, items = items, pageBudget = 4, minItems = 8)
+        val end = engine.calculateWindowEnd(startIndex = 50, items = items, pageBudget = 4)
         assertEquals(items.lastIndex, end)
     }
 
@@ -135,50 +127,32 @@ class ReaderPreloadEngineTest {
         val chapter = createChapter(1L, 30)
         val items = chapter.pages!!.map { ReaderUiItem.Page(it) }
 
-        // User preference is 20 pages
-        val preloadAmount = 20
-
-        val diskBudget = maxOf(1, preloadAmount)
-        val diskMinItems = maxOf(4, preloadAmount * 2)
-
-        val memoryBudget =
-            minOf(maxOf(2, preloadAmount), ReaderPreloadEngine.MAX_MEMORY_PRELOAD_PAGES)
-        val memoryMinItems =
-            minOf(
-                maxOf(ReaderPreloadEngine.MIN_MEMORY_PRELOAD_SLICES, preloadAmount * 2),
-                ReaderPreloadEngine.MAX_MEMORY_PRELOAD_SLICES,
+        // Whole pages reach the page limit first, and slices of one page the slice limit.
+        val slices =
+            List(30) { slice ->
+                ReaderUiItem.SplitPage(
+                    ReaderPageSplit(
+                        chapter.pages!![0],
+                        topOffset = slice * 1000,
+                        splitHeight = 1000,
+                    ),
+                )
+            }
+        for ((content, end) in
+            listOf(
+                items to ReaderPreloadEngine.MAX_MEMORY_PRELOAD_PAGES,
+                slices to ReaderPreloadEngine.MAX_MEMORY_PRELOAD_SLICES,
+            )) {
+            assertEquals(
+                end,
+                engine.calculateWindowEnd(
+                    startIndex = 0,
+                    items = content,
+                    pageBudget = ReaderPreloadEngine.MAX_MEMORY_PRELOAD_PAGES,
+                    maxItems = ReaderPreloadEngine.MAX_MEMORY_PRELOAD_SLICES,
+                ),
             )
-
-        assertEquals(20, diskBudget)
-        assertEquals(40, diskMinItems)
-
-        assertEquals(ReaderPreloadEngine.MAX_MEMORY_PRELOAD_PAGES, memoryBudget)
-        assertEquals(ReaderPreloadEngine.MAX_MEMORY_PRELOAD_SLICES, memoryMinItems)
-
-        val diskEnd =
-            engine.calculateWindowEnd(
-                startIndex = 0,
-                items = items,
-                pageBudget = diskBudget,
-                minItems = diskMinItems,
-            )
-        val memoryEnd =
-            engine.calculateWindowEnd(
-                startIndex = 0,
-                items = items,
-                pageBudget = memoryBudget,
-                minItems = memoryMinItems,
-            )
-
-        // Memory horizon must be strictly less than or equal to disk horizon
-        assertTrue(
-            "memoryEnd ($memoryEnd) should be less than or equal to diskEnd ($diskEnd)",
-            memoryEnd <= diskEnd,
-        )
-        assertTrue(
-            "memoryEnd ($memoryEnd) should be bounded by MAX_MEMORY_PRELOAD_SLICES",
-            memoryEnd <= ReaderPreloadEngine.MAX_MEMORY_PRELOAD_SLICES,
-        )
+        }
     }
 
     @Test
@@ -202,9 +176,9 @@ class ReaderPreloadEngineTest {
         // Next chapter pages
         items.addAll(nextChapter.pages!!.map { ReaderUiItem.Page(it) })
 
-        val end =
-            engine.calculateWindowEnd(startIndex = 0, items = items, pageBudget = 2, minItems = 4)
-        assertTrue(end >= 4)
+        val end = engine.calculateWindowEnd(startIndex = 0, items = items, pageBudget = 2)
+        // The third page is the first one of the next chapter, after the transition.
+        assertEquals(6, end)
     }
 
     @Test

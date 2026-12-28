@@ -4,6 +4,7 @@ import android.content.Context
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.domain.CheckTallPageUseCase
+import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPageSplit
@@ -160,25 +161,139 @@ class ReaderPreloadControllerTest {
     }
 
     @Test
-    fun `resolveWebtoonIndices bounds memory budget strictly to MAX_MEMORY_PRELOAD_PAGES`() {
-        val chapter = createChapter(1L, 30)
-        val items = chapter.pages!!.map { ReaderUiItem.Page(it) }
+    fun `resolvePagerIndices counts both pages of a spread`() {
+        val pages = createChapter(1L, 21).pages!!
+        // The cover is alone, then (1, 2), (3, 4) and so on.
+        val items =
+            listOf(ReaderUiItem.Page(pages[0])) +
+                pages.drop(1).chunked(2).map { ReaderUiItem.Page(it[0], it.getOrNull(1)) }
 
-        val result =
-            controller.resolveWebtoonIndices(
-                safeStart = 0,
-                items = items,
-                preloadAmount = 20, // user set 20
+        val ltr = controller.resolvePagerIndices(0, items, preloadAmount = 6, isRtl = false)
+        assertEquals(0..3, ltr.diskRange)
+
+        val rtl =
+            controller.resolvePagerIndices(
+                items.lastIndex,
+                items.reversed(),
+                preloadAmount = 6,
+                isRtl = true,
+            )
+        assertEquals(items.lastIndex - 3..items.lastIndex, rtl.diskRange)
+
+        // Nothing is ahead of the last spread.
+        val last = controller.resolvePagerIndices(items.lastIndex, items, 6, isRtl = false)
+        assertEquals(emptyList<ReaderPage>(), last.pagesPastItems)
+    }
+
+    @Test
+    fun `resolvePagerIndices loads one page more than set when the last spread needs it`() {
+        val pages = createChapter(1L, 20).pages!!
+        val items = pages.chunked(2).map { ReaderUiItem.Page(it[0], it[1]) }
+
+        val result = controller.resolvePagerIndices(0, items, preloadAmount = 5, isRtl = false)
+
+        assertEquals(0..3, result.diskRange)
+    }
+
+    @Test
+    fun `resolvePagerIndices counts the halves of a split page once`() {
+        val pages = createChapter(1L, 20).pages!!
+        val items = pages.flatMap { page ->
+            listOf(true, false).map { half ->
+                ReaderUiItem.Page(InsertPage(page).apply { firstHalf = half })
+            }
+        }
+
+        // One half is enough to load its page, so the window ends at the first half of page 6.
+        val firstHalf = controller.resolvePagerIndices(0, items, preloadAmount = 6, isRtl = false)
+        assertEquals(0..12, firstHalf.diskRange)
+        // The second half of page 0 has the same pages ahead.
+        val secondHalf = controller.resolvePagerIndices(1, items, preloadAmount = 6, isRtl = false)
+        assertEquals(0..12, secondHalf.diskRange)
+    }
+
+    @Test
+    fun `resolvePagerIndices returns empty windows for an empty list`() {
+        val empty =
+            ReaderPreloadControllerImpl.WindowIndices(
+                orderedIndices = emptyList(),
+                memoryIndices = emptySet(),
+                diskRange = IntRange.EMPTY,
+                memoryRange = IntRange.EMPTY,
             )
 
-        // Disk window expands to preloadAmount
-        assertTrue(result.diskRange.last >= 20)
+        for (isRtl in listOf(false, true)) {
+            assertEquals(empty, controller.resolvePagerIndices(0, emptyList(), 6, isRtl))
+        }
+    }
 
-        // Memory window is capped to MAX_MEMORY_PRELOAD_PAGES (4)
-        assertTrue(result.memoryRange.last <= ReaderPreloadControllerImpl.MAX_MEMORY_PRELOAD_SLICES)
-        assertTrue(
-            result.memoryIndices.size <= ReaderPreloadControllerImpl.MAX_MEMORY_PRELOAD_SLICES + 1,
-        )
+    @Test
+    fun `resolveWebtoonIndices ends the disk window at the set amount of pages`() {
+        val items = createChapter(1L, 60).pages!!.map { ReaderUiItem.Page(it) }
+
+        for (preloadAmount in listOf(4, 6, 20)) {
+            val result = controller.resolveWebtoonIndices(10, items, preloadAmount)
+
+            assertEquals(7..10 + preloadAmount, result.diskRange)
+        }
+    }
+
+    @Test
+    fun `resolveWebtoonIndices keeps MAX_MEMORY_PRELOAD_PAGES whole pages ahead in memory`() {
+        val items = createChapter(1L, 60).pages!!.map { ReaderUiItem.Page(it) }
+
+        for (preloadAmount in listOf(4, 6, 20)) {
+            val result = controller.resolveWebtoonIndices(10, items, preloadAmount)
+
+            assertEquals(10..14, result.memoryRange)
+            assertEquals((10..14).toSet(), result.memoryIndices)
+        }
+    }
+
+    @Test
+    fun `resolveWebtoonIndices keeps MAX_MEMORY_PRELOAD_SLICES slices ahead in memory`() {
+        val items =
+            createChapter(1L, 20).pages!!.flatMap { page ->
+                List(5) { slice ->
+                    ReaderUiItem.SplitPage(
+                        ReaderPageSplit(page = page, topOffset = slice * 1000, splitHeight = 1000),
+                    )
+                }
+            }
+
+        val result = controller.resolveWebtoonIndices(0, items, preloadAmount = 6)
+
+        // One slice is enough to load its page, so the window ends at the first slice of page 6.
+        assertEquals(0..30, result.diskRange)
+        assertEquals(0..12, result.memoryRange)
+    }
+
+    @Test
+    fun `the memory window ends inside the disk window when one page is preloaded`() {
+        val items = createChapter(1L, 10).pages!!.map { ReaderUiItem.Page(it) }
+
+        val webtoon = controller.resolveWebtoonIndices(5, items, preloadAmount = 1)
+        assertEquals(2..6, webtoon.diskRange)
+        assertEquals(5..6, webtoon.memoryRange)
+
+        val ltr = controller.resolvePagerIndices(5, items, preloadAmount = 1, isRtl = false)
+        assertEquals(3..6, ltr.diskRange)
+        assertEquals(3..6, ltr.memoryRange)
+
+        val rtl = controller.resolvePagerIndices(5, items, preloadAmount = 1, isRtl = true)
+        assertEquals(4..7, rtl.diskRange)
+        assertEquals(4..7, rtl.memoryRange)
+    }
+
+    @Test
+    fun `calculateWindowStart and calculateWindowEnd count copies of a page once`() {
+        val items =
+            createChapter(1L, 4).pages!!.flatMap { page ->
+                List(2) { ReaderUiItem.Page(InsertPage(page)) }
+            }
+
+        assertEquals(2, controller.calculateWindowEnd(0, items, pageBudget = 1))
+        assertEquals(5, controller.calculateWindowStart(7, items, pageBudget = 1, minItems = 1))
     }
 
     @Test
@@ -219,6 +334,103 @@ class ReaderPreloadControllerTest {
             )
         }
     }
+
+    private fun createQueuedChapter(id: Long, pageCount: Int): ReaderChapter =
+        createChapter(id, pageCount).also { chapter ->
+            chapter.pages!!.forEach { it.status = Page.State.QUEUE }
+            coEvery { chapter.pageLoader!!.loadPage(any()) } answers
+                {
+                    firstArg<ReaderPage>().status = Page.State.READY
+                }
+        }
+
+    private fun ReaderChapter.loadedPages(): List<Int> =
+        pages!!.filter { it.status == Page.State.READY }.map { it.index }
+
+    /** Shows [items] at [index] in the pager with six pages to preload, and lets them load. */
+    private fun TestScope.showInPager(
+        items: List<ReaderUiItem>,
+        index: Int,
+        isRtl: Boolean = false,
+    ) {
+        controller.onPositionChanged(
+            currentIndex = index,
+            items = items,
+            preloadAmount = 6,
+            isRtl = isRtl,
+            isWebtoon = false,
+        )
+        advanceTimeBy(1_000L)
+        runCurrent()
+    }
+
+    @Test
+    fun `pager loads the set amount of pages past the end of a chapter`() = testScope.runTest {
+        for (isRtl in listOf(false, true)) {
+            val next = createQueuedChapter(2L, 20)
+            // The pager has items for two pages of the next chapter.
+            val pages = createChapter(1L, 10).pages!! + next.pages!!.take(2)
+            val items = pages.map { ReaderUiItem.Page(it) }
+
+            // On page 8 of 0..9, so one page of this chapter and five of the next one are ahead.
+            if (isRtl) {
+                showInPager(items.reversed(), items.lastIndex - 8, isRtl = true)
+            } else {
+                showInPager(items, 8)
+            }
+
+            assertEquals((0..4).toList(), next.loadedPages())
+            controller.release()
+        }
+    }
+
+    @Test
+    fun `pager loads the set amount of pages past the end of a chapter with spreads`() =
+        testScope.runTest {
+            val next = createQueuedChapter(2L, 20)
+            val pages = createChapter(1L, 10).pages!! + next.pages!!.take(2)
+            val items = pages.chunked(2).map { ReaderUiItem.Page(it[0], it[1]) }
+
+            // On pages 6 and 7 of 0..9, so two pages of this chapter are ahead.
+            showInPager(items, 3)
+
+            assertEquals((0..3).toList(), next.loadedPages())
+        }
+
+    @Test
+    fun `pager keeps pages after the next two out of memory`() = testScope.runTest {
+        val next = createQueuedChapter(2L, 20)
+        val pages = createChapter(1L, 10).pages!! + next.pages!!.take(2)
+
+        // The next two pages are the last page of this chapter and the first of the next one.
+        showInPager(pages.map { ReaderUiItem.Page(it) }, 8)
+
+        assertEquals((0..4).toList(), next.loadedPages())
+        for (page in next.pages!!) {
+            verify(exactly = if (page.index == 0) 1 else 0) {
+                memoryWarmManager.warmMemoryCache(any(), page, any(), any(), any())
+            }
+        }
+    }
+
+    @Test
+    fun `turning a page does not restart downloads past the end of a chapter`() =
+        testScope.runTest {
+            val next = createQueuedChapter(2L, 20)
+            val loader = next.pageLoader!!
+            coEvery { loader.loadPage(match { it.index >= 2 }) } coAnswers
+                {
+                    delay(10_000L)
+                    firstArg<ReaderPage>().status = Page.State.READY
+                }
+            val pages = createChapter(1L, 10).pages!! + next.pages!!.take(2)
+            val items = pages.map { ReaderUiItem.Page(it) }
+
+            showInPager(items, 8)
+            showInPager(items, 9)
+
+            coVerify(exactly = 1) { loader.loadPage(next.pages!![2]) }
+        }
 
     @Test
     fun `rapid scrubs cancel previous jobs and debounce safely`() = testScope.runTest {

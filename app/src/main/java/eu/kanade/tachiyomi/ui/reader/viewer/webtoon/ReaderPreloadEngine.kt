@@ -40,9 +40,6 @@ class ReaderPreloadEngine(
 
         /** Hard cap on memory preloaded slices (e.g. ~100MB of bitmap memory). */
         const val MAX_MEMORY_PRELOAD_SLICES = ReaderPreloadControllerImpl.MAX_MEMORY_PRELOAD_SLICES
-
-        /** Minimum slice buffer ahead of viewport. */
-        const val MIN_MEMORY_PRELOAD_SLICES = ReaderPreloadControllerImpl.MIN_MEMORY_PRELOAD_SLICES
     }
 
     private val internalController: ReaderPreloadControllerImpl =
@@ -99,8 +96,8 @@ class ReaderPreloadEngine(
         startIndex: Int,
         items: List<ReaderUiItem>,
         pageBudget: Int,
-        minItems: Int,
-    ): Int = internalController.calculateWindowEnd(startIndex, items, pageBudget, minItems)
+        maxItems: Int = Int.MAX_VALUE,
+    ): Int = internalController.calculateWindowEnd(startIndex, items, pageBudget, maxItems)
 
     fun clear() {
         internalController.release()
