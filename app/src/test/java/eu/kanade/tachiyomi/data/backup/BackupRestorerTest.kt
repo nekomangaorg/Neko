@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupChapter
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupMergeManga
+import eu.kanade.tachiyomi.data.backup.models.BackupReadingStat
 import eu.kanade.tachiyomi.data.backup.models.BackupTracking
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.History
@@ -21,6 +22,7 @@ import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import eu.kanade.tachiyomi.util.system.notificationManager
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -43,6 +45,8 @@ import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.HistoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.MergeMangaRepository
+import org.nekomanga.data.database.repository.ReadingHistoryStat
+import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.InjektScope
@@ -64,6 +68,7 @@ class BackupRestorerTest {
     private val mangaRepository = mockk<MangaRepository>(relaxed = true)
     private val mergeMangaRepository = mockk<MergeMangaRepository>(relaxed = true)
     private val trackRepository = mockk<TrackRepository>(relaxed = true)
+    private val readingHistoryStatRepository = mockk<ReadingHistoryStatRepository>(relaxed = true)
     private val trackManager = mockk<TrackManager>()
     private val trackService = mockk<TrackService>(relaxed = true)
     private val sourceManager = mockk<SourceManager>()
@@ -150,6 +155,7 @@ class BackupRestorerTest {
         Injekt.addSingleton(mangaRepository)
         Injekt.addSingleton(mergeMangaRepository)
         Injekt.addSingleton(trackRepository)
+        Injekt.addSingleton(readingHistoryStatRepository)
         Injekt.addSingleton(trackManager)
         Injekt.addSingleton(sourceManager)
     }
@@ -399,6 +405,112 @@ class BackupRestorerTest {
         assertEquals(emptyList<Manga>(), insertedManga)
         assertResult(restored = 0, restoreAmount = 0, skipped = 1, total = 1)
     }
+
+    @Test
+    fun `backupReadingStats restores orphan stats directly without seeding legacy history`() =
+        runBlocking {
+            val orphanStat =
+                BackupReadingStat(
+                    mangaUrl = "/title/orphan",
+                    mangaTitle = "Orphan",
+                    chapterUrl = "/chapter/orphan-1",
+                    chapterNumber = 2f,
+                    chapterName = "Ch. 2",
+                    scanlator = "Group",
+                    readDate = "2026-12-27",
+                    firstReadAt = 1_000L,
+                    lastReadAt = 2_000L,
+                    timeRead = 5_000L,
+                    completed = true,
+                    hiddenFromFeed = false,
+                )
+            val capturedStats = mutableListOf<List<ReadingHistoryStat>>()
+            coEvery {
+                readingHistoryStatRepository.upsertRestoredStats(capture(capturedStats))
+            } just runs
+            every { BackupUtil.decodeBackup(context, uri) } returns
+                Backup(
+                    backupManga =
+                        listOf(
+                            backupRow(
+                                source = MANGADEX_SOURCE,
+                                chapters = listOf(chapter("/chapter/a")),
+                                history =
+                                    listOf(
+                                        BackupHistory(
+                                            "/chapter/a",
+                                            lastRead = 9_000L,
+                                            readDuration = 100L,
+                                        ),
+                                    ),
+                            ),
+                        ),
+                    backupReadingStats = listOf(orphanStat),
+                )
+
+            assertTrue(BackupRestorer(context, mockk(relaxed = true)).restoreBackup(uri))
+
+            assertEquals(1, capturedStats.size)
+            assertEquals(listOf(orphanStat.toReadingHistoryStat()), capturedStats.single())
+        }
+
+    @Test
+    fun `legacy backup without backupReadingStats seeds stats even when chapter is missing and resolves preFetchedDbChapters`() =
+        runBlocking {
+            val mangaId = 101L
+            databaseRows = listOf(storedRow(id = mangaId, source = MANGADEX_SOURCE))
+            val existingDbChapter =
+                Chapter.create().apply {
+                    id = 555L
+                    manga_id = mangaId
+                    url = "/chapter/existing"
+                    name = "Ch. 5"
+                    chapter_number = 5f
+                    scanlator = "Scan"
+                    read = true
+                }
+            coEvery { chapterRepository.getChaptersForMangaIds(listOf(mangaId)) } returns
+                listOf(existingDbChapter)
+            val capturedStats = mutableListOf<List<ReadingHistoryStat>>()
+            coEvery {
+                readingHistoryStatRepository.upsertRestoredStats(capture(capturedStats))
+            } just runs
+
+            restore(
+                backupRow(
+                    source = MANGADEX_SOURCE,
+                    history =
+                        listOf(
+                            BackupHistory(
+                                url = "/chapter/existing",
+                                lastRead = 1_700_000_000_000L,
+                                readDuration = 3_000L,
+                            ),
+                            BackupHistory(
+                                url = "/chapter/missing",
+                                lastRead = 1_700_000_100_000L,
+                                readDuration = 2_000L,
+                            ),
+                        ),
+                ),
+            )
+
+            val seeded = capturedStats.flatten()
+            assertEquals(2, seeded.size)
+            val existingStat = seeded.first { it.chapterUrl == "/chapter/existing" }
+            assertEquals(555L, existingStat.chapterId)
+            assertEquals(5f, existingStat.chapterNumber)
+            assertEquals("Ch. 5", existingStat.chapterName)
+            assertEquals("Scan", existingStat.scanlator)
+            assertTrue(existingStat.completed)
+
+            val missingStat = seeded.first { it.chapterUrl == "/chapter/missing" }
+            assertEquals(null, missingStat.chapterId)
+            assertEquals(-1f, missingStat.chapterNumber)
+            assertEquals("", missingStat.chapterName)
+            assertEquals(2_000L, missingStat.timeRead)
+            coVerify(exactly = 1) { readingHistoryStatRepository.upsertRestoredStats(any()) }
+        }
 
     private fun restore(vararg rows: BackupManga) = runBlocking {
         every { BackupUtil.decodeBackup(context, uri) } returns Backup(rows.toList())

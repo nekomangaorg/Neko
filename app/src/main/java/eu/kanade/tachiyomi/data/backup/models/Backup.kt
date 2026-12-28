@@ -10,6 +10,7 @@ import kotlinx.serialization.protobuf.ProtoNumber
 data class Backup(
     @ProtoNumber(1) val backupManga: List<BackupManga>,
     @ProtoNumber(2) var backupCategories: List<BackupCategory> = emptyList(),
+    @ProtoNumber(900) val backupReadingStats: List<BackupReadingStat> = emptyList(),
 ) {
     companion object {
         val filenameRegex =

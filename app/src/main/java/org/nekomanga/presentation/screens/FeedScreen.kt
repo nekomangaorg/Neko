@@ -1,6 +1,7 @@
 package org.nekomanga.presentation.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -14,6 +15,8 @@ import androidx.compose.material.icons.filled.Downloading
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -44,6 +47,7 @@ import eu.kanade.tachiyomi.ui.main.ObserveAsEvents
 import eu.kanade.tachiyomi.ui.main.states.RefreshState
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.nekomanga.R
 import org.nekomanga.presentation.components.AppBar
@@ -129,8 +133,19 @@ fun FeedScreen(
             )
         }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
     val feedScreenActions =
-        remember(feedViewModel, openManga, context) {
+        remember(feedViewModel, openManga, context, snackbarHostState, scope) {
+            var snackbarJob: Job? = null
+            fun showSnackbarMessage(@StringRes messageRes: Int) {
+                snackbarJob?.cancel()
+                snackbarJob = scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(context.getString(messageRes))
+                }
+            }
             FeedScreenActions(
                 mangaClick = openManga,
                 chapterClick = { mangaId, chapterId ->
@@ -144,6 +159,8 @@ fun FeedScreen(
                 downloadClick = feedViewModel::downloadChapter,
                 toggleShowingDownloads = feedViewModel::toggleShowingDownloads,
                 updateLibrary = feedViewModel::toggleLibraryUpdate,
+                removedMangaClick = { showSnackbarMessage(R.string.manga_no_longer_available) },
+                removedChapterClick = { showSnackbarMessage(R.string.chapter_no_longer_available) },
             )
         }
 
@@ -159,6 +176,7 @@ fun FeedScreen(
     FeedWrapper(
         navigationRail = navigationRail,
         bottomBar = bottomBar,
+        snackbarHostState = snackbarHostState,
         feedScreenState = feedScreenState,
         updatesScreenState = updatesScreenState,
         historyScreenState = historyScreenState,
@@ -177,6 +195,7 @@ fun FeedScreen(
 private fun FeedWrapper(
     navigationRail: @Composable () -> Unit,
     bottomBar: @Composable () -> Unit,
+    snackbarHostState: SnackbarHostState,
     feedScreenState: FeedScreenState,
     updatesScreenState: UpdatesScreenPagingState,
     historyScreenState: HistoryScreenPagingState,
@@ -279,6 +298,12 @@ private fun FeedWrapper(
             mainSettingsExpanded = mainDropdownShowing,
             navigationRail = navigationRail,
             bottomBar = bottomBar,
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = Size.huge),
+                )
+            },
             topBar = {
                 FeedScreenTopBar(
                     scrollBehavior = scrollBehavior,

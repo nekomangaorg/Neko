@@ -18,6 +18,7 @@ import org.nekomanga.data.database.AppDatabase
 import org.nekomanga.data.database.entity.ChapterEntity
 import org.nekomanga.data.database.entity.HistoryEntity
 import org.nekomanga.data.database.entity.MangaEntity
+import org.nekomanga.data.database.entity.ReadingHistoryStatEntity
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -656,6 +657,494 @@ class ReadingHistoryStatDaoTest {
             assertNull(historyDao.getHistoryByChapterId(chapter2Id))
             assertNull(chapterDao.getChapterById(chapter2Id))
             assertEquals(1, dao.getStatsForMangaUrl("/manga/del-mg").size)
+        }
+
+    @Test
+    fun `given multiple stats when getAllStats then returns all ordered by last_read_at desc`() =
+        runTest {
+            dao.upsertDailyRead(
+                mangaUrl = "/m/1",
+                mangaId = 1L,
+                mangaTitle = "M1",
+                chapterUrl = "/c/1",
+                chapterId = 1L,
+                chapterNumber = 1f,
+                chapterName = "C1",
+                scanlator = null,
+                readDate = "2026-12-25",
+                readAt = 1_000L,
+                sessionDurationMs = 100L,
+                completed = true,
+            )
+            dao.upsertDailyRead(
+                mangaUrl = "/m/2",
+                mangaId = 2L,
+                mangaTitle = "M2",
+                chapterUrl = "/c/2",
+                chapterId = 2L,
+                chapterNumber = 2f,
+                chapterName = "C2",
+                scanlator = null,
+                readDate = "2026-12-26",
+                readAt = 5_000L,
+                sessionDurationMs = 200L,
+                completed = false,
+            )
+
+            val all = dao.getAllStats()
+            assertEquals(listOf("/c/2", "/c/1"), all.map { it.chapterUrl })
+        }
+
+    @Test
+    fun `given duplicate restore and negative timestamps when upsertRestoredStats then merges idempotently`() =
+        runTest {
+            // Blank chapterUrl or readDate are skipped, negative timestamps clamped to 0
+            dao.upsertRestoredStats(
+                listOf(
+                    ReadingHistoryStatEntity(
+                        id = 99L,
+                        mangaUrl = "/m/1",
+                        mangaId = null,
+                        mangaTitle = "M1",
+                        chapterUrl = "",
+                        chapterId = null,
+                        chapterNumber = 1f,
+                        chapterName = "Blank",
+                        scanlator = null,
+                        readDate = "2026-12-25",
+                        firstReadAt = 100L,
+                        lastReadAt = 200L,
+                        timeRead = 300L,
+                        completed = false,
+                        hiddenFromFeed = false,
+                    ),
+                    ReadingHistoryStatEntity(
+                        id = 88L,
+                        mangaUrl = "/m/1",
+                        mangaId = null,
+                        mangaTitle = "M1",
+                        chapterUrl = "/c/1",
+                        chapterId = null,
+                        chapterNumber = 1f,
+                        chapterName = "C1",
+                        scanlator = null,
+                        readDate = "2026-12-25",
+                        firstReadAt = -10L,
+                        lastReadAt = 2_000L,
+                        timeRead = -50L,
+                        completed = false,
+                        hiddenFromFeed = true,
+                    ),
+                ),
+            )
+
+            val inserted = dao.getByChapterUrlAndDate("/c/1", "2026-12-25")!!
+            assertEquals(0L, inserted.firstReadAt)
+            assertEquals(0L, inserted.timeRead)
+            assertTrue(inserted.hiddenFromFeed)
+
+            // Merge with positive firstReadAt, larger timeRead, completed=true, hiddenFromFeed=true
+            dao.upsertRestoredStats(
+                listOf(
+                    ReadingHistoryStatEntity(
+                        id = 0L,
+                        mangaUrl = "/m/1",
+                        mangaId = 10L,
+                        mangaTitle = "",
+                        chapterUrl = "/c/1",
+                        chapterId = 20L,
+                        chapterNumber = -1f,
+                        chapterName = "",
+                        scanlator = "Scan",
+                        readDate = "2026-12-25",
+                        firstReadAt = 1_500L,
+                        lastReadAt = 3_000L,
+                        timeRead = 4_000L,
+                        completed = true,
+                        hiddenFromFeed = true,
+                    ),
+                ),
+            )
+
+            val merged1 = dao.getByChapterUrlAndDate("/c/1", "2026-12-25")!!
+            assertEquals(1_500L, merged1.firstReadAt)
+            assertEquals(3_000L, merged1.lastReadAt)
+            assertEquals(4_000L, merged1.timeRead)
+            assertEquals(1f, merged1.chapterNumber)
+            assertEquals(10L, merged1.mangaId)
+            assertEquals(20L, merged1.chapterId)
+            assertTrue(merged1.completed)
+            assertTrue(merged1.hiddenFromFeed)
+
+            // Duplicate restore with hiddenFromFeed=false unhides (existing && incoming) and takes
+            // minOfPositive/maxOf
+            dao.upsertRestoredStats(
+                listOf(
+                    ReadingHistoryStatEntity(
+                        id = 0L,
+                        mangaUrl = "/m/1",
+                        mangaId = null,
+                        mangaTitle = "M1",
+                        chapterUrl = "/c/1",
+                        chapterId = null,
+                        chapterNumber = 1f,
+                        chapterName = "C1",
+                        scanlator = null,
+                        readDate = "2026-12-25",
+                        firstReadAt = 1_000L,
+                        lastReadAt = 2_500L,
+                        timeRead = 2_000L,
+                        completed = false,
+                        hiddenFromFeed = false,
+                    ),
+                ),
+            )
+
+            val merged2 = dao.getByChapterUrlAndDate("/c/1", "2026-12-25")!!
+            assertEquals(1_000L, merged2.firstReadAt)
+            assertEquals(3_000L, merged2.lastReadAt)
+            assertEquals(4_000L, merged2.timeRead)
+            assertTrue(merged2.completed)
+            assertFalse(merged2.hiddenFromFeed)
+        }
+
+    @Test
+    fun `given hidden stats when hide helpers and re-read then preserves stats and unhides correctly`() =
+        runTest {
+            dao.upsertDailyRead(
+                mangaUrl = "/m/1",
+                mangaId = 1L,
+                mangaTitle = "M1",
+                chapterUrl = "/c/1",
+                chapterId = 1L,
+                chapterNumber = 1f,
+                chapterName = "C1",
+                scanlator = null,
+                readDate = "2026-12-25",
+                readAt = 1_000L,
+                sessionDurationMs = 500L,
+                completed = false,
+            )
+            dao.upsertDailyRead(
+                mangaUrl = "/m/2",
+                mangaId = 2L,
+                mangaTitle = "M2",
+                chapterUrl = "/c/2",
+                chapterId = 2L,
+                chapterNumber = 1f,
+                chapterName = "C2",
+                scanlator = null,
+                readDate = "2026-12-25",
+                readAt = 2_000L,
+                sessionDurationMs = 700L,
+                completed = false,
+            )
+
+            // Hide chapter /c/1
+            dao.hideChapterFromFeed("/c/1")
+            assertTrue(dao.getByChapterUrlAndDate("/c/1", "2026-12-25")!!.hiddenFromFeed)
+            assertEquals(1_200L, dao.getTotalReadDuration())
+
+            // Re-read /c/1 on same day -> resets hidden_from_feed = 0
+            dao.upsertDailyRead(
+                mangaUrl = "/m/1",
+                mangaId = 1L,
+                mangaTitle = "M1",
+                chapterUrl = "/c/1",
+                chapterId = 1L,
+                chapterNumber = 1f,
+                chapterName = "C1",
+                scanlator = null,
+                readDate = "2026-12-25",
+                readAt = 3_000L,
+                sessionDurationMs = 200L,
+                completed = true,
+            )
+            assertFalse(dao.getByChapterUrlAndDate("/c/1", "2026-12-25")!!.hiddenFromFeed)
+
+            // Hide manga /m/1 then re-read on next day -> old day stays hidden, new day is visible
+            dao.hideMangaFromFeed("/m/1")
+            dao.upsertDailyRead(
+                mangaUrl = "/m/1",
+                mangaId = 1L,
+                mangaTitle = "M1",
+                chapterUrl = "/c/1",
+                chapterId = 1L,
+                chapterNumber = 1f,
+                chapterName = "C1",
+                scanlator = null,
+                readDate = "2026-12-26",
+                readAt = 4_000L,
+                sessionDurationMs = 300L,
+                completed = true,
+            )
+            assertTrue(dao.getByChapterUrlAndDate("/c/1", "2026-12-25")!!.hiddenFromFeed)
+            assertFalse(dao.getByChapterUrlAndDate("/c/1", "2026-12-26")!!.hiddenFromFeed)
+
+            // Hide all from feed -> all hidden, total duration preserved
+            dao.hideAllFromFeed()
+            assertTrue(dao.getAllStats().all { it.hiddenFromFeed })
+            assertEquals(1_700L, dao.getTotalReadDuration())
+        }
+
+    @Test
+    fun `given live, removed, duplicate, and wildcard rows when querying feed then joins without fanout and escapes search`() =
+        runTest {
+            val mangaDao = db.mangaDao()
+            val chapterDao = db.chapterDao()
+
+            // Duplicate manga rows sharing /m/live (non-favorite and favorite) + duplicate chapters
+            // sharing /c/live
+            val nonFavId =
+                mangaDao.insertManga(
+                    createMangaEntity(url = "/m/live", title = "100% Real_Title\\1")
+                        .copy(favorite = false),
+                )
+            val favId =
+                mangaDao.insertManga(
+                    createMangaEntity(url = "/m/live", title = "100% Real_Title\\1")
+                        .copy(favorite = true, userTitle = "Custom 100%_\\Title"),
+                )
+            val chLive1 =
+                chapterDao.insertChapter(
+                    createChapterEntity(mangaId = favId, url = "/c/live", name = "Ch Live 1"),
+                )
+            chapterDao.insertChapter(
+                createChapterEntity(mangaId = favId, url = "/c/live", name = "Ch Live 2"),
+            )
+            chapterDao.insertChapter(
+                createChapterEntity(mangaId = nonFavId, url = "/c/live", name = "Ch NonFav"),
+            )
+
+            // 1. Live manga + live chapter
+            dao.upsertDailyRead(
+                mangaUrl = "/m/live",
+                mangaId = favId,
+                mangaTitle = "Snapshot",
+                chapterUrl = "/c/live",
+                chapterId = chLive1,
+                chapterNumber = 1f,
+                chapterName = "Ch Live 1",
+                scanlator = null,
+                readDate = "2026-12-27",
+                readAt = 3_000L,
+                sessionDurationMs = 100L,
+                completed = true,
+            )
+            // 2. Live manga + removed chapter
+            dao.upsertDailyRead(
+                mangaUrl = "/m/live",
+                mangaId = favId,
+                mangaTitle = "Snapshot",
+                chapterUrl = "/c/removed",
+                chapterId = null,
+                chapterNumber = 2f,
+                chapterName = "Ch Removed",
+                scanlator = null,
+                readDate = "2026-12-27",
+                readAt = 2_000L,
+                sessionDurationMs = 100L,
+                completed = false,
+            )
+            // 3. Removed manga + removed chapter
+            dao.upsertDailyRead(
+                mangaUrl = "/m/removed",
+                mangaId = null,
+                mangaTitle = "Removed_Manga%Title",
+                chapterUrl = "/c/orphan",
+                chapterId = null,
+                chapterNumber = 1f,
+                chapterName = "Ch Orphan",
+                scanlator = null,
+                readDate = "2026-12-27",
+                readAt = 1_000L,
+                sessionDurationMs = 100L,
+                completed = false,
+            )
+
+            // Verify no fanout: 3 stat rows -> 3 feed rows, picking favorite manga and lowest-id
+            // chapter
+            val allFeed = dao.getFeedHistoryUngrouped(search = "", offset = 0, limit = 25)
+            assertEquals(3, allFeed.size)
+            assertEquals(favId, allFeed[0].manga?.id)
+            assertEquals(chLive1, allFeed[0].chapter?.id)
+            assertEquals(favId, allFeed[1].manga?.id)
+            assertNull(allFeed[1].chapter)
+            assertNull(allFeed[2].manga)
+            assertNull(allFeed[2].chapter)
+
+            // Escaped wildcard search matches literal %_\ in user_title without matching unrelated
+            // rows
+            val escapedUserTitle =
+                dao.getFeedHistoryUngrouped(search = "100\\%\\_\\\\", offset = 0, limit = 25)
+            assertEquals(2, escapedUserTitle.size)
+
+            // Escaped wildcard search matches snapshot title of removed manga
+            val escapedSnapshot =
+                dao.getFeedRecentMangaUrls(search = "\\_Manga\\%", offset = 0, limit = 25)
+            assertEquals(listOf("/m/removed"), escapedSnapshot)
+
+            // getFeedHistoryForMangaUrls returns rows for requested mangaUrls
+            val forUrls = dao.getFeedHistoryForMangaUrls(listOf("/m/removed"))
+            assertEquals(1, forUrls.size)
+            assertEquals("/c/orphan", forUrls.single().stat.chapterUrl)
+        }
+
+    @Test
+    fun `given blank mangaUrl, chapterUrl, or readDate when upsertRestoredStats then skips invalid rows`() =
+        runTest {
+            // Given
+            val invalidRows =
+                listOf(
+                    ReadingHistoryStatEntity(
+                        mangaUrl = "   ",
+                        mangaId = 1L,
+                        mangaTitle = "Blank Manga Url",
+                        chapterUrl = "/c/1",
+                        chapterId = 1L,
+                        chapterNumber = 1f,
+                        chapterName = "Ch 1",
+                        scanlator = null,
+                        readDate = "2026-12-27",
+                        firstReadAt = 1_000L,
+                        lastReadAt = 2_000L,
+                        timeRead = 500L,
+                        completed = true,
+                        hiddenFromFeed = false,
+                    ),
+                    ReadingHistoryStatEntity(
+                        mangaUrl = "/m/valid",
+                        mangaId = 1L,
+                        mangaTitle = "Blank Chapter Url",
+                        chapterUrl = "",
+                        chapterId = 1L,
+                        chapterNumber = 1f,
+                        chapterName = "Ch 1",
+                        scanlator = null,
+                        readDate = "2026-12-27",
+                        firstReadAt = 1_000L,
+                        lastReadAt = 2_000L,
+                        timeRead = 500L,
+                        completed = true,
+                        hiddenFromFeed = false,
+                    ),
+                    ReadingHistoryStatEntity(
+                        mangaUrl = "/m/valid",
+                        mangaId = 1L,
+                        mangaTitle = "Blank Read Date",
+                        chapterUrl = "/c/2",
+                        chapterId = 2L,
+                        chapterNumber = 2f,
+                        chapterName = "Ch 2",
+                        scanlator = null,
+                        readDate = "  ",
+                        firstReadAt = 1_000L,
+                        lastReadAt = 2_000L,
+                        timeRead = 500L,
+                        completed = true,
+                        hiddenFromFeed = false,
+                    ),
+                )
+
+            // When
+            dao.upsertRestoredStats(invalidRows)
+
+            // Then
+            assertTrue(dao.getAllStats().isEmpty())
+        }
+
+    @Test
+    fun `given custom user_title set when searching feed then matches original manga title, user_title, and snapshot manga_title`() =
+        runTest {
+            // Given
+            val mangaDao = db.mangaDao()
+            val mangaId =
+                mangaDao.insertManga(
+                    createMangaEntity(url = "/m/aliased", title = "Original Manga Title")
+                        .copy(userTitle = "Custom Alias Name"),
+                )
+            dao.upsertDailyRead(
+                mangaUrl = "/m/aliased",
+                mangaId = mangaId,
+                mangaTitle = "Snapshot Title Value",
+                chapterUrl = "/c/aliased-1",
+                chapterId = null,
+                chapterNumber = 1f,
+                chapterName = "Ch 1",
+                scanlator = null,
+                readDate = "2026-12-27",
+                readAt = 5_000L,
+                sessionDurationMs = 100L,
+                completed = true,
+            )
+
+            // When & Then: matches original manga.title even when user_title is set
+            assertEquals(1, dao.getFeedHistoryUngrouped("Original Manga", 0, 10).size)
+            assertEquals(listOf("/m/aliased"), dao.getFeedRecentMangaUrls("Original Manga", 0, 10))
+
+            // Matches custom user_title
+            assertEquals(1, dao.getFeedHistoryUngrouped("Custom Alias", 0, 10).size)
+            assertEquals(listOf("/m/aliased"), dao.getFeedRecentMangaUrls("Custom Alias", 0, 10))
+
+            // Matches snapshot stat.manga_title
+            assertEquals(1, dao.getFeedHistoryUngrouped("Snapshot Title", 0, 10).size)
+            assertEquals(listOf("/m/aliased"), dao.getFeedRecentMangaUrls("Snapshot Title", 0, 10))
+
+            // Unrelated query matches nothing
+            assertTrue(dao.getFeedHistoryUngrouped("Unrelated", 0, 10).isEmpty())
+            assertTrue(dao.getFeedRecentMangaUrls("Unrelated", 0, 10).isEmpty())
+        }
+
+    @Test
+    fun `given identical last_read_at timestamps when paginating feed with offset then tie-breakers keep ordering deterministic`() =
+        runTest {
+            // Given: two rows with identical last_read_at = 5_000L
+            dao.upsertDailyRead(
+                mangaUrl = "/m/beta",
+                mangaId = null,
+                mangaTitle = "Beta",
+                chapterUrl = "/c/beta-1",
+                chapterId = null,
+                chapterNumber = 1f,
+                chapterName = "Ch 1",
+                scanlator = null,
+                readDate = "2026-12-27",
+                readAt = 5_000L,
+                sessionDurationMs = 100L,
+                completed = false,
+            )
+            dao.upsertDailyRead(
+                mangaUrl = "/m/alpha",
+                mangaId = null,
+                mangaTitle = "Alpha",
+                chapterUrl = "/c/alpha-1",
+                chapterId = null,
+                chapterNumber = 1f,
+                chapterName = "Ch 1",
+                scanlator = null,
+                readDate = "2026-12-27",
+                readAt = 5_000L,
+                sessionDurationMs = 100L,
+                completed = false,
+            )
+
+            // When: paginate getFeedHistoryUngrouped (tie-breaker: s.id DESC)
+            val ungroupedPage1 = dao.getFeedHistoryUngrouped("", offset = 0, limit = 1)
+            val ungroupedPage2 = dao.getFeedHistoryUngrouped("", offset = 1, limit = 1)
+
+            // Then: second inserted row (higher id) comes first, first inserted row comes second
+            assertEquals(1, ungroupedPage1.size)
+            assertEquals(1, ungroupedPage2.size)
+            assertEquals("/c/alpha-1", ungroupedPage1.single().stat.chapterUrl)
+            assertEquals("/c/beta-1", ungroupedPage2.single().stat.chapterUrl)
+
+            // When: paginate getFeedRecentMangaUrls (tie-breaker: s.manga_url ASC)
+            val seriesPage1 = dao.getFeedRecentMangaUrls("", offset = 0, limit = 1)
+            val seriesPage2 = dao.getFeedRecentMangaUrls("", offset = 1, limit = 1)
+
+            // Then: /m/alpha comes before /m/beta across OFFSET pages without duplicates or skips
+            assertEquals(listOf("/m/alpha"), seriesPage1)
+            assertEquals(listOf("/m/beta"), seriesPage2)
         }
 
     private fun createMangaEntity(url: String, title: String): MangaEntity {

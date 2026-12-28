@@ -912,6 +912,7 @@ class FeedViewModelListsTest {
             limit: Int,
             group: FeedHistoryGroup,
             seenMangaIds: Set<Long>,
+            seenMangaUrls: Set<String>,
         ): Result<FeedPage, ResultError.Generic> {
             val history =
                 chapters
@@ -971,7 +972,7 @@ class FeedViewModelListsTest {
         override suspend fun deleteHistoryForChapter(chapterUrl: String) =
             change({ "/chapter/${it.id}" == chapterUrl }) { it.copy(lastRead = 0) }
 
-        override suspend fun deleteAllHistoryForManga(mangaId: Long) =
+        override suspend fun deleteAllHistoryForManga(mangaId: Long, mangaUrl: String) =
             change({ it.mangaId == mangaId }) { it.copy(lastRead = 0) }
 
         override suspend fun deleteAllHistory() = change({ true }) { it.copy(lastRead = 0) }

@@ -111,6 +111,8 @@ data class FeedScreenActions(
     val search: (String?) -> Unit,
     val downloadClick: (ChapterItem, FeedManga, MangaConstants.DownloadAction) -> Unit,
     val updateLibrary: (Boolean) -> Unit,
+    val removedMangaClick: () -> Unit = {},
+    val removedChapterClick: () -> Unit = {},
 )
 
 @Immutable
@@ -133,6 +135,8 @@ data class FeedManga(
     val artwork: Artwork,
     val chapters: List<ChapterItem>,
     val lastReadChapter: String = "",
+    val mangaUrl: String = "",
+    val isMangaRemoved: Boolean = false,
 )
 
 fun FeedItem.toFeedManga(): FeedManga =
@@ -143,6 +147,8 @@ fun FeedItem.toFeedManga(): FeedManga =
         artwork = artwork,
         chapters = chapters,
         lastReadChapter = lastReadChapter,
+        mangaUrl = mangaUrl,
+        isMangaRemoved = isMangaRemoved,
     )
 
 fun List<FeedItem>.toFeedMangaList(): List<FeedManga> = map { it.toFeedManga() }
@@ -155,4 +161,6 @@ fun FeedManga.toFeedItem(): FeedItem =
         artwork = artwork,
         chapters = chapters,
         lastReadChapter = lastReadChapter,
+        mangaUrl = mangaUrl,
+        isMangaRemoved = isMangaRemoved,
     )

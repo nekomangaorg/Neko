@@ -52,6 +52,7 @@ import org.nekomanga.constants.MdConstants
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.repository.FeedRepository
 import org.nekomanga.domain.chapter.ChapterItem
+import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.SimpleChapter
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.download.DownloadItem
@@ -1432,5 +1433,168 @@ class FeedViewModelTest {
                         isLast = true,
                     ),
                 )
+        }
+
+    @Test
+    fun `given live chapter when deleteHistory then marks unread and deletes history`() = runTest {
+        val liveChapter =
+            SimpleChapter.create()
+                .copy(id = 101L, mangaId = 1L, url = "/chapter/101", isRemoved = false)
+        val feedManga =
+            createFeedManga(mangaId = 1L, chapters = listOf(liveChapter.toChapterItem()))
+        coEvery { mockFeedRepository.markChapter(any(), any()) } returns liveChapter.toChapterItem()
+        coEvery { mockFeedRepository.deleteHistoryForChapter("/chapter/101") } just runs
+
+        val viewModel = FeedViewModel()
+        advanceUntilIdle()
+
+        viewModel.deleteHistory(feedManga, liveChapter)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            mockFeedRepository.markChapter(
+                match { it.chapter.url == "/chapter/101" },
+                match { it is ChapterMarkActions.Unread },
+            )
+        }
+        coVerify(exactly = 1) { mockFeedRepository.deleteHistoryForChapter("/chapter/101") }
+    }
+
+    @Test
+    fun `given removed chapter when deleteHistory then skips markChapter Unread and deletes history`() =
+        runTest {
+            val removedChapter =
+                SimpleChapter.create()
+                    .copy(id = -1L, mangaId = -1L, url = "/chapter/removed", isRemoved = true)
+            val feedManga =
+                createFeedManga(mangaId = -1L, chapters = listOf(removedChapter.toChapterItem()))
+            coEvery { mockFeedRepository.deleteHistoryForChapter("/chapter/removed") } just runs
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            viewModel.deleteHistory(feedManga, removedChapter)
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { mockFeedRepository.markChapter(any(), any()) }
+            coVerify(exactly = 1) { mockFeedRepository.deleteHistoryForChapter("/chapter/removed") }
+        }
+
+    @Test
+    fun `given two removed series with mangaId -1 when deleteAllHistory on one then removes only matching mangaUrl`() =
+        runTest {
+            val removedItem1 =
+                FeedItem(
+                    mangaId = -1L,
+                    mangaUrl = "/title/removed-1",
+                    mangaTitle = "Removed 1",
+                    date = 2000L,
+                    artwork = Artwork(mangaId = -1L),
+                    chapters = listOf(createChapterItem(chapterId = -1L, mangaId = -1L)),
+                    isMangaRemoved = true,
+                )
+            val removedItem2 =
+                FeedItem(
+                    mangaId = -1L,
+                    mangaUrl = "/title/removed-2",
+                    mangaTitle = "Removed 2",
+                    date = 1000L,
+                    artwork = Artwork(mangaId = -1L),
+                    chapters = listOf(createChapterItem(chapterId = -2L, mangaId = -1L)),
+                    isMangaRemoved = true,
+                )
+            coEvery {
+                mockFeedRepository.getHistoryPage(
+                    offset = 0,
+                    limit = any(),
+                    group = any(),
+                    seenMangaIds = any(),
+                    seenMangaUrls = any(),
+                )
+            } returns Ok(FeedPage(hasNextPage = false, items = listOf(removedItem1, removedItem2)))
+            coEvery {
+                mockFeedRepository.deleteAllHistoryForManga(-1L, "/title/removed-1")
+            } just runs
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            // Prevent refreshHistoryFeed from re-populating with the initial stub
+            coEvery {
+                mockFeedRepository.getHistoryPage(
+                    offset = 0,
+                    limit = any(),
+                    group = any(),
+                    seenMangaIds = any(),
+                    seenMangaUrls = any(),
+                )
+            } returns Ok(FeedPage(hasNextPage = false, items = listOf(removedItem2)))
+
+            viewModel.deleteAllHistory(removedItem1.toFeedManga())
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) {
+                mockFeedRepository.deleteAllHistoryForManga(-1L, "/title/removed-1")
+            }
+            viewModel.historyScreenPagingState.value.historyFeedMangaList.map {
+                it.mangaUrl
+            } shouldContainExactly listOf("/title/removed-2")
+        }
+
+    @Test
+    fun `given series grouping page 1 when loadNextPage then passes seenMangaUrls`() = runTest {
+        val seenUrlsSlot = slot<Set<String>>()
+        val item1 =
+            FeedItem(
+                mangaId = -1L,
+                mangaUrl = "/title/removed-1",
+                mangaTitle = "Removed 1",
+                date = 2000L,
+                artwork = Artwork(mangaId = -1L),
+                chapters = emptyList(),
+                isMangaRemoved = true,
+            )
+        coEvery {
+            mockFeedRepository.getHistoryPage(
+                offset = 0,
+                limit = any(),
+                group = FeedHistoryGroup.Series,
+                seenMangaIds = emptySet(),
+                seenMangaUrls = emptySet(),
+            )
+        } returns Ok(FeedPage(hasNextPage = true, items = listOf(item1)))
+        coEvery {
+            mockFeedRepository.getHistoryPage(
+                offset = neq(0),
+                limit = any(),
+                group = FeedHistoryGroup.Series,
+                seenMangaIds = any(),
+                seenMangaUrls = capture(seenUrlsSlot),
+            )
+        } returns Ok(FeedPage(hasNextPage = false, items = emptyList()))
+
+        val viewModel = FeedViewModel()
+        advanceUntilIdle()
+
+        viewModel.loadNextPage()
+        advanceUntilIdle()
+
+        seenUrlsSlot.captured shouldBe setOf("/title/removed-1")
+    }
+
+    @Test
+    fun `given deleteAllHistoryForAllManga when called then cancels in-flight refresh and clears state`() =
+        runTest {
+            coEvery { mockFeedRepository.deleteAllHistory() } just runs
+
+            val viewModel = FeedViewModel()
+            advanceUntilIdle()
+
+            viewModel.deleteAllHistoryForAllManga()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { mockFeedRepository.deleteAllHistory() }
+            viewModel.historyScreenPagingState.value.historyFeedMangaList.shouldBeEmpty()
+            viewModel.historyScreenPagingState.value.searchQuery shouldBe ""
         }
 }

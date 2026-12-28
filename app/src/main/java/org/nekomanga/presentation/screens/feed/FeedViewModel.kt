@@ -171,14 +171,21 @@ constructor(
             },
             onRequest = {
                 val offset = _historyScreenPagingState.value.offset
+                val isSeriesGrouping =
+                    offset > 0 &&
+                        _historyScreenPagingState.value.historyGrouping == FeedHistoryGroup.Series
                 val seenIds =
-                    if (
-                        offset > 0 &&
-                            _historyScreenPagingState.value.historyGrouping ==
-                                FeedHistoryGroup.Series
-                    ) {
+                    if (isSeriesGrouping) {
                         _historyScreenPagingState.value.historyFeedMangaList
                             .map { it.mangaId }
+                            .toSet()
+                    } else {
+                        emptySet()
+                    }
+                val seenUrls =
+                    if (isSeriesGrouping) {
+                        _historyScreenPagingState.value.historyFeedMangaList
+                            .mapNotNull { it.mangaUrl.takeIf { url -> url.isNotBlank() } }
                             .toSet()
                     } else {
                         emptySet()
@@ -189,6 +196,7 @@ constructor(
                         limit = HISTORY_ENDLESS_LIMIT,
                         group = _historyScreenPagingState.value.historyGrouping,
                         seenMangaIds = seenIds,
+                        seenMangaUrls = seenUrls,
                     )
                     .map { page -> Pair(page.hasNextPage, page.items.toFeedMangaList()) }
             },
@@ -451,6 +459,7 @@ constructor(
     }
 
     fun deleteAllHistoryForAllManga() {
+        refreshHistoryJob?.cancel()
         viewModelScope.launchIO {
             _historyScreenPagingState.update {
                 it.copy(
@@ -468,14 +477,27 @@ constructor(
 
     fun deleteAllHistory(feedManga: FeedManga) {
         viewModelScope.launchIO {
-            feedRepository.deleteAllHistoryForManga(feedManga.mangaId)
-            onHistoryRemoved { entry -> entry.takeIf { it.mangaId != feedManga.mangaId } }
+            feedRepository.deleteAllHistoryForManga(feedManga.mangaId, feedManga.mangaUrl)
+            onHistoryRemoved { entry ->
+                entry.takeIf {
+                    if (feedManga.mangaUrl.isNotBlank()) {
+                        it.mangaUrl != feedManga.mangaUrl
+                    } else {
+                        it.mangaId != feedManga.mangaId
+                    }
+                }
+            }
         }
     }
 
     fun deleteHistory(feedManga: FeedManga, simpleChapter: SimpleChapter) {
         viewModelScope.launchIO {
-            feedRepository.markChapter(simpleChapter.toChapterItem(), ChapterMarkActions.Unread())
+            if (!simpleChapter.isRemoved) {
+                feedRepository.markChapter(
+                    simpleChapter.toChapterItem(),
+                    ChapterMarkActions.Unread(),
+                )
+            }
 
             feedRepository.deleteHistoryForChapter(simpleChapter.url)
 
@@ -489,7 +511,7 @@ constructor(
             }
             onHistoryRemoved { entry ->
                 entry
-                    .copy(chapters = entry.chapters.filter { it.chapter.id != simpleChapter.id })
+                    .copy(chapters = entry.chapters.filter { it.chapter.url != simpleChapter.url })
                     .takeIf { it.chapters.isNotEmpty() }
             }
         }
@@ -814,9 +836,19 @@ constructor(
             var lastHasNextPage = true
 
             for (i in 0 until targetOffset step limit) {
+                val isSeriesGrouping =
+                    i > 0 && currentState.historyGrouping == FeedHistoryGroup.Series
                 val seenIds =
-                    if (i > 0 && currentState.historyGrouping == FeedHistoryGroup.Series) {
+                    if (isSeriesGrouping) {
                         mutableFeedManga.map { it.mangaId }.toSet()
+                    } else {
+                        emptySet()
+                    }
+                val seenUrls =
+                    if (isSeriesGrouping) {
+                        mutableFeedManga
+                            .mapNotNull { it.mangaUrl.takeIf { url -> url.isNotBlank() } }
+                            .toSet()
                     } else {
                         emptySet()
                     }
@@ -826,6 +858,7 @@ constructor(
                         limit = limit,
                         group = currentState.historyGrouping,
                         seenMangaIds = seenIds,
+                        seenMangaUrls = seenUrls,
                     )
                     .onOk { page ->
                         mutableFeedManga.addAll(page.items.toFeedMangaList())
