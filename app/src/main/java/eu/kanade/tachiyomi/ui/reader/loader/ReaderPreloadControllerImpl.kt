@@ -730,11 +730,14 @@ class ReaderPreloadControllerImpl(
                 pageBudget = maxOf(1, preloadAmount),
             )
         val memoryEnd =
-            calculateWindowEnd(
-                startIndex = safeStart,
-                items = items,
-                pageBudget = minOf(maxOf(2, preloadAmount), MAX_MEMORY_PRELOAD_PAGES),
-                maxItems = MAX_MEMORY_PRELOAD_SLICES,
+            minOf(
+                windowEnd,
+                calculateWindowEnd(
+                    startIndex = safeStart,
+                    items = items,
+                    pageBudget = MAX_MEMORY_PRELOAD_PAGES,
+                    maxItems = MAX_MEMORY_PRELOAD_SLICES,
+                ),
             )
 
         val forward = (safeStart..windowEnd).toList()
@@ -761,7 +764,7 @@ class ReaderPreloadControllerImpl(
         // The amount is in pages. An item can hold two pages, half of one, or none.
         val itemsAhead =
             if (isRtl) items.take(safeStart).asReversed() else items.drop(safeStart + 1)
-        var lastPage = items[safeStart].pages().lastOrNull()
+        var lastPage = items.getOrNull(safeStart)?.pages()?.lastOrNull()
         var itemsTaken = 0
         var pagesTaken = 0
         for (item in itemsAhead) {
@@ -789,7 +792,7 @@ class ReaderPreloadControllerImpl(
         val memory =
             ReaderPagerController.getPreloadIndices(
                     currentIndex = safeStart,
-                    preloadAmount = 2,
+                    preloadAmount = minOf(2, itemsTaken),
                     totalItems = items.size,
                     isRtl = isRtl,
                 )
@@ -833,7 +836,7 @@ class ReaderPreloadControllerImpl(
                     is ReaderUiItem.SplitPage -> item.page
                     is ReaderUiItem.Transition -> null
                 }
-            if (page != null && page != lastPage) {
+            if (page != null && lastPage?.isFromSamePage(page) != true) {
                 distinctPages++
                 lastPage = page
             }
@@ -864,7 +867,7 @@ class ReaderPreloadControllerImpl(
                     is ReaderUiItem.SplitPage -> item.page
                     is ReaderUiItem.Transition -> null
                 }
-            if (page != null && page != lastPage) {
+            if (page != null && lastPage?.isFromSamePage(page) != true) {
                 distinctPages++
                 lastPage = page
             }

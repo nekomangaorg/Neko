@@ -213,6 +213,21 @@ class ReaderPreloadControllerTest {
     }
 
     @Test
+    fun `resolvePagerIndices returns empty windows for an empty list`() {
+        val empty =
+            ReaderPreloadControllerImpl.WindowIndices(
+                orderedIndices = emptyList(),
+                memoryIndices = emptySet(),
+                diskRange = IntRange.EMPTY,
+                memoryRange = IntRange.EMPTY,
+            )
+
+        for (isRtl in listOf(false, true)) {
+            assertEquals(empty, controller.resolvePagerIndices(0, emptyList(), 6, isRtl))
+        }
+    }
+
+    @Test
     fun `resolveWebtoonIndices ends the disk window at the set amount of pages`() {
         val items = createChapter(1L, 60).pages!!.map { ReaderUiItem.Page(it) }
 
@@ -251,6 +266,34 @@ class ReaderPreloadControllerTest {
         // One slice is enough to load its page, so the window ends at the first slice of page 6.
         assertEquals(0..30, result.diskRange)
         assertEquals(0..12, result.memoryRange)
+    }
+
+    @Test
+    fun `the memory window ends inside the disk window when one page is preloaded`() {
+        val items = createChapter(1L, 10).pages!!.map { ReaderUiItem.Page(it) }
+
+        val webtoon = controller.resolveWebtoonIndices(5, items, preloadAmount = 1)
+        assertEquals(2..6, webtoon.diskRange)
+        assertEquals(5..6, webtoon.memoryRange)
+
+        val ltr = controller.resolvePagerIndices(5, items, preloadAmount = 1, isRtl = false)
+        assertEquals(3..6, ltr.diskRange)
+        assertEquals(3..6, ltr.memoryRange)
+
+        val rtl = controller.resolvePagerIndices(5, items, preloadAmount = 1, isRtl = true)
+        assertEquals(4..7, rtl.diskRange)
+        assertEquals(4..7, rtl.memoryRange)
+    }
+
+    @Test
+    fun `calculateWindowStart and calculateWindowEnd count copies of a page once`() {
+        val items =
+            createChapter(1L, 4).pages!!.flatMap { page ->
+                List(2) { ReaderUiItem.Page(InsertPage(page)) }
+            }
+
+        assertEquals(2, controller.calculateWindowEnd(0, items, pageBudget = 1))
+        assertEquals(5, controller.calculateWindowStart(7, items, pageBudget = 1, minItems = 1))
     }
 
     @Test
