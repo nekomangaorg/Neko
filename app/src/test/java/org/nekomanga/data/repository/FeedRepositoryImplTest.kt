@@ -200,7 +200,7 @@ class FeedRepositoryImplTest {
         val page = result.get()
         page!!.items.size shouldBe 1
         page.items.first().mangaId shouldBe 2L
-        page.hasNextPage shouldBe true
+        page.hasNextPage shouldBe false
     }
 
     @Test
@@ -229,7 +229,7 @@ class FeedRepositoryImplTest {
                 readingHistoryStatRepository.getFeedRecentMangaUrls(
                     search = "",
                     offset = 0,
-                    limit = 25,
+                    limit = 2,
                 )
             } returns listOf("/title/removed-1", "/title/removed-2")
             coEvery {
@@ -240,7 +240,7 @@ class FeedRepositoryImplTest {
                 repository.getHistoryPage(
                     searchQuery = "",
                     offset = 0,
-                    limit = 25,
+                    limit = 2,
                     group = FeedHistoryGroup.Series,
                     seenMangaIds = setOf(-1L),
                     seenMangaUrls = setOf("/title/removed-1"),
@@ -262,7 +262,7 @@ class FeedRepositoryImplTest {
                 readingHistoryStatRepository.getFeedRecentMangaUrls(
                     search = "",
                     offset = 0,
-                    limit = 25,
+                    limit = 1,
                 )
             } returns listOf("/title/already-seen")
 
@@ -270,7 +270,7 @@ class FeedRepositoryImplTest {
                 repository.getHistoryPage(
                     searchQuery = "",
                     offset = 0,
-                    limit = 25,
+                    limit = 1,
                     group = FeedHistoryGroup.Series,
                     seenMangaUrls = setOf("/title/already-seen"),
                 )
@@ -1107,5 +1107,244 @@ class FeedRepositoryImplTest {
             item.mangaId shouldBe 1L
             // Date should be the max dateUpload across chapters (ch2 has 3000L)
             item.date shouldBe 3000L
+        }
+
+    @Test
+    fun `getHistoryPage computes hasNextPage from raw result size vs limit for Series, Day, Week, and No`() =
+        runTest {
+            // Given: Series with rawMangaUrls.size < limit -> false, >= limit -> true
+            val seriesItem1 =
+                statItem(
+                    mangaUrl = "/title/1",
+                    mangaId = null,
+                    chapterUrl = "/ch/1",
+                    chapterId = null,
+                    lastReadAt = 2000L,
+                )
+            val seriesItem2 =
+                statItem(
+                    mangaUrl = "/title/2",
+                    mangaId = null,
+                    chapterUrl = "/ch/2",
+                    chapterId = null,
+                    lastReadAt = 1000L,
+                )
+            coEvery {
+                readingHistoryStatRepository.getFeedRecentMangaUrls(
+                    search = "",
+                    offset = 0,
+                    limit = 3,
+                )
+            } returns listOf("/title/1", "/title/2")
+            coEvery {
+                readingHistoryStatRepository.getFeedHistoryForMangaUrls(
+                    listOf("/title/1", "/title/2"),
+                )
+            } returns listOf(seriesItem1, seriesItem2)
+
+            val seriesBelowLimit =
+                repository.getHistoryPage(
+                    searchQuery = "",
+                    offset = 0,
+                    limit = 3,
+                    group = FeedHistoryGroup.Series,
+                )
+            seriesBelowLimit.get()!!.hasNextPage shouldBe false
+
+            coEvery {
+                readingHistoryStatRepository.getFeedRecentMangaUrls(
+                    search = "",
+                    offset = 0,
+                    limit = 2,
+                )
+            } returns listOf("/title/1", "/title/2")
+
+            val seriesAtLimit =
+                repository.getHistoryPage(
+                    searchQuery = "",
+                    offset = 0,
+                    limit = 2,
+                    group = FeedHistoryGroup.Series,
+                )
+            seriesAtLimit.get()!!.hasNextPage shouldBe true
+
+            // Given: Day and Week with rawRows.size < limit -> false, >= limit -> true (even when
+            // grouped into 1 FeedItem)
+            val sameDayRow1 =
+                statItem(
+                    mangaUrl = "/title/1",
+                    mangaId = null,
+                    chapterUrl = "/ch/1",
+                    chapterId = null,
+                    lastReadAt = 1_766_793_600_000L,
+                )
+            val sameDayRow2 =
+                statItem(
+                    mangaUrl = "/title/1",
+                    mangaId = null,
+                    chapterUrl = "/ch/2",
+                    chapterId = null,
+                    lastReadAt = 1_766_793_700_000L,
+                )
+            coEvery {
+                readingHistoryStatRepository.getFeedHistoryUngrouped(
+                    search = "",
+                    offset = 0,
+                    limit = 3,
+                )
+            } returns listOf(sameDayRow2, sameDayRow1)
+            coEvery {
+                readingHistoryStatRepository.getFeedHistoryUngrouped(
+                    search = "",
+                    offset = 0,
+                    limit = 2,
+                )
+            } returns listOf(sameDayRow2, sameDayRow1)
+
+            val dayBelow =
+                repository.getHistoryPage(
+                    searchQuery = "",
+                    offset = 0,
+                    limit = 3,
+                    group = FeedHistoryGroup.Day,
+                )
+            dayBelow.get()!!.hasNextPage shouldBe false
+
+            val dayAtLimit =
+                repository.getHistoryPage(
+                    searchQuery = "",
+                    offset = 0,
+                    limit = 2,
+                    group = FeedHistoryGroup.Day,
+                )
+            dayAtLimit.get()!!.hasNextPage shouldBe true
+            dayAtLimit.get()!!.items.size shouldBe 1
+
+            val weekBelow =
+                repository.getHistoryPage(
+                    searchQuery = "",
+                    offset = 0,
+                    limit = 3,
+                    group = FeedHistoryGroup.Week,
+                )
+            weekBelow.get()!!.hasNextPage shouldBe false
+
+            val weekAtLimit =
+                repository.getHistoryPage(
+                    searchQuery = "",
+                    offset = 0,
+                    limit = 2,
+                    group = FeedHistoryGroup.Week,
+                )
+            weekAtLimit.get()!!.hasNextPage shouldBe true
+
+            // Given: No grouping
+            val noBelow =
+                repository.getHistoryPage(
+                    searchQuery = "",
+                    offset = 0,
+                    limit = 3,
+                    group = FeedHistoryGroup.No,
+                )
+            noBelow.get()!!.hasNextPage shouldBe false
+
+            val noAtLimit =
+                repository.getHistoryPage(
+                    searchQuery = "",
+                    offset = 0,
+                    limit = 2,
+                    group = FeedHistoryGroup.No,
+                )
+            noAtLimit.get()!!.hasNextPage shouldBe true
+        }
+
+    @Test
+    fun `getHistoryPage with non-positive limit returns empty FeedPage without querying repository`() =
+        runTest {
+            // When
+            val zeroLimit =
+                repository.getHistoryPage(
+                    searchQuery = "",
+                    offset = 0,
+                    limit = 0,
+                    group = FeedHistoryGroup.Series,
+                )
+            val negativeLimit =
+                repository.getHistoryPage(
+                    searchQuery = "",
+                    offset = 0,
+                    limit = -5,
+                    group = FeedHistoryGroup.No,
+                )
+
+            // Then
+            val zeroPage = zeroLimit.get()!!
+            zeroPage.hasNextPage shouldBe false
+            zeroPage.items shouldBe emptyList()
+
+            val negativePage = negativeLimit.get()!!
+            negativePage.hasNextPage shouldBe false
+            negativePage.items shouldBe emptyList()
+
+            coVerify(exactly = 0) {
+                readingHistoryStatRepository.getFeedRecentMangaUrls(any(), any(), any())
+                readingHistoryStatRepository.getFeedHistoryUngrouped(any(), any(), any())
+            }
+        }
+
+    @Test
+    fun `getHistoryPage clamps negative offset to zero`() = runTest {
+        // Given
+        coEvery {
+            readingHistoryStatRepository.getFeedRecentMangaUrls(search = "", offset = 0, limit = 10)
+        } returns emptyList()
+        coEvery {
+            readingHistoryStatRepository.getFeedHistoryUngrouped(
+                search = "",
+                offset = 0,
+                limit = 10,
+            )
+        } returns emptyList()
+
+        // When
+        repository.getHistoryPage(
+            searchQuery = "",
+            offset = -10,
+            limit = 10,
+            group = FeedHistoryGroup.Series,
+        )
+        repository.getHistoryPage(
+            searchQuery = "",
+            offset = -5,
+            limit = 10,
+            group = FeedHistoryGroup.No,
+        )
+
+        // Then
+        coVerify(exactly = 1) {
+            readingHistoryStatRepository.getFeedRecentMangaUrls(search = "", offset = 0, limit = 10)
+        }
+        coVerify(exactly = 1) {
+            readingHistoryStatRepository.getFeedHistoryUngrouped(
+                search = "",
+                offset = 0,
+                limit = 10,
+            )
+        }
+    }
+
+    @Test
+    fun `deleteHistoryForChapter with blank URL returns early without calling database or repositories`() =
+        runTest {
+            // When
+            repository.deleteHistoryForChapter("")
+            repository.deleteHistoryForChapter("   ")
+
+            // Then
+            coVerify(exactly = 0) {
+                appDatabase.withTransaction(any<suspend () -> Unit>())
+                readingHistoryStatRepository.hideChapterFromFeed(any())
+                historyRepository.getHistoryByChapterUrl(any())
+            }
         }
 }

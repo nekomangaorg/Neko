@@ -193,12 +193,18 @@ interface ReadingHistoryStatDao {
     /**
      * Inserts or merges restored reading stats idempotently inside a transaction.
      *
-     * Skips rows with a blank chapter URL or blank read date.
+     * Skips rows with a blank manga URL, chapter URL, or read date.
      */
     @Transaction
     suspend fun upsertRestoredStats(stats: List<ReadingHistoryStatEntity>) {
         stats.forEach { incoming ->
-            if (incoming.chapterUrl.isBlank() || incoming.readDate.isBlank()) return@forEach
+            if (
+                incoming.mangaUrl.isBlank() ||
+                    incoming.chapterUrl.isBlank() ||
+                    incoming.readDate.isBlank()
+            ) {
+                return@forEach
+            }
             val safeFirstReadAt = incoming.firstReadAt.coerceAtLeast(0L)
             val safeLastReadAt = incoming.lastReadAt.coerceAtLeast(0L)
             val safeTimeRead = incoming.timeRead.coerceAtLeast(0L)
@@ -313,8 +319,8 @@ interface ReadingHistoryStatDao {
         )
         WHERE s.hidden_from_feed = 0
           AND s.last_read_at > 0
-          AND (:search = '' OR LOWER(COALESCE(NULLIF(m.user_title, ''), NULLIF(m.title, ''), s.manga_title)) LIKE '%' || LOWER(:search) || '%' ESCAPE '\')
-        ORDER BY s.last_read_at DESC
+          AND (:search = '' OR LOWER(COALESCE(m.user_title, '')) LIKE '%' || LOWER(:search) || '%' ESCAPE '\' OR LOWER(COALESCE(m.title, '')) LIKE '%' || LOWER(:search) || '%' ESCAPE '\' OR LOWER(s.manga_title) LIKE '%' || LOWER(:search) || '%' ESCAPE '\')
+        ORDER BY s.last_read_at DESC, s.id DESC
         LIMIT :limit OFFSET :offset
         """,
     )
@@ -336,9 +342,9 @@ interface ReadingHistoryStatDao {
         )
         WHERE s.hidden_from_feed = 0
           AND s.last_read_at > 0
-          AND (:search = '' OR LOWER(COALESCE(NULLIF(m.user_title, ''), NULLIF(m.title, ''), s.manga_title)) LIKE '%' || LOWER(:search) || '%' ESCAPE '\')
+          AND (:search = '' OR LOWER(COALESCE(m.user_title, '')) LIKE '%' || LOWER(:search) || '%' ESCAPE '\' OR LOWER(COALESCE(m.title, '')) LIKE '%' || LOWER(:search) || '%' ESCAPE '\' OR LOWER(s.manga_title) LIKE '%' || LOWER(:search) || '%' ESCAPE '\')
         GROUP BY s.manga_url
-        ORDER BY MAX(s.last_read_at) DESC
+        ORDER BY MAX(s.last_read_at) DESC, s.manga_url ASC
         LIMIT :limit OFFSET :offset
         """,
     )
@@ -408,7 +414,7 @@ interface ReadingHistoryStatDao {
         WHERE s.hidden_from_feed = 0
           AND s.last_read_at > 0
           AND s.manga_url IN (:mangaUrls)
-        ORDER BY s.last_read_at DESC
+        ORDER BY s.last_read_at DESC, s.id DESC
         """,
     )
     suspend fun getFeedHistoryForMangaUrls(

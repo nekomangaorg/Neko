@@ -1,6 +1,7 @@
 package org.nekomanga.presentation.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -46,6 +47,7 @@ import eu.kanade.tachiyomi.ui.main.ObserveAsEvents
 import eu.kanade.tachiyomi.ui.main.states.RefreshState
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.nekomanga.R
 import org.nekomanga.presentation.components.AppBar
@@ -136,8 +138,10 @@ fun FeedScreen(
 
     val feedScreenActions =
         remember(feedViewModel, openManga, context, snackbarHostState, scope) {
-            fun showSnackbarMessage(messageRes: Int) {
-                scope.launch {
+            var snackbarJob: Job? = null
+            fun showSnackbarMessage(@StringRes messageRes: Int) {
+                snackbarJob?.cancel()
+                snackbarJob = scope.launch {
                     snackbarHostState.currentSnackbarData?.dismiss()
                     snackbarHostState.showSnackbar(context.getString(messageRes))
                 }

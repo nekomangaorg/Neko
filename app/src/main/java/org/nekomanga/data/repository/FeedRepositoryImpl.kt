@@ -332,18 +332,21 @@ class FeedRepositoryImpl(
         seenMangaUrls: Set<String>,
     ): Result<FeedPage, ResultError.Generic> {
         return runCatchingCancelSafe {
+            if (limit <= 0) {
+                return@runCatchingCancelSafe FeedPage(hasNextPage = false, items = emptyList())
+            }
+            val safeOffset = offset.coerceAtLeast(0)
             val (hasNextPage, items) =
                 when (group) {
                     FeedHistoryGroup.Series -> {
-                        val currentSeenUrls = seenMangaUrls.toMutableSet()
                         val rawMangaUrls =
                             readingHistoryStatRepository.getFeedRecentMangaUrls(
                                 search = searchQuery,
-                                offset = offset,
+                                offset = safeOffset,
                                 limit = limit,
                             )
                         val recentMangaUrls =
-                            rawMangaUrls.filterNot { it in currentSeenUrls }.distinct()
+                            rawMangaUrls.filterNot { it in seenMangaUrls }.distinct()
 
                         val mapped =
                             if (recentMangaUrls.isEmpty()) {
@@ -374,7 +377,6 @@ class FeedRepositoryImpl(
                                         return@mapNotNull null
                                     }
 
-                                    currentSeenUrls.add(mangaUrl)
                                     val chapterItems = dedupedRows.map { it.toFeedChapterItem() }
                                     representative.toFeedItem(
                                         chapters = chapterItems,
@@ -382,7 +384,7 @@ class FeedRepositoryImpl(
                                     )
                                 }
                             }
-                        rawMangaUrls.isNotEmpty() to mapped
+                        Pair(rawMangaUrls.size >= limit, mapped)
                     }
                     FeedHistoryGroup.Day,
                     FeedHistoryGroup.Week -> {
@@ -394,7 +396,7 @@ class FeedRepositoryImpl(
                         val rawRows =
                             readingHistoryStatRepository.getFeedHistoryUngrouped(
                                 search = searchQuery,
-                                offset = offset,
+                                offset = safeOffset,
                                 limit = limit,
                             )
                         val mapped =
@@ -418,13 +420,13 @@ class FeedRepositoryImpl(
                                         .first()
                                         .toFeedItem(chapters = chapterItems, date = 0L)
                                 }
-                        rawRows.isNotEmpty() to mapped
+                        Pair(rawRows.size >= limit, mapped)
                     }
                     else -> {
                         val rawRows =
                             readingHistoryStatRepository.getFeedHistoryUngrouped(
                                 search = searchQuery,
-                                offset = offset,
+                                offset = safeOffset,
                                 limit = limit,
                             )
                         val mapped = rawRows.map { item ->
@@ -433,7 +435,7 @@ class FeedRepositoryImpl(
                                 date = item.stat.lastReadAt,
                             )
                         }
-                        rawRows.isNotEmpty() to mapped
+                        Pair(rawRows.size >= limit, mapped)
                     }
                 }
 
@@ -581,6 +583,7 @@ class FeedRepositoryImpl(
     }
 
     override suspend fun deleteHistoryForChapter(chapterUrl: String) {
+        if (chapterUrl.isBlank()) return
         appDatabase.withTransaction {
             readingHistoryStatRepository.hideChapterFromFeed(chapterUrl)
             val history =

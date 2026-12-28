@@ -69,6 +69,7 @@ fun HistoryCard(
     deleteAllHistoryClick: () -> Unit,
     deleteHistoryClick: (SimpleChapter) -> Unit,
 ) {
+    val firstChapterItem = feedManga.chapters.firstOrNull() ?: return
     var expanded by rememberSaveable { mutableStateOf(false) }
     val canExpand = feedManga.chapters.size > 1
     val allChaptersRead = feedManga.chapters.all { it.chapter.read }
@@ -98,6 +99,7 @@ fun HistoryCard(
                 MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+        val firstChapterName = resolveChapterDisplayName(firstChapterItem.chapter)
         Row {
             Column(modifier = Modifier.weight(2f)) {
                 Gap(Size.tiny)
@@ -114,22 +116,22 @@ fun HistoryCard(
                 HistoryRow(
                     modifier =
                         Modifier.fillMaxWidth()
-                            .clickable { chapterClick(feedManga.chapters.first().chapter) }
+                            .clickable { chapterClick(firstChapterItem.chapter) }
                             .padding(start = Size.small),
                     artwork = feedManga.artwork,
-                    chapterItem = feedManga.chapters.first(),
+                    chapterItem = firstChapterItem,
+                    chapterName = firstChapterName,
                     outlineCovers = outlineCover,
                     dynamicCovers = dynamicCover,
                     mangaClick = mangaClick,
                 )
             }
-            val firstChapterName = resolveChapterDisplayName(feedManga.chapters.first().chapter)
             DeleteExpandColumn(
                 canExpand = canExpand,
                 isExpanded = expanded,
                 expandClick = { expanded = !expanded },
                 chapterName = firstChapterName,
-                deleteHistoryClick = { deleteHistoryClick(feedManga.chapters.first().chapter) },
+                deleteHistoryClick = { deleteHistoryClick(firstChapterItem.chapter) },
                 deleteAllHistoryClick = deleteAllHistoryClick,
             )
         }
@@ -160,6 +162,7 @@ fun HistoryCard(
                                 chapterClick(chapterItem.chapter)
                             },
                     ) {
+                        val chapterTitle = resolveChapterDisplayName(chapterItem.chapter)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -168,7 +171,6 @@ fun HistoryCard(
                                 modifier =
                                     Modifier.weight(1f).fillMaxWidth().padding(start = Size.small),
                             ) {
-                                val chapterTitle = resolveChapterDisplayName(chapterItem.chapter)
                                 val isMuted =
                                     chapterItem.chapter.read || chapterItem.chapter.isRemoved
                                 val textColor =
@@ -203,7 +205,7 @@ fun HistoryCard(
                             }
 
                             Buttons(
-                                chapterName = resolveChapterDisplayName(chapterItem.chapter),
+                                chapterName = chapterTitle,
                                 deleteHistoryClick = { deleteHistoryClick(chapterItem.chapter) },
                                 deleteAllHistoryClick = deleteAllHistoryClick,
                             )
@@ -239,6 +241,7 @@ private fun HistoryRow(
     modifier: Modifier = Modifier,
     artwork: Artwork,
     chapterItem: ChapterItem,
+    chapterName: String,
     outlineCovers: Boolean,
     dynamicCovers: Boolean,
     mangaClick: () -> Unit,
@@ -256,6 +259,7 @@ private fun HistoryRow(
         ChapterInfo(
             modifier = Modifier.padding(horizontal = Size.small).align(Alignment.Top),
             chapterItem = chapterItem,
+            chapterName = chapterName,
             updatedColor = mediumAlphaColor,
         )
     }
@@ -287,6 +291,7 @@ fun DeleteExpandColumn(
 private fun ChapterInfo(
     modifier: Modifier = Modifier,
     chapterItem: ChapterItem,
+    chapterName: String,
     updatedColor: Color,
 ) {
     Column(modifier = modifier) {
@@ -296,7 +301,7 @@ private fun ChapterInfo(
         FeedChapterTitleLine(
             language = chapterItem.chapter.language,
             isBookmarked = chapterItem.chapter.bookmark,
-            title = resolveChapterDisplayName(chapterItem.chapter),
+            title = chapterName,
             style = MaterialTheme.typography.bodyLarge,
             textColor = textColor,
         )
@@ -393,9 +398,16 @@ private val chapterDecimalFormat = ThreadLocal.withInitial {
 @Composable
 private fun resolveChapterDisplayName(chapter: SimpleChapter): String {
     if (chapter.name.isNotBlank()) return chapter.name
-    if (chapter.chapterNumber >= 0f) {
-        val number = chapterDecimalFormat.get()!!.format(chapter.chapterNumber.toDouble())
+    if (chapter.chapterNumber.isFinite() && chapter.chapterNumber >= 0f) {
+        val formatter =
+            chapterDecimalFormat.get()
+                ?: DecimalFormat("#.###", DecimalFormatSymbols.getInstance(Locale.ROOT))
+        val number = formatter.format(chapter.chapterNumber.toDouble())
         return stringResource(R.string.chapter_, number)
     }
-    return ""
+    return if (chapter.isRemoved) {
+        stringResource(R.string.unavailable)
+    } else {
+        stringResource(R.string.unknown)
+    }
 }
