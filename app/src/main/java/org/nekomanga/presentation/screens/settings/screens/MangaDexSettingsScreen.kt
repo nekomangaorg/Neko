@@ -342,6 +342,10 @@ internal class MangaDexSettingsScreen(
         override fun getSearchTerms(): List<SearchTerm> {
             return listOf(
                 SearchTerm(
+                    title = stringResource(R.string.sign_in),
+                    group = stringResource(R.string.general),
+                ),
+                SearchTerm(
                     title = stringResource(R.string.show_content_rating_filter_in_search),
                     group = stringResource(R.string.general),
                 ),

@@ -319,6 +319,10 @@ internal class LibrarySettingsScreen(
                     group = stringResource(R.string.global_updates),
                 ),
                 SearchTerm(
+                    title = stringResource(R.string.library_update_frequency),
+                    group = stringResource(R.string.global_updates),
+                ),
+                SearchTerm(
                     title = stringResource(R.string.library_update_device_restriction),
                     group = stringResource(R.string.global_updates),
                 ),

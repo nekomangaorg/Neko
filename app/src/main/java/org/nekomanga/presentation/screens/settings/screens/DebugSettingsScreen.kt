@@ -23,7 +23,7 @@ internal class DebugSettingsScreen(
     onNavigationIconClick: (() -> Unit)?,
 ) : SearchableSettings(onNavigationIconClick, incognitoMode) {
 
-    override fun getTitleRes(): Int = R.string.advanced
+    override fun getTitleRes(): Int = R.string.debug
 
     @SuppressLint("BatteryLife")
     @Composable

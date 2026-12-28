@@ -8,13 +8,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import org.nekomanga.presentation.screens.settings.highlightBackground
 import org.nekomanga.presentation.theme.Size
 
 @Composable
-fun PreferenceGroupHeader(title: String) {
+fun PreferenceGroupHeader(title: String, highlighted: Boolean = false) {
     Box(
         contentAlignment = Alignment.CenterStart,
-        modifier = Modifier.fillMaxWidth().padding(bottom = Size.small, top = Size.medium),
+        modifier =
+            Modifier.fillMaxWidth()
+                .highlightBackground(highlighted)
+                .padding(bottom = Size.small, top = Size.medium),
     ) {
         Text(
             text = title,

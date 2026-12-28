@@ -14,13 +14,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import jp.wasabeef.gap.Gap
 import org.nekomanga.presentation.components.NekoColors
+import org.nekomanga.presentation.screens.settings.LocalPreferenceHighlighted
+import org.nekomanga.presentation.screens.settings.highlightBackground
 import org.nekomanga.presentation.theme.Size
 
 @Composable
 internal fun InfoWidget(text: String) {
     Row(
         modifier =
-            Modifier.fillMaxWidth().padding(Size.medium).alpha(NekoColors.mediumAlphaHighContrast),
+            Modifier.highlightBackground(LocalPreferenceHighlighted.current)
+                .fillMaxWidth()
+                .padding(Size.medium)
+                .alpha(NekoColors.mediumAlphaHighContrast),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(imageVector = Icons.Outlined.Info, contentDescription = null)

@@ -1,5 +1,6 @@
 package org.nekomanga.presentation.screens.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +57,7 @@ import org.nekomanga.presentation.screens.settings.screens.GeneralSettingsScreen
 import org.nekomanga.presentation.screens.settings.screens.LibrarySettingsScreen
 import org.nekomanga.presentation.screens.settings.screens.MangaDexSettingsScreen
 import org.nekomanga.presentation.screens.settings.screens.MergeSettingsScreen
+import org.nekomanga.presentation.screens.settings.screens.OpenedSearchResult
 import org.nekomanga.presentation.screens.settings.screens.ReaderSettingsScreen
 import org.nekomanga.presentation.screens.settings.screens.SearchableSettings
 import org.nekomanga.presentation.screens.settings.screens.SecuritySettingsScreen
@@ -74,7 +77,7 @@ fun SettingsMainScreen(
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
 
-    var searchText: String by remember { mutableStateOf("") }
+    var searchText: String by rememberSaveable { mutableStateOf("") }
 
     ChildScreenScaffold(
         scrollBehavior = scrollBehavior,
@@ -89,7 +92,11 @@ fun SettingsMainScreen(
     ) { contentPadding ->
         if (searchText.isNotEmpty()) {
             SearchResult(contentPadding = contentPadding, searchKey = searchText) { result ->
-                SearchableSettings.highlightKey = result.highlightKey
+                SearchableSettings.openedResult =
+                    OpenedSearchResult(
+                        pageTitleRes = result.titleRes,
+                        term = result.searchTerm,
+                    )
                 val route =
                     when (result.settingScreenType) {
                         SettingsScreenType.Advanced -> Screens.Settings.Advanced
@@ -304,10 +311,9 @@ private fun SearchResult(
                             // Map result data
                             .map { searchTerm ->
                                 SearchResultItem(
-                                    settingsStringTitle = settingsData.settingsStringTitle,
+                                    titleRes = settingsData.titleRes,
                                     settingScreenType = settingsData.settingScreenType,
                                     searchTerm = searchTerm,
-                                    highlightKey = searchKey,
                                 )
                             }
                     }
@@ -352,74 +358,74 @@ private fun searchTerms() =
     listOf(
         SettingsData(
             settingScreenType = SettingsScreenType.General,
-            settingsStringTitle = stringResource(R.string.general),
+            titleRes = R.string.general,
             contents = GeneralSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Appearance,
-            settingsStringTitle = stringResource(R.string.appearance),
+            titleRes = R.string.appearance,
             contents = AppearanceSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Library,
-            settingsStringTitle = stringResource(R.string.library),
+            titleRes = R.string.library,
             contents = LibrarySettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.DataAndStorage,
-            settingsStringTitle = stringResource(R.string.data_storage),
+            titleRes = R.string.data_storage,
             contents = DataStorageSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.MangaDex,
-            settingsStringTitle = stringResource(R.string.site_specific_settings),
+            titleRes = R.string.site_specific_settings,
             contents = MangaDexSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.MergeSource,
-            settingsStringTitle = stringResource(R.string.merge_source_settings),
+            titleRes = R.string.merge_source_settings,
             contents = MergeSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Reader,
-            settingsStringTitle = stringResource(R.string.reader_settings),
+            titleRes = R.string.reader_settings,
             contents = ReaderSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Downloads,
-            settingsStringTitle = stringResource(R.string.downloads),
+            titleRes = R.string.downloads,
             contents = DownloadSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Tracking,
-            settingsStringTitle = stringResource(R.string.tracking),
+            titleRes = R.string.tracking,
             contents = TrackingSettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Security,
-            settingsStringTitle = stringResource(R.string.security),
+            titleRes = R.string.security,
             contents = SecuritySettingsScreen.getSearchTerms(),
         ),
         SettingsData(
             settingScreenType = SettingsScreenType.Advanced,
-            settingsStringTitle = stringResource(R.string.advanced),
+            titleRes = R.string.advanced,
             contents = AdvancedSettingsScreen.getSearchTerms(),
         ),
     )
 
 private data class SettingsData(
     val settingScreenType: SettingsScreenType,
-    val settingsStringTitle: String,
+    @StringRes val titleRes: Int,
     val contents: List<SearchTerm>,
 )
 
 private data class SearchResultItem(
-    val settingsStringTitle: String,
+    @StringRes val titleRes: Int,
     val settingScreenType: SettingsScreenType,
     val searchTerm: SearchTerm,
-    val highlightKey: String,
 ) {
+    @Composable
     fun footer(): String {
-        return listOf(settingsStringTitle, searchTerm.group).mapNotNull { it }.joinToString(" → ")
+        return listOfNotNull(stringResource(titleRes), searchTerm.group).joinToString(" → ")
     }
 }

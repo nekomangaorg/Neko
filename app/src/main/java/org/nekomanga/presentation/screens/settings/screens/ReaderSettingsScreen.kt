@@ -617,6 +617,10 @@ internal class ReaderSettingsScreen(
                     group = stringResource(R.string.paged),
                 ),
                 SearchTerm(
+                    title = stringResource(R.string.slider_position),
+                    group = stringResource(R.string.webtoon),
+                ),
+                SearchTerm(
                     title = stringResource(R.string.tap_zones),
                     group = stringResource(R.string.webtoon),
                 ),
@@ -677,10 +681,6 @@ internal class ReaderSettingsScreen(
                     title = stringResource(R.string.save_pages_separately),
                     subtitle = stringResource(R.string.create_folders_by_manga_title),
                     group = stringResource(R.string.actions),
-                ),
-                SearchTerm(
-                    title = stringResource(R.string.save_pages_separately),
-                    subtitle = stringResource(R.string.create_folders_by_manga_title),
                 ),
             )
         }

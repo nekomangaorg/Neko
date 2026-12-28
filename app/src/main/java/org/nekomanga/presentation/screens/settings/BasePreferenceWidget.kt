@@ -30,8 +30,6 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.delay
 import org.nekomanga.presentation.theme.Size
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -86,14 +84,9 @@ internal fun BasePreferenceWidget(
 }
 
 internal fun Modifier.highlightBackground(highlighted: Boolean): Modifier = composed {
+    // False at first, so that a row that scrolls into view blinks too
     var highlightFlag by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (highlighted) {
-            highlightFlag = true
-            delay(3.seconds)
-            highlightFlag = false
-        }
-    }
+    LaunchedEffect(highlighted) { highlightFlag = highlighted }
     val highlight by
         animateColorAsState(
             targetValue =

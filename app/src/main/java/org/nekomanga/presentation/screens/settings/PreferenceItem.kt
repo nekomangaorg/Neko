@@ -39,11 +39,10 @@ val LocalPreferenceMinHeight = compositionLocalOf(structuralEqualityPolicy()) { 
 @Composable
 fun StatusWrapper(
     item: Preference.PreferenceItem<*>,
-    highlightKey: String?,
+    highlighted: Boolean,
     content: @Composable () -> Unit,
 ) {
     val enabled = item.enabled
-    val highlighted = item.title == highlightKey
     AnimatedVisibility(
         visible = enabled,
         enter = expandVertically() + fadeIn(),
@@ -58,9 +57,9 @@ fun StatusWrapper(
 }
 
 @Composable
-internal fun PreferenceItem(item: Preference.PreferenceItem<*>, highlightKey: String?) {
+internal fun PreferenceItem(item: Preference.PreferenceItem<*>, highlighted: Boolean) {
     val scope = rememberCoroutineScope()
-    StatusWrapper(item = item, highlightKey = highlightKey) {
+    StatusWrapper(item = item, highlighted = highlighted) {
         when (item) {
             is Preference.PreferenceItem.BasicSwitchPreference -> {
                 SwitchPreferenceWidget(
@@ -193,7 +192,7 @@ internal fun PreferenceItem(item: Preference.PreferenceItem<*>, highlightKey: St
                 InfoWidget(text = item.title)
             }
             is Preference.PreferenceItem.CustomPreference -> {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.highlightBackground(highlighted).fillMaxWidth()) {
                     if (item.title.isNotEmpty()) {
                         Box(
                             contentAlignment = Alignment.CenterStart,

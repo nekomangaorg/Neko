@@ -203,7 +203,6 @@ internal class DownloadSettingsScreen(
                 SearchTerm(
                     title = stringResource(R.string.split_tall_images_download),
                     subtitle = stringResource(R.string.split_tall_images_summary),
-                    group = stringResource(R.string.split_tall_images_download),
                 ),
                 SearchTerm(
                     title = stringResource(R.string.remove_when_marked_as_read),

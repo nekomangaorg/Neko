@@ -194,9 +194,14 @@ internal class MergeSettingsScreen(
     companion object : SearchTermProvider {
         @Composable
         override fun getSearchTerms(): List<SearchTerm> {
+            val komga = stringResource(R.string.komga)
+            val suwayomi = stringResource(R.string.suwayomi)
             return listOf(
-                SearchTerm(title = stringResource(R.string.komga)),
-                SearchTerm(title = stringResource(R.string.suwayomi)),
+                SearchTerm(title = komga),
+                SearchTerm(title = stringResource(R.string.sign_in), group = komga),
+                SearchTerm(title = suwayomi),
+                SearchTerm(title = stringResource(R.string.sign_in), group = suwayomi),
+                SearchTerm(title = stringResource(R.string.suwayomi_login_mode), group = suwayomi),
             )
         }
     }
