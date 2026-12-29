@@ -13,7 +13,6 @@ import com.github.michaelbull.result.onErr
 import com.github.michaelbull.result.onOk
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.online.MangaDex
-import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import eu.kanade.tachiyomi.ui.source.latest.SerializableDisplayScreenType
 import eu.kanade.tachiyomi.ui.source.latest.toSerializable
 import eu.kanade.tachiyomi.util.manga.MangaMappings
@@ -23,11 +22,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.domain.browse.DisplayScreenType
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.network.message
 import org.nekomanga.logging.TimberKt
-import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.screens.Screens
 import org.nekomanga.presentation.screens.Screens.Browse
 import org.nekomanga.presentation.screens.Screens.Manga
@@ -97,7 +96,7 @@ class DeepLinkViewModel() : ViewModel() {
         authorUuid: String,
     ): Result<SerializableDisplayScreenType, ResultError> {
         return mangaDex.getAuthorNameByUuid(authorUuid).map { authorName ->
-            DisplayScreenType.AuthorWithUuid(UiText.String(authorName), authorUuid).toSerializable()
+            DisplayScreenType.AuthorWithUuid(authorName, authorUuid).toSerializable()
         }
     }
 
@@ -105,7 +104,7 @@ class DeepLinkViewModel() : ViewModel() {
         groupUuid: String,
     ): Result<SerializableDisplayScreenType, ResultError> {
         return mangaDex.getScanlatorGroupNameByUuid(groupUuid).map { groupName ->
-            DisplayScreenType.GroupByUuid(UiText.String(groupName), groupUuid).toSerializable()
+            DisplayScreenType.GroupByUuid(groupName, groupUuid).toSerializable()
         }
     }
 

@@ -84,11 +84,12 @@ import eu.kanade.tachiyomi.ui.reader.model.ReaderNavCommand
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderUiItem
 import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
-import eu.kanade.tachiyomi.ui.reader.settings.OrientationType
 import eu.kanade.tachiyomi.ui.reader.settings.PageLayout
 import eu.kanade.tachiyomi.ui.reader.settings.ReaderBottomButton
 import eu.kanade.tachiyomi.ui.reader.settings.ReaderTheme
-import eu.kanade.tachiyomi.ui.reader.settings.ReadingModeType
+import eu.kanade.tachiyomi.ui.reader.settings.flag
+import eu.kanade.tachiyomi.ui.reader.settings.icon
+import eu.kanade.tachiyomi.ui.reader.settings.stringRes
 import eu.kanade.tachiyomi.ui.reader.viewer.BaseViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderColorFilter
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderKeyNavigation
@@ -157,7 +158,9 @@ import org.nekomanga.domain.manga.hideChapterTitle
 import org.nekomanga.domain.manga.isLongStrip
 import org.nekomanga.domain.manga.orientationType
 import org.nekomanga.domain.manga.readingModeType
+import org.nekomanga.domain.reader.OrientationType
 import org.nekomanga.domain.reader.ReaderPreferences
+import org.nekomanga.domain.reader.ReadingModeType
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.icons.BookOpenSplit
 import org.nekomanga.presentation.components.icons.BookOpenVariant

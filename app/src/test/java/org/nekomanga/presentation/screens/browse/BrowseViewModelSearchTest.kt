@@ -6,7 +6,6 @@ import com.github.michaelbull.result.Ok
 import eu.kanade.tachiyomi.data.database.models.BrowseFilterImpl
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
-import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import eu.kanade.tachiyomi.util.system.NetworkState
 import eu.kanade.tachiyomi.util.system.activeNetworkState
 import io.kotest.assertions.withClue
@@ -40,17 +39,18 @@ import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.repository.BrowseRepository
 import org.nekomanga.domain.browse.BrowseHomeSection
+import org.nekomanga.domain.browse.DisplayScreenType
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter
 import org.nekomanga.domain.filter.QueryType
+import org.nekomanga.domain.library.LibraryDisplayMode
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.presentation.components.UiText
-import org.nekomanga.presentation.screens.library.LibraryDisplayMode
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.filter.CalculateDexFilterUseCase
 import org.nekomanga.usecases.manga.MangaUseCases
@@ -213,9 +213,9 @@ class BrowseViewModelSearchTest {
                 listOf(displayManga(1))
 
             listOf(
-                    QueryType.Author to DisplayScreenType.AuthorByName(UiText.String("text")),
-                    QueryType.Group to DisplayScreenType.GroupByName(UiText.String("text")),
-                    QueryType.List to DisplayScreenType.List(UiText.String(""), "text"),
+                    QueryType.Author to DisplayScreenType.AuthorByName("text"),
+                    QueryType.Group to DisplayScreenType.GroupByName("text"),
+                    QueryType.List to DisplayScreenType.List("", "text"),
                 )
                 .forEach { (mode, screen) ->
                     withClue("$mode search") {
@@ -261,8 +261,7 @@ class BrowseViewModelSearchTest {
             search(viewModel, "text", QueryType.Author)
 
             // Then
-            openedScreens shouldContainExactly
-                listOf(DisplayScreenType.AuthorByName(UiText.String("text")))
+            openedScreens shouldContainExactly listOf(DisplayScreenType.AuthorByName("text"))
             viewModel.shouldStillShow(homePage)
         }
 
@@ -310,8 +309,7 @@ class BrowseViewModelSearchTest {
 
             // Then
             requests shouldContainExactly listOf(1 to "one", 1 to "one")
-            openedScreens shouldContainExactly
-                listOf(DisplayScreenType.AuthorByName(UiText.String("text")))
+            openedScreens shouldContainExactly listOf(DisplayScreenType.AuthorByName("text"))
             val state = viewModel.browseScreenState.value
             state.initialLoading shouldBe false
             state.error shouldBe null

@@ -10,7 +10,6 @@ import eu.kanade.tachiyomi.data.database.models.scanlatorList
 import eu.kanade.tachiyomi.data.database.models.uuid
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import eu.kanade.tachiyomi.util.chapter.ChapterItemSort
 import eu.kanade.tachiyomi.util.chapter.isAvailable
 import eu.kanade.tachiyomi.util.manga.toDisplayManga
@@ -30,6 +29,7 @@ import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.SimpleChapter
 import org.nekomanga.domain.chapter.toSimpleChapter
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.domain.feed.FeedHistoryGroup
 import org.nekomanga.domain.feed.FeedItem
 import org.nekomanga.domain.feed.FeedPage
@@ -644,20 +644,17 @@ class FeedRepositoryImpl(
     override suspend fun downloadChapter(
         feedItem: FeedItem,
         chapterItem: ChapterItem,
-        downloadAction: MangaConstants.DownloadAction,
+        downloadAction: DownloadAction,
     ) {
         val dbManga = mangaRepository.getMangaById(feedItem.mangaId) ?: return
         val dbChapter = chapterItem.chapter.toDbChapter()
 
         when (downloadAction) {
-            is MangaConstants.DownloadAction.ImmediateDownload ->
-                downloadManager.startDownloadNow(dbChapter)
-            is MangaConstants.DownloadAction.Download ->
+            is DownloadAction.ImmediateDownload -> downloadManager.startDownloadNow(dbChapter)
+            is DownloadAction.Download ->
                 downloadManager.downloadChapters(dbManga, listOf(dbChapter))
-            is MangaConstants.DownloadAction.Remove ->
-                downloadManager.deleteChapters(dbManga, listOf(dbChapter))
-            is MangaConstants.DownloadAction.Cancel ->
-                downloadManager.deleteChapters(dbManga, listOf(dbChapter))
+            is DownloadAction.Remove -> downloadManager.deleteChapters(dbManga, listOf(dbChapter))
+            is DownloadAction.Cancel -> downloadManager.deleteChapters(dbManga, listOf(dbChapter))
             else -> Unit
         }
     }

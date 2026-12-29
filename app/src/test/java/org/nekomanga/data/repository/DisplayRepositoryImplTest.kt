@@ -1,6 +1,5 @@
 package org.nekomanga.data.repository
 
-import androidx.compose.ui.state.ToggleableState
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.get
@@ -12,7 +11,6 @@ import eu.kanade.tachiyomi.source.model.MangaTag
 import eu.kanade.tachiyomi.source.model.ResultListPage
 import eu.kanade.tachiyomi.source.online.MangaDex
 import eu.kanade.tachiyomi.source.online.handlers.ListResults
-import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -29,15 +27,16 @@ import org.nekomanga.data.database.repository.ScanlatorGroupRepository
 import org.nekomanga.data.database.repository.UploaderRepository
 import org.nekomanga.domain.DisplayResult
 import org.nekomanga.domain.SourceResult
+import org.nekomanga.domain.browse.DisplayScreenType
 import org.nekomanga.domain.display.DisplayPageQuery
 import org.nekomanga.domain.display.DisplayPageResult
 import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter
+import org.nekomanga.domain.filter.TriState
 import org.nekomanga.domain.manga.MangaContentRating
 import org.nekomanga.domain.manga.SourceManga
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
-import org.nekomanga.presentation.components.UiText
 import tachiyomi.core.preference.Preference
 
 class DisplayRepositoryImplTest {
@@ -238,7 +237,7 @@ class DisplayRepositoryImplTest {
                     ListResults(
                         displayScreenType =
                             DisplayScreenType.List(
-                                title = UiText.String("My List"),
+                                title = "My List",
                                 listUUID = listUuid,
                             ),
                         sourceManga = listOf(sourceManga),
@@ -380,11 +379,11 @@ class DisplayRepositoryImplTest {
             val ratings = filtersSlot.captured.contentRatings
             assertTrue(ratings.first { it.rating == MangaContentRating.Safe }.state)
             assertTrue(ratings.filter { it.rating != MangaContentRating.Safe }.none { it.state })
-            assertTrue(filtersSlot.captured.tags.all { it.state == ToggleableState.Off })
+            assertTrue(filtersSlot.captured.tags.all { it.state == TriState.OFF })
         }
 
     @Test
-    fun `given Tag query with case-insensitive genre tag when getPage called then marks matching tag as ToggleableState On`() =
+    fun `given Tag query with case-insensitive genre tag when getPage called then marks matching tag as TriState ON`() =
         runTest {
             // Given
             val sourceManga = stubMangaResolution("/manga/action-1", "Action Manga", 109L)
@@ -398,11 +397,11 @@ class DisplayRepositoryImplTest {
             // Then
             assertTrue(result.isOk)
             val actionTag = filtersSlot.captured.tags.first { it.tag == MangaTag.ACTION }
-            assertEquals(ToggleableState.On, actionTag.state)
+            assertEquals(TriState.ON, actionTag.state)
             assertTrue(
                 filtersSlot.captured.tags
                     .filter { it.tag != MangaTag.ACTION }
-                    .all { it.state == ToggleableState.Off },
+                    .all { it.state == TriState.OFF },
             )
         }
 

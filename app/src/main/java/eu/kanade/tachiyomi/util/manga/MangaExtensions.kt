@@ -13,6 +13,7 @@ import kotlin.math.roundToInt
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.domain.library.filter.FilterMangaType
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.manga.LibraryMangaItem
@@ -21,7 +22,6 @@ import org.nekomanga.domain.manga.SourceManga
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.screens.browse.HomePageManga
 import org.nekomanga.presentation.screens.browse.LibraryEntryVisibility
-import org.nekomanga.presentation.screens.library.filter.FilterMangaType
 
 suspend fun Manga.shouldDownloadNewChapters(
     categoryRepository: CategoryRepository,

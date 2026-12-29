@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import org.nekomanga.domain.track.TrackServiceItem
 import org.nekomanga.presentation.components.NekoColors
+import org.nekomanga.presentation.components.icons.logoVector
 import org.nekomanga.presentation.screens.settings.BasePreferenceWidget
 import org.nekomanga.presentation.theme.Size
 
@@ -59,7 +60,7 @@ fun TrackingPreferenceWidget(
                         .clip(RoundedCornerShape(Size.small))
                         .background(color = Color(tracker.logoColor)),
             ) {
-                val logoVector = tracker.logoVector
+                val logoVector = tracker.logoVector()
                 if (logoVector != null) {
                     Image(
                         imageVector = logoVector,

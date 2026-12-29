@@ -31,7 +31,6 @@ import eu.kanade.tachiyomi.source.online.handlers.SearchHandler
 import eu.kanade.tachiyomi.source.online.models.dto.AggregateDto
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import eu.kanade.tachiyomi.source.online.utils.toSourceManga
-import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import eu.kanade.tachiyomi.util.getOrResultError
 import eu.kanade.tachiyomi.util.lang.toResultError
 import eu.kanade.tachiyomi.util.system.logTimeTaken
@@ -41,6 +40,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Headers
 import okhttp3.Response
 import org.nekomanga.constants.MdConstants
+import org.nekomanga.domain.browse.DisplayScreenType
 import org.nekomanga.domain.chapter.SimpleChapter
 import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.manga.SourceManga

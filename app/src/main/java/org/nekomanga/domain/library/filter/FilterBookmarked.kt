@@ -1,0 +1,33 @@
+package org.nekomanga.domain.library.filter
+
+import org.nekomanga.domain.manga.LibraryMangaItem
+
+sealed interface FilterBookmarked : LibraryFilterType {
+    object Inactive : FilterBookmarked, BaseFilter(0)
+
+    object Bookmarked : FilterBookmarked, BaseFilter(1)
+
+    object NotBookmarked : FilterBookmarked, BaseFilter(2)
+
+    override fun matches(item: LibraryMangaItem): Boolean {
+        return when (this) {
+            Bookmarked -> item.bookmarkCount > 0
+            NotBookmarked -> item.bookmarkCount == 0
+            Inactive -> true
+        }
+    }
+
+    override fun toggle(enabling: Boolean): LibraryFilterType {
+        return if (enabling) this else Inactive
+    }
+
+    companion object {
+        fun fromInt(fromInt: Int): FilterBookmarked {
+            return when (fromInt) {
+                2 -> NotBookmarked
+                1 -> Bookmarked
+                else -> Inactive
+            }
+        }
+    }
+}

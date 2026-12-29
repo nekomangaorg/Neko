@@ -20,18 +20,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import jp.wasabeef.gap.Gap
 import org.nekomanga.R
+import org.nekomanga.domain.library.filter.FilterBookmarked
+import org.nekomanga.domain.library.filter.FilterCompleted
+import org.nekomanga.domain.library.filter.FilterDownloaded
+import org.nekomanga.domain.library.filter.FilterMangaType
+import org.nekomanga.domain.library.filter.FilterMerged
+import org.nekomanga.domain.library.filter.FilterMissingChapters
+import org.nekomanga.domain.library.filter.FilterTracked
+import org.nekomanga.domain.library.filter.FilterUnavailable
+import org.nekomanga.domain.library.filter.FilterUnread
+import org.nekomanga.domain.library.filter.LibraryFilterType
 import org.nekomanga.presentation.components.icons.CollapseAllIcon
 import org.nekomanga.presentation.components.icons.ExpandAllIcon
-import org.nekomanga.presentation.screens.library.filter.FilterBookmarked
-import org.nekomanga.presentation.screens.library.filter.FilterCompleted
-import org.nekomanga.presentation.screens.library.filter.FilterDownloaded
-import org.nekomanga.presentation.screens.library.filter.FilterMangaType
-import org.nekomanga.presentation.screens.library.filter.FilterMerged
-import org.nekomanga.presentation.screens.library.filter.FilterMissingChapters
-import org.nekomanga.presentation.screens.library.filter.FilterTracked
-import org.nekomanga.presentation.screens.library.filter.FilterUnavailable
-import org.nekomanga.presentation.screens.library.filter.FilterUnread
-import org.nekomanga.presentation.screens.library.filter.LibraryFilterType
+import org.nekomanga.presentation.screens.library.filter.toUiText
 import org.nekomanga.presentation.theme.Size
 
 @Composable
@@ -186,7 +187,7 @@ private fun ConnectedToggleButtons(
                         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     },
             ) {
-                Text(buttonFilterType.UiText().asString())
+                Text(buttonFilterType.toUiText().asString())
             }
         }
     }

@@ -5,18 +5,18 @@ import io.mockk.mockk
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.nekomanga.domain.library.filter.FilterBookmarked
+import org.nekomanga.domain.library.filter.FilterCompleted
+import org.nekomanga.domain.library.filter.FilterDownloaded
+import org.nekomanga.domain.library.filter.FilterMangaType
+import org.nekomanga.domain.library.filter.FilterMerged
+import org.nekomanga.domain.library.filter.FilterMissingChapters
+import org.nekomanga.domain.library.filter.FilterTracked
+import org.nekomanga.domain.library.filter.FilterUnavailable
+import org.nekomanga.domain.library.filter.FilterUnread
+import org.nekomanga.domain.library.filter.LibraryFilters
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.manga.LibraryMangaItem
-import org.nekomanga.presentation.screens.library.LibraryFilters
-import org.nekomanga.presentation.screens.library.filter.FilterBookmarked
-import org.nekomanga.presentation.screens.library.filter.FilterCompleted
-import org.nekomanga.presentation.screens.library.filter.FilterDownloaded
-import org.nekomanga.presentation.screens.library.filter.FilterMangaType
-import org.nekomanga.presentation.screens.library.filter.FilterMerged
-import org.nekomanga.presentation.screens.library.filter.FilterMissingChapters
-import org.nekomanga.presentation.screens.library.filter.FilterTracked
-import org.nekomanga.presentation.screens.library.filter.FilterUnavailable
-import org.nekomanga.presentation.screens.library.filter.FilterUnread
 
 class FilterLibraryMangaUseCaseTest {
 

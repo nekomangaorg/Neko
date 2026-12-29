@@ -25,12 +25,13 @@ import org.nekomanga.core.preferences.observeAndUpdate
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.repository.DisplayRepository
+import org.nekomanga.domain.browse.DisplayScreenType
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.display.DisplayPageQuery
+import org.nekomanga.domain.library.LibraryDisplayMode
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.network.ResultError
-import org.nekomanga.presentation.screens.library.LibraryDisplayMode
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.manga.MangaUseCases
 import org.nekomanga.util.paging.DefaultPaginator
@@ -63,7 +64,7 @@ class DisplayViewModel(val displayScreenType: DisplayScreenType) : ViewModel() {
         MutableStateFlow(
             DisplayScreenState(
                 isList = preferences.browseAsList().get(),
-                title = displayScreenType.title,
+                title = displayScreenType.title(),
                 incognitoMode = securityPreferences.incognitoMode().get(),
                 outlineCovers = libraryPreferences.outlineOnCovers().get(),
                 dynamicCovers = mangaDetailsPreferences.dynamicCovers().get(),
@@ -309,10 +310,10 @@ class DisplayViewModel(val displayScreenType: DisplayScreenType) : ViewModel() {
             is DisplayScreenType.RecentlyAdded -> DisplayPageQuery.RecentlyAdded
             is DisplayScreenType.PopularNewTitles -> DisplayPageQuery.PopularNewTitles
             is DisplayScreenType.List -> DisplayPageQuery.MangaList(listUUID)
-            is DisplayScreenType.AuthorByName -> DisplayPageQuery.AuthorByName(title.str)
+            is DisplayScreenType.AuthorByName -> DisplayPageQuery.AuthorByName(title)
             is DisplayScreenType.AuthorWithUuid -> DisplayPageQuery.AuthorByUuid(authorUUID)
-            is DisplayScreenType.GroupByName -> DisplayPageQuery.GroupByName(title.str)
+            is DisplayScreenType.GroupByName -> DisplayPageQuery.GroupByName(title)
             is DisplayScreenType.GroupByUuid -> DisplayPageQuery.GroupByUuid(groupUUID)
-            is DisplayScreenType.Tag -> DisplayPageQuery.Tag(title.str)
+            is DisplayScreenType.Tag -> DisplayPageQuery.Tag(title)
         }
 }

@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import org.nekomanga.R
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.ChapterMarkActions
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.presentation.components.AppBar
 import org.nekomanga.presentation.components.AppBarActions
 import org.nekomanga.presentation.components.UiText
@@ -37,8 +38,7 @@ fun MangaDetailsAppBarActions(
                                             onClick = {
                                                 chapterActions.download(
                                                     emptyList(),
-                                                    MangaConstants.DownloadAction
-                                                        .DownloadNextUnread(1),
+                                                    DownloadAction.DownloadNextUnread(1),
                                                 )
                                             },
                                         ),
@@ -47,8 +47,7 @@ fun MangaDetailsAppBarActions(
                                             onClick = {
                                                 chapterActions.download(
                                                     emptyList(),
-                                                    MangaConstants.DownloadAction
-                                                        .DownloadNextUnread(5),
+                                                    DownloadAction.DownloadNextUnread(5),
                                                 )
                                             },
                                         ),
@@ -57,8 +56,7 @@ fun MangaDetailsAppBarActions(
                                             onClick = {
                                                 chapterActions.download(
                                                     emptyList(),
-                                                    MangaConstants.DownloadAction
-                                                        .DownloadNextUnread(10),
+                                                    DownloadAction.DownloadNextUnread(10),
                                                 )
                                             },
                                         ),
@@ -67,8 +65,7 @@ fun MangaDetailsAppBarActions(
                                             onClick = {
                                                 chapterActions.download(
                                                     emptyList(),
-                                                    MangaConstants.DownloadAction
-                                                        .DownloadNextUnread(20),
+                                                    DownloadAction.DownloadNextUnread(20),
                                                 )
                                             },
                                         ),
@@ -79,7 +76,7 @@ fun MangaDetailsAppBarActions(
                                 onClick = {
                                     chapterActions.download(
                                         emptyList(),
-                                        MangaConstants.DownloadAction.DownloadUnread,
+                                        DownloadAction.DownloadUnread,
                                     )
                                 },
                             ),
@@ -88,7 +85,7 @@ fun MangaDetailsAppBarActions(
                                 onClick = {
                                     chapterActions.download(
                                         emptyList(),
-                                        MangaConstants.DownloadAction.DownloadAll,
+                                        DownloadAction.DownloadAll,
                                     )
                                 },
                             ),
@@ -121,7 +118,7 @@ fun MangaDetailsAppBarActions(
                                 onClick = {
                                     chapterActions.download(
                                         emptyList(),
-                                        MangaConstants.DownloadAction.RemoveAll,
+                                        DownloadAction.RemoveAll,
                                     )
                                 },
                             ),
@@ -130,7 +127,7 @@ fun MangaDetailsAppBarActions(
                                 onClick = {
                                     chapterActions.download(
                                         emptyList(),
-                                        MangaConstants.DownloadAction.RemoveRead,
+                                        DownloadAction.RemoveRead,
                                     )
                                 },
                             ),

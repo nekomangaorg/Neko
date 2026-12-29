@@ -31,9 +31,10 @@ import org.junit.Before
 import org.junit.Test
 import org.nekomanga.R
 import org.nekomanga.domain.storage.StoragePreferences
+import org.nekomanga.domain.theme.Themes
 import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.components.storage.canHostAppDirectories
-import org.nekomanga.presentation.theme.Themes
+import org.nekomanga.presentation.theme.nightMode
 import tachiyomi.core.preference.Preference
 import tachiyomi.core.util.storage.displayablePath
 import uy.kohesive.injekt.Injekt

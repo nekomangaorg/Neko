@@ -2,11 +2,10 @@ package org.nekomanga.domain.manga
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.util.fastAny
 import eu.kanade.tachiyomi.data.database.models.MergeType
 import eu.kanade.tachiyomi.util.lang.removeArticles
 import org.nekomanga.domain.category.CategoryItem
-import org.nekomanga.presentation.screens.library.filter.FilterMangaType
+import org.nekomanga.domain.library.filter.FilterMangaType
 
 @Immutable data class SimpleManga(val title: String, val id: Long)
 
@@ -58,8 +57,8 @@ data class LibraryMangaItem(
             true
         } else {
             displayManga.getTitle().contains(searchQuery, true) ||
-                this.altTitles.fastAny { altTitle -> altTitle.contains(searchQuery, true) } ||
-                this.author.fastAny { author -> author.contains(searchQuery, true) } ||
+                this.altTitles.any { altTitle -> altTitle.contains(searchQuery, true) } ||
+                this.author.any { author -> author.contains(searchQuery, true) } ||
                 if (searchQuery.contains(",")) {
                     val split = searchQuerySplit ?: searchQuery.split(",")
                     split.all { splitQuery ->
@@ -67,10 +66,9 @@ data class LibraryMangaItem(
                         val isExclude = cleanQuery.startsWith("-")
                         val query = if (isExclude) cleanQuery.substringAfter("-") else cleanQuery
 
-                        val matchesGenre =
-                            this.genre.fastAny { genre -> genre.contains(query, true) }
+                        val matchesGenre = this.genre.any { genre -> genre.contains(query, true) }
                         val matchesContentRating =
-                            this.contentRating.fastAny { rating ->
+                            this.contentRating.any { rating ->
                                 rating.contains(query, true) ||
                                     ("Content rating: $rating").contains(query, true)
                             }
@@ -86,9 +84,9 @@ data class LibraryMangaItem(
                     val isExclude = cleanQuery.startsWith("-")
                     val query = if (isExclude) cleanQuery.substringAfter("-") else cleanQuery
 
-                    val matchesGenre = this.genre.fastAny { genre -> genre.contains(query, true) }
+                    val matchesGenre = this.genre.any { genre -> genre.contains(query, true) }
                     val matchesContentRating =
-                        this.contentRating.fastAny { rating ->
+                        this.contentRating.any { rating ->
                             rating.contains(query, true) ||
                                 ("Content rating: $rating").contains(query, true)
                         }

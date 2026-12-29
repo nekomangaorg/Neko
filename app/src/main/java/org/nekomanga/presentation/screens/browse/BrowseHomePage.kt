@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.source.latest.SerializableDisplayScreenType
+import eu.kanade.tachiyomi.ui.source.latest.title
 import eu.kanade.tachiyomi.ui.source.latest.toSerializable
 import jp.wasabeef.gap.Gap
 import org.nekomanga.R
@@ -70,7 +71,7 @@ fun BrowseHomePage(
             items = browseHomePageManga,
             key = { homePageManga -> homePageManga.displayScreenType.hashCode() },
         ) { homePageManga ->
-            val headerText = homePageManga.displayScreenType.title.asString()
+            val headerText = homePageManga.displayScreenType.title().asString()
             val mangaList = homePageManga.displayManga.filter { it.isVisible }
 
             if (mangaList.isNotEmpty()) {

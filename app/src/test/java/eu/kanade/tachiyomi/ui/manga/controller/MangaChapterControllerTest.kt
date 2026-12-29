@@ -23,7 +23,6 @@ import eu.kanade.tachiyomi.ui.manga.MangaConstants.LanguageOption
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.ScanlatorOption
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.SetGlobal
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.SortOption
-import eu.kanade.tachiyomi.ui.manga.MangaConstants.SortState
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.SortType
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.applyToManga
 import eu.kanade.tachiyomi.ui.manga.MangaUiEvent
@@ -64,6 +63,7 @@ import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.domain.details.SortState
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.MangaItem
 import org.nekomanga.domain.manga.toManga

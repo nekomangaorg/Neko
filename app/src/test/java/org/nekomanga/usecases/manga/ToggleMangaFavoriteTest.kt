@@ -21,7 +21,7 @@ import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.library.LibraryPreferences
-import org.nekomanga.presentation.screens.library.LibrarySort
+import org.nekomanga.domain.library.LibrarySort
 import tachiyomi.core.preference.Preference
 
 class ToggleMangaFavoriteTest {

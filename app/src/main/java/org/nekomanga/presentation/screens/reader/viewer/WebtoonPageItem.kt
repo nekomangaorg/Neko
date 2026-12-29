@@ -36,10 +36,10 @@ import coil3.request.crossfade
 import coil3.request.maxBitmapSize
 import coil3.size.Precision
 import coil3.size.Size as CoilSize
-import eu.kanade.tachiyomi.data.coil.ReaderPageTransformations
 import eu.kanade.tachiyomi.data.coil.maxBitmapBytes
-import eu.kanade.tachiyomi.data.coil.readerPageTransformations
 import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.ui.reader.coil.ReaderPageTransformations
+import eu.kanade.tachiyomi.ui.reader.coil.readerPageTransformations
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPageSplit
 import eu.kanade.tachiyomi.util.system.GLUtil

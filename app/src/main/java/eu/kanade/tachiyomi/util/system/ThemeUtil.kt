@@ -5,7 +5,9 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.ui.reader.settings.ReaderTheme
-import org.nekomanga.presentation.theme.Themes
+import org.nekomanga.domain.theme.Themes
+import org.nekomanga.presentation.theme.nightMode
+import org.nekomanga.presentation.theme.styleRes
 
 object ThemeUtil {
 

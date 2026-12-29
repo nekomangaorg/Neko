@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.CropFree
 import eu.kanade.tachiyomi.ui.reader.settings.ReaderSliderPosition
+import eu.kanade.tachiyomi.ui.reader.settings.icon
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

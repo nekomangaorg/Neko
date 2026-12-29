@@ -47,11 +47,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import eu.kanade.tachiyomi.source.online.utils.MdLang
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import jp.wasabeef.gap.Gap
 import me.saket.swipe.SwipeAction
 import org.nekomanga.R
 import org.nekomanga.constants.Constants
+import org.nekomanga.domain.details.ChapterSwipeAction
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.presentation.components.dropdown.SimpleDropDownItem
 import org.nekomanga.presentation.components.dropdown.SimpleDropdownMenu
 import org.nekomanga.presentation.components.theme.ThemeColorState
@@ -64,10 +65,8 @@ fun ChapterRow(
     model: ChapterRowUiModel,
     themeColor: ThemeColorState,
     shouldHideChapterTitles: Boolean = false,
-    swipeRightAction: MangaConstants.ChapterSwipeAction =
-        MangaConstants.ChapterSwipeAction.ToggleBookmark,
-    swipeLeftAction: MangaConstants.ChapterSwipeAction =
-        MangaConstants.ChapterSwipeAction.ToggleRead,
+    swipeRightAction: ChapterSwipeAction = ChapterSwipeAction.ToggleBookmark,
+    swipeLeftAction: ChapterSwipeAction = ChapterSwipeAction.ToggleRead,
     onAction: (ChapterUiAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -120,7 +119,7 @@ fun ChapterRow(
 /** Swipe action for one side of the row, or null when that side should do nothing. */
 @Composable
 private fun chapterSwipeAction(
-    action: MangaConstants.ChapterSwipeAction,
+    action: ChapterSwipeAction,
     model: ChapterRowUiModel,
     themeColor: ThemeColorState,
     background: Color,
@@ -128,8 +127,8 @@ private fun chapterSwipeAction(
 ): SwipeAction? {
     val (icon, textRes, onSwipe) =
         when (action) {
-            MangaConstants.ChapterSwipeAction.Disabled -> return null
-            MangaConstants.ChapterSwipeAction.ToggleRead -> {
+            ChapterSwipeAction.Disabled -> return null
+            ChapterSwipeAction.ToggleRead -> {
                 val (readIcon, readTextRes) =
                     if (model.isRead) Icons.Default.VisibilityOff to R.string.mark_as_unread
                     else Icons.Default.Visibility to R.string.mark_as_read
@@ -137,7 +136,7 @@ private fun chapterSwipeAction(
                     onAction(ChapterUiAction.MarkRead(chapterId = model.id, read = !model.isRead))
                 }
             }
-            MangaConstants.ChapterSwipeAction.ToggleBookmark -> {
+            ChapterSwipeAction.ToggleBookmark -> {
                 val (bookmarkIcon, bookmarkTextRes) =
                     if (model.isBookmarked) Icons.Default.BookmarkRemove to R.string.remove_bookmark
                     else Icons.Default.BookmarkAdd to R.string.add_bookmark
@@ -150,14 +149,14 @@ private fun chapterSwipeAction(
                     )
                 }
             }
-            MangaConstants.ChapterSwipeAction.Download -> {
+            ChapterSwipeAction.Download -> {
                 when (model.downloadState) {
                     ChapterDownloadState.Downloaded ->
                         Triple(Icons.Default.Delete, R.string.remove) {
                             onAction(
                                 ChapterUiAction.Download(
                                     chapterId = model.id,
-                                    action = MangaConstants.DownloadAction.Remove,
+                                    action = DownloadAction.Remove,
                                 ),
                             )
                         }
@@ -168,7 +167,7 @@ private fun chapterSwipeAction(
                             onAction(
                                 ChapterUiAction.Download(
                                     chapterId = model.id,
-                                    action = MangaConstants.DownloadAction.Cancel,
+                                    action = DownloadAction.Cancel,
                                 ),
                             )
                         }
@@ -178,7 +177,7 @@ private fun chapterSwipeAction(
                             onAction(
                                 ChapterUiAction.Download(
                                     chapterId = model.id,
-                                    action = MangaConstants.DownloadAction.Download,
+                                    action = DownloadAction.Download,
                                 ),
                             )
                         }
@@ -388,7 +387,7 @@ private fun ChapterDownloadIndicator(
     isLocked: Boolean,
     downloadState: ChapterDownloadState,
     downloadProgress: Int,
-    onDownload: (MangaConstants.DownloadAction) -> Unit,
+    onDownload: (DownloadAction) -> Unit,
     themeColorState: ThemeColorState,
 ) {
     val isDownloaded = downloadState == ChapterDownloadState.Downloaded

@@ -1,11 +1,12 @@
 package org.nekomanga.presentation.screens.feed
 
 import androidx.compose.runtime.Immutable
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.SimpleChapter
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.domain.feed.FeedHistoryGroup
 import org.nekomanga.domain.feed.FeedItem
+import org.nekomanga.domain.feed.FeedScreenType
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.presentation.screens.download.DownloadRowAction
 import org.nekomanga.presentation.screens.download.DownloadScreenUiModel
@@ -74,12 +75,6 @@ data class SummaryScreenPagingState(
     val newlyAddedFeedMangaList: List<FeedManga> = listOf(),
 )
 
-enum class FeedScreenType {
-    Summary,
-    History,
-    Updates,
-}
-
 enum class DownloaderStatus {
     Running,
     Paused,
@@ -109,7 +104,7 @@ data class FeedScreenActions(
     val deleteHistoryClick: (FeedManga, SimpleChapter) -> Unit,
     val deleteAllHistoryClick: (FeedManga) -> Unit,
     val search: (String?) -> Unit,
-    val downloadClick: (ChapterItem, FeedManga, MangaConstants.DownloadAction) -> Unit,
+    val downloadClick: (ChapterItem, FeedManga, DownloadAction) -> Unit,
     val updateLibrary: (Boolean) -> Unit,
     val removedMangaClick: () -> Unit = {},
     val removedChapterClick: () -> Unit = {},

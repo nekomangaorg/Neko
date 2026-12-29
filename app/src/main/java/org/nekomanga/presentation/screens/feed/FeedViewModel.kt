@@ -9,7 +9,6 @@ import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchNonCancellable
 import eu.kanade.tachiyomi.util.system.withIOContext
@@ -47,9 +46,11 @@ import org.nekomanga.data.repository.FeedRepository
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.SimpleChapter
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.download.DownloadItem
 import org.nekomanga.domain.feed.FeedHistoryGroup
+import org.nekomanga.domain.feed.FeedScreenType
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.UiText
@@ -647,12 +648,11 @@ constructor(
     fun downloadChapter(
         chapterItem: ChapterItem,
         feedManga: FeedManga,
-        downloadAction: MangaConstants.DownloadAction,
+        downloadAction: DownloadAction,
     ) {
         viewModelScope.launchIO {
             val isRemovalOrCancel =
-                downloadAction == MangaConstants.DownloadAction.Remove ||
-                    downloadAction == MangaConstants.DownloadAction.Cancel
+                downloadAction == DownloadAction.Remove || downloadAction == DownloadAction.Cancel
             if (!isRemovalOrCancel) {
                 when (
                     val eligibility =

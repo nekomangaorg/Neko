@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import org.nekomanga.domain.snackbar.SnackbarColor
 import org.nekomanga.presentation.theme.Size
@@ -22,7 +23,8 @@ fun NekoSnackbarHost(snackbarHostState: SnackbarHostState, snackbarColor: Snackb
                         Text(
                             text = data.visuals.actionLabel!!,
                             color =
-                                snackbarColor?.actionColor ?: MaterialTheme.colorScheme.onSurface,
+                                snackbarColor?.let { Color(it.actionColor) }
+                                    ?: MaterialTheme.colorScheme.onSurface,
                             style =
                                 MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.Medium,
@@ -33,9 +35,11 @@ fun NekoSnackbarHost(snackbarHostState: SnackbarHostState, snackbarColor: Snackb
             },
             dismissActionContentColor = MaterialTheme.colorScheme.onSurface,
             containerColor =
-                snackbarColor?.containerColor
+                snackbarColor?.let { Color(it.containerColor) }
                     ?: MaterialTheme.colorScheme.surfaceColorAtElevation(Size.small),
-            contentColor = snackbarColor?.contentColor ?: MaterialTheme.colorScheme.onSurface,
+            contentColor =
+                snackbarColor?.let { Color(it.contentColor) }
+                    ?: MaterialTheme.colorScheme.onSurface,
         ) {
             Text(text = data.visuals.message)
         }

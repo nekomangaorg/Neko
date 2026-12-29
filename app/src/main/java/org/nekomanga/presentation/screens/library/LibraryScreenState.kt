@@ -1,23 +1,16 @@
 package org.nekomanga.presentation.screens.library
 
 import androidx.compose.runtime.Immutable
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
-import org.nekomanga.R
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.chapter.ChapterMarkActions
+import org.nekomanga.domain.details.DownloadAction
+import org.nekomanga.domain.library.LibraryDisplayMode
+import org.nekomanga.domain.library.LibraryGroup
+import org.nekomanga.domain.library.LibrarySort
+import org.nekomanga.domain.library.filter.LibraryFilterType
+import org.nekomanga.domain.library.filter.LibraryFilters
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.manga.LibraryMangaItem
-import org.nekomanga.presentation.components.UiText
-import org.nekomanga.presentation.screens.library.filter.FilterBookmarked
-import org.nekomanga.presentation.screens.library.filter.FilterCompleted
-import org.nekomanga.presentation.screens.library.filter.FilterDownloaded
-import org.nekomanga.presentation.screens.library.filter.FilterMangaType
-import org.nekomanga.presentation.screens.library.filter.FilterMerged
-import org.nekomanga.presentation.screens.library.filter.FilterMissingChapters
-import org.nekomanga.presentation.screens.library.filter.FilterTracked
-import org.nekomanga.presentation.screens.library.filter.FilterUnavailable
-import org.nekomanga.presentation.screens.library.filter.FilterUnread
-import org.nekomanga.presentation.screens.library.filter.LibraryFilterType
 
 const val VERTICAL_SCROLL_INDEX = -1
 
@@ -87,7 +80,7 @@ data class LibraryScreenActions(
     val updateLibrary: () -> Unit,
     val collapseExpandAllCategories: () -> Unit,
     val clearActiveFilters: () -> Unit,
-    val downloadChapters: (MangaConstants.DownloadAction) -> Unit,
+    val downloadChapters: (DownloadAction) -> Unit,
     val shareManga: () -> Unit,
     val syncMangaToDex: () -> Unit,
     val markMangaChapters: (ChapterMarkActions) -> Unit,
@@ -145,66 +138,3 @@ data class LibraryViewPreferences(
     val groupBy: LibraryGroup,
     val showDownloadBadges: Boolean,
 )
-
-@Immutable
-data class LibraryFilters(
-    val filterBookmarked: FilterBookmarked = FilterBookmarked.Inactive,
-    val filterCompleted: FilterCompleted = FilterCompleted.Inactive,
-    val filterDownloaded: FilterDownloaded = FilterDownloaded.Inactive,
-    val filterMangaType: FilterMangaType = FilterMangaType.Inactive,
-    val filterMerged: FilterMerged = FilterMerged.Inactive,
-    val filterMissingChapters: FilterMissingChapters = FilterMissingChapters.Inactive,
-    val filterTracked: FilterTracked = FilterTracked.Inactive,
-    val filterUnavailable: FilterUnavailable = FilterUnavailable.Inactive,
-    val filterUnread: FilterUnread = FilterUnread.Inactive,
-) {
-    fun hasActiveFilter(): Boolean {
-        return filterBookmarked !is FilterBookmarked.Inactive ||
-            filterCompleted !is FilterCompleted.Inactive ||
-            filterDownloaded !is FilterDownloaded.Inactive ||
-            filterMangaType !is FilterMangaType.Inactive ||
-            filterMerged !is FilterMerged.Inactive ||
-            filterMissingChapters !is FilterMissingChapters.Inactive ||
-            filterTracked !is FilterTracked.Inactive ||
-            filterUnavailable !is FilterUnavailable.Inactive ||
-            filterUnread !is FilterUnread.Inactive
-    }
-}
-
-sealed interface LibraryDisplayMode {
-
-    data object ComfortableGrid : LibraryDisplayMode
-
-    data object CompactGrid : LibraryDisplayMode
-
-    data object List : LibraryDisplayMode
-
-    fun toInt(): Int {
-        return when (this) {
-            is List -> 0
-            is CompactGrid -> 1
-            else -> 2
-        }
-    }
-
-    fun toUiText(): UiText {
-        return when (this) {
-            is List -> UiText.StringResource(R.string.list)
-            is CompactGrid -> UiText.StringResource(R.string.compact_grid)
-            else -> UiText.StringResource(R.string.comfortable_grid)
-        }
-    }
-
-    companion object {
-
-        fun entries() = listOf(List, CompactGrid, ComfortableGrid)
-
-        fun fromInt(value: Int): LibraryDisplayMode {
-            return when (value) {
-                0 -> List
-                1 -> CompactGrid
-                else -> ComfortableGrid
-            }
-        }
-    }
-}

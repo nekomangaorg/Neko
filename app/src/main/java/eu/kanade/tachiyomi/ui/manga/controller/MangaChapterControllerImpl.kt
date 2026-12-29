@@ -13,7 +13,6 @@ import eu.kanade.tachiyomi.source.online.MangaDexLoginHelper
 import eu.kanade.tachiyomi.source.online.handlers.StatusHandler
 import eu.kanade.tachiyomi.ui.main.AppSnackbarManager
 import eu.kanade.tachiyomi.ui.manga.MangaConstants
-import eu.kanade.tachiyomi.ui.manga.MangaConstants.DownloadAction
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.NextUnreadChapter
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.SortOption
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.applyToManga
@@ -64,7 +63,9 @@ import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.SimpleChapter
 import org.nekomanga.domain.chapter.toSimpleChapter
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.domain.details.SortState
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.MangaItem
 import org.nekomanga.domain.manga.toManga
@@ -1575,8 +1576,8 @@ class MangaChapterControllerImpl(
         val sortOrder = manga.chapterOrder(mangaDetailsPreferences)
         val status =
             when (manga.sortDescending(mangaDetailsPreferences)) {
-                true -> MangaConstants.SortState.Descending
-                false -> MangaConstants.SortState.Ascending
+                true -> SortState.Descending
+                false -> SortState.Ascending
             }
 
         val matchesDefaults = mangaSortMatchesDefault(manga)

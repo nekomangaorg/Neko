@@ -1,6 +1,7 @@
 package org.nekomanga.domain.track
 
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.ColorInt
+import androidx.annotation.DrawableRes
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.TrackService
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
@@ -24,9 +25,8 @@ data class TrackItem(
 data class TrackServiceItem(
     val id: Int,
     val nameRes: Int,
-    val logoRes: Int = 0,
-    val logoVector: ImageVector? = null,
-    val logoColor: Int,
+    @param:DrawableRes val logoRes: Int = 0,
+    @param:ColorInt val logoColor: Int,
     val statusList: List<Int>,
     val supportsReadingDates: Boolean,
     val canRemoveFromService: Boolean,
@@ -44,7 +44,6 @@ fun TrackService.toTrackServiceItem(): TrackServiceItem {
         id = this.id,
         nameRes = this.nameRes(),
         logoRes = this.getLogo(),
-        logoVector = this.getLogoVector(),
         logoColor = this.getLogoColor(),
         statusList = this.getStatusList().toList(),
         supportsReadingDates = this.supportsReadingDates,

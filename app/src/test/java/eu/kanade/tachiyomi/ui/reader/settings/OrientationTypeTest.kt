@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.reader.settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.nekomanga.domain.reader.OrientationType
 import org.nekomanga.presentation.components.icons.ScreenLockLandscape
 import org.nekomanga.presentation.components.icons.ScreenLockPortrait
 import org.nekomanga.presentation.components.icons.ScreenRotation

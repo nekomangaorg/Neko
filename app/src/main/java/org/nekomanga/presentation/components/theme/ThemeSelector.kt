@@ -17,9 +17,12 @@ import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.util.system.getActivity
 import jp.wasabeef.gap.Gap
 import org.nekomanga.R
+import org.nekomanga.domain.theme.Themes
 import org.nekomanga.presentation.extensions.collectAsStateWithLifecycle
 import org.nekomanga.presentation.theme.Size
-import org.nekomanga.presentation.theme.Themes
+import org.nekomanga.presentation.theme.followsSystem
+import org.nekomanga.presentation.theme.isDarkTheme
+import org.nekomanga.presentation.theme.styleRes
 
 @Composable
 fun ThemeSelector(

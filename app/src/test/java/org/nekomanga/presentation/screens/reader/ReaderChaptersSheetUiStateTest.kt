@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.ui.reader.chapter.ReaderChapterItem
+import eu.kanade.tachiyomi.ui.reader.settings.icon
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals

@@ -1,34 +1,35 @@
 package eu.kanade.tachiyomi.data.external
 
 import androidx.annotation.DrawableRes
-import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.text.isDigitsOnly
 import org.nekomanga.R
 import org.nekomanga.constants.MdConstants
-import org.nekomanga.presentation.components.icons.AmazonLogo
-import org.nekomanga.presentation.components.icons.AnilistLogo
-import org.nekomanga.presentation.components.icons.AnimePlanetLogo
-import org.nekomanga.presentation.components.icons.BookwalkerLogo
-import org.nekomanga.presentation.components.icons.CdjLogo
-import org.nekomanga.presentation.components.icons.EbjLogo
-import org.nekomanga.presentation.components.icons.KitsuLogo
-import org.nekomanga.presentation.components.icons.MalLogo
-import org.nekomanga.presentation.components.icons.MangaUpdatesLogo
-import org.nekomanga.presentation.components.icons.MangadexLogo
 
-@Immutable
+/** Pure domain identifier for vector logos shown on external link cards. */
+enum class ExternalLinkVectorIcon {
+    AnimePlanet,
+    Bookwalker,
+    Ebj,
+    Cdj,
+    Amazon,
+    MangaUpdates,
+    Mangadex,
+    Anilist,
+    Mal,
+    Kitsu,
+}
+
 sealed interface ExternalLinkLogo {
-    @Immutable data class Vector(val imageVector: ImageVector) : ExternalLinkLogo
+    data class Vector(val icon: ExternalLinkVectorIcon) : ExternalLinkLogo
 
-    @Immutable data class Resource(@param:DrawableRes val id: Int) : ExternalLinkLogo
+    data class Resource(@param:DrawableRes val id: Int) : ExternalLinkLogo
 
-    @Immutable data object None : ExternalLinkLogo
+    data object None : ExternalLinkLogo
 }
 
 data class AnimePlanet(override val id: String) : ExternalLink() {
     override val name = "AnimePlanet"
-    override val logo = ExternalLinkLogo.Vector(AnimePlanetLogo)
+    override val logo = ExternalLinkLogo.Vector(ExternalLinkVectorIcon.AnimePlanet)
     override val logoColor: Long = 0xFF182F62
 
     override fun getUrl() = "https://www.anime-planet.com/manga/$id"
@@ -36,7 +37,7 @@ data class AnimePlanet(override val id: String) : ExternalLink() {
 
 data class BookWalker(override val id: String) : ExternalLink() {
     override val name = "Book Walker"
-    override val logo = ExternalLinkLogo.Vector(BookwalkerLogo)
+    override val logo = ExternalLinkLogo.Vector(ExternalLinkVectorIcon.Bookwalker)
     override val logoColor: Long = 0xFFFFFFFF
     override val onLogoColor: Long = 0xFF000000
 
@@ -45,7 +46,7 @@ data class BookWalker(override val id: String) : ExternalLink() {
 
 data class EBookJapan(override val id: String) : ExternalLink() {
     override val name = "ebook Japan"
-    override val logo = ExternalLinkLogo.Vector(EbjLogo)
+    override val logo = ExternalLinkLogo.Vector(ExternalLinkVectorIcon.Ebj)
     override val logoColor: Long = 0xFFFFFFFF
     override val onLogoColor: Long = 0xFF000000
 
@@ -54,7 +55,7 @@ data class EBookJapan(override val id: String) : ExternalLink() {
 
 data class CdJapan(override val id: String) : ExternalLink() {
     override val name = "CDJapan"
-    override val logo = ExternalLinkLogo.Vector(CdjLogo)
+    override val logo = ExternalLinkLogo.Vector(ExternalLinkVectorIcon.Cdj)
     override val logoColor: Long = 0xFF0099CC
 
     override fun getUrl() = id
@@ -62,7 +63,7 @@ data class CdJapan(override val id: String) : ExternalLink() {
 
 data class Amazon(override val id: String) : ExternalLink() {
     override val name = "Amazon"
-    override val logo = ExternalLinkLogo.Vector(AmazonLogo)
+    override val logo = ExternalLinkLogo.Vector(ExternalLinkVectorIcon.Amazon)
     override val logoColor: Long = 0xFF192F3E
 
     override fun getUrl() = id
@@ -70,7 +71,7 @@ data class Amazon(override val id: String) : ExternalLink() {
 
 data class MangaUpdatesLink(override val id: String) : ExternalLink() {
     override val name = "MangaUpdates"
-    override val logo = ExternalLinkLogo.Vector(MangaUpdatesLogo)
+    override val logo = ExternalLinkLogo.Vector(ExternalLinkVectorIcon.MangaUpdates)
     override val logoColor: Long = 0xFF89a4c3
 
     // 200591 is the last ID of the old IDs
@@ -91,7 +92,7 @@ data class MangaBakaLink(override val id: String) : ExternalLink() {
 
 data class Dex(override val id: String) : ExternalLink() {
     override val name = "MangaDex"
-    override val logo = ExternalLinkLogo.Vector(MangadexLogo)
+    override val logo = ExternalLinkLogo.Vector(ExternalLinkVectorIcon.Mangadex)
     override val logoColor: Long = 0xFF2B3035
 
     override fun getUrl() = "${MdConstants.baseUrl}/title/$id"
@@ -99,7 +100,7 @@ data class Dex(override val id: String) : ExternalLink() {
 
 data class DexComments(override val id: String) : ExternalLink() {
     override val name = "Comments"
-    override val logo = ExternalLinkLogo.Vector(MangadexLogo)
+    override val logo = ExternalLinkLogo.Vector(ExternalLinkVectorIcon.Mangadex)
     override val logoColor: Long = 0xFF2B3035
 
     override fun getUrl() = "${MdConstants.forumUrl}${id}"
@@ -107,7 +108,7 @@ data class DexComments(override val id: String) : ExternalLink() {
 
 data class DexApi(override val id: String) : ExternalLink() {
     override val name = "API"
-    override val logo = ExternalLinkLogo.Vector(MangadexLogo)
+    override val logo = ExternalLinkLogo.Vector(ExternalLinkVectorIcon.Mangadex)
     override val logoColor: Long = 0xFF2B3035
 
     override fun getUrl() =
@@ -132,7 +133,7 @@ data class Engtl(override val id: String) : ExternalLink() {
 
 data class AniList(override val id: String) : ExternalLink() {
     override val name = "AniList"
-    override val logo = ExternalLinkLogo.Vector(AnilistLogo)
+    override val logo = ExternalLinkLogo.Vector(ExternalLinkVectorIcon.Anilist)
     override val logoColor: Long = 0xFF121923
 
     override fun getUrl() = "https://anilist.co/manga/$id"
@@ -140,7 +141,7 @@ data class AniList(override val id: String) : ExternalLink() {
 
 data class Mal(override val id: String) : ExternalLink() {
     override val name = "MyAnimeList"
-    override val logo = ExternalLinkLogo.Vector(MalLogo)
+    override val logo = ExternalLinkLogo.Vector(ExternalLinkVectorIcon.Mal)
     override val logoColor: Long = 0xFF2E51A2
 
     override fun getUrl() = "https://myanimelist.net/manga/$id"
@@ -148,7 +149,7 @@ data class Mal(override val id: String) : ExternalLink() {
 
 data class Kitsu(override val id: String) : ExternalLink() {
     override val name = "Kitsu"
-    override val logo = ExternalLinkLogo.Vector(KitsuLogo)
+    override val logo = ExternalLinkLogo.Vector(ExternalLinkVectorIcon.Kitsu)
     override val logoColor: Long = 0xFF332532
 
     override fun getUrl() = "https://kitsu.app/manga/$id"

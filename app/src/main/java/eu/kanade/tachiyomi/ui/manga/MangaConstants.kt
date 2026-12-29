@@ -8,11 +8,14 @@ import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.database.models.MergeType
 import eu.kanade.tachiyomi.data.external.ExternalLink
 import eu.kanade.tachiyomi.util.chapter.MissingChapterHolder
-import org.nekomanga.constants.MdConstants
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.SimpleChapter
+import org.nekomanga.domain.details.BackdropSize
+import org.nekomanga.domain.details.ChapterSwipeAction
+import org.nekomanga.domain.details.DownloadAction
+import org.nekomanga.domain.details.SortState
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.Stats
 import org.nekomanga.domain.snackbar.SnackbarColor
@@ -212,12 +215,6 @@ object MangaConstants {
         UploadDate,
     }
 
-    enum class SortState(val key: String) {
-        Ascending(MdConstants.Sort.ascending),
-        Descending(MdConstants.Sort.descending),
-        None(""),
-    }
-
     enum class SetGlobal {
         Sort,
         Filter,
@@ -241,7 +238,7 @@ object MangaConstants {
             }
         val descInt =
             when (this.sortState) {
-                MangaConstants.SortState.Ascending -> Manga.CHAPTER_SORT_ASC
+                SortState.Ascending -> Manga.CHAPTER_SORT_ASC
                 else -> Manga.CHAPTER_SORT_DESC
             }
         manga.setChapterOrder(sortInt, descInt)
@@ -291,26 +288,6 @@ object MangaConstants {
         val all: List<CategoryItem>,
         val current: List<CategoryItem>,
     )
-
-    sealed class DownloadAction {
-        data class DownloadNextUnread(val numberToDownload: Int) : DownloadAction()
-
-        data object DownloadAll : DownloadAction()
-
-        data object DownloadUnread : DownloadAction()
-
-        data object Download : DownloadAction()
-
-        data object ImmediateDownload : DownloadAction()
-
-        data object Remove : DownloadAction()
-
-        data object RemoveRead : DownloadAction()
-
-        data object RemoveAll : DownloadAction()
-
-        data object Cancel : DownloadAction()
-    }
 
     @Immutable
     class CategoryActions(
@@ -385,18 +362,5 @@ object MangaConstants {
     enum class BlockType {
         Group,
         Uploader,
-    }
-
-    enum class BackdropSize {
-        Small,
-        Default,
-        Large,
-    }
-
-    enum class ChapterSwipeAction {
-        ToggleRead,
-        ToggleBookmark,
-        Download,
-        Disabled,
     }
 }

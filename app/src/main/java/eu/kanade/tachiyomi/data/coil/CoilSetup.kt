@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
 import androidx.core.content.getSystemService
+import coil3.ComponentRegistry
 import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
@@ -20,7 +21,10 @@ import org.nekomanga.core.network.NetworkPreferences
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-fun coilImageLoader(context: Context) =
+fun coilImageLoader(
+    context: Context,
+    extraComponents: ComponentRegistry.Builder.() -> Unit = {},
+) =
     ImageLoader.Builder(context)
         .apply {
             val diskCacheInit = { CoilDiskCache.get(context) }
@@ -36,17 +40,12 @@ fun coilImageLoader(context: Context) =
                 }
                 add(SvgDecoder.Factory())
                 add(TachiyomiImageDecoder.Factory())
-                add(ArtworkItemUiModelMapper())
                 add(MangaCoverFactory(lazy(diskCacheInit)))
                 add(ArtworkFactory(lazy(diskCacheInit)))
                 add(MergeArtworkFactory())
                 add(ArtworkKeyer())
-                add(ReaderPageKeyer())
-                add(ReaderPageSplitKeyer())
                 add(BufferedSourceFetcher.Factory())
-                add(ReaderPageFetcher.Factory())
-                add(ReaderPageSplitFetcher.Factory())
-                add(ReaderPageInterceptor())
+                extraComponents()
             }
             diskCache(diskCacheInit)
             memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.40).build() }

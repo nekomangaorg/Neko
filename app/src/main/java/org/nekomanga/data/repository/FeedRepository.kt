@@ -2,10 +2,10 @@ package org.nekomanga.data.repository
 
 import com.github.michaelbull.result.Result
 import eu.kanade.tachiyomi.data.database.models.Manga
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.SimpleChapter
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.domain.feed.FeedHistoryGroup
 import org.nekomanga.domain.feed.FeedItem
 import org.nekomanga.domain.feed.FeedPage
@@ -51,7 +51,7 @@ interface FeedRepository {
     suspend fun downloadChapter(
         feedItem: FeedItem,
         chapterItem: ChapterItem,
-        downloadAction: MangaConstants.DownloadAction,
+        downloadAction: DownloadAction,
     )
 
     suspend fun getRecentlyReadManga(): List<Manga>

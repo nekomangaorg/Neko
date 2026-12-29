@@ -11,8 +11,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavKey
 import eu.kanade.tachiyomi.ui.main.NavigationItem
-import eu.kanade.tachiyomi.ui.main.states.SideNavAlignment
 import jp.wasabeef.gap.Gap
+import org.nekomanga.domain.navigation.SideNavAlignment
 import org.nekomanga.presentation.theme.Size
 
 @Composable

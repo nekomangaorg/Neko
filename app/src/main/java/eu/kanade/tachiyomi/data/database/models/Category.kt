@@ -1,11 +1,10 @@
 package eu.kanade.tachiyomi.data.database.models
 
 import android.content.Context
-import androidx.annotation.StringRes
 import java.io.Serializable
 import org.nekomanga.R
 import org.nekomanga.domain.category.CategoryItem.Companion.SYSTEM_CATEGORY
-import org.nekomanga.presentation.screens.library.LibrarySort
+import org.nekomanga.domain.library.LibrarySort
 
 interface Category : Serializable {
 
@@ -40,10 +39,6 @@ interface Category : Serializable {
     val isDragAndDrop
         get() =
             (mangaSort == null || mangaSort == LibrarySort.DragAndDrop.categoryValue) && !isDynamic
-
-    @StringRes
-    fun sortRes(): Int =
-        (LibrarySort.valueOf(mangaSort) ?: LibrarySort.DragAndDrop).stringRes(isDynamic)
 
     fun changeSortTo(sort: Int) {
         mangaSort = (LibrarySort.valueOf(sort) ?: LibrarySort.Title).categoryValue

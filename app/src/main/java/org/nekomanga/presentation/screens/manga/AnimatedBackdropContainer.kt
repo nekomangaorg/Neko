@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
+import org.nekomanga.domain.details.BackdropSize
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.presentation.components.theme.ThemeColorState
 
@@ -30,7 +30,7 @@ import org.nekomanga.presentation.components.theme.ThemeColorState
 fun AnimatedBackdropContainer(
     isInitialized: Boolean,
     isSearching: Boolean,
-    backdropSize: MangaConstants.BackdropSize,
+    backdropSize: BackdropSize,
     themeColorState: ThemeColorState,
     artwork: Artwork,
     showBackdropOverlay: Boolean,
@@ -48,8 +48,8 @@ fun AnimatedBackdropContainer(
                     isSearching -> (screenHeight / 4).dp
                     else ->
                         when (backdropSize) {
-                            MangaConstants.BackdropSize.Small -> (screenHeight / 2.8).dp
-                            MangaConstants.BackdropSize.Large -> (screenHeight / 1.2).dp
+                            BackdropSize.Small -> (screenHeight / 2.8).dp
+                            BackdropSize.Large -> (screenHeight / 1.2).dp
                             else -> (screenHeight / 2.1).dp
                         }
                 }

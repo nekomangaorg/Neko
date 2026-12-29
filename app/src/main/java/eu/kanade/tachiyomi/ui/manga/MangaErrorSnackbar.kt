@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.ui.manga
 
-import androidx.compose.material3.SnackbarDuration
 import org.nekomanga.R
 import org.nekomanga.domain.snackbar.SnackbarColor
+import org.nekomanga.domain.snackbar.SnackbarDuration
 import org.nekomanga.domain.snackbar.SnackbarState
 
 /**

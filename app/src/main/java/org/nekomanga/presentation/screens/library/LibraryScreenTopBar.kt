@@ -8,9 +8,9 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import org.nekomanga.R
 import org.nekomanga.domain.chapter.ChapterMarkActions
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.presentation.components.AppBar
 import org.nekomanga.presentation.components.AppBarActions
 import org.nekomanga.presentation.components.UiText
@@ -29,7 +29,7 @@ fun LibraryScreenTopBar(
     editCategoryClick: () -> Unit,
     displayOptionsClick: () -> Unit,
     removeFromLibraryClick: () -> Unit,
-    removeActionClick: (MangaConstants.DownloadAction) -> Unit,
+    removeActionClick: (DownloadAction) -> Unit,
     markActionClick: (ChapterMarkActions) -> Unit,
 ) {
 

@@ -30,10 +30,10 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Precision
 import coil3.size.Scale
-import eu.kanade.tachiyomi.data.coil.ReaderPageTransformations
 import eu.kanade.tachiyomi.data.coil.RotateWidePageTransformation
-import eu.kanade.tachiyomi.data.coil.readerPageTransformations
 import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.ui.reader.coil.ReaderPageTransformations
+import eu.kanade.tachiyomi.ui.reader.coil.readerPageTransformations
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerConfig
 import eu.kanade.tachiyomi.util.system.GLUtil

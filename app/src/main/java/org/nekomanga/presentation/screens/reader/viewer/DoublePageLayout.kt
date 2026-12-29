@@ -40,7 +40,7 @@ import coil3.size.Precision
 import coil3.size.Size as CoilSize
 import coil3.transform.Transformation
 import eu.kanade.tachiyomi.data.coil.maxBitmapBytes
-import eu.kanade.tachiyomi.data.coil.readerPageTransformations
+import eu.kanade.tachiyomi.ui.reader.coil.readerPageTransformations
 import eu.kanade.tachiyomi.ui.reader.domain.CheckWidePageUseCase
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerConfig

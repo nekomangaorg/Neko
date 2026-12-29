@@ -1,6 +1,5 @@
 package org.nekomanga.usecases.filter
 
-import androidx.compose.ui.state.ToggleableState
 import eu.kanade.tachiyomi.source.model.MangaTag
 import eu.kanade.tachiyomi.source.online.utils.MdLang
 import eu.kanade.tachiyomi.source.online.utils.MdSort
@@ -11,6 +10,7 @@ import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter
 import org.nekomanga.domain.filter.QueryType
 import org.nekomanga.domain.filter.TagMode
+import org.nekomanga.domain.filter.TriState
 import org.nekomanga.domain.manga.MangaContentRating
 import org.nekomanga.domain.manga.MangaDemographic
 import org.nekomanga.domain.manga.MangaStatus
@@ -91,12 +91,12 @@ class CalculateDexFilterUseCaseTest {
     fun `when tag is updated, updates matching tag state`() {
         val current = createDefaultDexFilters()
         val targetTag = MangaTag.ACTION
-        val newFilter = Filter.Tag(targetTag, ToggleableState.On)
+        val newFilter = Filter.Tag(targetTag, TriState.ON)
 
         val result = useCase(current, newFilter)
 
         val actionTag = result.tags.first { it.tag == targetTag }
-        assertEquals(ToggleableState.On, actionTag.state)
+        assertEquals(TriState.ON, actionTag.state)
     }
 
     @Test

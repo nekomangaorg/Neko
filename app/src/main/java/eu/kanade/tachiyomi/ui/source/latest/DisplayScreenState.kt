@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.ui.source.latest
 
 import androidx.compose.runtime.Immutable
-import org.nekomanga.R
 import org.nekomanga.domain.DisplayResult
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.manga.DisplayManga
@@ -42,41 +41,6 @@ data class DisplayScreenState(
     /** The screen shows a loading indicator in place of the list. */
     val initialLoading: Boolean
         get() = needsNextPage && visibleItemCount == 0
-}
-
-sealed interface DisplayScreenType {
-    // All types now have a common `title` property
-    val title: UiText
-
-    object LatestChapters : DisplayScreenType {
-        override val title = UiText.StringResource(R.string.latest)
-    }
-
-    object FeedUpdates : DisplayScreenType {
-        override val title = UiText.StringResource(R.string.feed_updates)
-    }
-
-    object RecentlyAdded : DisplayScreenType {
-        override val title = UiText.StringResource(R.string.recently_added)
-    }
-
-    object PopularNewTitles : DisplayScreenType {
-        override val title = UiText.StringResource(R.string.popular_new_titles)
-    }
-
-    data class List(override val title: UiText.String, val listUUID: String) : DisplayScreenType
-
-    data class AuthorByName(override val title: UiText.String) : DisplayScreenType
-
-    data class Tag(override val title: UiText.String) : DisplayScreenType
-
-    data class AuthorWithUuid(override val title: UiText.String, val authorUUID: String) :
-        DisplayScreenType
-
-    data class GroupByName(override val title: UiText.String) : DisplayScreenType
-
-    data class GroupByUuid(override val title: UiText.String, val groupUUID: String) :
-        DisplayScreenType
 }
 
 sealed interface DisplayNavigationEvent {

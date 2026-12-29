@@ -11,11 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import jp.wasabeef.gap.Gap
+import org.nekomanga.domain.theme.Themes
 import org.nekomanga.presentation.components.theme.ThemeFollowSystemSwitch
 import org.nekomanga.presentation.components.theme.ThemeSelector
 import org.nekomanga.presentation.theme.NekoTheme
 import org.nekomanga.presentation.theme.Size
-import org.nekomanga.presentation.theme.Themes
 import org.nekomanga.presentation.theme.colorSchemeFromTheme
 
 @Composable

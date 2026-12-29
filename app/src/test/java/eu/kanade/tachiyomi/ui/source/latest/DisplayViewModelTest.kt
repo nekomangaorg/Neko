@@ -41,16 +41,16 @@ import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.repository.DisplayRepository
 import org.nekomanga.domain.DisplayResult
+import org.nekomanga.domain.browse.DisplayScreenType
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.display.DisplayPageQuery
 import org.nekomanga.domain.display.DisplayPageResult
+import org.nekomanga.domain.library.LibraryDisplayMode
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.network.ResultError
-import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.screens.browse.LibraryEntryVisibility
-import org.nekomanga.presentation.screens.library.LibraryDisplayMode
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.manga.MangaUseCases
 import tachiyomi.core.preference.Preference
@@ -212,7 +212,7 @@ class DisplayViewModelTest {
     fun `given AuthorByName screen type when onResultItemClick called then emits NavigateToDisplay with serialized AuthorWithUuid`() =
         runTest {
             // Given
-            val title = UiText.String("Naoki Urasawa")
+            val title = "Naoki Urasawa"
             val authorUuid = "author-uuid-123"
             val viewModel = DisplayViewModel(DisplayScreenType.AuthorByName(title = title))
             advanceUntilIdle()
@@ -238,7 +238,7 @@ class DisplayViewModelTest {
     fun `given GroupByName screen type when onResultItemClick called then emits NavigateToDisplay with serialized GroupByUuid`() =
         runTest {
             // Given
-            val title = UiText.String("EverydayHeroes Scans")
+            val title = "EverydayHeroes Scans"
             val groupUuid = "group-uuid-456"
             val viewModel = DisplayViewModel(DisplayScreenType.GroupByName(title = title))
             advanceUntilIdle()
@@ -269,17 +269,17 @@ class DisplayViewModelTest {
                     DisplayScreenType.FeedUpdates,
                     DisplayScreenType.RecentlyAdded,
                     DisplayScreenType.PopularNewTitles,
-                    DisplayScreenType.Tag(title = UiText.String("Action")),
+                    DisplayScreenType.Tag(title = "Action"),
                     DisplayScreenType.List(
-                        title = UiText.String("Staff Picks"),
+                        title = "Staff Picks",
                         listUUID = "list-uuid-1",
                     ),
                     DisplayScreenType.AuthorWithUuid(
-                        title = UiText.String("Author Name"),
+                        title = "Author Name",
                         authorUUID = "author-uuid-1",
                     ),
                     DisplayScreenType.GroupByUuid(
-                        title = UiText.String("Group Name"),
+                        title = "Group Name",
                         groupUUID = "group-uuid-1",
                     ),
                 )
@@ -308,7 +308,7 @@ class DisplayViewModelTest {
     fun `given navigation event emitted before collector attaches when first collector consumes event then second collector does not receive replayed event`() =
         runTest {
             // Given
-            val title = UiText.String("Takehiko Inoue")
+            val title = "Takehiko Inoue"
             val authorUuid = "inoue-uuid-789"
             val viewModel = DisplayViewModel(DisplayScreenType.AuthorByName(title = title))
             advanceUntilIdle()
@@ -596,7 +596,7 @@ class DisplayViewModelTest {
                 }
 
             // When 1
-            val viewModel = DisplayViewModel(DisplayScreenType.AuthorByName(UiText.String("One")))
+            val viewModel = DisplayViewModel(DisplayScreenType.AuthorByName("One"))
             advanceUntilIdle()
 
             // Then 1
@@ -618,7 +618,7 @@ class DisplayViewModelTest {
         runTest {
             listOf(
                     DisplayScreenType.RecentlyAdded,
-                    DisplayScreenType.AuthorByName(UiText.String("Nobody")),
+                    DisplayScreenType.AuthorByName("Nobody"),
                 )
                 .forEach { screenType ->
                     withClue("${screenType::class.simpleName}") {
@@ -647,7 +647,7 @@ class DisplayViewModelTest {
             )
 
         // When
-        val viewModel = DisplayViewModel(DisplayScreenType.GroupByName(UiText.String("One")))
+        val viewModel = DisplayViewModel(DisplayScreenType.GroupByName("One"))
         advanceUntilIdle()
 
         // Then
@@ -734,25 +734,25 @@ class DisplayViewModelTest {
                     DisplayScreenType.RecentlyAdded to DisplayPageQuery.RecentlyAdded,
                     DisplayScreenType.PopularNewTitles to DisplayPageQuery.PopularNewTitles,
                     DisplayScreenType.List(
-                        title = UiText.String("Staff Picks"),
+                        title = "Staff Picks",
                         listUUID = "list-uuid-1",
                     ) to DisplayPageQuery.MangaList("list-uuid-1"),
                     DisplayScreenType.AuthorByName(
-                        title = UiText.String("Naoki Urasawa"),
+                        title = "Naoki Urasawa",
                     ) to DisplayPageQuery.AuthorByName("Naoki Urasawa"),
                     DisplayScreenType.AuthorWithUuid(
-                        title = UiText.String("Naoki Urasawa"),
+                        title = "Naoki Urasawa",
                         authorUUID = "author-uuid-1",
                     ) to DisplayPageQuery.AuthorByUuid("author-uuid-1"),
                     DisplayScreenType.GroupByName(
-                        title = UiText.String("ScanGroup"),
+                        title = "ScanGroup",
                     ) to DisplayPageQuery.GroupByName("ScanGroup"),
                     DisplayScreenType.GroupByUuid(
-                        title = UiText.String("ScanGroup"),
+                        title = "ScanGroup",
                         groupUUID = "group-uuid-1",
                     ) to DisplayPageQuery.GroupByUuid("group-uuid-1"),
                     DisplayScreenType.Tag(
-                        title = UiText.String("Action"),
+                        title = "Action",
                     ) to DisplayPageQuery.Tag("Action"),
                 )
 

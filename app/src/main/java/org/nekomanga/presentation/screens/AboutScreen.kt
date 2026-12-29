@@ -61,6 +61,7 @@ import org.nekomanga.presentation.components.listcard.ExpressiveListCard
 import org.nekomanga.presentation.components.listcard.ListCardType
 import org.nekomanga.presentation.components.scaffold.ChildScreenScaffold
 import org.nekomanga.presentation.components.snackbar.NekoSnackbarHost
+import org.nekomanga.presentation.components.snackbar.toMaterialDuration
 import org.nekomanga.presentation.screens.about.AboutScreenState
 import org.nekomanga.presentation.screens.about.AboutTopAppBar
 import org.nekomanga.presentation.screens.about.AboutViewModel
@@ -90,7 +91,7 @@ fun AboutScreen(
                 snackbarHostState.showSnackbar(
                     message = event.getFormattedMessage(context),
                     actionLabel = event.getFormattedActionLabel(context),
-                    duration = event.snackbarDuration,
+                    duration = event.snackbarDuration.toMaterialDuration(),
                     withDismissAction = true,
                 )
             // We don't need to handle the result for AboutScreen's snackbars

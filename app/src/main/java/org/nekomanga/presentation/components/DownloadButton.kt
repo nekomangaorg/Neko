@@ -55,11 +55,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.data.download.model.Download
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import java.text.NumberFormat
 import kotlinx.coroutines.delay
 import org.nekomanga.R
 import org.nekomanga.core.util.launchDelayed
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.presentation.components.dropdown.SimpleDropDownItem
 import org.nekomanga.presentation.components.dropdown.SimpleDropdownMenu
 import org.nekomanga.presentation.components.theme.ThemeColorState
@@ -79,7 +79,7 @@ fun DownloadButton(
     downloadState: Download.State,
     downloadProgress: Int,
     defaultDisableColor: Boolean = false,
-    onClick: (MangaConstants.DownloadAction) -> Unit,
+    onClick: (DownloadAction) -> Unit,
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         var showChapterDropdown by remember { mutableStateOf(false) }
@@ -114,8 +114,7 @@ fun DownloadButton(
             Modifier.clickable(
                     onClick = {
                         when (downloadState) {
-                            Download.State.NOT_DOWNLOADED ->
-                                onClick(MangaConstants.DownloadAction.Download)
+                            Download.State.NOT_DOWNLOADED -> onClick(DownloadAction.Download)
                             else -> showChapterDropdown = true
                         }
                     },
@@ -144,7 +143,7 @@ fun DownloadButton(
                     modifier = downloadButtonModifier,
                     onAnimationEnd = {
                         isDraining = false
-                        onClick(MangaConstants.DownloadAction.Remove)
+                        onClick(DownloadAction.Remove)
                     },
                 )
             }
@@ -192,7 +191,7 @@ fun DownloadButton(
                             text = UiText.StringResource(R.string.cancel),
                             onClick = {
                                 scope.launchDelayed {
-                                    onClick(MangaConstants.DownloadAction.Cancel)
+                                    onClick(DownloadAction.Cancel)
                                 }
                             },
                         ),
@@ -205,7 +204,7 @@ fun DownloadButton(
                             text = UiText.StringResource(R.string.start_downloading_now),
                             onClick = {
                                 scope.launchDelayed {
-                                    onClick(MangaConstants.DownloadAction.ImmediateDownload)
+                                    onClick(DownloadAction.ImmediateDownload)
                                 }
                             },
                         ),
@@ -213,7 +212,7 @@ fun DownloadButton(
                             text = UiText.StringResource(R.string.cancel),
                             onClick = {
                                 scope.launchDelayed {
-                                    onClick(MangaConstants.DownloadAction.Cancel)
+                                    onClick(DownloadAction.Cancel)
                                 }
                             },
                         ),
