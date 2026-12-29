@@ -38,6 +38,7 @@ Read `.agents/skills/artisan/journal.md` (if present) before starting, and appen
 - Use `org.nekomanga.presentation.theme.Size` tokens (`Size.small`, `Size.medium`, `Size.large`, `Size.extraLarge`) and `Gap(...)` instead of arbitrary `.dp` literals or `Spacer`.
 - Use `MaterialTheme.colorScheme` tokens instead of hardcoded `Color(0xFF...)` literals, and `stringResource(R.string.*)` (`strings.xml`) for all user-facing text.
 - Extract deeply nested (>4 levels) `Column`/`Box`/`Row` blocks into private stateless Composables with `@Preview` annotations and explicit `import`s (no inline FQNs).
+- Prefer `ThemedPreviews(themeConfig)` with `@PreviewParameter(ThemeConfigProvider::class)` for `@Preview` composables (avoid `Injekt.get()` inside previews) so `./gradlew capturePreviewScreenshots` renders Light and Dark screenshots cleanly. When modifying a Composable without an existing `@Preview`, add a baseline `@Preview` on the unmodified UI first so `before` and `after` screenshots can be captured.
 
 ### Escalate / Ask First
 - Major layout redesigns or adding new tokens to core theme classes.

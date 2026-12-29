@@ -38,6 +38,22 @@ class RobolectricOfflineArgsProvider(
         )
 }
 
+class PreviewCaptureArgsProvider(
+    @get:Input val filter: Provider<String>,
+    @get:Input val phase: Provider<String>,
+    @get:Input val outDir: Provider<String>,
+    @get:Input val maxParams: Provider<String>,
+) : CommandLineArgumentProvider {
+    override fun asArguments(): Iterable<String> =
+        listOf(
+            "-Dneko.preview.capture=true",
+            "-Dneko.preview.filter=${filter.get()}",
+            "-Dneko.preview.phase=${phase.get()}",
+            "-Dneko.preview.outDir=${outDir.get()}",
+            "-Dneko.preview.maxParams=${maxParams.get()}",
+        )
+}
+
 val supportedAbis = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
 
 android {
@@ -305,6 +321,54 @@ open class UnitTestForwarderTask : DefaultTask() {
 tasks.register<UnitTestForwarderTask>("testDebugUnitTest") {
     description = "Run unit tests for the standardDebug build."
     group = "verification"
+}
+
+val isPreviewCaptureRequested =
+    gradle.startParameter.taskNames.any { it.endsWith("capturePreviewScreenshots") } ||
+        providers.gradleProperty("previewCapture").orNull.toBoolean()
+
+if (isPreviewCaptureRequested) {
+    val previewFilter = providers.gradleProperty("previewFilter").orElse("")
+    val previewPhase = providers.gradleProperty("previewPhase").orElse("after")
+    val previewMaxParams = providers.gradleProperty("previewMaxParams").orElse("2")
+    val previewOutDir =
+        providers
+            .gradleProperty("previewOutDir")
+            .orElse(
+                previewPhase.flatMap { phase ->
+                    layout.buildDirectory.dir("preview-screenshots/$phase").map {
+                        it.asFile.absolutePath
+                    }
+                },
+            )
+
+    tasks
+        .matching { it.name == "testStandardDebugUnitTest" }
+        .configureEach {
+            if (this is Test) {
+                filter.includeTestsMatching(
+                    "org.nekomanga.presentation.preview.PreviewScreenshotRunnerTest",
+                )
+                outputs.upToDateWhen { false }
+                jvmArgumentProviders.add(
+                    PreviewCaptureArgsProvider(
+                        filter = previewFilter,
+                        phase = previewPhase,
+                        outDir = previewOutDir,
+                        maxParams = previewMaxParams,
+                    ),
+                )
+                testLogging { showStandardStreams = true }
+            }
+        }
+}
+
+tasks.register("capturePreviewScreenshots") {
+    description =
+        "Capture PNG screenshots of @Preview composables via Robolectric " +
+            "(-PpreviewFilter=<name> -PpreviewPhase=<before|after>)."
+    group = "verification"
+    dependsOn("testStandardDebugUnitTest")
 }
 
 tasks.register("lintDebug") {
