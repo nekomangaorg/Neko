@@ -97,7 +97,7 @@ junit = "junit:junit:4.13.2"
 mockk = "io.mockk:mockk:1.14.13"
 kotest-assertions = "io.kotest:kotest-assertions-core-jvm:6.3.0"
 robolectric = "org.robolectric:robolectric:4.14.1"
-robolectric-android-all = "org.robolectric:android-all-instrumented:15-robolectric-12650502-i7"
+robolectric-android-all = "org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7"
 asm = { module = "org.ow2.asm:asm", version.ref = "asmVersion" }
 asm-analysis = { module = "org.ow2.asm:asm-analysis", version.ref = "asmVersion" }
 asm-commons = { module = "org.ow2.asm:asm-commons", version.ref = "asmVersion" }
