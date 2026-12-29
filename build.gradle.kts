@@ -28,7 +28,6 @@ subprojects {
   configurations.configureEach {
     exclude(group = "org.jetbrains.kotlin", module = "kotlin-android-extensions-runtime")
   }
-  val isCi = providers.environmentVariable("CI").orNull == "true"
   tasks {
     withType<KotlinCompile>().configureEach {
       compilerOptions {
@@ -44,10 +43,6 @@ subprojects {
                 "-opt-in=kotlinx.coroutines.InternalCoroutinesApi",
             ),
         )
-      }
-
-      if (!isCi) {
-        this.dependsOn("ktfmtFormat")
       }
     }
 

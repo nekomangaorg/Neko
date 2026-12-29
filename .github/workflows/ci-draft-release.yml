@@ -18,7 +18,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Validate Gradle Wrapper
-        uses: gradle/actions/wrapper-validation@v6
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
   build_test_and_release:
     name: Build and Update Draft Release
@@ -40,9 +40,6 @@ jobs:
           distribution: 'temurin'
           java-version: '25'
 
-      - name: Install Android Build Tools
-        run: echo "y" | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;29.0.3"
-
       - name: Cache Gradle dependency JARs and Robolectric SDKs
         uses: actions/cache@v6
         with:
@@ -57,7 +54,7 @@ jobs:
             gradle-jars-${{ runner.os }}-
 
       - name: Setup Gradle and Enable Caching
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
           cache-provider: basic
 
@@ -69,7 +66,7 @@ jobs:
         run: ./gradlew --stop
 
       - name: Write google-services.json
-        uses: DamianReeves/write-file-action@v1.3
+        uses: DamianReeves/write-file-action@6929a9a6d1807689191dcc8bbe62b54d70a32b42 # v1.3
         with:
           path: app/google-services.json
           contents: ${{ secrets.GOOGLE_SERVICE_JSON }}
@@ -79,7 +76,7 @@ jobs:
 
       - name: Sign APKs
         id: sign_app
-        uses: r0adkll/sign-android-release@v1
+        uses: r0adkll/sign-android-release@349ebdef58775b1e0d8099458af0816dc79b6407 # v1
         with:
           releaseDirectory: app/build/outputs/apk/standard/release
           signingKeyBase64: ${{ secrets.SIGNING_KEY }}
@@ -116,7 +113,7 @@ jobs:
 
       - name: Get previous release
         id: last_release
-        uses: pozetroninc/github-action-get-latest-release@master
+        uses: pozetroninc/github-action-get-latest-release@5ac6001ed175b443484c81ab32a20e12132be99c # master
         with:
           repository: ${{ github.repository }}
           excludes: 'prerelease,draft'
@@ -126,18 +123,19 @@ jobs:
         id: custom_changelog
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PREV_RELEASE_TAG: ${{ steps.last_release.outputs.release }}
         run: |
           set -e
           chmod +x ./.github/scripts/generate_changelog.sh
           current_sha=$(git rev-parse --short HEAD)
-          echo "CURRENT_SHA=$current_sha" >> $GITHUB_ENV
-          prev_release_sha=$(git rev-list -n 1 ${{ steps.last_release.outputs.release }})
+          echo "CURRENT_SHA=$current_sha" >> "$GITHUB_ENV"
+          prev_release_sha=$(git rev-list -n 1 "$PREV_RELEASE_TAG")
           echo "The previous release SHA is: -->$prev_release_sha<--"
-          echo "The current SHA is: -->current_sha<--"
+          echo "The current SHA is: -->$current_sha<--"
           echo "Url to compare: https://api.github.com/repos/nekomangaorg/neko/compare/$prev_release_sha...$current_sha"
 
           # Call the script with the correct start and end SHAs
-          CHANGELOG_CONTENT=$(./.github/scripts/generate_changelog.sh $prev_release_sha $current_sha)
+          CHANGELOG_CONTENT=$(./.github/scripts/generate_changelog.sh "$prev_release_sha" "$current_sha")
 
           # Set the multiline output for the release step
           {
@@ -147,7 +145,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Update GitHub Draft Release
-        uses: ncipollo/release-action@v1
+        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
         with:
           tag: latest
           generateReleaseNotes: false
