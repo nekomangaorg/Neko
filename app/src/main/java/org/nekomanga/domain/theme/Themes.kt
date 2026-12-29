@@ -15,7 +15,5 @@ enum class Themes {
     Teal,
     Neon,
     Nord,
-    Monochrome;
-
-    fun isDarkTheme() = false
+    Monochrome,
 }

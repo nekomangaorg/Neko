@@ -195,7 +195,6 @@ import org.nekomanga.presentation.screens.reader.viewer.calculateDefaultWebtoonI
 import org.nekomanga.presentation.screens.settings.needsLocalNetworkHint
 import org.nekomanga.presentation.theme.NekoTheme
 import org.nekomanga.presentation.theme.Size
-import org.nekomanga.presentation.theme.nameRes
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 

@@ -8,6 +8,9 @@ import org.nekomanga.domain.theme.Themes
 
 fun Themes.followsSystem() = nightMode() == AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
 
+/** Returns false because all themes follow the system light or dark mode. */
+fun Themes.isDarkTheme() = false
+
 // With the way kotlin handles when(enum) and the fact that the main activity uses these methods
 // immediately, we were getting a .clone() error
 // to prevent that we are explicitly calling this ==

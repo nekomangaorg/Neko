@@ -21,7 +21,7 @@ import org.nekomanga.domain.theme.Themes
 import org.nekomanga.presentation.extensions.collectAsStateWithLifecycle
 import org.nekomanga.presentation.theme.Size
 import org.nekomanga.presentation.theme.followsSystem
-import org.nekomanga.presentation.theme.nightMode
+import org.nekomanga.presentation.theme.isDarkTheme
 import org.nekomanga.presentation.theme.styleRes
 
 @Composable

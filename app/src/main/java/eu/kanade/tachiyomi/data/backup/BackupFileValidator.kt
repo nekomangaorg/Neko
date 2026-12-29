@@ -8,7 +8,6 @@ import okio.buffer
 import okio.gzip
 import okio.source
 import org.nekomanga.R
-import org.nekomanga.presentation.theme.nameRes
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 

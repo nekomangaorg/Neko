@@ -37,7 +37,6 @@ import org.nekomanga.presentation.screens.stats.StatsConstants.DetailedStatManga
 import org.nekomanga.presentation.screens.stats.StatsConstants.DetailedState
 import org.nekomanga.presentation.screens.stats.StatsConstants.SimpleStatMetricUiModel
 import org.nekomanga.presentation.screens.stats.StatsHelper.getReadDuration
-import org.nekomanga.presentation.theme.nameRes
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.library.ShouldUpdateMangaUseCase
 import org.nekomanga.usecases.stats.AggregateDetailedStatsUseCase

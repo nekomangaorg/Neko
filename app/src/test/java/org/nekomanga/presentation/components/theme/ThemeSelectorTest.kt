@@ -7,6 +7,7 @@ import org.junit.Test
 import org.nekomanga.R
 import org.nekomanga.domain.theme.Themes
 import org.nekomanga.presentation.theme.followsSystem
+import org.nekomanga.presentation.theme.isDarkTheme
 import org.nekomanga.presentation.theme.styleRes
 
 class ThemeSelectorTest {
