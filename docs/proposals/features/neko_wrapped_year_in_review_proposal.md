@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Consolidated & Superseded:** This proposal is consolidated and superseded by [`stats_bento_redesign_proposal.md`](stats_bento_redesign_proposal.md).
+
 # Technical Proposal: Neko Wrapped & Annual/Monthly Reading Review
 
 **Status:** Proposed / Under Review  

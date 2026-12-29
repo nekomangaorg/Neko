@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Consolidated & Superseded:** This proposal is consolidated and superseded by [`stats_bento_redesign_proposal.md`](stats_bento_redesign_proposal.md).
+
 # Technical Proposal: Manga Reading Activity Heatmap & Interactive Timeline
 
 **Status:** Proposed / Under Review  

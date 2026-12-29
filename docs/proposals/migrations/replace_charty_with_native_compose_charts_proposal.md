@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Consolidated & Superseded:** This proposal is consolidated and superseded by [`stats_bento_redesign_proposal.md`](../features/stats_bento_redesign_proposal.md).
+
 # Technical Proposal: Replace Alpha `charty` with Native Compose `Canvas` Charts
 
 **Status:** Proposed / Under Review  
