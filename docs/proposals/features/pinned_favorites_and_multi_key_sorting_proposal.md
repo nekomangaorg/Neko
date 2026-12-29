@@ -12,7 +12,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko sorts library items using [`LibrarySort.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/library/LibrarySort.kt) and [`LibraryMangaItemComparator.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/library/LibraryMangaItemComparator.kt), backed by `LibraryPreferences.sortingMode()` and per-category sort flags. [`MangaEntity.kt`](../../../app/src/main/java/org/nekomanga/data/database/entity/MangaEntity.kt) tracks `favorite: Boolean`, but has no pinned flag.
+> Neko sorts library items using [`LibrarySort.kt`](../../../app/src/main/java/org/nekomanga/domain/library/LibrarySort.kt) and [`LibraryMangaItemComparator.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/library/LibraryMangaItemComparator.kt), backed by `LibraryPreferences.sortingMode()` and per-category sort flags. [`MangaEntity.kt`](../../../app/src/main/java/org/nekomanga/data/database/entity/MangaEntity.kt) tracks `favorite: Boolean`, but has no pinned flag.
 >
 > **What This Proposal Adds:**
 > This proposal adds (1) **Pinned Favorites** so users can pin active series to the top of any library category regardless of active sort order, and (2) **Multi-Key Library Sorting** with a configurable secondary tie-breaker sort key (for example, *Unread Count -> Last Read* or *Status -> Alphabetical*).

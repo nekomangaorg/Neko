@@ -12,10 +12,10 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko checks for new chapters during scheduled or manual library updates ([`LibraryUpdateJob.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/jobs/library/LibraryUpdateJob.kt)). The app does not track release cadences (weekly, bi-weekly, or monthly) or predict release dates.
+> Neko checks for new chapters during scheduled or manual library updates ([`LibraryUpdateJob.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/jobs/library/LibraryUpdateJob.kt)). The app does not track release cadences (weekly, bi-weekly, or monthly) or predict release dates.
 >
 > **What This Proposal Adds:**
-> This proposal adds a release prediction and schedule engine ("Release Radar"). It analyzes chapter upload timestamps and scanlation group patterns on MangaDex. Neko predicts the next chapter release date and displays countdown timers. It adds a release calendar to [`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt) and prioritizes updates for series expected today.
+> This proposal adds a release prediction and schedule engine ("Release Radar"). It analyzes chapter upload timestamps and scanlation group patterns on MangaDex. Neko predicts the next chapter release date and displays countdown timers. It adds a release calendar to [`FeedScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt) and prioritizes updates for series expected today.
 
 ---
 
@@ -31,7 +31,7 @@ This proposal adds the **Chapter Release Radar & Cadence Predictor**. This subsy
 2. **Predictive Release Countdown**: Manga cards and details headers show expected release badges (for example, `Next chapter in ~2 days` or `Expected today`).
 3. **Hiatus & Serialization Alerts**: The engine detects long delays (such as 3x the normal interval) and marks titles as `Likely on Hiatus`. It also notifies users when an inactive series releases a new chapter.
 4. **Smart Battery-Saving Library Updates**: The updater checks titles due today or tomorrow more often. It checks monthly or inactive titles less often.
-5. **Upcoming Release Calendar**: A new tab in [`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt) displays a week-by-week release schedule.
+5. **Upcoming Release Calendar**: A new tab in [`FeedScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt) displays a week-by-week release schedule.
 
 ---
 
@@ -120,13 +120,13 @@ class ChapterIntervalAnalyzer {
 
 ## 4. UI / UX Design Specifications
 
-### 4.1 Manga Details Expected Release Banner ([MangaScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt))
+### 4.1 Manga Details Expected Release Banner ([MangaScreen.kt](../../../app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt))
 - Show an info chip beside the publication status:
   - 🟢 **Weekly**: "New chapter expected Wednesday (~2 days)"
   - 🔵 **Monthly**: "Expected ~Sept 15"
   - 🟠 **Anomaly**: "3 weeks overdue (Likely on Hiatus)"
 
-### 4.2 Upcoming Release Calendar in Feed ([FeedScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt))
+### 4.2 Upcoming Release Calendar in Feed ([FeedScreen.kt](../../../app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt))
 - Add a new sub-tab in Feed named **"Schedule"**:
   - Group library manga by day of the week (Monday through Sunday).
   - Display covers of series expected to update on each day.
@@ -148,5 +148,5 @@ class ChapterIntervalAnalyzer {
 
 - [ ] **Step 1**: Implement the `ChapterIntervalAnalyzer` math engine with unit tests.
 - [ ] **Step 2**: Add a schema migration to cache estimated release dates on `MangaEntity`.
-- [ ] **Step 3**: Build the Compose "Schedule" calendar grid in [FeedScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt).
+- [ ] **Step 3**: Build the Compose "Schedule" calendar grid in [FeedScreen.kt](../../../app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt).
 - [ ] **Step 4**: Integrate adaptive scheduling into the background update worker.

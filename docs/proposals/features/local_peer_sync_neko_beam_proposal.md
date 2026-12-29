@@ -13,8 +13,8 @@
 > [!NOTE]
 > **Current Codebase Baseline:**
 > Cross-device sync in Neko currently uses two methods:
-> 1. Users export a full backup file ([`BackupCreator.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/backup/BackupCreator.kt)) to local storage or Google Drive, move it, and restore it manually on a second device ([`BackupRestorer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/backup/BackupRestorer.kt)).
-> 2. MangaDex account library sync ([`StatusSyncJob.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/jobs/follows/StatusSyncJob.kt)) syncs only MangaDex follow status. It omits custom categories, detailed read history timestamps, non-MangaDex merged sources, and downloaded chapters.
+> 1. Users export a full backup file ([`BackupCreator.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/backup/BackupCreator.kt)) to local storage or Google Drive, move it, and restore it manually on a second device ([`BackupRestorer.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/backup/BackupRestorer.kt)).
+> 2. MangaDex account library sync ([`StatusSyncJob.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/jobs/follows/StatusSyncJob.kt)) syncs only MangaDex follow status. It omits custom categories, detailed read history timestamps, non-MangaDex merged sources, and downloaded chapters.
 >
 > **What This Proposal Adds:**
 > This proposal adds a local peer-to-peer sync engine ("Neko Beam") over local Wi-Fi or Wi-Fi Direct without cloud servers. Users with multiple Android devices (for example, a phone and a tablet or e-reader) pair devices with a QR code or Network Service Discovery (NSD). Paired devices sync read positions, history, and custom categories, and transfer downloaded chapter archives over the local network.
@@ -128,7 +128,7 @@ class NekoBeamServer(private val appDatabase: AppDatabase) {
 
 ## 4. UI / UX Design Specifications
 
-### 4.1 Neko Beam Center ([DataStorageSettingsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DataStorageSettingsScreen.kt))
+### 4.1 Neko Beam Center ([DataStorageSettingsScreen.kt](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DataStorageSettingsScreen.kt))
 - Open this screen from **Settings $\rightarrow$ Data and Storage $\rightarrow$ Neko Beam (Local Sync)**.
 - Display two main buttons: **"Send to Nearby Device"** (shows the QR code) and **"Receive from Nearby Device"** (opens the camera scanner).
 

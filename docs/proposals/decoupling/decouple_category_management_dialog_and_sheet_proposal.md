@@ -15,7 +15,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`AddEditCategoryDialog.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/dialog/AddEditCategoryDialog.kt) and [`EditCategorySheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/EditCategorySheet.kt), UI composables hold validation rules, set math, and plural string logic:
+> In [`AddEditCategoryDialog.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/dialog/AddEditCategoryDialog.kt) and [`EditCategorySheet.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/sheets/EditCategorySheet.kt), UI composables hold validation rules, set math, and plural string logic:
 > - In **`AddEditCategoryDialog.kt` (lines 62–100)**:
 >   - Receives `currentCategories: List<CategoryItem>`.
 >   - Runs duplicate name checks inside `onValueChange`:
@@ -26,7 +26,7 @@
 >   - Embeds the domain helper `calculateText(...)` in the UI file.
 >   - Runs set operations (`initialIds.contains`, differences, intersections) to detect added, removed, kept, or moved categories.
 >   - Resolves plural strings (`R.plurals.category_plural`) and updates mutable UI state (`acceptText.value`) on each checkbox toggle.
-> - In **[`AddEditCategoriesScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AddEditCategoriesScreen.kt#L97-L120)**:
+> - In **[`AddEditCategoriesScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AddEditCategoriesScreen.kt#L97-L120)**:
 >   - Uses category names as keys and finds category IDs with linear name scans:
 >     `val id = nonSystemCategories.first { it.name.equals(editCategoryName, true) }.id`.
 >
@@ -179,9 +179,9 @@ fun AddEditCategoryDialog(
 
 ## 5. Technical Footprint & Integration
 
-1. **[`AddEditCategoryDialog.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/dialog/AddEditCategoryDialog.kt)**: Hoist state to the caller and remove `currentCategories`.
-2. **[`EditCategorySheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/EditCategorySheet.kt)**: Remove `calculateText` and `acceptText` mutable state.
-3. **[`AddEditCategoriesScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AddEditCategoriesScreen.kt)**: Replace `editCategoryName: String` with `selectedCategoryId: Int?` as dialog trigger state.
+1. **[`AddEditCategoryDialog.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/dialog/AddEditCategoryDialog.kt)**: Hoist state to the caller and remove `currentCategories`.
+2. **[`EditCategorySheet.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/sheets/EditCategorySheet.kt)**: Remove `calculateText` and `acceptText` mutable state.
+3. **[`AddEditCategoriesScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AddEditCategoriesScreen.kt)**: Replace `editCategoryName: String` with `selectedCategoryId: Int?` as dialog trigger state.
 4. **New Unit Tests**: Add unit tests for `ValidateCategoryNameUseCase` and `CalculateCategoryDiffUseCase`.
 
 ---

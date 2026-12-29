@@ -16,12 +16,12 @@
 > [!NOTE]
 > **Current Codebase Baseline:**
 > Data access and repository logic currently live in the presentation layer:
-> - In [`BrowseRepository.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseRepository.kt#L1-L32):
+> - In [`BrowseRepository.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseRepository.kt#L1-L32):
 >   - Defined in package `org.nekomanga.presentation.screens.browse`.
 >   - Injects data sources via `Injekt.get()` in default parameters: `private val mangaDex: MangaDex = Injekt.get<SourceManager>().mangaDex`, `mangaRepository: MangaRepository = Injekt.get()`, etc.
->   - In [`BrowseRepository.kt:L101-L110`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseRepository.kt#L101-L110), maps network responses into `HomePageManga`. `HomePageManga` is a UI model in `BrowseScreenUiState.kt`.
+>   - In [`BrowseRepository.kt:L101-L110`](../../../app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseRepository.kt#L101-L110), maps network responses into `HomePageManga`. `HomePageManga` is a UI model in `BrowseScreenUiState.kt`.
 >   - Runs batching and database logic inside a presentation package. It chunks blocked groups and uploaders by 900, queries repositories, fetches missing MangaDex items, and inserts rows into Room.
-> - In [`FeedRepository.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/feed/FeedRepository.kt#L1-L47):
+> - In [`FeedRepository.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/feed/FeedRepository.kt#L1-L47):
 >   - Defined in package `org.nekomanga.presentation.screens.feed`.
 >   - **Line 3**: `import androidx.compose.ui.util.fastAny`. A data repository depends directly on Jetpack Compose UI utilities.
 >   - Operates on and returns `FeedManga`, a presentation UI model.
@@ -38,7 +38,7 @@
 The presentation layer must depend on the domain and data layers, never the reverse. Keeping `*Repository` classes in `presentation.screens.*` that import Compose utilities (`androidx.compose.ui.util.fastAny`) breaks separation of concerns. It also complicates unit tests and blocks reuse in workers or widgets.
 
 ### The Objective
-Decouple [`BrowseRepository.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseRepository.kt) and [`FeedRepository.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/feed/FeedRepository.kt):
+Decouple [`BrowseRepository.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseRepository.kt) and [`FeedRepository.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/feed/FeedRepository.kt):
 1. Move repository classes from `org.nekomanga.presentation.screens.*` to `org.nekomanga.data.database.repository.*` or `org.nekomanga.data.repository.*`.
 2. Remove Jetpack Compose imports (`fastAny`) and UI formatters (`SimpleDateFormat`) from repositories.
 3. Return domain entities (`BrowseHomeSection`, `FeedUpdateGroup`) instead of UI models (`HomePageManga`, `FeedManga`).
@@ -154,8 +154,8 @@ chapterList.any { it.isUnread }
 1. **Move Files**:
    - `app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseRepository.kt` $\to$ `app/src/main/java/org/nekomanga/data/repository/BrowseRepository.kt`.
    - `app/src/main/java/org/nekomanga/presentation/screens/feed/FeedRepository.kt` $\to$ `app/src/main/java/org/nekomanga/data/repository/FeedRepository.kt`.
-2. **[`BrowseViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseViewModel.kt)**: Import `org.nekomanga.data.repository.BrowseRepository` and map `BrowseHomeSection` to `HomePageManga`.
-3. **[`FeedViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/feed/FeedViewModel.kt)**: Import `org.nekomanga.data.repository.FeedRepository`, hold `bySeriesSet` in the ViewModel, and map domain items to `FeedManga`.
+2. **[`BrowseViewModel.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseViewModel.kt)**: Import `org.nekomanga.data.repository.BrowseRepository` and map `BrowseHomeSection` to `HomePageManga`.
+3. **[`FeedViewModel.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/feed/FeedViewModel.kt)**: Import `org.nekomanga.data.repository.FeedRepository`, hold `bySeriesSet` in the ViewModel, and map domain items to `FeedManga`.
 4. **App DI Module**: Update Injekt bindings to register repositories in their data packages.
 
 ---

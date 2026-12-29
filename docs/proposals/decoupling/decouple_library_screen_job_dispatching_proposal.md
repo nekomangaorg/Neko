@@ -15,7 +15,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`LibraryScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt#L95-L168), UI composables start background jobs, map domain objects to legacy database entities, and read ViewModel state in callbacks:
+> In [`LibraryScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt#L95-L168), UI composables start background jobs, map domain objects to legacy database entities, and read ViewModel state in callbacks:
 > - **Lines 95–99 (`updateLibrary`)**: Starts WorkManager jobs directly in Compose:
 >   ```kotlin
 >   if (!LibraryUpdateJob.isRunning(context)) {
@@ -38,7 +38,7 @@
 Jetpack Compose screens must never schedule background workers, use Android `Context` to start WorkManager tasks, or run domain-to-database conversions. Reading `libraryViewModel.libraryScreenState.value` in a lambda breaks reactive patterns. It also risks race conditions during concurrent state updates.
 
 ### The Objective
-Decouple [`LibraryScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt):
+Decouple [`LibraryScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt):
 1. Extract `UpdateLibraryUseCase` to wrap `LibraryUpdateJob` calls.
 2. Hoist category refresh logic into `LibraryViewModel.refreshCategory(categoryId: Int)`.
 3. Remove `categoryItem.toDbCategory()` and `libraryItem.toLibraryManga()` from presentation code.
@@ -152,8 +152,8 @@ The host Activity or Screen container collects the share intent from an event st
 
 ## 5. Technical Footprint & Integration
 
-1. **[`LibraryScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt)**: Remove `LibraryUpdateJob`, `toDbCategory`, and `toLibraryManga` imports.
-2. **[`LibraryViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/library/LibraryViewModel.kt)**: Add `refreshCategory(categoryId: Int)` and `updateLibrary()`.
+1. **[`LibraryScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/LibraryScreen.kt)**: Remove `LibraryUpdateJob`, `toDbCategory`, and `toLibraryManga` imports.
+2. **[`LibraryViewModel.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/library/LibraryViewModel.kt)**: Add `refreshCategory(categoryId: Int)` and `updateLibrary()`.
 3. **Domain Layer**: Add `UpdateLibraryUseCase` with dependency injection bindings.
 
 ---

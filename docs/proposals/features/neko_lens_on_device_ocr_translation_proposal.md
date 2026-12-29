@@ -12,7 +12,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko's reader ([`ReaderActivity.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt), [`PagerViewer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/pager/PagerViewer.kt), [`WebtoonViewer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/webtoon/WebtoonViewer.kt)) draws raster bitmap images (JPEG/PNG/WebP) directly on canvas surfaces. It has no optical character recognition (OCR) or text interaction layer.
+> Neko's reader ([`ReaderActivity.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt), [`PagerViewer.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/pager/PagerViewer.kt), [`WebtoonViewer.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/webtoon/WebtoonViewer.kt)) draws raster bitmap images (JPEG/PNG/WebP) directly on canvas surfaces. It has no optical character recognition (OCR) or text interaction layer.
 >
 > **What This Proposal Adds:**
 > This proposal adds an on-device OCR and text-selection overlay ("Neko Lens"). It uses Google ML Kit on-device Text Recognition for Japanese (vertical and horizontal), Korean, Chinese, and Latin scripts. Users can long-press dialogue bubbles to copy text, look up words in dictionaries (Yomitan, Aedict, Pleco), or translate text without screenshots or app switching.
@@ -139,10 +139,10 @@ class OnDeviceOcrEngine {
    - `com.google.mlkit:text-recognition-korean:16.0.1`
    - `com.google.mlkit:text-recognition:16.0.1` (Latin)
 2. **Reader Integration**:
-   - Add `ReaderBottomButton.Lens` to [ReaderBottomButton.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/settings/ReaderBottomButton.kt).
+   - Add `ReaderBottomButton.Lens` to [ReaderBottomButton.kt](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/settings/ReaderBottomButton.kt).
    - Add `NekoLensOverlay.kt` to the reader Compose viewport.
 3. **Preferences**:
-   - Add OCR language settings to [ReaderSettingsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/ReaderSettingsScreen.kt).
+   - Add OCR language settings to [ReaderSettingsScreen.kt](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/ReaderSettingsScreen.kt).
 
 ---
 

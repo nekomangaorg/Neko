@@ -14,8 +14,8 @@
 > **Current Codebase Baseline:**
 > [`gradle/kotlinx.versions.toml`](../../../gradle/kotlinx.versions.toml) declares the `kotlin-parcelize` compiler plugin (`org.jetbrains.kotlin.plugin.parcelize`). After migrating app routing to Navigation 3 (`@Serializable` routes per [Type-Safe App Navigation with AndroidX Navigation 3](../../adr/2025-11-11-navigation3-type-safe-routing.md)), only three files still carry `@Parcelize`:
 > - [`MangaTag.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/source/model/MangaTag.kt) (`enum class MangaTag : Parcelable`)
-> - [`SideNavAlignment.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/main/states/SideNavAlignment.kt) (`sealed class SideNavAlignment : Parcelable`)
-> - [`SideNavMode.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/main/states/SideNavMode.kt) (`sealed class SideNavMode : Parcelable`)
+> - [`SideNavAlignment.kt`](../../../app/src/main/java/org/nekomanga/domain/navigation/SideNavAlignment.kt) (`sealed class SideNavAlignment : Parcelable`)
+> - [`SideNavMode.kt`](../../../app/src/main/java/org/nekomanga/domain/navigation/SideNavMode.kt) (`sealed class SideNavMode : Parcelable`)
 >
 > **What This Proposal Adds:**
 > This proposal runs an explicit **Phase 0 Validation Gate** to confirm whether any `rememberSaveable`, `SavedStateHandle`, `Bundle`, or `Intent` still relies on `Parcelable` for these three types (or anywhere else in the repo), and—if safe—migrates them away from `Parcelable` and removes the `kotlin-parcelize` compiler plugin.

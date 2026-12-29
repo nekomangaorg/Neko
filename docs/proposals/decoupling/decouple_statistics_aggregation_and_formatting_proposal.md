@@ -15,7 +15,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`SimpleStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/SimpleStats.kt) and [`DetailedStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt), heavy statistics calculations and number formatting run on the main UI thread during recomposition:
+> In [`SimpleStats.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/stats/SimpleStats.kt) and [`DetailedStats.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt), heavy statistics calculations and number formatting run on the main UI thread during recomposition:
 > - In **`SimpleStats.kt` (lines 43–100)**:
 >   - Runs `remember { ... }` without keys. This causes stale cache bugs when `statsState` changes.
 >   - Calls `NumberFormat.getInstance()`, runs fallback checks (`na`, `never`), concatenates strings (`it.first.scanlatorName + " merged"`), and builds a 16-item list inside the Composable.
@@ -40,7 +40,7 @@
 Jetpack Compose recomposition must not run heavy CPU work such as filtering large manga lists, grouping metadata, or summing durations. This work causes frame drops and UI stutter, especially on libraries with thousands of titles.
 
 ### The Objective
-Decouple [`SimpleStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/SimpleStats.kt) and [`DetailedStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt):
+Decouple [`SimpleStats.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/stats/SimpleStats.kt) and [`DetailedStats.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt):
 1. Move data processing into domain UseCases that run on `Dispatchers.Default`.
 2. Build all chart data (`PieData`, `LineData`, `StatCardUiModel`) before updating UI state.
 3. Pass formatted strings and metrics in `SimpleState`.
@@ -152,9 +152,9 @@ fun SimpleStats(
 
 ## 5. Technical Footprint & Integration
 
-1. **[`SimpleStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/SimpleStats.kt)**: Remove lines 43–100; replace with plain metric model list.
-2. **[`DetailedStats.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt)**: Remove lines 215–350 and delete all calculations from the composable.
-3. **[`StatsViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/stats/StatsViewModel.kt)**: Inject `AggregateDetailedStatsUseCase` and perform transformations on `Dispatchers.Default`.
+1. **[`SimpleStats.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/stats/SimpleStats.kt)**: Remove lines 43–100; replace with plain metric model list.
+2. **[`DetailedStats.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/stats/DetailedStats.kt)**: Remove lines 215–350 and delete all calculations from the composable.
+3. **[`StatsViewModel.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/stats/StatsViewModel.kt)**: Inject `AggregateDetailedStatsUseCase` and perform transformations on `Dispatchers.Default`.
 
 ---
 

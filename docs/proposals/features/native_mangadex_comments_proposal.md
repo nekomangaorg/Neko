@@ -12,7 +12,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko fetches MangaDex forum thread IDs using [`fetchChapterCommentId()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/source/online/handlers/MangaHandler.kt#L235). It shows comment buttons in chapter rows, details headers, and the reader toolbar. Clicking a button opens the external forum thread in an in-app WebView wrapper ([`context.openInWebView`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt#L1960)).
+> Neko fetches MangaDex forum thread IDs using [`fetchChapterCommentId()`](../../../app/src/main/java/eu/kanade/tachiyomi/source/online/handlers/MangaHandler.kt#L235). It shows comment buttons in chapter rows, details headers, and the reader toolbar. Clicking a button opens the external forum thread in an in-app WebView wrapper ([`context.openInWebView`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt#L1960)).
 >
 > **What This Proposal Adds:**
 > This proposal replaces the WebView wrapper with a native Jetpack Compose comment feed. The feed reads MangaDex Discourse REST endpoints directly. It adds native Markdown and BBCode parsing, tap-to-reveal spoiler tags, end-of-chapter discussion sheets, and authenticated reply and upvote actions.
@@ -117,7 +117,7 @@ interface MangaDexForumService {
 
 ## 4. UI / UX Design Specifications
 
-### 4.1 Reader End-of-Chapter Comments Sheet ([ReaderActivity.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt))
+### 4.1 Reader End-of-Chapter Comments Sheet ([ReaderActivity.kt](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt))
 - When the user reaches the end of a chapter in Webtoon or Pager mode, show a "Chapter Discussion" preview card with the top 3 comments.
 - Tapping the card opens an expandable modal bottom sheet with the full discussion thread.
 - Show a floating input bar so users can write a reply without blocking the chapter viewer.
@@ -139,7 +139,7 @@ interface MangaDexForumService {
      - `CommentBottomSheet.kt`
      - `CommentThreadItem.kt`
      - `CommentInputField.kt`
-   - Connect the comments sheet to [MangaScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt) and [ReaderActivity.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt).
+   - Connect the comments sheet to [MangaScreen.kt](../../../app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt) and [ReaderActivity.kt](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt).
 
 ---
 

@@ -15,7 +15,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`ArtworkSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/ArtworkSheet.kt#L62-L156):
+> In [`ArtworkSheet.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/sheets/ArtworkSheet.kt#L62-L156):
 > - **Internal Mutable Selection State**:
 >   ```kotlin
 >   // ArtworkSheet.kt: Lines 76–81
@@ -49,7 +49,7 @@
 A bottom sheet in Jetpack Compose must be a presentation component. It must receive its full display state from above and emit user events. Managing selection state inside `ArtworkSheet` blocks state persistence across process recreation. It also blocks external synchronization and Android Studio previews.
 
 ### The Objective
-Decouple [`ArtworkSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/ArtworkSheet.kt):
+Decouple [`ArtworkSheet.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/sheets/ArtworkSheet.kt):
 1. Hoist the selected artwork state to the ViewModel or caller screen.
 2. Create immutable `ArtworkSheetUiModel` and `ArtworkThumbnailUiModel` models.
 3. Combine all user actions into one sealed `ArtworkSheetAction` interface.
@@ -208,11 +208,11 @@ private fun ArtworkSheetContent(
 
 ## 5. Technical Footprint & Integration
 
-1. **[`ArtworkSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/ArtworkSheet.kt)**:
+1. **[`ArtworkSheet.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/sheets/ArtworkSheet.kt)**:
    - Remove lines 76–81 (`var currentImage by remember(alternativeArtwork) { mutableStateOf(...) }`).
    - Remove lines 107–110 (`ImageRequest.Builder(context)` inline).
    - Replace 4 domain-typed lambdas with one `onAction: (ArtworkSheetAction) -> Unit` callback.
-2. **[`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**:
+2. **[`MangaViewModel.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**:
    - Expose `selectedArtworkId: StateFlow<Long?>` and handle `ArtworkSheetAction`.
 3. **New Previews**: Add a `@Preview` for `ArtworkSheetContent` that shows the selected active cover and thumbnail list.
 

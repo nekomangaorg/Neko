@@ -15,7 +15,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt#L1-L175):
+> In [`MangaViewModel.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt#L1-L175):
 > - **Extreme Class Size & Dependency Fan-out**:
 >   - Spans **2,387 lines** of code.
 >   - Injects **24 separate dependencies** via Service Locator (`Injekt.get()`):
@@ -39,7 +39,7 @@
 One ViewModel must not control an entire screen with 6 modal workflows. Split `MangaViewModel` into dedicated feature controllers using delegation or composition. This improves maintainability, reduces complexity, and enables isolated unit tests.
 
 ### The Objective
-Refactor [`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt):
+Refactor [`MangaViewModel.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt):
 1. Extract tracking business logic into `MangaTrackingController`.
 2. Extract merge manga operations into `MangaMergeController`.
 3. Extract artwork management into `MangaArtworkController`.
@@ -170,7 +170,7 @@ class MangaViewModel(
 
 ## 5. Technical Footprint & Integration
 
-1. **[`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**:
+1. **[`MangaViewModel.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**:
    - Extract tracking methods (lines 1400–1850) to `MangaTrackingControllerImpl`.
    - Extract merge methods (lines 1100–1399) to `MangaMergeControllerImpl`.
    - Extract artwork methods (lines 900–1099) to `MangaArtworkControllerImpl`.

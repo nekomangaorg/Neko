@@ -12,7 +12,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko calculates missing chapter gaps with [`List<ChapterItem>.getMissingChapters()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/util/chapter/ChapterExtensions.kt#L15). It supports library filtering for missing chapters with [`LibraryPreferences.filterMissingChapters()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/library/LibraryPreferences.kt#L202). It warns readers during chapter transitions in [`MissingChapters.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/MissingChapters.kt#L9). It also supports manual source merging with [`MergeMangaRepository`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/database/repository/MergeMangaRepository.kt) across Komga, Suwayomi, WeebCentral, Atsumaru, Toonily, Comix, ProjectSuki, and MangaBall.
+> Neko calculates missing chapter gaps with [`List<ChapterItem>.getMissingChapters()`](../../../app/src/main/java/eu/kanade/tachiyomi/util/chapter/ChapterExtensions.kt#L15). It supports library filtering for missing chapters with [`LibraryPreferences.filterMissingChapters()`](../../../app/src/main/java/org/nekomanga/domain/library/LibraryPreferences.kt#L202). It warns readers during chapter transitions in [`MissingChapters.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/viewer/MissingChapters.kt#L9). It also supports manual source merging with [`MergeMangaRepository`](../../../app/src/main/java/org/nekomanga/data/database/repository/MergeMangaRepository.kt) across Komga, Suwayomi, WeebCentral, Atsumaru, Toonily, Comix, ProjectSuki, and MangaBall.
 >
 > **What This Proposal Adds:**
 > This proposal adds full automation. Currently, users must search each secondary source manually for every title to fill missing chapters. The new resolver queries fallback sources in priority order and verifies missing chapter intervals. It supports one-click batch merging and automatic background gap filling during library updates.
@@ -95,7 +95,7 @@ interface SmartMergeResolver {
 
 ### 3.2 Smart-Merge Preferences
 
-Add these preferences to [`LibraryPreferences.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/domain/library/LibraryPreferences.kt) and [`MergeSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/MergeSettingsScreen.kt):
+Add these preferences to [`LibraryPreferences.kt`](../../../app/src/main/java/org/nekomanga/domain/library/LibraryPreferences.kt) and [`MergeSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/MergeSettingsScreen.kt):
 
 ```kotlin
 fun autoSmartMergeDuringUpdate() = preferenceStore.getBoolean("auto_smart_merge_key", false)
@@ -107,7 +107,7 @@ fun smartMergeMinConfidence() = preferenceStore.getFloat("smart_merge_min_confid
 
 ## 4. UI / UX Design Specifications
 
-### 4.1 Manga Details Gap Resolution Banner ([MangaScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt))
+### 4.1 Manga Details Gap Resolution Banner ([MangaScreen.kt](../../../app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt))
 - When a manga has missing chapters, show an action banner above the chapter list:
   > **⚠️ Missing Chapters 45–60 Detected**  
   > *Found matching chapters on WeebCentral (Confidence: 98%)*  
@@ -128,13 +128,13 @@ fun smartMergeMinConfidence() = preferenceStore.getFloat("smart_merge_min_confid
 2. **Library Update Worker**:
    - Call `ResolveMissingChapterGaps` from `LibraryUpdateJob.kt`. Run auto-merge only when `autoSmartMergeDuringUpdate()` is enabled.
 3. **Manga ViewModel**:
-   - Expose `smartMergeCandidates` in `MangaDetailScreenState` inside [MangaViewModel.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt).
+   - Expose `smartMergeCandidates` in `MangaDetailScreenState` inside [MangaViewModel.kt](../../../app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt).
 
 ---
 
 ## 6. Implementation Plan & Milestones
 
 - [ ] **Step 1**: Implement `SmartMergeResolver` to match chapter intervals across secondary source DTOs.
-- [ ] **Step 2**: Add the priority order settings UI to [MergeSettingsScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/MergeSettingsScreen.kt).
+- [ ] **Step 2**: Add the priority order settings UI to [MergeSettingsScreen.kt](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/MergeSettingsScreen.kt).
 - [ ] **Step 3**: Build the Gap Resolution banner and bottom sheet in Compose.
 - [ ] **Step 4**: Integrate automatic gap resolution into `LibraryUpdateJob.kt`.

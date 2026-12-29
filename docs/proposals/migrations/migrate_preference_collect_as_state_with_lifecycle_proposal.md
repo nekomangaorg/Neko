@@ -5,7 +5,7 @@
 **Date:** September 2026  
 **Target Milestone:** Neko 3.x UI Lifecycle Modernization & Battery Preservation  
 **Execution Order:** Cross-Cutting Infrastructure / Compose Modernization  
-**Prerequisites:** Addition of [`Preference<T>.collectAsStateWithLifecycle()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/extensions/PreferenceExtensions.kt) in `ref/rock-solid-webtoon-compose-viewer`  
+**Prerequisites:** Addition of [`Preference<T>.collectAsStateWithLifecycle()`](../../../app/src/main/java/org/nekomanga/presentation/extensions/PreferenceExtensions.kt) in `ref/rock-solid-webtoon-compose-viewer`  
 **Related Proposals:** [`decouple_settings_screens_jobs_and_io_proposal.md`](../decoupling/decouple_settings_screens_jobs_and_io_proposal.md)  
 **Implementation State:** 🟡 Partially Implemented (Core extension landed in `PreferenceExtensions.kt`; `ComposeWebtoonViewer.kt` migrated; 14 files / 50+ sites pending migration)  
 
@@ -18,7 +18,7 @@ In Jetpack Compose, flow collection must follow the host `LifecycleOwner` state.
 Neko enforces this rule in `.agents/AGENTS.md`:
 > **Always use `collectAsStateWithLifecycle()`**: When collecting `StateFlow` or `Flow` streams inside Jetpack Compose, always use `collectAsStateWithLifecycle()` from `androidx.lifecycle.compose` to ensure safe, lifecycle-bounded coroutine execution.
 
-However, Neko's presentation layer still uses a legacy Compose extension in [`PreferenceExtensions.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/extensions/PreferenceExtensions.kt):
+However, Neko's presentation layer still uses a legacy Compose extension in [`PreferenceExtensions.kt`](../../../app/src/main/java/org/nekomanga/presentation/extensions/PreferenceExtensions.kt):
 
 ```kotlin
 @Composable
@@ -87,36 +87,36 @@ The reader is Neko's most performance-sensitive subsystem. Collecting preference
 
 | File | Usages | Collected Preferences | Priority |
 | :--- | :---: | :--- | :---: |
-| [`ReaderActivity.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt) | 8 | `readerTheme`, `readerBottomButtons`, `cropBorders`, `grayscale`, `defaultOrientationType`, `pageLayout`, `sliderPosition` | **P0** |
-| [`ComposePagerViewer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposePagerViewer.kt) | 3 | `animatedPageTransitions`, `readerTheme`, `preloadPageAmount` | **P0** |
-| [`PagerPageItem.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/PagerPageItem.kt) | 5 | `imageScaleType`, `doublePageGap`, `invertDoublePages`, `readerThemePref`, `zoomStart` | **P0** |
-| [`ReaderSettingsSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/ReaderSettingsSheet.kt) | 28+ | `defaultReadingMode`, `readerTheme`, `showPageNumber`, `keepScreenOn`, `alwaysShowChapterTransition`, `cropBordersWebtoon`, `webtoonSidePadding`, `webtoonEnableZoomOut`, `webtoonNav`, `splitTallImages`, `imageScaleType`, `doublePageGap`, `navigateToPan`, `landscapeZoom`, `pagerCutoutBehavior`, etc. | **P1** |
-| [`ComposeWebtoonViewer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposeWebtoonViewer.kt) | 6 | `readerTheme`, `webtoonSidePadding`, `animatedPageTransitionsWebtoon`, `webtoonDisableGaps`, `webtoonEnableZoomOut`, `preloadPageAmount` | **Completed** |
+| [`ReaderActivity.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt) | 8 | `readerTheme`, `readerBottomButtons`, `cropBorders`, `grayscale`, `defaultOrientationType`, `pageLayout`, `sliderPosition` | **P0** |
+| [`ComposePagerViewer.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposePagerViewer.kt) | 3 | `animatedPageTransitions`, `readerTheme`, `preloadPageAmount` | **P0** |
+| [`PagerPageItem.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/PagerPageItem.kt) | 5 | `imageScaleType`, `doublePageGap`, `invertDoublePages`, `readerThemePref`, `zoomStart` | **P0** |
+| [`ReaderSettingsSheet.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/reader/ReaderSettingsSheet.kt) | 28+ | `defaultReadingMode`, `readerTheme`, `showPageNumber`, `keepScreenOn`, `alwaysShowChapterTransition`, `cropBordersWebtoon`, `webtoonSidePadding`, `webtoonEnableZoomOut`, `webtoonNav`, `splitTallImages`, `imageScaleType`, `doublePageGap`, `navigateToPan`, `landscapeZoom`, `pagerCutoutBehavior`, etc. | **P1** |
+| [`ComposeWebtoonViewer.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposeWebtoonViewer.kt) | 6 | `readerTheme`, `webtoonSidePadding`, `animatedPageTransitionsWebtoon`, `webtoonDisableGaps`, `webtoonEnableZoomOut`, `preloadPageAmount` | **Completed** |
 
 > [!NOTE]
-> In [`ReaderActivity.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt), `collectAsState` was aliased as `import org.nekomanga.presentation.extensions.collectAsState as preferenceCollectAsState` because `collectAsStateWithLifecycle` was already imported for ViewModel StateFlows.
+> In [`ReaderActivity.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt), `collectAsState` was aliased as `import org.nekomanga.presentation.extensions.collectAsState as preferenceCollectAsState` because `collectAsStateWithLifecycle` was already imported for ViewModel StateFlows.
 
 ### B. Settings Screens & Core Preference UI Framework (Broad Impact)
 
-Neko renders settings items with [`PreferenceItem.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/PreferenceItem.kt). Migrating these core components adds lifecycle safety to all settings screens.
+Neko renders settings items with [`PreferenceItem.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/PreferenceItem.kt). Migrating these core components adds lifecycle safety to all settings screens.
 
 | File | Usages | Scope & Description | Priority |
 | :--- | :---: | :--- | :---: |
-| [`PreferenceItem.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/PreferenceItem.kt) | 5 | `TogglePreference`, `ListPreference`, `MultiChoicePreference`, `BasicListPreference` item wrappers | **P0 (Cascading)** |
-| [`SettingsItems.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/SettingsItems.kt) | 1 | Shared settings item preference collectors | **P1** |
-| [`AppearanceSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AppearanceSettingsScreen.kt) | 1 | `nightMode` | **P1** |
-| [`DataStorageSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DataStorageSettingsScreen.kt) | 1 | `lastAutoBackupTimestamp` | **P1** |
-| [`DownloadSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DownloadSettingsScreen.kt) | 3 | `downloadNewChaptersInCategories`, `excludeCategoriesInDownloadNew`, `downloadNewChapters` | **P1** |
-| [`LibrarySettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt) | 3 | `updateInterval`, `whichCategoriesToUpdate`, `whichCategoriesToExclude` | **P1** |
-| [`ReaderSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/ReaderSettingsScreen.kt) | 5 | `colorEInk16bit`, `imageScaleType`, `pageLayout`, `doublePageRotate`, `readWithVolumeKeys` | **P1** |
+| [`PreferenceItem.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/PreferenceItem.kt) | 5 | `TogglePreference`, `ListPreference`, `MultiChoicePreference`, `BasicListPreference` item wrappers | **P0 (Cascading)** |
+| [`SettingsItems.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/SettingsItems.kt) | 1 | Shared settings item preference collectors | **P1** |
+| [`AppearanceSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AppearanceSettingsScreen.kt) | 1 | `nightMode` | **P1** |
+| [`DataStorageSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DataStorageSettingsScreen.kt) | 1 | `lastAutoBackupTimestamp` | **P1** |
+| [`DownloadSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DownloadSettingsScreen.kt) | 3 | `downloadNewChaptersInCategories`, `excludeCategoriesInDownloadNew`, `downloadNewChapters` | **P1** |
+| [`LibrarySettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt) | 3 | `updateInterval`, `whichCategoriesToUpdate`, `whichCategoriesToExclude` | **P1** |
+| [`ReaderSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/ReaderSettingsScreen.kt) | 5 | `colorEInk16bit`, `imageScaleType`, `pageLayout`, `doublePageRotate`, `readWithVolumeKeys` | **P1** |
 
 ### C. Shared Presentation Components & Onboarding
 
 | File | Usages | Description | Priority |
 | :--- | :---: | :--- | :---: |
-| [`StorageLocation.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/storage/StorageLocation.kt) | 1 | `storageDirPref` directory picker | **P2** |
-| [`ThemeSelector.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/theme/ThemeSelector.kt) | 3 | `nightMode`, `darkTheme`, `lightTheme` | **P2** |
-| [`ThemeStep.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/onboarding/ThemeStep.kt) | 1 | Onboarding `nightMode` selector | **P2** |
+| [`StorageLocation.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/storage/StorageLocation.kt) | 1 | `storageDirPref` directory picker | **P2** |
+| [`ThemeSelector.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/theme/ThemeSelector.kt) | 3 | `nightMode`, `darkTheme`, `lightTheme` | **P2** |
+| [`ThemeStep.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/onboarding/ThemeStep.kt) | 1 | Onboarding `nightMode` selector | **P2** |
 
 ---
 
@@ -144,7 +144,7 @@ Use these rules to decide where to migrate:
 
 ### 5.1 Extension Function Definition
 
-The extension in [`PreferenceExtensions.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/extensions/PreferenceExtensions.kt) provides lifecycle-bounded collection:
+The extension in [`PreferenceExtensions.kt`](../../../app/src/main/java/org/nekomanga/presentation/extensions/PreferenceExtensions.kt) provides lifecycle-bounded collection:
 
 ```kotlin
 package org.nekomanga.presentation.extensions
@@ -264,19 +264,19 @@ graph TD
 ### Milestone Breakdown
 
 1. **Phase 1: Foundation (Completed in `ref/rock-solid-webtoon-compose-viewer`)**
-   - Added `Preference<T>.collectAsStateWithLifecycle()` to [`PreferenceExtensions.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/extensions/PreferenceExtensions.kt).
-   - Migrated all preference collectors in [`ComposeWebtoonViewer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposeWebtoonViewer.kt).
+   - Added `Preference<T>.collectAsStateWithLifecycle()` to [`PreferenceExtensions.kt`](../../../app/src/main/java/org/nekomanga/presentation/extensions/PreferenceExtensions.kt).
+   - Migrated all preference collectors in [`ComposeWebtoonViewer.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposeWebtoonViewer.kt).
    - Verified that `./gradlew ktfmtCheck` and `./gradlew ktfmtFormat` pass.
 
 2. **Phase 2: Reader Subsystem Migration (Target: Next Reader Stabilization PR)**
-   - Migrate [`ReaderActivity.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt).
-   - Migrate [`ComposePagerViewer.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposePagerViewer.kt) and [`PagerPageItem.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/PagerPageItem.kt).
-   - Migrate [`ReaderSettingsSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/reader/ReaderSettingsSheet.kt) (can be batched with Step R6 of the reader track).
+   - Migrate [`ReaderActivity.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/reader/ReaderActivity.kt).
+   - Migrate [`ComposePagerViewer.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/ComposePagerViewer.kt) and [`PagerPageItem.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/reader/viewer/PagerPageItem.kt).
+   - Migrate [`ReaderSettingsSheet.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/reader/ReaderSettingsSheet.kt) (can be batched with Step R6 of the reader track).
 
 3. **Phase 3: Settings Framework & Shared Components (Target: Settings Modernization PR)**
-   - Migrate [`PreferenceItem.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/PreferenceItem.kt) and [`SettingsItems.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/SettingsItems.kt).
-   - Migrate Settings sub-screens ([`AppearanceSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AppearanceSettingsScreen.kt), [`DataStorageSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DataStorageSettingsScreen.kt), [`DownloadSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DownloadSettingsScreen.kt), [`LibrarySettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt), [`ReaderSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/ReaderSettingsScreen.kt)).
-   - Migrate [`ThemeSelector.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/theme/ThemeSelector.kt), [`StorageLocation.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/storage/StorageLocation.kt), and [`ThemeStep.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/onboarding/ThemeStep.kt).
+   - Migrate [`PreferenceItem.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/PreferenceItem.kt) and [`SettingsItems.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/SettingsItems.kt).
+   - Migrate Settings sub-screens ([`AppearanceSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AppearanceSettingsScreen.kt), [`DataStorageSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DataStorageSettingsScreen.kt), [`DownloadSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DownloadSettingsScreen.kt), [`LibrarySettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt), [`ReaderSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/ReaderSettingsScreen.kt)).
+   - Migrate [`ThemeSelector.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/theme/ThemeSelector.kt), [`StorageLocation.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/storage/StorageLocation.kt), and [`ThemeStep.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/onboarding/ThemeStep.kt).
 
 4. **Phase 4: Deprecation Enforcement & Guardrails**
    - Add `@Deprecated(level = DeprecationLevel.WARNING)` to `Preference<T>.collectAsState()`.
