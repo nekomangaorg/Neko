@@ -33,9 +33,7 @@ import org.nekomanga.usecases.chapters.ResolveShortcutChapterUseCase
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class MainActivityViewModel
-@JvmOverloads
-constructor(
+class MainActivityViewModel(
     private val application: Application = Injekt.get(),
     val securityPreferences: SecurityPreferences = Injekt.get(),
     val preferences: PreferencesHelper = Injekt.get(),
