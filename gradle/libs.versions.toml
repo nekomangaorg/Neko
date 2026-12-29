@@ -16,7 +16,7 @@ okhttpVersion = "5.5.1"
 retrofitVersion = "3.0.0"
 sandwichVersion = "2.4.0"
 sqliteVersion = "2.7.1"
-kspVersion = "2.3.15"
+kspVersion = "2.3.16"
 telephotoVersion = "0.19.0"
 
 
