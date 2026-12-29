@@ -2,7 +2,13 @@ package org.nekomanga.domain.snackbar
 
 import android.content.Context
 import androidx.annotation.StringRes
-import androidx.compose.material3.SnackbarDuration
+
+/** Pure domain duration for snackbar display, independent of Material 3. */
+enum class SnackbarDuration {
+    Short,
+    Long,
+    Indefinite,
+}
 
 data class SnackbarState(
     val message: String? = null,

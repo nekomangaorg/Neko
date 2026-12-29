@@ -6,7 +6,6 @@ import com.github.michaelbull.result.onErr
 import com.github.michaelbull.result.onOk
 import eu.kanade.tachiyomi.data.database.models.BrowseFilterImpl
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import eu.kanade.tachiyomi.util.category.CategoryUtil
 import eu.kanade.tachiyomi.util.manga.filterVisibility
 import eu.kanade.tachiyomi.util.manga.resyncDisplayManga
@@ -36,11 +35,13 @@ import org.nekomanga.data.database.repository.BrowseFilterRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.repository.BrowseRepository
 import org.nekomanga.domain.browse.BrowseHomeSection
+import org.nekomanga.domain.browse.DisplayScreenType
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter
 import org.nekomanga.domain.filter.QueryType
+import org.nekomanga.domain.library.LibraryDisplayMode
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.MangaContentRating
 import org.nekomanga.domain.network.ResultError
@@ -48,7 +49,6 @@ import org.nekomanga.domain.network.message
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.UiText
-import org.nekomanga.presentation.screens.library.LibraryDisplayMode
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.filter.CalculateDexFilterUseCase
 import org.nekomanga.usecases.manga.MangaUseCases
@@ -428,7 +428,7 @@ class BrowseViewModel : ViewModel() {
                 QueryType.Author -> {
                     _navigateEvent.send(
                         NavigationEvent.NavigateToDisplay(
-                            DisplayScreenType.AuthorByName(UiText.String(currentQuery)),
+                            DisplayScreenType.AuthorByName(currentQuery),
                         ),
                     )
                 }
@@ -436,7 +436,7 @@ class BrowseViewModel : ViewModel() {
                 QueryType.Group -> {
                     _navigateEvent.send(
                         NavigationEvent.NavigateToDisplay(
-                            DisplayScreenType.GroupByName(UiText.String(currentQuery)),
+                            DisplayScreenType.GroupByName(currentQuery),
                         ),
                     )
                 }
@@ -445,7 +445,7 @@ class BrowseViewModel : ViewModel() {
                     _navigateEvent.send(
                         NavigationEvent.NavigateToDisplay(
                             DisplayScreenType.List(
-                                title = UiText.String(""),
+                                title = "",
                                 listUUID = currentQuery,
                             ),
                         ),

@@ -38,6 +38,8 @@ import com.cheonjaeung.compose.grid.SimpleGridCells
 import com.cheonjaeung.compose.grid.VerticalGrid
 import jp.wasabeef.gap.Gap
 import org.nekomanga.domain.category.CategoryItem
+import org.nekomanga.domain.library.LibraryDisplayMode
+import org.nekomanga.domain.library.LibrarySort
 import org.nekomanga.domain.manga.LibraryMangaItem
 import org.nekomanga.presentation.components.MangaGridItem
 import org.nekomanga.presentation.components.MangaRow

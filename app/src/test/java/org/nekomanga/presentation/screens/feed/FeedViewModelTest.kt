@@ -11,7 +11,6 @@ import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.ui.manga.MangaConstants.DownloadAction
 import eu.kanade.tachiyomi.util.system.NetworkState
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -54,11 +53,13 @@ import org.nekomanga.data.repository.FeedRepository
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.SimpleChapter
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.download.DownloadItem
 import org.nekomanga.domain.feed.FeedHistoryGroup
 import org.nekomanga.domain.feed.FeedItem
 import org.nekomanga.domain.feed.FeedPage
+import org.nekomanga.domain.feed.FeedScreenType
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.SimpleManga

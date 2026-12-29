@@ -7,7 +7,6 @@ import eu.kanade.tachiyomi.data.database.models.BrowseFilterImpl
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
-import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import eu.kanade.tachiyomi.util.system.NetworkState
 import eu.kanade.tachiyomi.util.system.activeNetworkState
 import io.kotest.assertions.withClue
@@ -54,10 +53,12 @@ import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.repository.BrowseRepository
 import org.nekomanga.domain.browse.BrowseHomeSection
+import org.nekomanga.domain.browse.DisplayScreenType
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter
 import org.nekomanga.domain.filter.QueryType
+import org.nekomanga.domain.library.LibraryDisplayMode
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.DisplayManga
@@ -65,7 +66,6 @@ import org.nekomanga.domain.manga.MangaContentRating
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.presentation.components.UiText
-import org.nekomanga.presentation.screens.library.LibraryDisplayMode
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.filter.CalculateDexFilterUseCase
 import org.nekomanga.usecases.manga.MangaUseCases

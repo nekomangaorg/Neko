@@ -17,9 +17,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import jp.wasabeef.gap.Gap
 import org.nekomanga.R
+import org.nekomanga.domain.theme.Themes
 import org.nekomanga.presentation.theme.NekoTheme
 import org.nekomanga.presentation.theme.Size
-import org.nekomanga.presentation.theme.Themes
 import org.nekomanga.presentation.theme.colorSchemeFromTheme
 
 @Composable

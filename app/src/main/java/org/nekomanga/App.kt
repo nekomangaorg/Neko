@@ -39,6 +39,11 @@ import eu.kanade.tachiyomi.data.coil.coilImageLoader
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
+import eu.kanade.tachiyomi.ui.reader.coil.ReaderPageFetcher
+import eu.kanade.tachiyomi.ui.reader.coil.ReaderPageInterceptor
+import eu.kanade.tachiyomi.ui.reader.coil.ReaderPageKeyer
+import eu.kanade.tachiyomi.ui.reader.coil.ReaderPageSplitFetcher
+import eu.kanade.tachiyomi.ui.reader.coil.ReaderPageSplitKeyer
 import eu.kanade.tachiyomi.ui.security.SecureActivityDelegate
 import eu.kanade.tachiyomi.util.manga.MangaCoverMetadata
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil
@@ -56,6 +61,7 @@ import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.logging.CrashReportingTree
 import org.nekomanga.logging.DebugReportingTree
 import org.nekomanga.logging.TimberKt
+import org.nekomanga.presentation.coil.ArtworkItemUiModelMapper
 import org.nekomanga.presentation.screens.feed.FeedViewModel
 import org.nekomanga.presentation.screens.library.LibraryViewModel
 import tachiyomi.core.util.system.WebViewUtil
@@ -250,7 +256,15 @@ open class App :
         return super.getPackageName()
     }
 
-    override fun newImageLoader(context: Context) = coilImageLoader(context)
+    override fun newImageLoader(context: Context) =
+        coilImageLoader(context) {
+            add(ArtworkItemUiModelMapper())
+            add(ReaderPageKeyer())
+            add(ReaderPageSplitKeyer())
+            add(ReaderPageFetcher.Factory())
+            add(ReaderPageSplitFetcher.Factory())
+            add(ReaderPageInterceptor())
+        }
 
     // WorkManager starts on first use with this configuration, which comes after onCreate. Its
     // startup initializer (removed in the manifest) runs before onCreate, so a worker resumed at

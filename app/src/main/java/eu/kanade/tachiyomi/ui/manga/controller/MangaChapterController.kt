@@ -3,13 +3,13 @@ package eu.kanade.tachiyomi.ui.manga.controller
 import androidx.compose.runtime.Immutable
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.ui.manga.MangaConstants
-import eu.kanade.tachiyomi.ui.manga.MangaConstants.DownloadAction
 import eu.kanade.tachiyomi.ui.manga.MangaConstants.SortOption
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.SimpleChapter
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.presentation.components.ChapterRowUiModel
 import org.nekomanga.presentation.components.ChapterUiAction
 

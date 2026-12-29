@@ -3,8 +3,8 @@ package org.nekomanga.presentation.screens.onboarding
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.Immutable
 import org.nekomanga.R
+import org.nekomanga.domain.theme.Themes
 import org.nekomanga.presentation.components.UiText
-import org.nekomanga.presentation.theme.Themes
 
 @Immutable
 data class StorageStepUiState(

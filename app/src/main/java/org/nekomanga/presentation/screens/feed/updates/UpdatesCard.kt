@@ -16,11 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import eu.kanade.tachiyomi.util.system.timeSpanFromNow
 import jp.wasabeef.gap.Gap
 import me.saket.swipe.SwipeAction
 import org.nekomanga.domain.chapter.ChapterItem
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.presentation.components.ChapterSwipe
 import org.nekomanga.presentation.components.DownloadButton
@@ -44,7 +44,7 @@ fun UpdatesCard(
     mangaClick: () -> Unit,
     chapterClick: (Long) -> Unit,
     chapterSwipe: (ChapterItem) -> Unit,
-    downloadClick: (MangaConstants.DownloadAction) -> Unit,
+    downloadClick: (DownloadAction) -> Unit,
 ) {
     val swipeAction =
         SwipeAction(
@@ -91,7 +91,7 @@ private fun UpdatesRow(
     dynamicCovers: Boolean,
     mangaClick: () -> Unit,
     chapterClick: (Long) -> Unit,
-    downloadClick: (MangaConstants.DownloadAction) -> Unit,
+    downloadClick: (DownloadAction) -> Unit,
 ) {
     val mediumAlphaColor =
         MaterialTheme.colorScheme.onSurface.copy(alpha = NekoColors.highAlphaLowContrast)

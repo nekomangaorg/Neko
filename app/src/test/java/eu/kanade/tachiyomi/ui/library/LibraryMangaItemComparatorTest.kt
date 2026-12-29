@@ -2,6 +2,7 @@ package org.nekomanga.presentation.screens.library
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.nekomanga.domain.library.LibrarySort
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.manga.LibraryMangaItem

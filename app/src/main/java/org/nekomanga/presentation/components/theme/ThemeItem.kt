@@ -35,11 +35,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.util.system.isInNightMode
 import org.nekomanga.R
+import org.nekomanga.domain.theme.Themes
 import org.nekomanga.presentation.components.MangaCover
 import org.nekomanga.presentation.components.NekoColors
 import org.nekomanga.presentation.theme.Size
-import org.nekomanga.presentation.theme.Themes
 import org.nekomanga.presentation.theme.colorSchemeFromTheme
+import org.nekomanga.presentation.theme.nameRes
 
 @Composable
 fun ThemeItem(theme: Themes, isDarkTheme: Boolean, selected: Boolean, onClick: () -> Unit) {

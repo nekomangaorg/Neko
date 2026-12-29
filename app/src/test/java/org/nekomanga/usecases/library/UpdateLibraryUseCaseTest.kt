@@ -20,7 +20,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.nekomanga.domain.category.CategoryItem
-import org.nekomanga.presentation.screens.library.LibrarySort
+import org.nekomanga.domain.library.LibrarySort
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton

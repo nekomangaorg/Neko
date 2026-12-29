@@ -61,6 +61,7 @@ import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter
 import org.nekomanga.domain.filter.QueryType
 import org.nekomanga.domain.filter.TagMode
+import org.nekomanga.domain.filter.TriState
 import org.nekomanga.presentation.components.ButtonGroup
 import org.nekomanga.presentation.components.CheckboxRow
 import org.nekomanga.presentation.components.ExpandableRow
@@ -71,6 +72,8 @@ import org.nekomanga.presentation.components.TriStateFilterChip
 import org.nekomanga.presentation.components.dialog.SaveFilterDialog
 import org.nekomanga.presentation.components.theme.ThemeColorState
 import org.nekomanga.presentation.components.theme.defaultThemeColorState
+import org.nekomanga.presentation.components.toToggleableState
+import org.nekomanga.presentation.components.toTriState
 import org.nekomanga.presentation.screens.browse.SavedFilterUiModel
 import org.nekomanga.presentation.theme.Size
 
@@ -279,9 +282,11 @@ fun FilterBrowseSheet(
                 disabled = disabled,
                 headerClicked = { tagExpanded = !tagExpanded },
                 headerRes = R.string.tag,
-                anyEnabled = filters.tags.any { it.state != ToggleableState.Off },
-                toggleState = { newState, tag -> filterChanged(tag.copy(state = newState)) },
-                selected = { tag -> tag.state },
+                anyEnabled = filters.tags.any { it.state != TriState.OFF },
+                toggleState = { newState, tag ->
+                    filterChanged(tag.copy(state = newState.toTriState()))
+                },
+                selected = { tag -> tag.state.toToggleableState() },
                 name = { tag -> tag.tag.prettyPrint },
             )
 

@@ -10,18 +10,17 @@ import eu.kanade.tachiyomi.network.services.MangaDexService
 import eu.kanade.tachiyomi.network.services.NetworkServices
 import eu.kanade.tachiyomi.source.online.utils.MdUtil
 import eu.kanade.tachiyomi.source.online.utils.toSourceManga
-import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import eu.kanade.tachiyomi.util.getOrResultError
 import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.core.network.ProxyRetrofitQueryMap
+import org.nekomanga.domain.browse.DisplayScreenType
 import org.nekomanga.domain.manga.MangaContentRating
 import org.nekomanga.domain.manga.SourceManga
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
-import org.nekomanga.presentation.components.UiText
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
@@ -54,7 +53,7 @@ class ListHandler {
                         Ok(
                             ListResults(
                                 DisplayScreenType.List(
-                                    UiText.String(listDto.data.attributes.name ?: ""),
+                                    listDto.data.attributes.name ?: "",
                                     listUUID,
                                 ),
                                 listOf(),
@@ -102,8 +101,7 @@ class ListHandler {
                                 val title = listDto.data.attributes.name ?: ""
                                 Ok(
                                     ListResults(
-                                        displayScreenType =
-                                            DisplayScreenType.List(UiText.String(title), listUUID),
+                                        displayScreenType = DisplayScreenType.List(title, listUUID),
                                         sourceManga =
                                             mangaListDto.data
                                                 .map { it.toSourceManga(coverQuality) }

@@ -1,16 +1,18 @@
 package eu.kanade.tachiyomi.ui.manga
 
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.nekomanga.R
 import org.nekomanga.domain.snackbar.SnackbarColor
+import org.nekomanga.domain.snackbar.SnackbarDuration
 import org.nekomanga.domain.snackbar.SnackbarState
 
 class MangaErrorSnackbarTest {
 
-    private val color = SnackbarColor(Color.Red, Color.Black, Color.White)
+    private val color =
+        SnackbarColor(Color.Red.toArgb(), Color.Black.toArgb(), Color.White.toArgb())
     private val error = MangaResult.Error(id = 1, text = "Failed to fetch from Komga: timeout")
 
     @Test

@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import jp.wasabeef.gap.Gap
 import kotlinx.coroutines.launch
 import org.nekomanga.domain.category.CategoryItem
+import org.nekomanga.domain.library.LibraryDisplayMode
 import org.nekomanga.domain.manga.LibraryMangaItem
 import org.nekomanga.presentation.components.MangaGridItem
 import org.nekomanga.presentation.components.MangaRow

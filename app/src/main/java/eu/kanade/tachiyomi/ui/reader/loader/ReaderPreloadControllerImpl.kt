@@ -2,9 +2,9 @@ package eu.kanade.tachiyomi.ui.reader.loader
 
 import android.content.Context
 import coil3.transform.Transformation
-import eu.kanade.tachiyomi.data.coil.ReaderPageTransformations
 import eu.kanade.tachiyomi.data.coil.RotateWidePageTransformation
 import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.ui.reader.coil.ReaderPageTransformations
 import eu.kanade.tachiyomi.ui.reader.domain.CheckTallPageUseCase
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage

@@ -17,10 +17,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import org.nekomanga.R
+import org.nekomanga.domain.theme.Themes
 import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.theme.NekoTheme
 import org.nekomanga.presentation.theme.Size
-import org.nekomanga.presentation.theme.Themes
 import org.nekomanga.presentation.theme.colorSchemeFromTheme
 
 @Composable

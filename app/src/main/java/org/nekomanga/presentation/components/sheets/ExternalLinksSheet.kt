@@ -20,10 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.data.external.ExternalLink
 import eu.kanade.tachiyomi.data.external.ExternalLinkLogo
 import jp.wasabeef.gap.Gap
+import org.nekomanga.presentation.components.icons.toImageVector
 import org.nekomanga.presentation.components.theme.ThemeColorState
 import org.nekomanga.presentation.theme.Size
 
@@ -73,32 +73,38 @@ private fun LinkCard(
         colors = CardDefaults.outlinedCardColors(containerColor = Color(externalLink.logoColor)),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxHeight()) {
-            if (externalLink.showLogo && externalLink.logo !is ExternalLinkLogo.None) {
+            val logo = externalLink.logo
+            val hasLogo =
+                externalLink.showLogo &&
+                    when (logo) {
+                        is ExternalLinkLogo.Vector -> true
+                        is ExternalLinkLogo.Resource -> logo.id != 0
+                        ExternalLinkLogo.None -> false
+                    }
+            if (hasLogo) {
                 Gap(Size.small)
                 val logoModifier =
                     Modifier.size(Size.largePlus).padding(top = Size.tiny, bottom = Size.tiny)
-                when (val logo = externalLink.logo) {
+                when (logo) {
                     is ExternalLinkLogo.Vector -> {
                         Image(
-                            imageVector = logo.imageVector,
+                            imageVector = logo.icon.toImageVector(),
                             contentDescription = null,
                             modifier = logoModifier,
                         )
                     }
                     is ExternalLinkLogo.Resource -> {
-                        if (logo.id != 0) {
-                            Image(
-                                painter = painterResource(id = logo.id),
-                                contentDescription = null,
-                                modifier = logoModifier,
-                            )
-                        }
+                        Image(
+                            painter = painterResource(id = logo.id),
+                            contentDescription = null,
+                            modifier = logoModifier,
+                        )
                     }
                     ExternalLinkLogo.None -> Unit
                 }
                 Gap(Size.small)
             } else {
-                Gap(12.dp)
+                Gap(Size.smedium)
             }
             Text(
                 text = externalLink.name,
@@ -107,7 +113,7 @@ private fun LinkCard(
                         color = Color(externalLink.onLogoColor),
                     ),
             )
-            Gap(12.dp)
+            Gap(Size.smedium)
         }
     }
 }

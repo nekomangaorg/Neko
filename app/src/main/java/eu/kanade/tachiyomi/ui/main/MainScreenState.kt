@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.ui.main
 
 import eu.kanade.tachiyomi.data.updater.AppUpdateResult
-import eu.kanade.tachiyomi.ui.main.states.SideNavAlignment
-import eu.kanade.tachiyomi.ui.main.states.SideNavMode
 import java.io.File
+import org.nekomanga.domain.navigation.SideNavAlignment
+import org.nekomanga.domain.navigation.SideNavMode
 
 data class MainScreenState(
     val incognitoMode: Boolean = false,

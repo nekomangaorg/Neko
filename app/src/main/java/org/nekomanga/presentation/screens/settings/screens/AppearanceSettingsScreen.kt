@@ -12,19 +12,21 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.app.ActivityCompat
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import eu.kanade.tachiyomi.ui.main.states.SideNavAlignment
-import eu.kanade.tachiyomi.ui.main.states.SideNavMode
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import eu.kanade.tachiyomi.util.system.getActivity
 import org.nekomanga.R
+import org.nekomanga.domain.details.BackdropSize
+import org.nekomanga.domain.details.ChapterSwipeAction
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.domain.navigation.SideNavAlignment
+import org.nekomanga.domain.navigation.SideNavMode
 import org.nekomanga.presentation.components.theme.ThemeFollowSystemSwitch
 import org.nekomanga.presentation.components.theme.ThemeSelector
 import org.nekomanga.presentation.extensions.collectAsState
 import org.nekomanga.presentation.screens.settings.Preference
 import org.nekomanga.presentation.screens.settings.widgets.SearchTerm
 import org.nekomanga.presentation.theme.Size
+import org.nekomanga.presentation.theme.nightMode
 
 internal class AppearanceSettingsScreen(
     incognitoMode: Boolean,
@@ -127,10 +129,9 @@ internal class AppearanceSettingsScreen(
                         title = stringResource(R.string.backdrop_size),
                         entries =
                             mapOf(
-                                MangaConstants.BackdropSize.Small to stringResource(R.string.small),
-                                MangaConstants.BackdropSize.Default to
-                                    stringResource(R.string.default_size),
-                                MangaConstants.BackdropSize.Large to stringResource(R.string.large),
+                                BackdropSize.Small to stringResource(R.string.small),
+                                BackdropSize.Default to stringResource(R.string.default_size),
+                                BackdropSize.Large to stringResource(R.string.large),
                             ),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
@@ -152,13 +153,12 @@ internal class AppearanceSettingsScreen(
     }
 
     @Composable
-    private fun chapterSwipeActionEntries(): Map<MangaConstants.ChapterSwipeAction, String> {
+    private fun chapterSwipeActionEntries(): Map<ChapterSwipeAction, String> {
         return mapOf(
-            MangaConstants.ChapterSwipeAction.Disabled to stringResource(R.string.disabled),
-            MangaConstants.ChapterSwipeAction.ToggleRead to stringResource(R.string.mark_as_read),
-            MangaConstants.ChapterSwipeAction.ToggleBookmark to
-                stringResource(R.string.add_bookmark),
-            MangaConstants.ChapterSwipeAction.Download to stringResource(R.string.download),
+            ChapterSwipeAction.Disabled to stringResource(R.string.disabled),
+            ChapterSwipeAction.ToggleRead to stringResource(R.string.mark_as_read),
+            ChapterSwipeAction.ToggleBookmark to stringResource(R.string.add_bookmark),
+            ChapterSwipeAction.Download to stringResource(R.string.download),
         )
     }
 

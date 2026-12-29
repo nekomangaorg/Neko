@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.reader.settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.nekomanga.domain.reader.ReadingModeType
 import org.nekomanga.presentation.components.icons.ReaderDefault
 import org.nekomanga.presentation.components.icons.ReaderLtr
 import org.nekomanga.presentation.components.icons.ReaderRtl

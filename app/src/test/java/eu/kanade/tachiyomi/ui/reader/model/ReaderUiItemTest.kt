@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.ui.reader.model
 
 import coil3.request.Options
-import eu.kanade.tachiyomi.data.coil.ReaderPageKeyer
-import eu.kanade.tachiyomi.data.coil.ReaderPageSplitKeyer
 import eu.kanade.tachiyomi.data.database.models.Chapter
+import eu.kanade.tachiyomi.ui.reader.coil.ReaderPageKeyer
+import eu.kanade.tachiyomi.ui.reader.coil.ReaderPageSplitKeyer
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

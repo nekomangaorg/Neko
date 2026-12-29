@@ -61,7 +61,6 @@ import eu.kanade.tachiyomi.ui.manga.MangaConstants.TrackActions
 import eu.kanade.tachiyomi.ui.manga.MangaUiEvent
 import eu.kanade.tachiyomi.ui.manga.MangaViewModel
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
-import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import eu.kanade.tachiyomi.util.system.getBestColor
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toast
@@ -70,6 +69,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.nekomanga.R
+import org.nekomanga.domain.browse.DisplayScreenType
 import org.nekomanga.domain.snackbar.SnackbarColor
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.ChapterRowUiModel
@@ -226,13 +226,13 @@ fun MangaScreen(
                     copyToClipboard(context, it, R.string.creator)
                 },
                 creatorSearch = { text ->
-                    onSearchMangaDex(DisplayScreenType.AuthorByName(UiText.String(text)))
+                    onSearchMangaDex(DisplayScreenType.AuthorByName(text))
                 },
             ),
         descriptionActions =
             DescriptionActions(
                 genreSearch = { text ->
-                    onSearchMangaDex(DisplayScreenType.Tag(UiText.String(text)))
+                    onSearchMangaDex(DisplayScreenType.Tag(text))
                 },
                 genreSearchLibrary = onSearchLibrary,
                 altTitleClick = mangaViewModel::setAltTitle,
@@ -410,9 +410,9 @@ private fun MangaScreenContent(
     LaunchedEffect(themeColorState) {
         updateSnackbarColor(
             SnackbarColor(
-                actionColor = themeColorState.primaryColor,
-                containerColor = themeColorState.containerColor,
-                contentColor = themeColorState.onContainerColor,
+                actionColor = themeColorState.primaryColor.toArgb(),
+                containerColor = themeColorState.containerColor.toArgb(),
+                contentColor = themeColorState.onContainerColor.toArgb(),
             ),
         )
     }

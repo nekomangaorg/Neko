@@ -1,5 +1,6 @@
 package org.nekomanga.presentation.screens.library
 
+import org.nekomanga.domain.library.LibrarySort
 import org.nekomanga.domain.manga.LibraryMangaItem
 
 fun libraryMangaItemComparator(

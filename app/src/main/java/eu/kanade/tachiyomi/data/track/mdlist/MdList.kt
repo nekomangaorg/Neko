@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.data.track.mdlist
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.text.isDigitsOnly
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
@@ -21,7 +20,6 @@ import kotlinx.coroutines.withContext
 import org.nekomanga.R
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.logging.TimberKt
-import org.nekomanga.presentation.components.icons.MangadexLogo
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -34,8 +32,6 @@ class MdList(private val context: Context, id: Int) : TrackService(id) {
     override fun nameRes() = R.string.mdlist
 
     override fun isAutoAddTracker() = true
-
-    override fun getLogoVector(): ImageVector = MangadexLogo
 
     override fun getLogoColor(): Int {
         return Color.rgb(43, 48, 53)

@@ -1,11 +1,11 @@
 package org.nekomanga.presentation.screens.reader
 
 import androidx.compose.runtime.Immutable
-import eu.kanade.tachiyomi.ui.reader.settings.OrientationType
 import eu.kanade.tachiyomi.ui.reader.settings.PageLayout
 import eu.kanade.tachiyomi.ui.reader.settings.ReaderSliderPosition
-import eu.kanade.tachiyomi.ui.reader.settings.ReadingModeType
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation
+import org.nekomanga.domain.reader.OrientationType
+import org.nekomanga.domain.reader.ReadingModeType
 
 const val COLOR_FILTER_ALPHA_MASK: Int = 0xFF000000.toInt()
 const val COLOR_FILTER_RED_MASK: Int = 0x00FF0000

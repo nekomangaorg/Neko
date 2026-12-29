@@ -5,7 +5,8 @@ import androidx.annotation.StringRes
 import java.io.Serializable
 import org.nekomanga.R
 import org.nekomanga.domain.category.CategoryItem.Companion.SYSTEM_CATEGORY
-import org.nekomanga.presentation.screens.library.LibrarySort
+import org.nekomanga.domain.library.LibrarySort
+import org.nekomanga.presentation.screens.library.stringRes
 
 interface Category : Serializable {
 

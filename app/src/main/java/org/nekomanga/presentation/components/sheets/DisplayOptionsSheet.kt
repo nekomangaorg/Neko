@@ -35,10 +35,11 @@ import jp.wasabeef.gap.Gap
 import kotlin.math.roundToInt
 import org.nekomanga.R
 import org.nekomanga.constants.Constants
+import org.nekomanga.domain.library.LibraryDisplayMode
 import org.nekomanga.presentation.components.theme.ThemeColorState
 import org.nekomanga.presentation.components.theme.defaultThemeColorState
 import org.nekomanga.presentation.functions.numberOfColumns
-import org.nekomanga.presentation.screens.library.LibraryDisplayMode
+import org.nekomanga.presentation.screens.library.toUiText
 import org.nekomanga.presentation.theme.Size
 
 @Composable

@@ -51,6 +51,7 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.nekomanga.R
+import org.nekomanga.domain.feed.FeedScreenType
 import org.nekomanga.presentation.components.AppBar
 import org.nekomanga.presentation.components.ButtonGroup
 import org.nekomanga.presentation.components.scaffold.RootScaffold
@@ -61,7 +62,6 @@ import org.nekomanga.presentation.screens.feed.FeedScreenContent
 import org.nekomanga.presentation.screens.feed.FeedScreenDialogs
 import org.nekomanga.presentation.screens.feed.FeedScreenState
 import org.nekomanga.presentation.screens.feed.FeedScreenTopBar
-import org.nekomanga.presentation.screens.feed.FeedScreenType
 import org.nekomanga.presentation.screens.feed.FeedSettingActions
 import org.nekomanga.presentation.screens.feed.FeedViewModel
 import org.nekomanga.presentation.screens.feed.HistoryScreenPagingState

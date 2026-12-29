@@ -5,12 +5,12 @@ import eu.kanade.tachiyomi.data.database.models.MangaImpl
 import eu.kanade.tachiyomi.data.external.ExternalLink
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import eu.kanade.tachiyomi.source.online.utils.MdUtil
-import eu.kanade.tachiyomi.ui.reader.settings.OrientationType
-import eu.kanade.tachiyomi.ui.reader.settings.ReadingModeType
 import eu.kanade.tachiyomi.util.chapter.ChapterUtil
 import eu.kanade.tachiyomi.util.manga.MangaUtil
 import java.util.Locale
 import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.domain.reader.OrientationType
+import org.nekomanga.domain.reader.ReadingModeType
 
 data class MangaItem(
     val id: Long = 0L,

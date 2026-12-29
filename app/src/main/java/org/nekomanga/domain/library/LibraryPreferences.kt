@@ -1,16 +1,14 @@
 package org.nekomanga.domain.library
 
-import org.nekomanga.presentation.screens.library.LibraryDisplayMode
-import org.nekomanga.presentation.screens.library.LibraryGroup
-import org.nekomanga.presentation.screens.library.filter.FilterBookmarked
-import org.nekomanga.presentation.screens.library.filter.FilterCompleted
-import org.nekomanga.presentation.screens.library.filter.FilterDownloaded
-import org.nekomanga.presentation.screens.library.filter.FilterMangaType
-import org.nekomanga.presentation.screens.library.filter.FilterMerged
-import org.nekomanga.presentation.screens.library.filter.FilterMissingChapters
-import org.nekomanga.presentation.screens.library.filter.FilterTracked
-import org.nekomanga.presentation.screens.library.filter.FilterUnavailable
-import org.nekomanga.presentation.screens.library.filter.FilterUnread
+import org.nekomanga.domain.library.filter.FilterBookmarked
+import org.nekomanga.domain.library.filter.FilterCompleted
+import org.nekomanga.domain.library.filter.FilterDownloaded
+import org.nekomanga.domain.library.filter.FilterMangaType
+import org.nekomanga.domain.library.filter.FilterMerged
+import org.nekomanga.domain.library.filter.FilterMissingChapters
+import org.nekomanga.domain.library.filter.FilterTracked
+import org.nekomanga.domain.library.filter.FilterUnavailable
+import org.nekomanga.domain.library.filter.FilterUnread
 import tachiyomi.core.preference.PreferenceStore
 
 class LibraryPreferences(private val preferenceStore: PreferenceStore) {

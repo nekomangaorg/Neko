@@ -6,7 +6,7 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import org.nekomanga.presentation.screens.library.LibrarySort
+import org.nekomanga.domain.library.LibrarySort
 
 @OptIn(ExperimentalSerializationApi::class)
 class BackupCategoryTest {

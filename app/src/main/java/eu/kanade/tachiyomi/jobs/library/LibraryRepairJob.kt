@@ -19,6 +19,7 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import org.nekomanga.domain.track.store.DelayedTrackingStore
 import org.nekomanga.logging.TimberKt
+import org.nekomanga.presentation.theme.nameRes
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 

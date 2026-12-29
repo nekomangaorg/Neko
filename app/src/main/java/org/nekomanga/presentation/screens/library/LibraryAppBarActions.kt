@@ -5,17 +5,17 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import org.nekomanga.R
 import org.nekomanga.domain.chapter.ChapterMarkActions
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.presentation.components.AppBar
 import org.nekomanga.presentation.components.AppBarActions
 import org.nekomanga.presentation.components.UiText
 
 @Composable
 fun LibraryAppBarActions(
-    downloadChapters: (MangaConstants.DownloadAction) -> Unit,
-    removeDownloads: (MangaConstants.DownloadAction) -> Unit,
+    downloadChapters: (DownloadAction) -> Unit,
+    removeDownloads: (DownloadAction) -> Unit,
     shareManga: () -> Unit,
     editCategoryClick: () -> Unit,
     syncMangaToDexClick: () -> Unit,
@@ -48,8 +48,7 @@ fun LibraryAppBarActions(
                                             title = UiText.StringResource(R.string.next_1_unread),
                                             onClick = {
                                                 downloadChapters(
-                                                    MangaConstants.DownloadAction
-                                                        .DownloadNextUnread(1),
+                                                    DownloadAction.DownloadNextUnread(1),
                                                 )
                                             },
                                         ),
@@ -57,8 +56,7 @@ fun LibraryAppBarActions(
                                             title = UiText.StringResource(R.string.next_5_unread),
                                             onClick = {
                                                 downloadChapters(
-                                                    MangaConstants.DownloadAction
-                                                        .DownloadNextUnread(5),
+                                                    DownloadAction.DownloadNextUnread(5),
                                                 )
                                             },
                                         ),
@@ -66,8 +64,7 @@ fun LibraryAppBarActions(
                                             title = UiText.StringResource(R.string.next_10_unread),
                                             onClick = {
                                                 downloadChapters(
-                                                    MangaConstants.DownloadAction
-                                                        .DownloadNextUnread(10),
+                                                    DownloadAction.DownloadNextUnread(10),
                                                 )
                                             },
                                         ),
@@ -75,8 +72,7 @@ fun LibraryAppBarActions(
                                             title = UiText.StringResource(R.string.next_20_unread),
                                             onClick = {
                                                 downloadChapters(
-                                                    MangaConstants.DownloadAction
-                                                        .DownloadNextUnread(20),
+                                                    DownloadAction.DownloadNextUnread(20),
                                                 )
                                             },
                                         ),
@@ -85,13 +81,13 @@ fun LibraryAppBarActions(
                             AppBar.OverflowAction(
                                 title = UiText.StringResource(R.string.unread),
                                 onClick = {
-                                    downloadChapters(MangaConstants.DownloadAction.DownloadUnread)
+                                    downloadChapters(DownloadAction.DownloadUnread)
                                 },
                             ),
                             AppBar.OverflowAction(
                                 title = UiText.StringResource(R.string.all),
                                 onClick = {
-                                    downloadChapters(MangaConstants.DownloadAction.DownloadAll)
+                                    downloadChapters(DownloadAction.DownloadAll)
                                 },
                             ),
                         ),
@@ -117,13 +113,13 @@ fun LibraryAppBarActions(
                             AppBar.OverflowAction(
                                 title = UiText.StringResource(R.string.all),
                                 onClick = {
-                                    removeDownloads(MangaConstants.DownloadAction.RemoveAll)
+                                    removeDownloads(DownloadAction.RemoveAll)
                                 },
                             ),
                             AppBar.OverflowAction(
                                 title = UiText.StringResource(R.string.read),
                                 onClick = {
-                                    removeDownloads(MangaConstants.DownloadAction.RemoveRead)
+                                    removeDownloads(DownloadAction.RemoveRead)
                                 },
                             ),
                         ),

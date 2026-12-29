@@ -1,7 +1,6 @@
 package org.nekomanga.domain.details
 
 import eu.kanade.tachiyomi.data.database.models.Manga
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import tachiyomi.core.preference.PreferenceStore
 import tachiyomi.core.preference.getEnum
 
@@ -41,18 +40,17 @@ class MangaDetailsPreferences(private val preferenceStore: PreferenceStore) {
 
     fun hideButtonText() = this.preferenceStore.getBoolean("hide_manga_detail_button_text")
 
-    fun backdropSize() =
-        this.preferenceStore.getEnum("backdrop_size", MangaConstants.BackdropSize.Default)
+    fun backdropSize() = this.preferenceStore.getEnum("backdrop_size", BackdropSize.Default)
 
     fun chapterSwipeRightAction() =
         this.preferenceStore.getEnum(
             "chapter_swipe_right_action",
-            MangaConstants.ChapterSwipeAction.ToggleBookmark,
+            ChapterSwipeAction.ToggleBookmark,
         )
 
     fun chapterSwipeLeftAction() =
         this.preferenceStore.getEnum(
             "chapter_swipe_left_action",
-            MangaConstants.ChapterSwipeAction.ToggleRead,
+            ChapterSwipeAction.ToggleRead,
         )
 }

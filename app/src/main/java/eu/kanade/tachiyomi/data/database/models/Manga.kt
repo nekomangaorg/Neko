@@ -18,14 +18,14 @@ import eu.kanade.tachiyomi.data.external.MangaUpdatesLink
 import eu.kanade.tachiyomi.data.external.Raw
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.utils.MdUtil
-import eu.kanade.tachiyomi.ui.reader.settings.OrientationType
-import eu.kanade.tachiyomi.ui.reader.settings.ReadingModeType
 import eu.kanade.tachiyomi.util.manga.MangaMappings
 import eu.kanade.tachiyomi.util.system.toMangaCacheKey
 import java.util.Locale
 import org.nekomanga.constants.Constants.ALT_TITLES_SEPARATOR
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.domain.reader.OrientationType
+import org.nekomanga.domain.reader.ReadingModeType
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 

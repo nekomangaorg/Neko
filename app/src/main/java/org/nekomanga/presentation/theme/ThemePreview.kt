@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import org.nekomanga.domain.theme.Themes
 
 @Composable
 private fun NekoThemePreview(theme: Themes, isDark: Boolean, content: @Composable () -> Unit) {

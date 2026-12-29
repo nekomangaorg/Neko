@@ -13,6 +13,7 @@ import org.nekomanga.domain.chapter.toSimpleChapter
 import org.nekomanga.domain.track.toDbTrack
 import org.nekomanga.domain.track.toTrackItem
 import org.nekomanga.logging.TimberKt
+import org.nekomanga.presentation.theme.nameRes
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 

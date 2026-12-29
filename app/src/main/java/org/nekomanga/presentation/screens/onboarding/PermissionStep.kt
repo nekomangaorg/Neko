@@ -41,10 +41,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import eu.kanade.tachiyomi.util.system.launchRequestPackageInstallsPermission
 import org.nekomanga.R
+import org.nekomanga.domain.theme.Themes
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.theme.NekoTheme
 import org.nekomanga.presentation.theme.Size
-import org.nekomanga.presentation.theme.Themes
 import org.nekomanga.presentation.theme.colorSchemeFromTheme
 
 @Composable

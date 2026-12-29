@@ -41,7 +41,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import eu.kanade.tachiyomi.ui.main.states.RefreshState
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.nekomanga.R
 import org.nekomanga.domain.chapter.ChapterMarkActions
+import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.AppBar
 import org.nekomanga.presentation.components.UiText
@@ -219,7 +219,7 @@ private fun LibraryWrapper(
     var markActionConfirmation by remember { mutableStateOf<ChapterMarkActions?>(null) }
 
     var removeActionConfirmation by remember {
-        mutableStateOf<MangaConstants.DownloadAction?>(null)
+        mutableStateOf<DownloadAction?>(null)
     }
 
     var currentBottomSheet: LibraryBottomSheetScreen? by remember { mutableStateOf(null) }
@@ -486,7 +486,7 @@ private fun EmptyLibrary(
 private fun LibraryDialogs(
     deleteMangaConfirmation: Boolean,
     markActionConfirmation: ChapterMarkActions?,
-    removeActionConfirmation: MangaConstants.DownloadAction?,
+    removeActionConfirmation: DownloadAction?,
     onDeleteDismiss: () -> Unit,
     onDeleteConfirm: () -> Unit,
     onMarkDismiss: () -> Unit,
@@ -520,7 +520,7 @@ private fun LibraryDialogs(
     }
     if (removeActionConfirmation != null) {
         val (title, body) =
-            when (removeActionConfirmation is MangaConstants.DownloadAction.RemoveAll) {
+            when (removeActionConfirmation is DownloadAction.RemoveAll) {
                 true -> R.string.remove_downloads to R.string.remove_all_downloads
 
                 false -> R.string.remove_downloads to R.string.remove_all_read_downloads

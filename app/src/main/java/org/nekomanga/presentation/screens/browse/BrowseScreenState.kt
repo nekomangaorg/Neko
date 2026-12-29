@@ -1,9 +1,9 @@
 package org.nekomanga.presentation.screens.browse
 
 import androidx.compose.runtime.Immutable
-import eu.kanade.tachiyomi.ui.source.latest.DisplayScreenType
 import org.nekomanga.R
 import org.nekomanga.domain.DisplayResult
+import org.nekomanga.domain.browse.DisplayScreenType
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter

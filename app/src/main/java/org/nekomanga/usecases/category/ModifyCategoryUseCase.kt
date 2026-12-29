@@ -7,8 +7,8 @@ import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.category.toDbCategory
 import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.domain.library.LibrarySort
 import org.nekomanga.domain.manga.DisplayManga
-import org.nekomanga.presentation.screens.library.LibrarySort
 
 class ModifyCategoryUseCase(
     private val categoryRepository: CategoryRepository,

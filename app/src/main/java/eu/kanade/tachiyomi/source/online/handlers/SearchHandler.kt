@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.source.online.handlers
 
-import androidx.compose.ui.state.ToggleableState
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.andThen
@@ -22,6 +21,7 @@ import org.nekomanga.constants.MdConstants
 import org.nekomanga.core.network.ProxyRetrofitQueryMap
 import org.nekomanga.domain.SourceResult
 import org.nekomanga.domain.filter.DexFilters
+import org.nekomanga.domain.filter.TriState
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.logging.TimberKt
@@ -127,7 +127,7 @@ class SearchHandler {
             }
             val tagsToInclude =
                 filters.tags.mapNotNull {
-                    if (it.state == ToggleableState.On) it.tag.uuid else null
+                    if (it.state == TriState.ON) it.tag.uuid else null
                 }
             if (tagsToInclude.isNotEmpty()) {
                 queryParameters[MdConstants.SearchParameters.includedTagsParam] = tagsToInclude
@@ -135,7 +135,7 @@ class SearchHandler {
 
             val tagsToExclude =
                 filters.tags.mapNotNull {
-                    if (it.state == ToggleableState.Indeterminate) it.tag.uuid else null
+                    if (it.state == TriState.INDETERMINATE) it.tag.uuid else null
                 }
             if (tagsToExclude.isNotEmpty()) {
                 queryParameters[MdConstants.SearchParameters.excludedTagsParam] = tagsToExclude

@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import java.text.DateFormat
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
+import org.nekomanga.presentation.components.icons.logoVector
 
 @Immutable
 data class TrackingSheetUiState(
@@ -113,7 +114,7 @@ object TrackingSheetUiStateMapper {
                             serviceId = service.id,
                             nameRes = service.nameRes,
                             logoRes = service.logoRes,
-                            logoVector = service.logoVector,
+                            logoVector = service.logoVector(),
                             logoColor = service.logoColor,
                             isTracked = false,
                             isMdList = service.isMdList,
@@ -124,7 +125,7 @@ object TrackingSheetUiStateMapper {
                             serviceId = service.id,
                             nameRes = service.nameRes,
                             logoRes = service.logoRes,
-                            logoVector = service.logoVector,
+                            logoVector = service.logoVector(),
                             logoColor = service.logoColor,
                             isTracked = true,
                             trackTitle = track.title,

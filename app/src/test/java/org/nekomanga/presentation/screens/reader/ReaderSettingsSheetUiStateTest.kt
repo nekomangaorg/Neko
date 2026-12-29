@@ -1,15 +1,15 @@
 package org.nekomanga.presentation.screens.reader
 
-import eu.kanade.tachiyomi.ui.reader.settings.OrientationType
 import eu.kanade.tachiyomi.ui.reader.settings.PageLayout
 import eu.kanade.tachiyomi.ui.reader.settings.ReaderSliderPosition
-import eu.kanade.tachiyomi.ui.reader.settings.ReadingModeType
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.nekomanga.domain.reader.OrientationType
+import org.nekomanga.domain.reader.ReadingModeType
 
 class ReaderSettingsSheetUiStateTest {
 

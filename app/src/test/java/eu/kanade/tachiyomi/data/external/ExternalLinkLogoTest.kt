@@ -5,16 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.nekomanga.R
-import org.nekomanga.presentation.components.icons.AmazonLogo
-import org.nekomanga.presentation.components.icons.AnilistLogo
-import org.nekomanga.presentation.components.icons.AnimePlanetLogo
-import org.nekomanga.presentation.components.icons.BookwalkerLogo
-import org.nekomanga.presentation.components.icons.CdjLogo
-import org.nekomanga.presentation.components.icons.EbjLogo
-import org.nekomanga.presentation.components.icons.KitsuLogo
-import org.nekomanga.presentation.components.icons.MalLogo
-import org.nekomanga.presentation.components.icons.MangaUpdatesLogo
-import org.nekomanga.presentation.components.icons.MangadexLogo
 
 class ExternalLinkLogoTest {
 
@@ -23,25 +13,25 @@ class ExternalLinkLogoTest {
         // Given
         val expectedVectorLogos =
             listOf(
-                AnimePlanet("1") to AnimePlanetLogo,
-                BookWalker("1") to BookwalkerLogo,
-                EBookJapan("1") to EbjLogo,
-                CdJapan("1") to CdjLogo,
-                Amazon("1") to AmazonLogo,
-                MangaUpdatesLink("1") to MangaUpdatesLogo,
-                Dex("1") to MangadexLogo,
-                DexComments("1") to MangadexLogo,
-                DexApi("1") to MangadexLogo,
-                AniList("1") to AnilistLogo,
-                Mal("1") to MalLogo,
-                Kitsu("1") to KitsuLogo,
+                AnimePlanet("1") to ExternalLinkVectorIcon.AnimePlanet,
+                BookWalker("1") to ExternalLinkVectorIcon.Bookwalker,
+                EBookJapan("1") to ExternalLinkVectorIcon.Ebj,
+                CdJapan("1") to ExternalLinkVectorIcon.Cdj,
+                Amazon("1") to ExternalLinkVectorIcon.Amazon,
+                MangaUpdatesLink("1") to ExternalLinkVectorIcon.MangaUpdates,
+                Dex("1") to ExternalLinkVectorIcon.Mangadex,
+                DexComments("1") to ExternalLinkVectorIcon.Mangadex,
+                DexApi("1") to ExternalLinkVectorIcon.Mangadex,
+                AniList("1") to ExternalLinkVectorIcon.Anilist,
+                Mal("1") to ExternalLinkVectorIcon.Mal,
+                Kitsu("1") to ExternalLinkVectorIcon.Kitsu,
             )
 
         // When / Then
-        expectedVectorLogos.forEach { (link, expectedVector) ->
+        expectedVectorLogos.forEach { (link, expectedIcon) ->
             assertEquals(
                 "Unexpected logo for ${link.name}",
-                ExternalLinkLogo.Vector(expectedVector),
+                ExternalLinkLogo.Vector(expectedIcon),
                 link.logo,
             )
             assertTrue("Expected showLogo true for ${link.name}", link.showLogo)

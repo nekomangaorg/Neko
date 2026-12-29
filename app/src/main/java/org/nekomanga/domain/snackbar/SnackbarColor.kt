@@ -1,7 +1,10 @@
 package org.nekomanga.domain.snackbar
 
-import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Color
+import androidx.annotation.ColorInt
 
-@Immutable
-data class SnackbarColor(val actionColor: Color, val containerColor: Color, val contentColor: Color)
+/** ARGB colors for snackbar styling without Compose UI dependencies. */
+data class SnackbarColor(
+    @param:ColorInt val actionColor: Int,
+    @param:ColorInt val containerColor: Int,
+    @param:ColorInt val contentColor: Int,
+)

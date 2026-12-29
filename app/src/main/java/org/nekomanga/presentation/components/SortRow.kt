@@ -17,8 +17,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import jp.wasabeef.gap.Gap
+import org.nekomanga.domain.details.SortState
 import org.nekomanga.presentation.components.theme.ThemeColorState
 import org.nekomanga.presentation.components.theme.defaultThemeColorState
 import org.nekomanga.presentation.theme.Size
@@ -28,8 +28,8 @@ import org.nekomanga.presentation.theme.ThemedPreviews
 
 @Composable
 fun SortRow(
-    sortState: MangaConstants.SortState,
-    sortChanged: (MangaConstants.SortState) -> Unit,
+    sortState: SortState,
+    sortChanged: (SortState) -> Unit,
     rowText: String,
     modifier: Modifier = Modifier,
     disabled: Boolean = false,
@@ -56,7 +56,7 @@ fun SortRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when (sortState) {
-            MangaConstants.SortState.Ascending -> {
+            SortState.Ascending -> {
                 Icon(
                     imageVector = Icons.Filled.ArrowUpward,
                     contentDescription = stringResource(id = org.nekomanga.R.string.ascending),
@@ -64,7 +64,7 @@ fun SortRow(
                     modifier = Modifier.size(Size.large),
                 )
             }
-            MangaConstants.SortState.Descending -> {
+            SortState.Descending -> {
                 Icon(
                     imageVector = Icons.Filled.ArrowDownward,
                     contentDescription = stringResource(id = org.nekomanga.R.string.descending),
@@ -72,7 +72,7 @@ fun SortRow(
                     modifier = Modifier.size(Size.large),
                 )
             }
-            MangaConstants.SortState.None -> {
+            SortState.None -> {
                 Gap(Size.large)
             }
         }
@@ -82,14 +82,14 @@ fun SortRow(
 }
 
 private fun changeSortState(
-    sortState: MangaConstants.SortState,
-    sortChanged: (MangaConstants.SortState) -> Unit,
+    sortState: SortState,
+    sortChanged: (SortState) -> Unit,
 ) {
     val newState =
         when (sortState) {
-            MangaConstants.SortState.Ascending -> MangaConstants.SortState.Descending
-            MangaConstants.SortState.Descending -> MangaConstants.SortState.Ascending
-            MangaConstants.SortState.None -> MangaConstants.SortState.Descending
+            SortState.Ascending -> SortState.Descending
+            SortState.Descending -> SortState.Ascending
+            SortState.None -> SortState.Descending
         }
     sortChanged(newState)
 }
@@ -99,7 +99,7 @@ private fun changeSortState(
 private fun SortRowPreview(@PreviewParameter(ThemeConfigProvider::class) themeConfig: ThemeConfig) {
     ThemedPreviews(themeConfig) { theme ->
         SortRow(
-            sortState = MangaConstants.SortState.Ascending,
+            sortState = SortState.Ascending,
             sortChanged = {},
             rowText = theme.name,
         )

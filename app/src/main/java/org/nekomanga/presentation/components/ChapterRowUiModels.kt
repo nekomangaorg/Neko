@@ -10,6 +10,7 @@ import org.nekomanga.R
 import org.nekomanga.constants.Constants
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.domain.chapter.ChapterItem
+import org.nekomanga.domain.details.DownloadAction
 
 /** UI-facing download state for a chapter row. */
 enum class ChapterDownloadState {
@@ -69,8 +70,7 @@ sealed interface ChapterUiAction {
 
     data class MarkRead(val chapterId: Long, val read: Boolean) : ChapterUiAction
 
-    data class Download(val chapterId: Long, val action: MangaConstants.DownloadAction) :
-        ChapterUiAction
+    data class Download(val chapterId: Long, val action: DownloadAction) : ChapterUiAction
 
     data class OpenInBrowser(val chapterId: Long) : ChapterUiAction
 

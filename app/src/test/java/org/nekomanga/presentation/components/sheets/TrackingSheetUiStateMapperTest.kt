@@ -1,9 +1,6 @@
 package org.nekomanga.presentation.components.sheets
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
+import eu.kanade.tachiyomi.data.track.TrackManager
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
@@ -15,6 +12,7 @@ import java.util.TimeZone
 import org.junit.Test
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
+import org.nekomanga.presentation.components.icons.MangadexLogo
 
 class TrackingSheetUiStateMapperTest {
 
@@ -23,25 +21,10 @@ class TrackingSheetUiStateMapperTest {
             timeZone = TimeZone.getTimeZone("UTC")
         }
 
-    private val sampleVector: ImageVector =
-        ImageVector.Builder(
-                name = "TrackerIcon",
-                defaultWidth = 24.dp,
-                defaultHeight = 24.dp,
-                viewportWidth = 24f,
-                viewportHeight = 24f,
-            )
-            .addPath(
-                pathData = emptyList(),
-                fill = SolidColor(Color.Black),
-            )
-            .build()
-
     private fun createService(
         id: Int,
         nameRes: Int = 100 + id,
         logoRes: Int = 200 + id,
-        logoVector: ImageVector? = null,
         logoColor: Int = 0xFF123456.toInt(),
         statusList: List<Int> = listOf(1, 2, 3),
         supportsReadingDates: Boolean = true,
@@ -55,7 +38,6 @@ class TrackingSheetUiStateMapperTest {
             id = id,
             nameRes = nameRes,
             logoRes = logoRes,
-            logoVector = logoVector,
             logoColor = logoColor,
             statusList = statusList,
             supportsReadingDates = supportsReadingDates,
@@ -138,34 +120,32 @@ class TrackingSheetUiStateMapperTest {
         // Given
         val trackedService =
             createService(
-                id = 1,
+                id = TrackManager.MDLIST,
                 nameRes = 101,
                 logoRes = 201,
-                logoVector = sampleVector,
                 logoColor = 111,
                 supportsReadingDates = true,
                 isMdList = true,
             )
         val duplicateTrackedService =
             createService(
-                id = 1,
+                id = TrackManager.MDLIST,
                 nameRes = 999,
                 logoRes = 999,
                 logoColor = 999,
             )
         val untrackedService =
             createService(
-                id = 2,
+                id = TrackManager.ANILIST,
                 nameRes = 102,
                 logoRes = 202,
-                logoVector = null,
                 logoColor = 222,
                 supportsReadingDates = false,
                 isMdList = false,
             )
         val completedTrack =
             createTrack(
-                trackServiceId = 1,
+                trackServiceId = TrackManager.MDLIST,
                 title = "Berserk",
                 lastChapterRead = 364.8f,
                 totalChapters = 376,
@@ -187,10 +167,10 @@ class TrackingSheetUiStateMapperTest {
         state.services shouldHaveSize 2
         state.services[0] shouldBe
             TrackServiceCardUiModel(
-                serviceId = 1,
+                serviceId = TrackManager.MDLIST,
                 nameRes = 101,
                 logoRes = 201,
-                logoVector = sampleVector,
+                logoVector = MangadexLogo,
                 logoColor = 111,
                 isTracked = true,
                 trackTitle = "Berserk",
@@ -209,7 +189,7 @@ class TrackingSheetUiStateMapperTest {
             )
         state.services[1] shouldBe
             TrackServiceCardUiModel(
-                serviceId = 2,
+                serviceId = TrackManager.ANILIST,
                 nameRes = 102,
                 logoRes = 202,
                 logoVector = null,

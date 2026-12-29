@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import eu.kanade.tachiyomi.ui.manga.MangaConstants
+import org.nekomanga.domain.details.ChapterSwipeAction
 import org.nekomanga.presentation.components.ChapterRow
 import org.nekomanga.presentation.components.ChapterRowUiModel
 import org.nekomanga.presentation.components.ChapterUiAction
@@ -22,8 +22,8 @@ fun MangaChapterListItem(
     themeColorState: ThemeColorState,
     shouldHideChapterTitles: Boolean,
     onAction: (ChapterUiAction) -> Unit,
-    swipeRightAction: MangaConstants.ChapterSwipeAction,
-    swipeLeftAction: MangaConstants.ChapterSwipeAction,
+    swipeRightAction: ChapterSwipeAction,
+    swipeLeftAction: ChapterSwipeAction,
 ) {
     val listCardType =
         when {
