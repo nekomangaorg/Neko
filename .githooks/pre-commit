@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Skip the formatting check when no Kotlin files are staged.
+staged_kotlin_files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.kt' '*.kts')
+if [ -z "$staged_kotlin_files" ]; then
+  exit 0
+fi
+
+echo "Running ktfmtCheck on staged Kotlin files..."
+if ! ./gradlew ktfmtCheck; then
+  echo ""
+  echo "Kotlin formatting check failed."
+  echo "Run './gradlew ktfmtFormat' and re-stage your changes."
+  exit 1
+fi
