@@ -16,7 +16,7 @@
 > [!NOTE]
 > **Current Codebase Baseline:**
 > Settings screens currently couple Compose UI components to platform coroutines, disk I/O, and background worker jobs:
-> - In **[`LibrarySettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt)**:
+> - In **[`LibrarySettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt)**:
 >   - Line 43: Passes a `CoroutineScope` into the UI constructor: `val viewModelScope: CoroutineScope`.
 >   - Lines 210–232: Launches non-cancellable coroutines and schedules WorkManager tasks inside preference change callbacks:
 >     ```kotlin
@@ -25,11 +25,11 @@
 >         LibraryUpdateJob.setupTask(context, interval)
 >     }
 >     ```
-> - In **[`DataStorageSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DataStorageSettingsScreen.kt)**:
+> - In **[`DataStorageSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DataStorageSettingsScreen.kt)**:
 >   - Line 162: Calls `Injekt.get()` inside a Composable: `val getDateFormatUseCase = remember { Injekt.get<GetDateFormatUseCase>() }`.
 >   - Lines 90–120: Runs synchronous disk scans and space formatting via `DiskUtil.getExternalStorages(context)` and `DiskUtil.getAvailableStorageSpace(file)` on the UI thread.
 >   - Lines 187 & 218: Starts `BackupCreatorJob.startNow` and `BackupRestoreJob.start` directly from UI result launchers.
-> - In **[`AdvancedSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AdvancedSettingsScreen.kt)**:
+> - In **[`AdvancedSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AdvancedSettingsScreen.kt)**:
 >   - Calls `CrashLogUtil(context).dumpLogs()` and Firebase Crashlytics directly in UI preference listeners.
 >
 > **What This Proposal Solves:**
@@ -43,7 +43,7 @@ Jetpack Compose settings screens must only describe items, values, and action ev
 
 ### The Objective
 Decouple Settings screens:
-1. Remove `viewModelScope: CoroutineScope` from the constructor of [`LibrarySettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt).
+1. Remove `viewModelScope: CoroutineScope` from the constructor of [`LibrarySettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt).
 2. Move `LibraryUpdateJob.setupTask()` calls into `LibrarySettingsViewModel`.
 3. Move `DiskUtil` storage calculations to `DataStorageSettingsViewModel` on `Dispatchers.IO`.
 4. Remove `Injekt.get<GetDateFormatUseCase>()` from composables and pass formatted timestamps in UI state.
@@ -148,10 +148,10 @@ The Composable renders `storageState.storages`.
 
 ## 5. Technical Footprint & Integration
 
-1. **[`LibrarySettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt)**: Remove `viewModelScope`; expose action callbacks.
-2. **[`SettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/SettingsScreen.kt)**: Wire screen callbacks to `vm::setUpdateInterval` and related ViewModel methods.
-3. **[`DataStorageSettingsScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DataStorageSettingsScreen.kt)**: Remove `Injekt.get()` and disk scans.
-4. **[`DataStorageSettingsViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/setting/DataStorageSettingsViewModel.kt)**: Compute storage metrics and manage backup job execution.
+1. **[`LibrarySettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/LibrarySettingsScreen.kt)**: Remove `viewModelScope`; expose action callbacks.
+2. **[`SettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/SettingsScreen.kt)**: Wire screen callbacks to `vm::setUpdateInterval` and related ViewModel methods.
+3. **[`DataStorageSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/DataStorageSettingsScreen.kt)**: Remove `Injekt.get()` and disk scans.
+4. **[`DataStorageSettingsViewModel.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/setting/DataStorageSettingsViewModel.kt)**: Compute storage metrics and manage backup job execution.
 
 ---
 

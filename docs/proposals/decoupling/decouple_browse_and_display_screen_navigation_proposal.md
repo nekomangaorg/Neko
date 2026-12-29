@@ -15,7 +15,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`BrowseScreenState.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseScreenState.kt) and [`DisplayScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/DisplayScreen.kt), database entities leak into Compose UI state. Composables also run navigation routing logic directly:
+> In [`BrowseScreenState.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseScreenState.kt) and [`DisplayScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/DisplayScreen.kt), database entities leak into Compose UI state. Composables also run navigation routing logic directly:
 > - In **`BrowseScreenState.kt` (lines 41 & 77)**:
 >   - Imports and exposes the Room database entity `BrowseFilterImpl`:
 >     `val savedFilters: List<BrowseFilterImpl> = listOf()`, `val loadFilter: (BrowseFilterImpl) -> Unit`.
@@ -34,7 +34,7 @@
 >         }
 >     }
 >     ```
-> - In **[`BrowseScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/BrowseScreen.kt#L141-L163)**:
+> - In **[`BrowseScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/BrowseScreen.kt#L141-L163)**:
 >   - `BrowseWrapper` takes `browseScreenFlow: StateFlow<BrowseScreenState>` and calls `collectAsState()` without lifecycle bounds.
 >
 > **What This Proposal Solves:**
@@ -163,9 +163,9 @@ ObserveAsEvents(viewModel.navigationEvent) { event ->
 
 ## 5. Technical Footprint & Integration
 
-1. **[`BrowseScreenState.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseScreenState.kt)**: Replace `BrowseFilterImpl` with `SavedFilterUiModel`.
-2. **[`DisplayScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/DisplayScreen.kt)**: Remove lines 106–121. Delegate navigation to the ViewModel event channel.
-3. **[`DisplayViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/source/latest/DisplayViewModel.kt)**: Add `onResultItemClick(uuid: String)` and a navigation event flow.
+1. **[`BrowseScreenState.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/browse/BrowseScreenState.kt)**: Replace `BrowseFilterImpl` with `SavedFilterUiModel`.
+2. **[`DisplayScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/DisplayScreen.kt)**: Remove lines 106–121. Delegate navigation to the ViewModel event channel.
+3. **[`DisplayViewModel.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/source/latest/DisplayViewModel.kt)**: Add `onResultItemClick(uuid: String)` and a navigation event flow.
 
 ---
 

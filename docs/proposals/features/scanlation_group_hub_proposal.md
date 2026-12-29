@@ -12,7 +12,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko links scanlator names to chapters and lets users block or filter groups ([`BlockScanlator.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/usecases/manga/BlockScanlator.kt) and [`ScanlatorGroupRepository.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/database/repository/ScanlatorGroupRepository.kt)).
+> Neko links scanlator names to chapters and lets users block or filter groups ([`BlockScanlator.kt`](../../../app/src/main/java/org/nekomanga/usecases/manga/BlockScanlator.kt) and [`ScanlatorGroupRepository.kt`](../../../app/src/main/java/org/nekomanga/data/database/repository/ScanlatorGroupRepository.kt)).
 >
 > **What This Proposal Adds:**
 > This proposal adds group discovery and follow feeds. Users cannot view group details, browse translated series, open social links (Discord, Patreon, or Website), or follow groups. This feature adds group profile sheets, MangaDex group API integration, and a feed for followed groups.
@@ -30,7 +30,7 @@ This proposal adds a **Scanlation Group Hub & Profile Subsystem** to Neko. Users
 1. **Interactive Group Profile Screen**: The screen displays the group bio, leader and members, release statistics, active languages, and social links (Discord, Website, Donation links).
 2. **Group Translated Series Catalogue**: Users browse and search all manga translated by the group via MangaDex `/group/{id}` endpoints.
 3. **Follow Scanlation Groups**: One-tap follow syncs with the user's MangaDex account and the local database.
-4. **Dedicated Scanlator Release Feed**: A filterable tab in [FeedScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt) displays recent chapters from followed scanlation groups.
+4. **Dedicated Scanlator Release Feed**: A filterable tab in [FeedScreen.kt](../../../app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt) displays recent chapters from followed scanlation groups.
 
 ---
 
@@ -122,7 +122,7 @@ data class FollowedScanlatorGroupEntity(
 - **Catalogue Grid**: Display all manga translated by the group with language badges and release counts.
 
 ### 4.2 Group Chapter Quick Navigation
-- In [ChapterRow.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/ChapterRow.kt), open the Group Profile bottom sheet when the user taps the scanlator tag chip.
+- In [ChapterRow.kt](../../../app/src/main/java/org/nekomanga/presentation/components/ChapterRow.kt), open the Group Profile bottom sheet when the user taps the scanlator tag chip.
 
 ---
 
@@ -138,7 +138,7 @@ data class FollowedScanlatorGroupEntity(
      - `ScanlatorGroupViewModel.kt`
      - `ScanlatorSocialLinksRow.kt`
 4. **Feed Layer**:
-   - Add a "Groups" sub-tab in [FeedScreen.kt](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt) to show recent uploads from followed groups.
+   - Add a "Groups" sub-tab in [FeedScreen.kt](../../../app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt) to show recent uploads from followed groups.
 
 ---
 

@@ -15,7 +15,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`TrackingSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/TrackingSheet.kt), the sheet composable couples directly to domain models and manages multiple dialog states internally:
+> In [`TrackingSheet.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/sheets/TrackingSheet.kt), the sheet composable couples directly to domain models and manages multiple dialog states internally:
 > - **Lines 64–65**: Accepts lambda providers instead of immutable data models:
 >   `servicesProvider: () -> List<TrackServiceItem>`, `tracksProvider: () -> List<TrackItem>`.
 > - **Lines 150–157**: Matches items and creates domain objects inside the Composable rendering loop:
@@ -38,7 +38,7 @@
 Bottom sheets in Jetpack Compose must receive an immutable list of cards and emit user events upward. Managing internal dialog states, searching across lists, and creating domain models (`TrackAndService`, `TrackingDate`) makes the sheet hard to maintain. It also prevents previews and causes recomposition bugs.
 
 ### The Objective
-Decouple [`TrackingSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/TrackingSheet.kt):
+Decouple [`TrackingSheet.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/sheets/TrackingSheet.kt):
 1. Replace `servicesProvider` and `tracksProvider` with an evaluated UI model list.
 2. Format track statuses, scores, and dates in `MangaViewModel`.
 3. Combine the 6 dialog states into one hoisted `ActiveTrackingDialog` sealed model.
@@ -157,9 +157,9 @@ fun TrackingSheet(
 
 ## 5. Technical Footprint & Integration
 
-1. **[`TrackingSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/TrackingSheet.kt)**: Remove lines 60–194 and replace them with a declarative renderer.
-2. **[`MangaConstants.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaConstants.kt)**: Integrate `TrackingSheetUiState` into `MangaScreenTrackState`.
-3. **[`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**: Map `TrackItem` and `TrackServiceItem` to `TrackServiceCardUiModel`.
+1. **[`TrackingSheet.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/sheets/TrackingSheet.kt)**: Remove lines 60–194 and replace them with a declarative renderer.
+2. **[`MangaConstants.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaConstants.kt)**: Integrate `TrackingSheetUiState` into `MangaScreenTrackState`.
+3. **[`MangaViewModel.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**: Map `TrackItem` and `TrackServiceItem` to `TrackServiceCardUiModel`.
 
 ---
 

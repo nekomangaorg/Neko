@@ -12,10 +12,10 @@
 
 > [!IMPORTANT]
 > **Consolidation Notice:**
-> This proposal consolidates and supersedes three standalone proposals into one phased roadmap:
-> 1. [`replace_charty_with_native_compose_charts_proposal.md`](../migrations/replace_charty_with_native_compose_charts_proposal.md)
-> 2. [`reading_activity_heatmap_proposal.md`](reading_activity_heatmap_proposal.md)
-> 3. [`neko_wrapped_year_in_review_proposal.md`](neko_wrapped_year_in_review_proposal.md)
+> This proposal consolidates three earlier standalone proposals into one phased roadmap:
+> 1. Native Compose `Canvas` charts (replacing `com.himanshoe:charty:1.1.3-alpha05`).
+> 2. Daily Reading Activity Heatmap and Interactive Timeline.
+> 3. Neko Wrapped (Annual and Monthly Reading Review).
 >
 > It also integrates backlog pace metrics from [`reading_speed_and_time_remaining_proposal.md`](reading_speed_and_time_remaining_proposal.md), which remains active for Manga Details and Reader overlays.
 
@@ -125,14 +125,14 @@ flowchart TD
 
 ## 3. Consolidated Features & Technical Specifications
 
-### 3.1 Native Compose `Canvas` Charts (Supersedes `charty` Migration)
+### 3.1 Native Compose `Canvas` Charts (Replaces Alpha `charty`)
 
-Remove `com.himanshoe:charty:1.1.3-alpha05` and the `charting` bundle from `gradle/compose.versions.toml` and `app/build.gradle.kts`. Build four owned components under `org.nekomanga.presentation.screens.stats.components`:
+Remove `com.himanshoe:charty:1.1.3-alpha05` and the `charting` bundle from [`gradle/compose.versions.toml`](../../../gradle/compose.versions.toml) and [`app/build.gradle.kts`](../../../app/build.gradle.kts). Build four owned components under `org.nekomanga.presentation.screens.stats.components`:
 
-- **`NekoDonutChart`**: Proportional arcs with spring selection expansion, center readout, and zero-total guards against `NaN` sweep angles.
+- **`NekoDonutChart`**: Takes `@Immutable data class PieSlice(val label: String, val value: Float, val color: Color)`. Draws proportional arcs with spring selection expansion, center readout, and zero-total guards against `NaN` sweep angles.
 - **`NekoBarChart`**: Rounded bars for hourly/day-of-week activity, genre counts, and stacked completion funnel segments.
-- **`NekoLineChart`**: Smooth polyline with gradient fill, `rememberTextMeasurer()` axis labels, and drag/tap callouts.
-- **`NekoHeatmapGrid`**: 7-row by 52-week daily intensity grid mapped to 5 `MaterialTheme.colorScheme.primary` alpha levels.
+- **`NekoLineChart`**: Takes `@Immutable data class ChartPoint(val label: String, val value: Float)`. Draws a smooth polyline with gradient fill, `rememberTextMeasurer()` axis labels, and `pointerInput` tap/horizontal-drag callouts.
+- **`NekoHeatmapGrid`**: 7-row by 52-week daily intensity grid mapped to 5 `MaterialTheme.colorScheme.primary` alpha levels (levels `0` to `4`).
 
 All charts use `MaterialTheme.colorScheme`, `org.nekomanga.presentation.theme.Size`, `jp.wasabeef.gap.Gap`, spring entry animations, and TalkBack `semantics` descriptions from `strings.xml`.
 
@@ -140,7 +140,11 @@ All charts use `MaterialTheme.colorScheme`, `org.nekomanga.presentation.theme.Si
 
 Query `reading_history_stats` (`ReadingHistoryStatEntity`) instead of the cascading `history` table. `ReadingHistoryStatEntity` stores `read_date`, `first_read_at`, `last_read_at`, `time_read`, `completed`, `manga_id`, `manga_title`, `chapter_number`, and `scanlator`. Deleting or resetting a chapter in `history` does not erase historical stats.
 
+- **Domain Models (`org.nekomanga.domain.stats`)**:
+  - `DailyReadingRecord(date: LocalDate, chaptersRead: Int, totalDurationMs: Long, intensityLevel: Int)`
+  - `ReadingStreakInfo(currentStreakDays: Int, longestStreakDays: Int, totalActiveDays: Int, streakAtRisk: Boolean)`
 - **52-Week Grid**: Show daily chapters read and duration across 365 days.
+- **Hourly & Day-of-Week Distribution**: Display peak reading hours (`0`–`23`) and day-of-week patterns using `NekoBarChart`.
 - **Streak Engine**: Calculate current streak, longest streak, total active days, and streak-at-risk status.
 - **Day Drill-Down**: Tap any day cell to inspect the matching manga titles, chapter numbers, scanlators, and time read. Use a modal bottom sheet on compact screens and a side-by-side pane on expanded screens.
 
@@ -180,8 +184,8 @@ Tapping any distribution item opens a drill-down sheet or filtered view showing 
 
 ### 3.8 Neko Wrapped (Month-in-Review & Year-in-Review)
 
-Provide a hero Bento card on the dashboard that launches an interactive **Story Carousel** on a dedicated Navigation 3 route (`androidx.navigation3.*`).
-- Support both **Month-in-Review** and **Year-in-Review** recaps powered by `reading_history_stats`.
+Provide a hero Bento card on the dashboard that launches an interactive **Story Carousel** on a dedicated Navigation 3 route (`androidx.navigation3.*`). All metrics compute locally on-device from `reading_history_stats`; no user data leaves the device.
+- Support both **Month-in-Review** and **Year-in-Review** recaps via `NekoYearSummary` (total chapters and completed series, total reading time, top 5 genres, top authors/scanlators, longest streak, biggest reading day, most-read manga with cover and duration, and favorite hour of day).
 - Keep an archive selector for past months and years.
 - Render shareable **9:16** (story) and **16:9** (wide) PNG cards using `rememberGraphicsLayer()` and share them via `FileProvider` and `Intent.ACTION_SEND`.
 

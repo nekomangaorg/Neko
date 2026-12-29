@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary & Vision
 
-Neko started as a dedicated client for [MangaDex](https://mangadex.org). Today, MangaDex acts as the **only metadata provider**, the **primary search engine**, the **catalog discovery index**, and the **primary chapter host**. Secondary reading sources ([Komga](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/source/online/merged/komga/Komga.kt), [Suwayomi](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/source/online/merged/suwayomi/Suwayomi.kt), [WeebCentral](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/source/online/merged/weebcentral/WeebCentral.kt), [Atsumaru](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/source/online/merged/atsumaru/Atsumaru.kt), [Comix](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/source/online/merged/comix/Comix.kt), and [Toonily](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/source/online/merged/toonily/Toonily.kt)) work only as merged sources attached to a parent MangaDex manga record.
+Neko started as a dedicated client for [MangaDex](https://mangadex.org). Today, MangaDex acts as the **only metadata provider**, the **primary search engine**, the **catalog discovery index**, and the **primary chapter host**. Secondary reading sources ([Komga](../../../app/src/main/java/eu/kanade/tachiyomi/source/online/merged/komga/Komga.kt), [Suwayomi](../../../app/src/main/java/eu/kanade/tachiyomi/source/online/merged/suwayomi/Suwayomi.kt), [WeebCentral](../../../app/src/main/java/eu/kanade/tachiyomi/source/online/merged/weebcentral/WeebCentral.kt), [Atsumaru](../../../app/src/main/java/eu/kanade/tachiyomi/source/online/merged/atsumaru/Atsumaru.kt), [Comix](../../../app/src/main/java/eu/kanade/tachiyomi/source/online/merged/comix/Comix.kt), and [Toonily](../../../app/src/main/java/eu/kanade/tachiyomi/source/online/merged/toonily/Toonily.kt)) work only as merged sources attached to a parent MangaDex manga record.
 
 ### The Objective
 This proposal migrates Neko's **primary metadata and search provider** to **[MangaBaka](https://mangabaka.org)**. It also converts **MangaDex into a first-class chapter and merge provider**.
@@ -17,7 +17,7 @@ This proposal migrates Neko's **primary metadata and search provider** to **[Man
 ### Key Architectural Shifts:
 1. **Canonical Series Identity**: Use the **MangaBaka Series ID** (`MangaBakaSeries.id`) as the canonical ID for every series in Neko.
 2. **Universal Search & Catalog Discovery**: Query MangaBaka's REST API (`/v1/series/search`) for in-app search, tag filters, genres, and demographics.
-3. **MangaDex as Primary Merged Chapter Source**: Add MangaDex as a chapter source in Neko's merge engine. Link it automatically using [`MangaMappings`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/util/manga/MangaMappings.kt) and external cross-references.
+3. **MangaDex as Primary Merged Chapter Source**: Add MangaDex as a chapter source in Neko's merge engine. Link it automatically using [`MangaMappings`](../../../app/src/main/java/eu/kanade/tachiyomi/util/manga/MangaMappings.kt) and external cross-references.
 4. **Decoupled Architecture**: Separate metadata (titles, descriptions, localized alt-titles, authors, artists, publishers, demographics, content ratings, related series, recommendations) from chapter hosting and page delivery.
 5. **Zero Data Loss Migration**: Migrate user libraries, read markers, history, categories, bookmarks, and downloads automatically with Room migrations and offline mapping tables.
 
@@ -85,31 +85,31 @@ graph TD
 
 ### 3.1 Manga Identity & Canonical URL Structure
 
-Currently, [`MangaEntity.url`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/database/entity/MangaEntity.kt#L13) and [`SManga.url`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/source/model/SManga.kt) store MangaDex relative paths (for example, `/manga/32d76d19-8a05-4db0-9fc2-e0b0648fe9d0`).
+Currently, [`MangaEntity.url`](../../../app/src/main/java/org/nekomanga/data/database/entity/MangaEntity.kt#L13) and [`SManga.url`](../../../app/src/main/java/eu/kanade/tachiyomi/source/model/SManga.kt) store MangaDex relative paths (for example, `/manga/32d76d19-8a05-4db0-9fc2-e0b0648fe9d0`).
 
 In the proposed schema:
 - **Canonical URL**: Store as `/series/{mangabaka_id}` (for example, `/series/12345`).
-- **Source Identifier**: Store `MangaBaka.ID` (for example, `200L`) in [`MangaEntity.source`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/database/entity/MangaEntity.kt#L12).
+- **Source Identifier**: Store `MangaBaka.ID` (for example, `200L`) in [`MangaEntity.source`](../../../app/src/main/java/org/nekomanga/data/database/entity/MangaEntity.kt#L12).
 - **External Identifiers Mapping**:
   - `MangaEntity.mangadex_id`: Store in a dedicated column or map through the `merge_manga` table.
-  - `anilist_id`, `my_anime_list_id`, `kitsu_id`, `manga_updates_id`, `anime_planet_id`: Populate directly from [`MangaBakaSourceSpecificData`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeriesMetadata.kt#L48).
+  - `anilist_id`, `my_anime_list_id`, `kitsu_id`, `manga_updates_id`, `anime_planet_id`: Populate directly from [`MangaBakaSourceSpecificData`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeriesMetadata.kt#L48).
 
 ### 3.2 Metadata Mapping Model
 
-MangaBaka DTOs in [`org.nekomanga.data.network.mangabaka.dto`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto) provide multilingual metadata:
+MangaBaka DTOs in [`org.nekomanga.data.network.mangabaka.dto`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto) provide multilingual metadata:
 
 | Manga Domain Field | MangaBaka DTO Field | Transformation / Parsing Logic |
 |---|---|---|
-| `title` | [`MangaBakaSeries.titles`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L41) | Select by user language preference: Official EN title $\rightarrow$ Romanized Native $\rightarrow$ Native $\rightarrow$ Secondary. |
+| `title` | [`MangaBakaSeries.titles`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L41) | Select by user language preference: Official EN title $\rightarrow$ Romanized Native $\rightarrow$ Native $\rightarrow$ Secondary. |
 | `altTitles` | `titles`, `secondaryTitles` | Flatten list and join with `Constants.ALT_TITLES_SEPARATOR`. |
-| `author` | [`MangaBakaSeries.authors`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L25) | Join with `authors.joinToString(", ")`. |
-| `artist` | [`MangaBakaSeries.artists`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L26) | Join with `artists.joinToString(", ")`. |
-| `description` | [`MangaBakaSeries.description`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L27) | Map directly. |
-| `status` | [`MangaBakaSeries.status`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L30) | `RELEASING` $\rightarrow$ `ONGOING`, `COMPLETED` $\rightarrow$ `COMPLETED`, `HIATUS` $\rightarrow$ `ON_HIATUS`, `CANCELLED` $\rightarrow$ `CANCELLED`. |
-| `genre` | [`MangaBakaSeries.genresV2`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L42) & `tagsV2` | Flatten genres, tags, and content rating tags. |
-| `thumbnail_url` | [`MangaBakaCover`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaCommonModels.kt#L19) | Select resolution based on quality preference (`x350.x1`, `x250.x1`, or `raw.url`). |
-| `rating` | [`MangaBakaSeries.rating`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L36) | Format Bayesian rating to 2 decimal places. |
-| `seriesType` | [`MangaBakaSeries.type`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L35) | `MANGA`, `MANHWA`, `MANHUA`, `NOVEL`, `OEL`, `OTHER`. |
+| `author` | [`MangaBakaSeries.authors`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L25) | Join with `authors.joinToString(", ")`. |
+| `artist` | [`MangaBakaSeries.artists`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L26) | Join with `artists.joinToString(", ")`. |
+| `description` | [`MangaBakaSeries.description`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L27) | Map directly. |
+| `status` | [`MangaBakaSeries.status`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L30) | `RELEASING` $\rightarrow$ `ONGOING`, `COMPLETED` $\rightarrow$ `COMPLETED`, `HIATUS` $\rightarrow$ `ON_HIATUS`, `CANCELLED` $\rightarrow$ `CANCELLED`. |
+| `genre` | [`MangaBakaSeries.genresV2`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L42) & `tagsV2` | Flatten genres, tags, and content rating tags. |
+| `thumbnail_url` | [`MangaBakaCover`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaCommonModels.kt#L19) | Select resolution based on quality preference (`x350.x1`, `x250.x1`, or `raw.url`). |
+| `rating` | [`MangaBakaSeries.rating`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L36) | Format Bayesian rating to 2 decimal places. |
+| `seriesType` | [`MangaBakaSeries.type`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L35) | `MANGA`, `MANHWA`, `MANHUA`, `NOVEL`, `OEL`, `OTHER`. |
 
 ---
 
@@ -117,13 +117,13 @@ MangaBaka DTOs in [`org.nekomanga.data.network.mangabaka.dto`](file:///run/media
 
 ### 4.1 Search Pipeline Overhaul
 
-Route [`SearchHandler`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/source/online/handlers/SearchHandler.kt) and [`BrowseRepository`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/source/browse/BrowseRepository.kt) to MangaBaka search endpoints.
+Route [`SearchHandler`](../../../app/src/main/java/eu/kanade/tachiyomi/source/online/handlers/SearchHandler.kt) and [`BrowseRepository`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/source/browse/BrowseRepository.kt) to MangaBaka search endpoints.
 
 #### Query Capabilities:
 - **Keyword Search**: Match titles, romanized titles, native titles, and synonyms (`/v1/series/search?q={query}`).
 - **Taxonomy Filtering (Tags V2)**: Support include and exclude filters with MangaBaka Tag IDs (`included_tag_ids`, `excluded_tag_ids`).
-- **Content Rating Filtering**: Filter by `safe`, `suggestive`, `erotica`, and `pornographic` ([`MangaBakaContentRating`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaEnums.kt#L24)).
-- **Media Type Filtering**: Filter by Manga, Manhwa, Manhua, OEL, or Novels ([`MangaBakaMediaType`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaEnums.kt#L32)).
+- **Content Rating Filtering**: Filter by `safe`, `suggestive`, `erotica`, and `pornographic` ([`MangaBakaContentRating`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaEnums.kt#L24)).
+- **Media Type Filtering**: Filter by Manga, Manhwa, Manhua, OEL, or Novels ([`MangaBakaMediaType`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaEnums.kt#L32)).
 - **Publication Status**: Filter by `releasing`, `completed`, `hiatus`, `cancelled`, or `upcoming`.
 - **Publication Year Range**: Filter by start year and end year.
 - **Sorting Options**:
@@ -135,7 +135,7 @@ Route [`SearchHandler`](file:///run/media/nonproto/WD4T/programming/workspace-an
 
 ### 4.2 Explore / Browse Feeds
 
-Update the Home tab in [`BrowseViewModel`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/source/browse/BrowseViewModel.kt) to display a composite feed:
+Update the Home tab in [`BrowseViewModel`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/source/browse/BrowseViewModel.kt) to display a composite feed:
 1. **Trending / Popular Series** (from MangaBaka API)
 2. **Top Rated Series** (from MangaBaka API)
 3. **Recently Added Titles** (from MangaBaka API)
@@ -151,7 +151,7 @@ MangaDex moves from primary database source to **primary chapter source**. Neko 
 - Fast MangaDex@Home chapter page downloads.
 - Language filtering (`filtered_language`) and scanlator group filtering (`filtered_scanlators`).
 - Blocked scanlator group and blocked uploader filters.
-- MangaDex forum comment thread integration ([`thread_id`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/database/entity/MangaEntity.kt#L40)).
+- MangaDex forum comment thread integration ([`thread_id`](../../../app/src/main/java/org/nekomanga/data/database/entity/MangaEntity.kt#L40)).
 - MangaDex user library sync (follows and read chapters).
 
 ### 5.2 Auto-Mapping Engine: Linking MangaBaka to MangaDex
@@ -177,10 +177,10 @@ flowchart TD
 ```
 
 #### Mapping Tiers:
-1. **Tier 1: Offline Database ([`MangaMappings`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/util/manga/MangaMappings.kt))**:
+1. **Tier 1: Offline Database ([`MangaMappings`](../../../app/src/main/java/eu/kanade/tachiyomi/util/manga/MangaMappings.kt))**:
    Neko bundles a precompiled SQLite database (`neko_mapping.db`). It maps MangaBaka IDs (`mb`), MangaDex UUIDs (`mdex`), AniList (`al`), MyAnimeList (`mal`), and MangaUpdates (`mu`). Lookup takes **< 1ms**.
 2. **Tier 2: MangaBaka Series Metadata**:
-   MangaBaka returns external links and source mappings in [`MangaBakaSeries.links`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L39) and [`MangaBakaSeries.source`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L48).
+   MangaBaka returns external links and source mappings in [`MangaBakaSeries.links`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L39) and [`MangaBakaSeries.source`](../../../app/src/main/java/org/nekomanga/data/network/mangabaka/dto/MangaBakaSeries.kt#L48).
 3. **Tier 3: Fuzzy Title Resolution via MangaDex API**:
    For new MangaBaka entries missing from the offline database, Neko queries MangaDex `/manga?title={title}` to find the UUID.
 4. **Tier 4: Manual Merge Search UI**:
@@ -188,7 +188,7 @@ flowchart TD
 
 ### 5.3 Extension of `MergeType`
 
-Extend [`MergeType`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/database/models/MergeMangaImpl.kt#L34) to include MangaDex as an official merge source:
+Extend [`MergeType`](../../../app/src/main/java/eu/kanade/tachiyomi/data/database/models/MergeMangaImpl.kt#L34) to include MangaDex as an official merge source:
 
 ```kotlin
 enum class MergeType(
@@ -244,7 +244,7 @@ A series can combine chapters from **MangaDex** and secondary sources (such as K
 └────────────────────────────────────────────────────────┘
 ```
 
-[`MangaUpdateCoordinator`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaUpdateCoordinator.kt) refreshes metadata from MangaBaka. At the same time, it fetches and combines chapters from MangaDex and all attached merge sources.
+[`MangaUpdateCoordinator`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaUpdateCoordinator.kt) refreshes metadata from MangaBaka. At the same time, it fetches and combines chapters from MangaDex and all attached merge sources.
 
 ---
 
@@ -277,7 +277,7 @@ val MIGRATION_46_47 = object : Migration(46, 47) {
 
 A background `OneTimeWorkRequest` processes all existing library manga:
 1. Extract the MangaDex UUID from `manga.url`.
-2. Look up the MangaBaka ID with [`MangaMappings.getMbId(uuid)`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/util/manga/MangaMappings.kt#L56).
+2. Look up the MangaBaka ID with [`MangaMappings.getMbId(uuid)`](../../../app/src/main/java/eu/kanade/tachiyomi/util/manga/MangaMappings.kt#L56).
 3. If a mapping exists:
    - Set `manga.url` to `/series/${mbId}`.
    - Set `manga.source` to `MangaBaka.ID`.
@@ -287,7 +287,7 @@ A background `OneTimeWorkRequest` processes all existing library manga:
 
 ### 7.3 Backup & Restore Backward Compatibility
 
-Update [`BackupRestorer`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/backup/BackupRestorer.kt) and [`RestoreHelper`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/backup/RestoreHelper.kt) to:
+Update [`BackupRestorer`](../../../app/src/main/java/eu/kanade/tachiyomi/data/backup/BackupRestorer.kt) and [`RestoreHelper`](../../../app/src/main/java/eu/kanade/tachiyomi/data/backup/RestoreHelper.kt) to:
 - Detect legacy backup items where `source == MangaDex.id` and `url` matches `/manga/{uuid}`.
 - Convert each legacy manga record into a MangaBaka entry with a MangaDex merge entry during restore.
 
@@ -297,14 +297,14 @@ Update [`BackupRestorer`](file:///run/media/nonproto/WD4T/programming/workspace-
 
 ### 8.1 Unified Deep Link Routing
 
-Update [`DeepLinkViewModel`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/deepLink/DeepLinkViewModel.kt) to route URLs from all supported platforms:
+Update [`DeepLinkViewModel`](../../../app/src/main/java/org/nekomanga/presentation/screens/deepLink/DeepLinkViewModel.kt) to route URLs from all supported platforms:
 - **MangaBaka Links**: `https://mangabaka.org/series/{id}` $\rightarrow$ Open Manga Details directly with the MangaBaka ID.
 - **MangaDex Links**: `https://mangadex.org/title/{uuid}` $\rightarrow$ Resolve the MangaBaka ID via `MangaMappings.getMbId(uuid)`, attach the MangaDex chapter source, and open Manga Details.
 - **Third-Party Tracker Links**: Resolve AniList, MyAnimeList, and MangaUpdates links to the MangaBaka series entry.
 
 ### 8.2 MangaBaka Tracker Unification
 
-[`MangaBakaApi`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/track/mangabaka/MangaBakaApi.kt) already implements OAuth 2.0 PKCE tracking. This unifies series metadata and user tracking. When a user adds a series to the library, Neko links tracking status by exact ID without fuzzy search.
+[`MangaBakaApi`](../../../app/src/main/java/eu/kanade/tachiyomi/data/track/mangabaka/MangaBakaApi.kt) already implements OAuth 2.0 PKCE tracking. This unifies series metadata and user tracking. When a user adds a series to the library, Neko links tracking status by exact ID without fuzzy search.
 
 ---
 

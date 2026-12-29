@@ -12,7 +12,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> Neko provides curated light/dark themes and Android 12+ Monet dynamic colors via [`Themes.kt`](../../../app/src/main/java/org/nekomanga/presentation/theme/Themes.kt) and [`AppearanceSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AppearanceSettingsScreen.kt). Users cannot currently force true `#000000` AMOLED surfaces across arbitrary dark themes (including Monet), nor generate a custom Material 3 palette from their own seed color.
+> Neko provides curated light/dark themes and Android 12+ Monet dynamic colors via [`Themes.kt`](../../../app/src/main/java/org/nekomanga/domain/theme/Themes.kt) and [`AppearanceSettingsScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/settings/screens/AppearanceSettingsScreen.kt). Users cannot currently force true `#000000` AMOLED surfaces across arbitrary dark themes (including Monet), nor generate a custom Material 3 palette from their own seed color.
 >
 > **What This Proposal Adds:**
 > This proposal adds (1) a global **Pure Black (AMOLED)** dark-mode switch that transforms any dark `ColorScheme` to true `#000000` background surfaces, and (2) a **Custom Theme Builder** using Material 3 tonal palette generation from a user-selected seed color with copyable/shareable theme codes.
@@ -59,7 +59,7 @@ Add preferences to [`PreferencesHelper.kt`](../../../app/src/main/java/eu/kanade
 - `amoledDarkMode()` (`Boolean`, default `false`).
 - `customThemePrimarySeed()` (`Int`, ARGB color int, default Neko brand accent).
 - `customThemeSecondarySeed()` (`Int?` / `0`, optional override).
-- Add `Themes.Custom` to [`Themes.kt`](../../../app/src/main/java/org/nekomanga/presentation/theme/Themes.kt).
+- Add `Themes.Custom` to [`Themes.kt`](../../../app/src/main/java/org/nekomanga/domain/theme/Themes.kt).
 
 ### 3.2 Pure Black `ColorScheme.toAmoledDark()` Transform
 

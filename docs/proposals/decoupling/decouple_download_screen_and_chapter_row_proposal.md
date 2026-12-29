@@ -15,7 +15,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`DownloadScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadScreen.kt#L48-L65) and [`DownloadChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadChapterRow.kt#L100-L180):
+> In [`DownloadScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/download/DownloadScreen.kt#L48-L65) and [`DownloadChapterRow.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/download/DownloadChapterRow.kt#L100-L180):
 > - **In-Composable Grouping & Scanlator Parsing**:
 >   ```kotlin
 >   // DownloadScreen.kt: Lines 57–63
@@ -38,7 +38,7 @@
 >   ```
 >   The row checks `Download.State.QUEUE` from `eu.kanade.tachiyomi.data.download.model.Download` to choose the progress indicator animation.
 > - **Allocation of Dropdown Menus on Recomposition**:
->   In [`DownloadChapterRow.kt:L185-L250`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadChapterRow.kt#L185-L250), `getDropDownItems(...)` allocates a multi-level list of `SimpleDropDownItem.Parent` and `SimpleDropDownItem.Action` objects with nested closures on every recomposition.
+>   In [`DownloadChapterRow.kt:L185-L250`](../../../app/src/main/java/org/nekomanga/presentation/screens/download/DownloadChapterRow.kt#L185-L250), `getDropDownItems(...)` allocates a multi-level list of `SimpleDropDownItem.Parent` and `SimpleDropDownItem.Action` objects with nested closures on every recomposition.
 >
 > **What This Proposal Solves:**
 > Move scanlator grouping into `DownloadViewModel` or a domain interactor. Map items into an immutable `DownloadScreenUiModel`. Replace `Download.State` checks with `DownloadDisplayState`. Avoid repeated menu allocations.
@@ -50,7 +50,7 @@
 Jetpack Compose screens must handle only visual rendering and layout. Grouping collections, parsing scanlators with `MergeType`, and reading download engine states couples UI code to the data layer. It also increases recomposition overhead.
 
 ### The Objective
-Decouple [`DownloadScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadScreen.kt) and [`DownloadChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadChapterRow.kt):
+Decouple [`DownloadScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/download/DownloadScreen.kt) and [`DownloadChapterRow.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/download/DownloadChapterRow.kt):
 1. Hoist `groupBy` logic to `DownloadViewModel` and emit pre-grouped section models.
 2. Define an immutable `DownloadRowUiModel` with pre-computed progress, formatted titles, and display states.
 3. Decouple the progress indicator from `Download.State` with `DownloadDisplayState` (`Queued`, `Downloading(progress)`, `Error`).
@@ -194,14 +194,14 @@ fun DownloadChapterRow(
 
 ## 5. Technical Footprint & Integration
 
-1. **[`DownloadScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadScreen.kt)**:
+1. **[`DownloadScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/download/DownloadScreen.kt)**:
    - Remove lines 57–63 (`remember(downloads) { downloads.groupBy { ... } }`).
    - Accept `DownloadScreenUiModel` instead of `List<DownloadItem>`.
-2. **[`DownloadChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/download/DownloadChapterRow.kt)**:
+2. **[`DownloadChapterRow.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/download/DownloadChapterRow.kt)**:
    - Remove `import eu.kanade.tachiyomi.data.download.model.Download`.
    - Replace `download: DownloadItem` with `DownloadRowUiModel`.
    - Hoist or memoize dropdown actions.
-3. **[`FeedViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/feed/FeedViewModel.kt)** (or `DownloadViewModel`):
+3. **[`FeedViewModel.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/feed/FeedViewModel.kt)** (or `DownloadViewModel`):
    - Group items in `StateFlow` by combining downloads and scanlator data.
 4. **New Previews**: Add `@Preview`s for `DownloadChapterRow` in Queued, Downloading, and Error states.
 

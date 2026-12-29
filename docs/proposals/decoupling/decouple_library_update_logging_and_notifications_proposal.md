@@ -16,7 +16,7 @@
 ## 📌 Codebase Audit & Background
 
 ### 1. The Incident: PR #3404 Crash Origin
-During library updates in [`LibraryUpdateJob.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateJob.kt#L763-L784), writing the error log file can fail (disk full, null external cache, or permission errors). The method caught `Exception` and returned `File("")`:
+During library updates in [`LibraryUpdateJob.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateJob.kt#L763-L784), writing the error log file can fail (disk full, null external cache, or permission errors). The method caught `Exception` and returned `File("")`:
 ```kotlin
 private fun writeErrorFile(errors: Map<String, String?>, fileName: String = "errors"): File {
     try {
@@ -31,7 +31,7 @@ private fun writeErrorFile(errors: Map<String, String?>, fileName: String = "err
     return File("") // <--- Root Trigger
 }
 ```
-The caller in [`LibraryUpdateJob.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateJob.kt#L734) then ran:
+The caller in [`LibraryUpdateJob.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateJob.kt#L734) then ran:
 ```kotlin
 val errorFile = writeErrorFile(...)
 notifier.showUpdateErrorNotification(
@@ -39,19 +39,19 @@ notifier.showUpdateErrorNotification(
     errorFile.getUriCompat(context), // <--- Crash Point
 )
 ```
-`File("")` resolves to a relative path without a root mapping in [`provider_paths.xml`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/res/xml/provider_paths.xml). [`FileExtensions.getUriCompat()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/util/storage/FileExtensions.kt#L14) called `FileProvider.getUriForFile()`, which threw:
+`File("")` resolves to a relative path without a root mapping in [`provider_paths.xml`](../../../app/src/main/res/xml/provider_paths.xml). [`FileExtensions.getUriCompat()`](../../../app/src/main/java/eu/kanade/tachiyomi/util/storage/FileExtensions.kt#L14) called `FileProvider.getUriForFile()`, which threw:
 ```
 java.lang.IllegalArgumentException: Failed to find configured root that contains /
 ```
 This unhandled exception crashed `finishUpdates()`:
 1. `notifier.showUpdateErrorNotification()` and `notifier.showUpdateSkippedNotification()` never showed.
 2. `failedUpdates.clear()` and `skippedUpdates.clear()` did not run.
-3. [`notifier.cancelProgressNotification()`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateJob.kt#L753) did not run. The "Updating library..." notification stayed stuck in the status bar.
+3. [`notifier.cancelProgressNotification()`](../../../app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateJob.kt#L753) did not run. The "Updating library..." notification stayed stuck in the status bar.
 
 ---
 
 ### 2. Flaws in PR #3404's Partial Fix
-PR #3404 changed `writeErrorFile` to return `null` on failure. It also made the URI nullable in [`LibraryUpdateNotifier.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateNotifier.kt) and hid the "Open log" action when null. 
+PR #3404 changed `writeErrorFile` to return `null` on failure. It also made the URI nullable in [`LibraryUpdateNotifier.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateNotifier.kt) and hid the "Open log" action when null. 
 
 This prevents the `File("")` crash, but five architectural flaws remain in production:
 
@@ -66,7 +66,7 @@ This prevents the `File("")` crash, but five architectural flaws remain in produ
    ```
    `writeErrorFile` catches `Exception`, but `errorFile?.getUriCompat(context)` runs outside any `try-catch`. If `FileProvider` cannot resolve the file path (such as secondary storage or custom ROM paths), `getUriCompat` throws `IllegalArgumentException` and crashes `finishUpdates()`.
 2. **Unaddressed Root Cause (`externalCacheDir` Nullability)**:
-   In [`ContextExtensions.kt#L411-L418`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/util/system/ContextExtensions.kt#L411-L418):
+   In [`ContextExtensions.kt#L411-L418`](../../../app/src/main/java/eu/kanade/tachiyomi/util/system/ContextExtensions.kt#L411-L418):
    ```kotlin
    fun Context.createFileInCacheDir(name: String): File {
        val file = File(externalCacheDir, name) // externalCacheDir can be NULL!
@@ -83,7 +83,7 @@ This prevents the `File("")` crash, but five architectural flaws remain in produ
    ```kotlin
    intent.action = DeepLinks.Actions.RecentlyUpdated
    ```
-   In [`MainActivity.kt#L307-L411`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/main/MainActivity.kt#L307-L411), `DeepLinks.Actions.RecentlyUpdated` is unhandled. The intent opens the home screen without showing any details.
+   In [`MainActivity.kt#L307-L411`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/main/MainActivity.kt#L307-L411), `DeepLinks.Actions.RecentlyUpdated` is unhandled. The intent opens the home screen without showing any details.
 5. **Duplicate Notification Code**:
    `showUpdateErrorNotification` and `showUpdateSkippedNotification` are identical 28-line methods. PR #3397 copies this block a third time for "Unavailable chapters".
 
@@ -144,7 +144,7 @@ flowchart TD
 
 ### 3.1 Robust Storage Directory Resolution (`ContextExtensions.kt`)
 
-Update [`Context.createFileInCacheDir`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/util/system/ContextExtensions.kt#L411-L418) to handle multi-user and restricted storage profiles:
+Update [`Context.createFileInCacheDir`](../../../app/src/main/java/eu/kanade/tachiyomi/util/system/ContextExtensions.kt#L411-L418) to handle multi-user and restricted storage profiles:
 
 ```kotlin
 /**
@@ -165,7 +165,7 @@ fun Context.createFileInCacheDir(name: String): File {
 }
 ```
 
-Both `cacheDir` (`<cache-path name="cache_files" path="."/>`) and `externalCacheDir` (`<external-cache-path name="ext_cache_files" path="."/>`) are registered in [`provider_paths.xml`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/res/xml/provider_paths.xml). `FileProvider` works with both paths.
+Both `cacheDir` (`<cache-path name="cache_files" path="."/>`) and `externalCacheDir` (`<external-cache-path name="ext_cache_files" path="."/>`) are registered in [`provider_paths.xml`](../../../app/src/main/res/xml/provider_paths.xml). `FileProvider` works with both paths.
 
 ---
 
@@ -359,12 +359,12 @@ flowchart LR
 ```
 
 ### Phase 1: Storage Fallback & Safe URI Generation
-1. Update `Context.createFileInCacheDir` in [`ContextExtensions.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/util/system/ContextExtensions.kt) to fall back to `cacheDir` when `externalCacheDir` is null.
-2. Replace `writeErrorFile` in [`LibraryUpdateJob.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateJob.kt) with `writeErrorFileToUri`. Wrap file writing and `getUriCompat()` inside one `try-catch` block.
+1. Update `Context.createFileInCacheDir` in [`ContextExtensions.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/util/system/ContextExtensions.kt) to fall back to `cacheDir` when `externalCacheDir` is null.
+2. Replace `writeErrorFile` in [`LibraryUpdateJob.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateJob.kt) with `writeErrorFileToUri`. Wrap file writing and `getUriCompat()` inside one `try-catch` block.
 3. Wrap update teardown in a `finally` block to cancel progress and clear maps.
 
 ### Phase 2: Deduplicate `LibraryUpdateNotifier`
-1. Extract a private `showStatusNotification()` helper in [`LibraryUpdateNotifier.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateNotifier.kt).
+1. Extract a private `showStatusNotification()` helper in [`LibraryUpdateNotifier.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/data/library/LibraryUpdateNotifier.kt).
 2. Call `setAutoCancel(true)` on notification builders.
 3. Show `R.string.tap_to_see_details` only when `uri != null`.
 

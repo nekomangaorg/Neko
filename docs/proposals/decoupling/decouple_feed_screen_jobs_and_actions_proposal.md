@@ -15,7 +15,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt#L144-L198), UI composables manage background jobs, duplicate domain checks, and pass raw `StateFlow` instances:
+> In [`FeedScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt#L144-L198), UI composables manage background jobs, duplicate domain checks, and pass raw `StateFlow` instances:
 > - **Lines 144–156 (`downloadClick`)**:
 >   Duplicates domain rules and hardcoded toast messages across screens:
 >   ```kotlin
@@ -49,7 +49,7 @@
 Passing `StateFlow` objects into nested composables limits UI reuse. It forces child composables to handle reactive streams and risks background collection when not lifecycle-aware. Copying validation checks for unsupported scanlator groups between `MangaScreen` and `FeedScreen` also causes bug drift.
 
 ### The Objective
-Decouple [`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt):
+Decouple [`FeedScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt):
 1. Delegate library update execution (`startNow` and `stop`) to `FeedViewModel`.
 2. Reuse chapter download validation across screens.
 3. Hoist all `StateFlow` collection to `FeedScreen` with `collectAsStateWithLifecycle()`.
@@ -157,8 +157,8 @@ No `StateFlow` types pass into `FeedWrapper`. The child composable becomes state
 
 ## 5. Technical Footprint & Integration
 
-1. **[`FeedScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt)**: Replace `collectAsState()` with `collectAsStateWithLifecycle()`. Remove `LibraryUpdateJob` imports and the download validation branch.
-2. **[`FeedViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/feed/FeedViewModel.kt)**: Implement `toggleLibraryUpdate(start: Boolean)` and inject `ValidateChapterDownloadUseCase`.
+1. **[`FeedScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/FeedScreen.kt)**: Replace `collectAsState()` with `collectAsStateWithLifecycle()`. Remove `LibraryUpdateJob` imports and the download validation branch.
+2. **[`FeedViewModel.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/feed/FeedViewModel.kt)**: Implement `toggleLibraryUpdate(start: Boolean)` and inject `ValidateChapterDownloadUseCase`.
 
 ---
 

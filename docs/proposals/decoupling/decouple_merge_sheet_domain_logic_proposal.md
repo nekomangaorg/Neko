@@ -15,12 +15,12 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`MergeSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt), the sheet composable accesses the dependency injection container directly:
+> In [`MergeSheet.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt), the sheet composable accesses the dependency injection container directly:
 > - Line 140: `MergeType.getSource(mergedManga.mergeType, Injekt.get())` in `MergedItem` `onOpenWebView`.
 > - Line 207: `MergeType.getSource(validMergeType, Injekt.get())` in `MergeLogo` `onLongClick`.
 > - Line 247: `MergeType.getSource(selectedMergeType, Injekt.get())` in `SuccessResults` `mergeMangaLongClick`.
 >
-> Also, [`MergeSelectionSheet`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt#L159-L230) runs domain business logic inside Compose:
+> Also, [`MergeSelectionSheet`](../../../app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt#L159-L230) runs domain business logic inside Compose:
 > - Calculates active merge IDs and filters merge types using the `multiMerge` rule:
 >   ```kotlin
 >   val mergedTypeIds = isMergedManga.mergedMangaList.map { it.mergeType.id }.toSet()
@@ -38,7 +38,7 @@
 Jetpack Compose composables must only render UI state. They must not call service locators or run business filters. Calling `Injekt.get<SourceManager>()` in a Composable breaks Android Studio `@Preview`. It also blocks unit tests and couples the UI to data source classes.
 
 ### The Objective
-Decouple [`MergeSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt) from domain dependencies:
+Decouple [`MergeSheet.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt) from domain dependencies:
 1. Remove all `Injekt.get()` calls from Compose lambdas.
 2. Move merge availability filtering (`multiMerge` rules) into a UseCase.
 3. Pass resolved URLs and event callbacks (`onOpenSourceUrl(url, title)`) instead of resolving sources on the UI thread.
@@ -138,7 +138,7 @@ class GetAvailableMergeSourcesUseCase(
 
 ### 4.1 Stateless Composable Signature
 
-Refactor [`MergeSheet`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt) to accept resolved models and plain event callbacks:
+Refactor [`MergeSheet`](../../../app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt) to accept resolved models and plain event callbacks:
 
 ```kotlin
 @Composable
@@ -165,9 +165,9 @@ fun MergeSheet(
 
 ## 5. Technical Footprint & Integration
 
-1. **[`MergeSheet.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt)**: Remove all `Injekt.get()` and business filtering.
-2. **[`MangaConstants.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaConstants.kt)**: Update `MangaScreenMergeState` to wrap pre-computed UI models.
-3. **[`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**: Inject `GetAvailableMergeSourcesUseCase` and compute `MergeSheetUiState`.
+1. **[`MergeSheet.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/sheets/MergeSheet.kt)**: Remove all `Injekt.get()` and business filtering.
+2. **[`MangaConstants.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaConstants.kt)**: Update `MangaScreenMergeState` to wrap pre-computed UI models.
+3. **[`MangaViewModel.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**: Inject `GetAvailableMergeSourcesUseCase` and compute `MergeSheetUiState`.
 4. **New Preview**: Add `MergeSheetPreview` with mock states for zero, one, and multiple merged sources.
 
 ---

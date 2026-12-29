@@ -15,7 +15,7 @@
 
 > [!NOTE]
 > **Current Codebase Baseline:**
-> In [`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt#L298-L364), Composable callback lambdas run domain rules and entity conversions:
+> In [`MangaScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt#L298-L364), Composable callback lambdas run domain rules and entity conversions:
 > - **Lines 298–310 (`chapterActions.download`)**: Checks `MdConstants.UnsupportedOfficialGroupList.contains(chapter.scanlator)` and shows hardcoded toasts.
 > - **Lines 314–351 (`openNext` and `open`)**:
 >   1. Convert domain chapter to legacy database model: `simpleChapter.toDbChapter()`.
@@ -23,7 +23,7 @@
 >   3. Check scanlator blacklists: `MdConstants.UnsupportedOfficialGroupList.contains(...)`.
 >   4. Check download status via domain service: `chapter.isAvailable(mangaViewModel.downloadManager, manga)`.
 >   5. Launch `ReaderActivity.newIntent(context, manga, chapter)` inside the Composable lambda with hardcoded toast strings.
-> - In [`ChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/ChapterRow.kt#L172-L255), each list row:
+> - In [`ChapterRow.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/ChapterRow.kt#L172-L255), each list row:
 >   - Builds dropdown menus dynamically inside `remember` blocks.
 >   - Runs date formatting (`ChapterUtil.relativeDate`), plural resolution (`R.plurals.pages_left`), and domain checks (`isMergedChapter()`, `isLocalSource()`) on the UI thread during rendering.
 >
@@ -37,7 +37,7 @@
 The chapter list item renders frequently in a manga reader app. Running `toDbChapter()`, checking `DownloadManager` availability, and formatting plurals on every scroll lowers frame rates. It also spreads domain rules across Compose callbacks.
 
 ### The Objective
-Decouple [`ChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/ChapterRow.kt) and [`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt):
+Decouple [`ChapterRow.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/ChapterRow.kt) and [`MangaScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt):
 1. Move chapter availability and scanlator checks from Compose into `OpenChapterUseCase`.
 2. Remove legacy database conversions (`toDbChapter()`) from presentation layers.
 3. Define an immutable `ChapterRowUiModel` with pre-formatted strings, badges, and action states.
@@ -193,9 +193,9 @@ when (event) {
 
 ## 5. Technical Footprint & Integration
 
-1. **[`ChapterRow.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/components/ChapterRow.kt)**: Replace 8 lambda callbacks with one `(ChapterUiAction) -> Unit` callback. Accept `ChapterRowUiModel`.
-2. **[`MangaScreen.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt)**: Remove lines 298–364. Route chapter opening and downloads to `MangaViewModel`.
-3. **[`MangaViewModel.kt`](file:///run/media/nonproto/WD4T/programming/workspace-android/Neko/app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**: Inject `OpenChapterUseCase` and emit `OpenReader` events.
+1. **[`ChapterRow.kt`](../../../app/src/main/java/org/nekomanga/presentation/components/ChapterRow.kt)**: Replace 8 lambda callbacks with one `(ChapterUiAction) -> Unit` callback. Accept `ChapterRowUiModel`.
+2. **[`MangaScreen.kt`](../../../app/src/main/java/org/nekomanga/presentation/screens/MangaScreen.kt)**: Remove lines 298–364. Route chapter opening and downloads to `MangaViewModel`.
+3. **[`MangaViewModel.kt`](../../../app/src/main/java/eu/kanade/tachiyomi/ui/manga/MangaViewModel.kt)**: Inject `OpenChapterUseCase` and emit `OpenReader` events.
 4. **New UseCase**: Add `OpenChapterUseCaseTest` to test all availability and official group branches.
 
 ---
