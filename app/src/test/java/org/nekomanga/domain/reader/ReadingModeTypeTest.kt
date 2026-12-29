@@ -38,6 +38,32 @@ class ReadingModeTypeTest {
     }
 
     @Test
+    fun `given ReadingModeType preferences when calling getNextReadingMode then advances and wraps around`() {
+        // Given / When / Then
+        assertEquals(
+            ReadingModeType.LEFT_TO_RIGHT,
+            ReadingModeType.getNextReadingMode(ReadingModeType.DEFAULT.flagValue),
+        )
+        assertEquals(
+            ReadingModeType.RIGHT_TO_LEFT,
+            ReadingModeType.getNextReadingMode(ReadingModeType.LEFT_TO_RIGHT.flagValue),
+        )
+        assertEquals(
+            ReadingModeType.VERTICAL,
+            ReadingModeType.getNextReadingMode(ReadingModeType.RIGHT_TO_LEFT.flagValue),
+        )
+        assertEquals(
+            ReadingModeType.WEBTOON,
+            ReadingModeType.getNextReadingMode(ReadingModeType.VERTICAL.flagValue),
+        )
+        assertEquals(
+            ReadingModeType.DEFAULT,
+            ReadingModeType.getNextReadingMode(ReadingModeType.WEBTOON.flagValue),
+        )
+        assertEquals(ReadingModeType.LEFT_TO_RIGHT, ReadingModeType.getNextReadingMode(-1))
+    }
+
+    @Test
     fun `given ReadingModeType preferences when checking isPagerType and isWebtoonType then classifies accurately`() {
         // Given
         val pagerModes =

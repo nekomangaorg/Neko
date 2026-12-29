@@ -42,7 +42,7 @@ fun LibraryFilterType.stringRes(): Int? {
     }
 }
 
-fun LibraryFilterType.UiText(): UiText {
+fun LibraryFilterType.toUiText(): UiText {
     val res = stringRes()
     return if (res != null) {
         UiText.StringResource(res)

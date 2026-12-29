@@ -32,7 +32,7 @@ import org.nekomanga.domain.library.filter.FilterUnread
 import org.nekomanga.domain.library.filter.LibraryFilterType
 import org.nekomanga.presentation.components.icons.CollapseAllIcon
 import org.nekomanga.presentation.components.icons.ExpandAllIcon
-import org.nekomanga.presentation.screens.library.filter.UiText
+import org.nekomanga.presentation.screens.library.filter.toUiText
 import org.nekomanga.presentation.theme.Size
 
 @Composable
@@ -187,7 +187,7 @@ private fun ConnectedToggleButtons(
                         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     },
             ) {
-                Text(buttonFilterType.UiText().asString())
+                Text(buttonFilterType.toUiText().asString())
             }
         }
     }

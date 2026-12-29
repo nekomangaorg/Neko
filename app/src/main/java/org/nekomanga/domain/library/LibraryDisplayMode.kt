@@ -12,7 +12,7 @@ sealed interface LibraryDisplayMode {
         return when (this) {
             is List -> 0
             is CompactGrid -> 1
-            else -> 2
+            is ComfortableGrid -> 2
         }
     }
 

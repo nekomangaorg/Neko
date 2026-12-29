@@ -10,7 +10,7 @@ fun LibraryDisplayMode.stringRes(): Int {
     return when (this) {
         is LibraryDisplayMode.List -> R.string.list
         is LibraryDisplayMode.CompactGrid -> R.string.compact_grid
-        else -> R.string.comfortable_grid
+        is LibraryDisplayMode.ComfortableGrid -> R.string.comfortable_grid
     }
 }
 
