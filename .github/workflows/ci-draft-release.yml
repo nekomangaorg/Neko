@@ -113,11 +113,12 @@ jobs:
 
       - name: Get previous release
         id: last_release
-        uses: pozetroninc/github-action-get-latest-release@5ac6001ed175b443484c81ab32a20e12132be99c # master
-        with:
-          repository: ${{ github.repository }}
-          excludes: 'prerelease,draft'
-          token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          prev_tag=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          echo "release=$prev_tag" >> "$GITHUB_OUTPUT"
 
       - name: Generate Custom Changelog
         id: custom_changelog
@@ -129,6 +130,10 @@ jobs:
           chmod +x ./.github/scripts/generate_changelog.sh
           current_sha=$(git rev-parse --short HEAD)
           echo "CURRENT_SHA=$current_sha" >> "$GITHUB_ENV"
+          if [ -z "$PREV_RELEASE_TAG" ]; then
+            echo "Failed to resolve previous release tag" >&2
+            exit 1
+          fi
           prev_release_sha=$(git rev-list -n 1 "$PREV_RELEASE_TAG")
           echo "The previous release SHA is: -->$prev_release_sha<--"
           echo "The current SHA is: -->$current_sha<--"
