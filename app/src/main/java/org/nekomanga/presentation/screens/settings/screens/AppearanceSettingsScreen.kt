@@ -1,54 +1,46 @@
 package org.nekomanga.presentation.screens.settings.screens
 
-import android.content.Context
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.core.app.ActivityCompat
-import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import eu.kanade.tachiyomi.util.system.getActivity
+import eu.kanade.tachiyomi.ui.setting.AppearanceSettingsUiState
 import org.nekomanga.R
 import org.nekomanga.domain.details.BackdropSize
 import org.nekomanga.domain.details.ChapterSwipeAction
 import org.nekomanga.domain.details.MangaDetailsPreferences
-import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.navigation.SideNavAlignment
 import org.nekomanga.domain.navigation.SideNavMode
+import org.nekomanga.domain.theme.Themes
 import org.nekomanga.presentation.components.theme.ThemeFollowSystemSwitch
 import org.nekomanga.presentation.components.theme.ThemeSelector
-import org.nekomanga.presentation.extensions.collectAsState
 import org.nekomanga.presentation.screens.settings.Preference
 import org.nekomanga.presentation.screens.settings.widgets.SearchTerm
 import org.nekomanga.presentation.theme.Size
-import org.nekomanga.presentation.theme.nightMode
 
 internal class AppearanceSettingsScreen(
     incognitoMode: Boolean,
     val mangaDetailsPreferences: MangaDetailsPreferences,
-    val libraryPreferences: LibraryPreferences,
-    val preferences: PreferencesHelper,
+    val uiState: AppearanceSettingsUiState,
+    val onThemeSelected: (Themes, Boolean) -> Unit,
+    val onFollowSystemThemeChanged: (Boolean) -> Unit,
+    val onUseVividColorHeadersChanged: (Boolean) -> Unit,
+    val onSideNavIconAlignmentChanged: (SideNavAlignment) -> Unit,
+    val onSideNavModeChanged: (SideNavMode) -> Unit,
     onNavigationIconClick: (() -> Unit)?,
 ) : SearchableSettings(onNavigationIconClick, incognitoMode) {
     override fun getTitleRes(): Int = R.string.appearance
 
     @Composable
     override fun getPreferences(): List<Preference> {
-
-        val context = LocalContext.current
-
-        val nightMode by preferences.nightMode().collectAsState()
-
-        return listOf(appearanceGroup(nightMode), detailGroup(), navigationGroup(context))
+        return listOf(appearanceGroup(), detailGroup(), navigationGroup())
     }
 
     @Composable
-    fun appearanceGroup(nightMode: Int): Preference.PreferenceGroup {
+    fun appearanceGroup(): Preference.PreferenceGroup {
         return Preference.PreferenceGroup(
             title = stringResource(R.string.app_theme),
             preferenceItems =
@@ -58,8 +50,9 @@ internal class AppearanceSettingsScreen(
                         content = {
                             ThemeSelector(
                                 modifier = Modifier.fillMaxWidth(),
-                                preferences = preferences,
+                                currentTheme = uiState.selectedLightTheme,
                                 darkThemeSelector = false,
+                                onThemeChange = { theme -> onThemeSelected(theme, false) },
                             )
                         },
                     ),
@@ -68,8 +61,9 @@ internal class AppearanceSettingsScreen(
                         content = {
                             ThemeSelector(
                                 modifier = Modifier.fillMaxWidth(),
-                                preferences = preferences,
+                                currentTheme = uiState.selectedDarkTheme,
                                 darkThemeSelector = true,
+                                onThemeChange = { theme -> onThemeSelected(theme, true) },
                             )
                         },
                     ),
@@ -87,14 +81,18 @@ internal class AppearanceSettingsScreen(
                                     MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Normal,
                                     ),
-                                nightMode = nightMode,
-                                nightModePreference = preferences.nightMode(),
+                                nightMode = uiState.nightMode,
+                                onToggle = onFollowSystemThemeChanged,
                             )
                         },
                     ),
-                    Preference.PreferenceItem.SwitchPreference(
+                    Preference.PreferenceItem.BasicSwitchPreference(
                         title = stringResource(R.string.use_vivid_colors_for_headers),
-                        pref = preferences.useVividColorHeaders(),
+                        checked = uiState.useVividColorHeaders,
+                        onValueChanged = { enabled ->
+                            onUseVividColorHeadersChanged(enabled)
+                            true
+                        },
                     ),
                 ),
         )
@@ -163,13 +161,13 @@ internal class AppearanceSettingsScreen(
     }
 
     @Composable
-    fun navigationGroup(context: Context): Preference.PreferenceGroup {
+    fun navigationGroup(): Preference.PreferenceGroup {
         return Preference.PreferenceGroup(
             title = stringResource(R.string.navigation),
             preferenceItems =
                 listOf(
-                    Preference.PreferenceItem.ListPreference(
-                        pref = preferences.sideNavIconAlignment(),
+                    Preference.PreferenceItem.BasicListPreference(
+                        value = uiState.sideNavIconAlignment,
                         title = stringResource(R.string.side_nav_icon_alignment),
                         entries =
                             mapOf(
@@ -177,9 +175,13 @@ internal class AppearanceSettingsScreen(
                                 SideNavAlignment.Center to stringResource(R.string.center),
                                 SideNavAlignment.Bottom to stringResource(R.string.bottom),
                             ),
+                        onValueChanged = { alignment ->
+                            onSideNavIconAlignmentChanged(alignment)
+                            true
+                        },
                     ),
-                    Preference.PreferenceItem.ListPreference(
-                        pref = preferences.sideNavMode(),
+                    Preference.PreferenceItem.BasicListPreference(
+                        value = uiState.sideNavMode,
                         title = stringResource(R.string.use_side_navigation),
                         entries =
                             mapOf(
@@ -187,10 +189,8 @@ internal class AppearanceSettingsScreen(
                                 SideNavMode.Never to stringResource(R.string.never),
                                 SideNavMode.Always to stringResource(R.string.always),
                             ),
-                        onValueChanged = {
-                            context.getActivity()?.let { activity ->
-                                ActivityCompat.recreate(activity)
-                            }
+                        onValueChanged = { mode ->
+                            onSideNavModeChanged(mode)
                             true
                         },
                     ),

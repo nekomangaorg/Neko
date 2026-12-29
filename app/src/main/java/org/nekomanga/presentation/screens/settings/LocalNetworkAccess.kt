@@ -9,6 +9,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
@@ -16,7 +17,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import eu.kanade.tachiyomi.data.database.models.MergeType
-import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.util.system.getActivity
 import eu.kanade.tachiyomi.util.system.hasPermission
 
@@ -130,14 +130,19 @@ internal class LocalNetworkAccess(
 }
 
 /**
- * The [LocalNetworkAccess] of the current screen, checked again on each resume. [preferences] keeps
- * whether Neko has asked for the permission, across screens and restarts.
+ * The [LocalNetworkAccess] of the current screen, checked again on each resume.
+ * [hasRequestedLocalNetworkAccess] reports whether Neko has asked for the permission across screens
+ * and restarts, and [onMarkLocalNetworkAccessRequested] saves that state.
  */
 @Composable
-internal fun rememberLocalNetworkAccess(preferences: PreferencesHelper): LocalNetworkAccess {
+internal fun rememberLocalNetworkAccess(
+    hasRequestedLocalNetworkAccess: Boolean,
+    onMarkLocalNetworkAccessRequested: () -> Unit,
+): LocalNetworkAccess {
     val context = LocalContext.current
+    val currentHasRequested by rememberUpdatedState(hasRequestedLocalNetworkAccess)
+    val currentOnMarkRequested by rememberUpdatedState(onMarkLocalNetworkAccessRequested)
     val access = remember {
-        val requested = preferences.hasRequestedLocalNetworkAccess()
         LocalNetworkAccess.create(
             sdkInt = Build.VERSION.SDK_INT,
             isGranted = { context.hasPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) },
@@ -149,8 +154,8 @@ internal fun rememberLocalNetworkAccess(preferences: PreferencesHelper): LocalNe
                     )
                 } ?: false
             },
-            wasRequested = { requested.get() },
-            markRequested = { requested.set(true) },
+            wasRequested = { currentHasRequested },
+            markRequested = { currentOnMarkRequested() },
         )
     }
     val lifecycleOwner = LocalLifecycleOwner.current

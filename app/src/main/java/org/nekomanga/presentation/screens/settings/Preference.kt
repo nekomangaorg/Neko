@@ -90,22 +90,30 @@ sealed class Preference {
             ) = subtitleProvider(value as T, entries as Map<T, String>)
         }
 
-        /** [ListPreference] but with no connection to a [PreferenceData] */
-        data class BasicListPreference(
-            val value: String,
+        /** [ListPreference] with no connection to a [PreferenceData]. */
+        @Suppress("UNCHECKED_CAST")
+        data class BasicListPreference<T>(
+            val value: T,
             override val title: String,
             override val subtitle: String? = "%s",
-            val subtitleProvider:
-                @Composable
-                (value: String, entries: Map<String, String>) -> String? =
+            val subtitleProvider: @Composable (value: T, entries: Map<T, String>) -> String? =
                 { v, e ->
                     formatListPreferenceSubtitle(subtitle, e[v])
                 },
             override val icon: ImageVector? = null,
             override val enabled: Boolean = true,
-            override val onValueChanged: suspend (newValue: String) -> Boolean = { true },
-            val entries: Map<String, String>,
-        ) : PreferenceItem<String>()
+            override val onValueChanged: suspend (newValue: T) -> Boolean = { true },
+            val entries: Map<T, String>,
+        ) : PreferenceItem<T>() {
+            internal suspend fun internalOnValueChanged(newValue: Any) =
+                onValueChanged(newValue as T)
+
+            @Composable
+            internal fun internalSubtitleProvider(
+                value: Any?,
+                entries: Map<out Any?, String>,
+            ) = subtitleProvider(value as T, entries as Map<T, String>)
+        }
 
         /**
          * A [PreferenceItem] that displays a list of entries as a dialog. Multiple entries can be
@@ -113,6 +121,28 @@ sealed class Preference {
          */
         data class MultiSelectListPreference(
             val pref: PreferenceData<Set<String>>,
+            override val title: String,
+            override val subtitle: String? = "%s",
+            val subtitleProvider:
+                @Composable
+                (value: Set<String>, entries: Map<String, String>) -> String? =
+                { v, e ->
+                    val combined =
+                        remember(v, e) {
+                            v.mapNotNull { e[it] }.takeIf { it.isNotEmpty() }?.joinToString()
+                        } ?: stringResource(R.string.none)
+                    formatListPreferenceSubtitle(subtitle, combined)
+                },
+            val dialogTitle: String? = null,
+            override val icon: ImageVector? = null,
+            override val enabled: Boolean = true,
+            override val onValueChanged: suspend (newValue: Set<String>) -> Boolean = { true },
+            val entries: Map<String, String>,
+        ) : PreferenceItem<Set<String>>()
+
+        /** [MultiSelectListPreference] with no connection to a [PreferenceData]. */
+        data class BasicMultiSelectListPreference(
+            val values: Set<String>,
             override val title: String,
             override val subtitle: String? = "%s",
             val subtitleProvider:

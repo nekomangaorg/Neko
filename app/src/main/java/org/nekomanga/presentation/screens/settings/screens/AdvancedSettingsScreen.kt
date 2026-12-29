@@ -21,8 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.jobs.library.RepairInventory
+import eu.kanade.tachiyomi.ui.setting.AdvancedSettingsUiState
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.flow.SharedFlow
@@ -53,11 +53,11 @@ import tachiyomi.core.util.system.setDefaultSettings
 
 internal class AdvancedSettingsScreen(
     incognitoMode: Boolean,
-    val preferences: PreferencesHelper,
+    val uiState: AdvancedSettingsUiState,
     val networkPreferences: NetworkPreferences,
     val readerPreferences: ReaderPreferences,
     val toastEvent: SharedFlow<UiText>,
-    val setCrashlyticsCollectionEnabled: (Boolean) -> Unit,
+    val onSendCrashReportsChanged: (Boolean) -> Unit,
     val dumpCrashLogs: () -> Unit,
     val clearWebViewData: () -> Unit,
     val clearNetworkCookies: () -> Unit,
@@ -82,12 +82,12 @@ internal class AdvancedSettingsScreen(
         LaunchedEffect(Unit) { toastEvent.collect { event -> context.toast(event) } }
 
         return listOf(
-            Preference.PreferenceItem.SwitchPreference(
-                pref = preferences.sendCrashReports(),
+            Preference.PreferenceItem.BasicSwitchPreference(
+                checked = uiState.sendCrashReports,
                 title = stringResource(R.string.send_crash_report),
                 subtitle = stringResource(R.string.helps_fix_bugs),
                 onValueChanged = { enabled ->
-                    setCrashlyticsCollectionEnabled(enabled)
+                    onSendCrashReportsChanged(enabled)
                     true
                 },
             ),

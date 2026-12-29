@@ -2,7 +2,6 @@ package org.nekomanga.presentation.screens.onboarding
 
 import android.content.res.Configuration
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
@@ -55,16 +54,26 @@ fun ThemeStepContent(
     }
 }
 
-@Preview(name = "Light", showBackground = true)
+@Preview(name = "Light", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+private fun ThemeStepContentLightPreview() {
+    ThemeStepContentPreview(isDark = false)
+}
+
 @Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun ThemeStepContentPreview() {
+private fun ThemeStepContentDarkPreview() {
+    ThemeStepContentPreview(isDark = true)
+}
+
+@Composable
+private fun ThemeStepContentPreview(isDark: Boolean) {
     NekoTheme(
         colorScheme =
             colorSchemeFromTheme(
                 context = LocalContext.current,
                 theme = Themes.Neko,
-                isSystemInDarkTheme = isSystemInDarkTheme(),
+                isSystemInDarkTheme = isDark,
             ),
     ) {
         Surface {

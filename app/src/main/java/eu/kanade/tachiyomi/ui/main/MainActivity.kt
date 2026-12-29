@@ -32,7 +32,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.work.WorkInfo
@@ -40,25 +39,18 @@ import androidx.work.WorkManager
 import eu.kanade.tachiyomi.Migrations
 import eu.kanade.tachiyomi.crash.shareCrashReport
 import eu.kanade.tachiyomi.data.cache.ChapterCache
-import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.updater.RELEASE_URL
 import eu.kanade.tachiyomi.ui.base.activity.BaseMainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.security.SecureActivityDelegate
-import eu.kanade.tachiyomi.util.chapter.ChapterItemSort
-import eu.kanade.tachiyomi.util.chapter.isAvailable
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.view.setComposeContent
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.nekomanga.BuildConfig
 import org.nekomanga.core.R
-import org.nekomanga.data.database.repository.ChapterRepository
-import org.nekomanga.data.database.repository.MangaRepository
-import org.nekomanga.domain.chapter.toSimpleChapter
 import org.nekomanga.domain.navigation.SideNavMode
 import org.nekomanga.domain.storage.StoragePreferences
 import org.nekomanga.logging.TimberKt
@@ -70,8 +62,7 @@ import org.nekomanga.presentation.screens.Screens
 import org.nekomanga.presentation.screens.main.BottomBar
 import org.nekomanga.presentation.screens.main.NavigationSideBar
 import org.nekomanga.presentation.screens.openLink
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
+import org.nekomanga.presentation.theme.nekoThemeColorScheme
 import uy.kohesive.injekt.injectLazy
 
 class MainActivity : BaseMainActivity() {
@@ -123,7 +114,15 @@ class MainActivity : BaseMainActivity() {
             lifecycleScope.launchIO { chapterCache.clear() }
         }
 
-        setComposeContent {
+        setComposeContent(
+            colorScheme = {
+                nekoThemeColorScheme(
+                    nightMode = viewModel.preferences.nightMode().get(),
+                    lightTheme = viewModel.preferences.lightTheme().get(),
+                    darkTheme = viewModel.preferences.darkTheme().get(),
+                )
+            },
+        ) {
             val mainScreenState by viewModel.mainScreenState.collectAsStateWithLifecycle()
 
             val lifecycleOwner = LocalLifecycleOwner.current
@@ -196,6 +195,16 @@ class MainActivity : BaseMainActivity() {
                     openLink(backStack, deepLink!!, startingScreen.takeIf { isTaskRoot })
                     viewModel.consumeDeepLink()
                 }
+            }
+
+            ObserveAsEvents(flow = viewModel.openReaderEvent) { shortcutChapter ->
+                startActivity(
+                    ReaderActivity.newIntent(
+                        this@MainActivity,
+                        shortcutChapter.manga,
+                        shortcutChapter.chapter,
+                    ),
+                )
             }
 
             if (mainScreenState.showWhatsNewDialog) {
@@ -375,44 +384,7 @@ class MainActivity : BaseMainActivity() {
                     intent.action == DeepLinks.Actions.MangaBack &&
                         viewModel.preferences.openChapterInShortcuts().get()
                 ) {
-                    val mangaId = extras.getLong(DeepLinks.Extras.MangaId)
-                    if (mangaId != 0L) {
-                        val chapterRepository: ChapterRepository = Injekt.get()
-                        val mangaRepository: MangaRepository = Injekt.get()
-
-                        val downloadManager = Injekt.get<DownloadManager>()
-                        // The lookup can outlive this activity, so it uses the application context
-                        val appContext = applicationContext
-                        // A rotation stops lifecycleScope, and the new activity does not open the
-                        // link again
-                        viewModel.viewModelScope.launch(Dispatchers.Default) {
-                            val chapters = chapterRepository.getChaptersForManga(mangaId)
-                            mangaRepository.getMangaById(mangaId)?.let { manga ->
-                                val availableChapters = chapters.filter {
-                                    it.isAvailable(downloadManager, manga)
-                                }
-                                val nextUnreadChapter =
-                                    ChapterItemSort()
-                                        .getNextUnreadChapter(
-                                            manga,
-                                            availableChapters.map {
-                                                it.toSimpleChapter()!!.toChapterItem()
-                                            },
-                                            false,
-                                        )
-                                if (nextUnreadChapter != null) {
-                                    val activity =
-                                        ReaderActivity.newIntent(
-                                                appContext,
-                                                manga,
-                                                nextUnreadChapter.chapter.toDbChapter(),
-                                            )
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    appContext.startActivity(activity)
-                                }
-                            }
-                        }
-                    }
+                    viewModel.openShortcutChapter(mangaId)
                 }
                 if (intent.action == DeepLinks.Actions.MangaBack) {
                     SecureActivityDelegate.promptLockIfNeeded(this, true)

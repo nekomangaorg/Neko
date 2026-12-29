@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.nekomanga.R
 import org.nekomanga.presentation.screens.CrashScreen
 import org.nekomanga.presentation.theme.NekoTheme
+import org.nekomanga.presentation.theme.nekoThemeColorScheme
 import uy.kohesive.injekt.injectLazy
 
 class CrashActivity : AppCompatActivity() {
@@ -40,7 +41,14 @@ class CrashActivity : AppCompatActivity() {
             // report stays pending and the next launch offers it.
             LaunchedEffect(Unit) { withIOContext { crashReport.markSeen() } }
             val sharing by isSharing.collectAsStateWithLifecycle()
-            NekoTheme {
+            NekoTheme(
+                colorScheme =
+                    nekoThemeColorScheme(
+                        nightMode = preferences.nightMode().get(),
+                        lightTheme = preferences.lightTheme().get(),
+                        darkTheme = preferences.darkTheme().get(),
+                    ),
+            ) {
                 CrashScreen(
                     exception = exception,
                     isSharing = sharing,

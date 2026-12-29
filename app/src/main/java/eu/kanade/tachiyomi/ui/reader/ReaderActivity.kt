@@ -195,6 +195,7 @@ import org.nekomanga.presentation.screens.reader.viewer.calculateDefaultWebtoonI
 import org.nekomanga.presentation.screens.settings.needsLocalNetworkHint
 import org.nekomanga.presentation.theme.NekoTheme
 import org.nekomanga.presentation.theme.Size
+import org.nekomanga.presentation.theme.nekoThemeColorScheme
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 
@@ -380,7 +381,14 @@ class ReaderActivity : BaseMainActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            NekoTheme {
+            NekoTheme(
+                colorScheme =
+                    nekoThemeColorScheme(
+                        nightMode = preferences.nightMode().get(),
+                        lightTheme = preferences.lightTheme().get(),
+                        darkTheme = preferences.darkTheme().get(),
+                    ),
+            ) {
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val prefs = state.viewerPreferences
                 val grayscale = prefs.grayscale

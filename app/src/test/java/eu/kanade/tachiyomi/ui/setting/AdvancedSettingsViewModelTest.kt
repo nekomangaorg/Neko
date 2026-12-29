@@ -31,6 +31,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -53,6 +54,7 @@ import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.presentation.components.UiText
+import tachiyomi.core.preference.Preference
 import timber.log.Timber
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.InjektScope
@@ -77,6 +79,7 @@ class AdvancedSettingsViewModelTest {
     private lateinit var application: Application
     private lateinit var libraryRepairer: LibraryRepairer
     private lateinit var libraryRepairGate: LibraryRepairGate
+    private lateinit var sendCrashReportsPref: Preference<Boolean>
 
     private val doubledTitle =
         RepairInventory(
@@ -92,6 +95,10 @@ class AdvancedSettingsViewModelTest {
         Dispatchers.setMain(testDispatcher)
 
         preferences = mockk(relaxed = true)
+        sendCrashReportsPref = mockk(relaxed = true)
+        every { sendCrashReportsPref.get() } returns true
+        every { sendCrashReportsPref.changes() } returns emptyFlow()
+        every { preferences.sendCrashReports() } returns sendCrashReportsPref
         readerPreferences = mockk(relaxed = true)
         mangaDetailsPreferences = mockk(relaxed = true)
         networkPreferences = mockk(relaxed = true)
@@ -765,6 +772,25 @@ class AdvancedSettingsViewModelTest {
 
             // Then
             assertEquals(listOf(UiText.StringResource(R.string.cache_delete_error)), toasts)
+        }
+
+    @Test
+    fun `given enabled flag when setSendCrashReports then updates preference and Crashlytics`() =
+        runTest(testDispatcher) {
+            // Given
+            var capturedCrashlyticsEnabled: Boolean? = null
+            val viewModel =
+                AdvancedSettingsViewModel(
+                    setCrashlyticsEnabled = { capturedCrashlyticsEnabled = it },
+                    preferences = preferences,
+                )
+
+            // When
+            viewModel.setSendCrashReports(false)
+
+            // Then
+            verify(exactly = 1) { sendCrashReportsPref.set(false) }
+            assertEquals(false, capturedCrashlyticsEnabled)
         }
 
     private fun downloadFolder(folderName: String, files: Int): UniFile =

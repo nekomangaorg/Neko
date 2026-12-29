@@ -20,6 +20,7 @@ import org.nekomanga.R
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.presentation.screens.WebViewScreen
 import org.nekomanga.presentation.theme.NekoTheme
+import org.nekomanga.presentation.theme.nekoThemeColorScheme
 import tachiyomi.core.util.system.WebViewUtil
 import uy.kohesive.injekt.injectLazy
 
@@ -58,7 +59,14 @@ open class WebViewActivity : AppCompatActivity() {
         val headers = source.headers.toMultimap().mapValues { it.value.getOrNull(0) ?: "" }
 
         setContent {
-            NekoTheme {
+            NekoTheme(
+                colorScheme =
+                    nekoThemeColorScheme(
+                        nightMode = preferences.nightMode().get(),
+                        lightTheme = preferences.lightTheme().get(),
+                        darkTheme = preferences.darkTheme().get(),
+                    ),
+            ) {
                 WebViewScreen(
                     title = title.toString(),
                     url = url,

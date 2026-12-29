@@ -16,30 +16,44 @@ import eu.kanade.tachiyomi.util.manga.MangaCoverMetadata
 import eu.kanade.tachiyomi.util.manga.MangaShortcutManager
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchNonCancellable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.nekomanga.core.preferences.observeAndUpdate
 import org.nekomanga.core.preferences.toggle
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.logging.TimberKt
+import org.nekomanga.usecases.chapters.ResolveShortcutChapterUseCase
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import uy.kohesive.injekt.injectLazy
 
-class MainActivityViewModel : ViewModel() {
-
-    private val updateChecker by lazy { AppUpdateChecker() }
-    private val crashReport by lazy { CrashReport.forContext(Injekt.get<Application>()) }
-    private val mangaShortcutManager: MangaShortcutManager by injectLazy()
-    private val application: Application = Injekt.get()
+class MainActivityViewModel
+@JvmOverloads
+constructor(
+    private val application: Application = Injekt.get(),
+    val securityPreferences: SecurityPreferences = Injekt.get(),
+    val preferences: PreferencesHelper = Injekt.get(),
+    val downloadManager: DownloadManager = Injekt.get(),
+    private val mangaShortcutManager: MangaShortcutManager = Injekt.get(),
+    private val resolveShortcutChapter: ResolveShortcutChapterUseCase =
+        ResolveShortcutChapterUseCase(),
+    private val updateChecker: AppUpdateChecker = AppUpdateChecker(),
+    private val crashReport: CrashReport = CrashReport.forContext(application),
+) : ViewModel() {
 
     private val _deepLinkScreen = MutableStateFlow<List<NavKey>?>(null)
     val deepLinkScreen: StateFlow<List<NavKey>?> = _deepLinkScreen.asStateFlow()
 
-    val downloadManager: DownloadManager by injectLazy()
+    private val _openReaderEvent =
+        Channel<ResolveShortcutChapterUseCase.ShortcutChapter>(Channel.BUFFERED)
+    val openReaderEvent: Flow<ResolveShortcutChapterUseCase.ShortcutChapter> =
+        _openReaderEvent.receiveAsFlow()
 
     fun setDeepLink(screens: List<NavKey>) {
         _deepLinkScreen.value = screens
@@ -47,6 +61,23 @@ class MainActivityViewModel : ViewModel() {
 
     fun consumeDeepLink() {
         _deepLinkScreen.value = null
+    }
+
+    /** Resolves the next unread chapter for a shortcut and emits a reader navigation event. */
+    fun openShortcutChapter(mangaId: Long) {
+        if (mangaId <= 0L) return
+        viewModelScope.launch {
+            try {
+                val shortcutChapter = resolveShortcutChapter(mangaId)
+                if (shortcutChapter != null) {
+                    _openReaderEvent.send(shortcutChapter)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                TimberKt.e(e) { "Failed to resolve shortcut chapter for mangaId=$mangaId" }
+            }
+        }
     }
 
     fun consumeAppUpdateResult() {
@@ -83,9 +114,6 @@ class MainActivityViewModel : ViewModel() {
             }
         }
     }
-
-    val securityPreferences: SecurityPreferences = Injekt.get()
-    val preferences: PreferencesHelper = Injekt.get()
 
     private val _mainScreenState = MutableStateFlow(MainScreenState())
     val mainScreenState: StateFlow<MainScreenState> = _mainScreenState.asStateFlow()
