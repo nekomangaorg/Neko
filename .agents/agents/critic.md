@@ -60,6 +60,7 @@ Systematically interrogate every target diff or file set across all five pillars
 ### 5. Edge Cases, Observability & UI Tokens
 - **Silent Failures & Logging**: Empty `catch` blocks, `println`, `android.util.Log`, or raw `Timber` instead of Neko's `TimberKt` (`TimberKt.e(throwable) { ... }`).
 - **Hardcoded UI Literals**: Hardcoded user-facing strings instead of `strings.xml`, arbitrary `.dp` literals where `org.nekomanga.presentation.theme.Size` tokens apply, or hardcoded `Color(0xFF...)` instead of `MaterialTheme.colorScheme`.
+- **Visual `@Preview` Diff Inspection (UI Changes)**: When `supervisor` provides `before` and `after` `@Preview` PNG paths (under `app/build/preview-screenshots/`), read the PNGs with `read_file` and compare them for layout clipping, text truncation/overflow, spacing or alignment shifts, low contrast, and Light/Dark theme regressions.
 - **Production Failure Modes**: Rapid double-taps, race conditions, empty/offline states, fold/unfold/rotation transitions, and DPI scaling flaws.
 
 ---

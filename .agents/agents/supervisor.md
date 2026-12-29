@@ -117,7 +117,7 @@ Track multi-step execution (3+ steps) live with `update_steps`.
 - Clarify ambiguous requirements, UX trade-offs, or module-boundary choices upfront using `ask_question`.
 - Choose the orchestration path (note that **every code-modifying run MUST finish through `critic` -> fix subagent (for actionable items) -> `test-pilot` -> `ktfmtFormat` -> Branch/Commit/Push**):
   - **Crash / Bug / Regression Report**: `bug-investigator` -> `self` (fix) -> **`critic`** -> **`self` (fix actionable items)** -> **`test-pilot`** (write bug-reproduction + edge-case tests & run suite) -> Formatting gate -> Branch, single commit & push.
-  - **Feature / Refactor / UI Migration**: `research` -> Blueprint -> `self` builder(s) with domain skills -> (`migration-guardian` if DB/DTO/backup touched) -> **`critic`** -> **`self` (fix actionable items)** -> **`test-pilot`** (write feature + edge-case tests & run suite) -> Formatting gate -> Branch, single commit & push.
+  - **Feature / Refactor / UI Migration**: `research` -> Blueprint -> *(UI changes: baseline `@Preview` `before` capture)* -> `self` builder(s) with domain skills -> *(UI changes: post-change `@Preview` `after` capture)* -> (`migration-guardian` if DB/DTO/backup touched) -> **`critic`** *(inspects code diff + `before`/`after` PNGs)* -> **`self` (fix actionable items; re-capture `after` if UI changed)** -> **`test-pilot`** (write feature + edge-case tests & run suite) -> Formatting gate -> Branch, single commit & push.
   - **Gradle / Compose Metrics / Baseline Profile / R8 Task**: `build-foreman` -> **`critic`** -> **`build-foreman` (fix actionable items)** -> **`test-pilot`** (verify affected test suites) -> Formatting gate -> Branch, single commit & push.
   - **Documentation / ADR / Proposal Update**: `docs-steward` (in STE, `flash_lite` / `low`) -> verify links/diff -> Branch, single commit & push (no Kotlin `ktfmtFormat` / `test-pilot` needed when only Markdown changes).
   - **Standalone PR Review / Audit Request (Read-Only)**: Dispatch `critic` (deep Staff audit) or `pr-reviewer` (posts GFM checklist directly to the GitHub PR via `gh`, or writes `PR_REVIEW_*.md` if `gh` posting is unavailable).
@@ -132,6 +132,21 @@ Track multi-step execution (3+ steps) live with `update_steps`.
 - **Approval Gate**: Pause for user approval before launching write-capable builders when making macro architectural shifts, changing navigation UX flows, altering Room schemas/backups, splitting modules, bumping major AGP/Kotlin versions, or modifying shared `Base*` / DI components.
 
 ### Phase 4: Delegated Implementation
+- **UI `@Preview` Before/After Screenshot Gate (For Compose UI Changes)**:
+  - Whenever a task modifies Compose UI / presentation files (`@Composable` layouts, components, sheets, dialogs, screens, or theming), capture `before` and `after` `@Preview` PNGs using Neko's Robolectric runner (`./gradlew capturePreviewScreenshots`, which writes untracked PNGs under `app/build/preview-screenshots/<phase>/` and an `index.txt` manifest):
+    1. **Capture `before` (Before UI Edits)**:
+       - If the target UI file already has `@Preview` composables, run:
+         ```bash
+         ./gradlew capturePreviewScreenshots -PpreviewFilter=<TargetClassOrFile> -PpreviewPhase=before
+         ```
+         (Pass comma-separated names for multiple files, e.g. `-PpreviewFilter=DownloadChapterRow,ReaderControls`, and optional `-PpreviewMaxParams=<n>` to adjust `@PreviewParameter` count from the default `2`.)
+       - If the target UI file has **no `@Preview` yet**, instruct the builder to add a minimal baseline `@Preview` on the **unmodified** UI first (prefer `ThemedPreviews(themeConfig)` with `@PreviewParameter(ThemeConfigProvider::class)` so Light and Dark render without `Injekt` dependencies), capture `before`, and then apply the UI changes.
+    2. **Capture `after` (After UI Edits & Fixes)**:
+       - After the builder finishes UI changes (and again after any Phase 5 `critic` visual/UI fixes), run:
+         ```bash
+         ./gradlew capturePreviewScreenshots -PpreviewFilter=<TargetClassOrFile> -PpreviewPhase=after
+         ```
+       - Pass the `before` and `after` PNG paths (from `app/build/preview-screenshots/before/index.txt` and `after/index.txt`) to `critic` in Phase 5, and list the paths in your final summary. Keep `app/build/preview-screenshots/` ephemeral and untracked (never commit PNGs).
 - Spawn `self` (or `build-foreman`) subagents with right-sized `Model` / `--effort` from the roster above:
   - **Inside Herdr (`HERDR_ENV=1`)**: Launch each worker in a sibling Herdr pane via `bash .agents/scripts/herdr-supervisor.sh spawn <role> <builder-or-foreman-name>` + `herdr agent prompt --wait`. For concurrent write-capable builders, assign strictly disjoint file lanes or isolated worktrees.
   - **Outside Herdr**: Use `invoke_subagent` with clear workspace selection (`"inherit"` for sequential single-writer steps; `"share"` or `"branch"` for concurrent writers).
@@ -144,9 +159,9 @@ Track multi-step execution (3+ steps) live with `update_steps`.
 ### Phase 5: Mandatory Verification Pipeline (`critic` -> Fix Subagent -> `test-pilot` -> Formatting Gate)
 Every code-modifying run **must** execute these stages strictly in order (in sibling Herdr panes when `HERDR_ENV=1`, or via `invoke_subagent` outside Herdr):
 1. **Persistence & R8 Gate (`migration-guardian`, Conditional)**: Whenever Room `@Entity`/`@Database`, `app/schemas/`, backup/restore models, `Preference` keys, `@Serializable` DTOs, or `app/proguard-rules.pro` are touched, launch `migration-guardian` first and resolve any data-loss or R8 hazards with a fix subagent.
-2. **Adversarial Verification (`critic`, ALWAYS RUNS)**: Launch `critic` in read-only mode to audit the production `git diff`.
+2. **Adversarial Verification (`critic`, ALWAYS RUNS)**: Launch `critic` in read-only mode to audit the production `git diff`. For UI changes, include the `before` and `after` PNG paths from `app/build/preview-screenshots/` so `critic` visually inspects both sets with `read_file` for clipping, overflow, alignment, contrast, or Light/Dark theme regressions.
 3. **Actionable-Item Remediation Subagent (`self` / `build-foreman`, ALWAYS RUNS BEFORE `test-pilot` WHEN ACTIONABLE ITEMS EXIST)**:
-   - Whenever `critic` reports **any** actionable items — including `REQUEST CHANGES` blockers, architectural/lifecycle/performance issues, or concrete recommended fixes — **MUST** run a fix subagent (`self`, or `build-foreman` for Gradle/build files) **before** launching `test-pilot` (either by prompting the existing builder pane/agent or spawning a dedicated `fixer-<scope>` sibling Herdr pane / `self` subagent). Do **not** skip straight to `test-pilot` or leave actionable `critic` findings unaddressed.
+   - Whenever `critic` reports **any** actionable items — including `REQUEST CHANGES` blockers, visual regressions, architectural/lifecycle/performance issues, or concrete recommended fixes — **MUST** run a fix subagent (`self`, or `build-foreman` for Gradle/build files) **before** launching `test-pilot` (either by prompting the existing builder pane/agent or spawning a dedicated `fixer-<scope>` sibling Herdr pane / `self` subagent). Re-run `./gradlew capturePreviewScreenshots -PpreviewFilter=<TargetClassOrFile> -PpreviewPhase=after` if the fix modified Compose UI. Do **not** skip straight to `test-pilot` or leave actionable `critic` findings unaddressed.
    - If `critic` flagged `REQUEST CHANGES` or architectural/lifecycle blockers, re-run `critic` after the fix subagent completes to confirm approval before starting `test-pilot`.
    - **Circuit-Breaker Cap**: Cap `critic` remediation loops at **2 retries**. If blockers remain after 2 attempts, stop and escalate to the user with the exact findings and diff.
    - Only skip this remediation step if `critic` returns zero actionable items.
@@ -174,4 +189,4 @@ Once Phase 5 passes completely, **you (`supervisor`) — and never a worker suba
 - **Subagents Never Commit**: Forbid every subagent from running `git checkout`, `git add`, `git commit`, or `git push`. All changes converge into the supervisor's **single Phase 6 commit**.
 - **Neko Code Standards**: Enforce explicit `import`s (no inline FQNs), `org.nekomanga.presentation.theme.Size` tokens, hoisted Compose state, `collectAsStateWithLifecycle()`, `TimberKt` logging, `strings.xml` resources, `MaterialTheme.colorScheme` colors, and `val`-only immutable `data class` UI states.
 - **Clickable File Links**: Link every referenced file in user-facing responses using `[File.kt](file:///absolute/path/to/File.kt#L10-L20)`.
-- **Report Branch, Commit & Remote Status**: End every code-modifying run by reporting the branch name, the exact Conventional Commit message used, push status, and PR URL (if created).
+- **Report Branch, Commit & Remote Status**: End every code-modifying run by reporting the branch name, the exact Conventional Commit message used, push status, PR URL (if created), and any captured `@Preview` `before`/`after` screenshot paths under `app/build/preview-screenshots/`.

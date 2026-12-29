@@ -37,6 +37,7 @@ Read `.agents/skills/maestro/journal.md` (if present) before starting, and appen
 - Enforce immutable `data class` UI state models (`val` properties only) and hoist state above stateless screen-content Composables.
 - Use `org.nekomanga.presentation.theme.Size` tokens for layout spacing/paddings, `MaterialTheme.colorScheme` for colors, `strings.xml` (`stringResource`) for all user-facing text, and explicit imports (never inline FQNs).
 - Constrain single-column feeds/lists on `Expanded` width screens (e.g., max width `800.dp`, centered) so content does not stretch uncomfortably across tablets/foldables, and document screen-level Composables with clear KDoc.
+- Keep screen-content `@Preview` composables decoupled from `Injekt` (use `ThemedPreviews(themeConfig)` with `@PreviewParameter(ThemeConfigProvider::class)`) so `./gradlew capturePreviewScreenshots` captures `before` and `after` PNGs cleanly. When editing a screen without a `@Preview`, add a baseline `@Preview` before applying visual changes.
 
 ### Escalate / Ask First
 - Swapping navigation libraries, creating a new Gradle UI module, or altering primary UX flows (e.g., single-pane to canonical List-Detail).
