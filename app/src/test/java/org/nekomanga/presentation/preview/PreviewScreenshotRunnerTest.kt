@@ -79,12 +79,12 @@ class PreviewScreenshotRunnerTest {
         val capturedPaths = mutableListOf<String>()
 
         for (target in discovered) {
-            val paramValues = resolvePreviewParameters(target, maxParams)
-            if (paramValues.isEmpty()) {
+            if (target.parameterSpec == null) {
                 val file =
                     renderPreviewToPng(target, param = null, paramIndex = null, outDir = outDir)
                 capturedPaths += file.absolutePath
             } else {
+                val paramValues = resolvePreviewParameters(target, maxParams)
                 paramValues.forEachIndexed { index, param ->
                     val file =
                         renderPreviewToPng(
@@ -105,7 +105,7 @@ class PreviewScreenshotRunnerTest {
     }
 
     private fun discoverPreviews(filters: List<String>): List<PreviewTarget> {
-        val anchorResource = "org/nekomanga/presentation/theme/ThemePreviewKt.class"
+        val anchorResource = "org/nekomanga/App.class"
         val classLoader =
             checkNotNull(Thread.currentThread().contextClassLoader) {
                 "Context classloader is unavailable"
@@ -175,9 +175,7 @@ class PreviewScreenshotRunnerTest {
             if (filters.isNotEmpty()) {
                 val searchable = "$className.${method.name}"
                 val matches = filters.any { token ->
-                    searchable.contains(token, ignoreCase = true) ||
-                        simpleClassName.contains(token, ignoreCase = true) ||
-                        method.name.contains(token, ignoreCase = true)
+                    searchable.contains(token, ignoreCase = true)
                 }
                 if (!matches) continue
             }
@@ -309,97 +307,112 @@ class PreviewScreenshotRunnerTest {
     ): File {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java)
         val activity = controller.setup().get()
-        val resources = activity.resources
-        val density = resources.displayMetrics.density
+        var composeView: ComposeView? = null
+        var bitmap: Bitmap? = null
 
-        val isNight =
-            (target.previewSpec.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
-        if (isNight || target.previewSpec.fontScale != 1f) {
-            val config = Configuration(resources.configuration)
-            if (isNight) {
-                config.uiMode =
-                    (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
-                        Configuration.UI_MODE_NIGHT_YES
+        try {
+            val resources = activity.resources
+            val density = resources.displayMetrics.density
+
+            val isNight =
+                (target.previewSpec.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+            if (isNight || target.previewSpec.fontScale != 1f) {
+                val config = Configuration(resources.configuration)
+                if (isNight) {
+                    config.uiMode =
+                        (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                            Configuration.UI_MODE_NIGHT_YES
+                }
+                if (target.previewSpec.fontScale != 1f) {
+                    config.fontScale = target.previewSpec.fontScale
+                }
+                @Suppress("DEPRECATION")
+                resources.updateConfiguration(config, resources.displayMetrics)
             }
-            if (target.previewSpec.fontScale != 1f) {
-                config.fontScale = target.previewSpec.fontScale
+
+            val widthDp =
+                if (target.previewSpec.widthDp > 0) target.previewSpec.widthDp else DEFAULT_WIDTH_DP
+            val widthPx = (widthDp * density).roundToInt().coerceAtLeast(1)
+            val fixedHeightPx =
+                if (target.previewSpec.heightDp > 0) {
+                    (target.previewSpec.heightDp * density).roundToInt().coerceAtLeast(1)
+                } else {
+                    null
+                }
+            val maxHeightPx = (MAX_WRAP_HEIGHT_DP * density).roundToInt()
+
+            val method = resolveReflectiveMethod(target)
+            val view =
+                ComposeView(activity).also {
+                    it.layoutParams =
+                        ViewGroup.LayoutParams(
+                            widthPx,
+                            fixedHeightPx ?: ViewGroup.LayoutParams.WRAP_CONTENT,
+                        )
+                    composeView = it
+                }
+
+            view.setContent {
+                CompositionLocalProvider(LocalInspectionMode provides true) {
+                    PreviewContentHost(
+                        spec = target.previewSpec,
+                        method = method,
+                        param = param,
+                        paramIndex = target.parameterSpec?.parameterIndex,
+                    )
+                }
             }
-            @Suppress("DEPRECATION") resources.updateConfiguration(config, resources.displayMetrics)
+
+            activity.setContentView(view)
+            pumpMainLooperFrames()
+
+            val widthSpec = View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY)
+            val heightSpec =
+                if (fixedHeightPx != null) {
+                    View.MeasureSpec.makeMeasureSpec(fixedHeightPx, View.MeasureSpec.EXACTLY)
+                } else {
+                    View.MeasureSpec.makeMeasureSpec(maxHeightPx, View.MeasureSpec.AT_MOST)
+                }
+
+            view.measure(widthSpec, heightSpec)
+            val measuredWidth = view.measuredWidth.coerceAtLeast(1)
+            val measuredHeight = view.measuredHeight.coerceAtLeast(1)
+            view.layout(0, 0, measuredWidth, measuredHeight)
+            pumpMainLooperFrames()
+
+            // Re-measure once after first composition/layout pass so Lazy/dynamic content settles.
+            view.measure(widthSpec, heightSpec)
+            val finalWidth = view.measuredWidth.coerceAtLeast(1)
+            val finalHeight = view.measuredHeight.coerceAtLeast(1)
+            view.layout(0, 0, finalWidth, finalHeight)
+            pumpMainLooperFrames()
+
+            val rendered =
+                Bitmap.createBitmap(finalWidth, finalHeight, Bitmap.Config.ARGB_8888).also {
+                    bitmap = it
+                }
+            val canvas = Canvas(rendered)
+            canvas.drawColor(resolveCanvasBackgroundColor(target.previewSpec))
+            view.draw(canvas)
+
+            val fileName = buildOutputFileName(target, param, paramIndex)
+            val outputFile = File(outDir, fileName)
+            FileOutputStream(outputFile).use { stream ->
+                rendered.compress(Bitmap.CompressFormat.PNG, 100, stream)
+            }
+
+            println("CAPTURED: ${outputFile.absolutePath} (${finalWidth}x${finalHeight})")
+            System.out.flush()
+            return outputFile
+        } finally {
+            bitmap?.recycle()
+            composeView?.let { view ->
+                view.disposeComposition()
+                (view.parent as? ViewGroup)?.removeView(view)
+            }
+            controller.pause().stop().destroy()
         }
-
-        val widthDp =
-            if (target.previewSpec.widthDp > 0) target.previewSpec.widthDp else DEFAULT_WIDTH_DP
-        val widthPx = (widthDp * density).roundToInt().coerceAtLeast(1)
-        val fixedHeightPx =
-            if (target.previewSpec.heightDp > 0) {
-                (target.previewSpec.heightDp * density).roundToInt().coerceAtLeast(1)
-            } else {
-                null
-            }
-        val maxHeightPx = (MAX_WRAP_HEIGHT_DP * density).roundToInt()
-
-        val method = resolveReflectiveMethod(target)
-        val composeView = ComposeView(activity)
-        composeView.layoutParams =
-            ViewGroup.LayoutParams(
-                widthPx,
-                fixedHeightPx ?: ViewGroup.LayoutParams.WRAP_CONTENT,
-            )
-
-        composeView.setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true) {
-                PreviewContentHost(
-                    spec = target.previewSpec,
-                    method = method,
-                    param = param,
-                    paramIndex = target.parameterSpec?.parameterIndex,
-                )
-            }
-        }
-
-        activity.setContentView(composeView)
-        pumpMainLooperFrames()
-
-        val widthSpec = View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY)
-        val heightSpec =
-            if (fixedHeightPx != null) {
-                View.MeasureSpec.makeMeasureSpec(fixedHeightPx, View.MeasureSpec.EXACTLY)
-            } else {
-                View.MeasureSpec.makeMeasureSpec(maxHeightPx, View.MeasureSpec.AT_MOST)
-            }
-
-        composeView.measure(widthSpec, heightSpec)
-        val measuredWidth = composeView.measuredWidth.coerceAtLeast(1)
-        val measuredHeight = composeView.measuredHeight.coerceAtLeast(1)
-        composeView.layout(0, 0, measuredWidth, measuredHeight)
-        pumpMainLooperFrames()
-
-        // Re-measure once after first composition/layout pass so Lazy/dynamic content settles.
-        composeView.measure(widthSpec, heightSpec)
-        val finalWidth = composeView.measuredWidth.coerceAtLeast(1)
-        val finalHeight = composeView.measuredHeight.coerceAtLeast(1)
-        composeView.layout(0, 0, finalWidth, finalHeight)
-        pumpMainLooperFrames()
-
-        val bitmap = Bitmap.createBitmap(finalWidth, finalHeight, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(resolveCanvasBackgroundColor(target.previewSpec))
-        composeView.draw(canvas)
-
-        val fileName = buildOutputFileName(target, param, paramIndex)
-        val outputFile = File(outDir, fileName)
-        FileOutputStream(outputFile).use { stream ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
-        }
-        bitmap.recycle()
-        composeView.disposeComposition()
-        (composeView.parent as? ViewGroup)?.removeView(composeView)
-        controller.pause().stop().destroy()
-
-        println("CAPTURED: ${outputFile.absolutePath} (${finalWidth}x${finalHeight})")
-        System.out.flush()
-        return outputFile
     }
 
     /**
@@ -453,12 +466,37 @@ class PreviewScreenshotRunnerTest {
                 }
 
         val args = arrayOfNulls<Any?>(paramTypes.size)
-        if (paramIndex != null && paramIndex < composerIdx) {
-            args[paramIndex] = param
+        for (p in 0 until composerIdx) {
+            args[p] =
+                if (p == paramIndex) {
+                    param
+                } else {
+                    defaultValueForType(paramTypes[p])
+                }
         }
         args[composerIdx] = composer
-        for (i in (composerIdx + 1) until paramTypes.size) {
+
+        // Compose emits one `$changed` Int per 10 user parameters (minimum 1), followed by
+        // optional `$default` bitmask Ints when the composable declares default parameter values.
+        val changedParamCount = if (composerIdx == 0) 1 else (composerIdx + 9) / 10
+        val defaultStartIdx = composerIdx + 1 + changedParamCount
+        for (i in (composerIdx + 1) until minOf(defaultStartIdx, paramTypes.size)) {
             args[i] = 0
+        }
+        if (paramTypes.size > defaultStartIdx) {
+            val defaultMaskCount = paramTypes.size - defaultStartIdx
+            val defaultMasks = IntArray(defaultMaskCount)
+            for (p in 0 until composerIdx) {
+                if (p != paramIndex) {
+                    val maskIdx = p / 32
+                    if (maskIdx < defaultMaskCount) {
+                        defaultMasks[maskIdx] = defaultMasks[maskIdx] or (1 shl (p % 32))
+                    }
+                }
+            }
+            for (m in 0 until defaultMaskCount) {
+                args[defaultStartIdx + m] = defaultMasks[m]
+            }
         }
 
         val receiver =
@@ -471,6 +509,20 @@ class PreviewScreenshotRunnerTest {
                     .newInstance()
             }
         method.invoke(receiver, *args)
+    }
+
+    private fun defaultValueForType(type: Class<*>): Any? {
+        return when (type) {
+            Boolean::class.javaPrimitiveType -> false
+            Byte::class.javaPrimitiveType -> 0.toByte()
+            Short::class.javaPrimitiveType -> 0.toShort()
+            Int::class.javaPrimitiveType -> 0
+            Long::class.javaPrimitiveType -> 0L
+            Float::class.javaPrimitiveType -> 0f
+            Double::class.javaPrimitiveType -> 0.0
+            Char::class.javaPrimitiveType -> '\u0000'
+            else -> null
+        }
     }
 
     private fun resolveReflectiveMethod(target: PreviewTarget): Method {
