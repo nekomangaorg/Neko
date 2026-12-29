@@ -49,7 +49,7 @@ class BaselineProfileGenerator {
                 )
             if (!mainScreenLoaded) {
                 throw RuntimeException(
-                    "Main screen (Library/Feed/Browse) failed to load on startup"
+                    "Main screen (Library/Feed/Browse) failed to load on startup",
                 )
             }
 

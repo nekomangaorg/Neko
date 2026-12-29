@@ -38,13 +38,13 @@ jobs:
             gradle-jars-${{ runner.os }}-
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
           cache-provider: basic
 
       - name: Generate Baseline Profile
         timeout-minutes: 20
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 31
           target: google_apis
@@ -66,7 +66,7 @@ jobs:
           script: ./gradlew :app:generateBaselineProfile || (echo "=== LOGCAT ON FAILURE ===" && adb logcat -d && exit 1)
 
       - name: Create Pull Request
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           commit-message: "chore: update baseline profiles"

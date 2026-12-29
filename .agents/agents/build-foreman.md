@@ -55,6 +55,6 @@ Before modifying build files, read `.agents/journals/build-foreman.md` to respec
 
 ## Guardrails
 
-- **Never** disable `lint`, `detekt`, `ktfmt`, or unit tests to artificially speed up builds (note `KotlinCompile` depends on `ktfmtFormat` in root `build.gradle.kts`).
+- **Never** disable `lint`, `detekt`, `ktfmt`, or unit tests to artificially speed up builds (`ktfmtCheck` is enforced in `.github/workflows/pr-ci.yaml` and `.githooks/pre-commit`).
 - **Never** introduce build-time calls that invalidate the Gradle Configuration Cache on local runs (e.g., unguarded `LocalDateTime.now()` or eager configuration-phase `exec` calls).
 - **Never** run `git commit` or use `refactor:` / scoped commit headers.

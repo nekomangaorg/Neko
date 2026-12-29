@@ -33,6 +33,20 @@ If you got any questions, [join our Discord server](https://discord.gg/4vmK42QuK
 
 </div>
 
+## Contributing
+
+<div align="left">
+
+Enable the repository pre-commit hook to check Kotlin formatting before each commit:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Run `./gradlew ktfmtFormat` to format Kotlin files, and `./gradlew ktfmtCheck` to verify formatting.
+
+</div>
+
 ## A big thanks to all who have contributed
 
 <a href="https://github.com/nekomangaorg/neko/graphs/contributors">

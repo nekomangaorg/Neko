@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Validate Gradle Wrapper
-        uses: gradle/actions/wrapper-validation@v6
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
   pr_build_and_test:
     runs-on: ubuntu-latest
@@ -29,9 +29,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-
-      - name: Install Android Build Tools
-        run: echo "y" | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "build-tools;29.0.3"
 
       - name: Cache Gradle dependency JARs and Robolectric SDKs
         uses: actions/cache@v6
@@ -47,10 +44,13 @@ jobs:
             gradle-jars-${{ runner.os }}-
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
           cache-provider: basic
           cache-read-only: false
+
+      - name: Check Kotlin formatting
+        run: ./gradlew ktfmtCheck
 
       - name: Run unit tests and build debug app
         run: ./gradlew testDebugUnitTest :app:assembleDebug
