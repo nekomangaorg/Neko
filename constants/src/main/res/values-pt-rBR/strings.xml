@@ -1,0 +1,1681 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<!-- Generic -->
+    <string name="selected">Selecionado</string>
+    <string name="not_selected">Não selecionado</string>
+    <string name="disabled">Desativado</string>
+    <!--Models-->
+
+    <!-- Manga Type -->
+    <string name="manga">Mangá</string>
+    <string name="manhwa">Manhwa</string>
+    <string name="manhua">Manhua</string>
+    <string name="comic">Quadrinho</string>
+    <string name="webtoon">Webtoon</string>
+
+    <!-- Manga -->
+    <string name="not_started">Não iniciado</string>
+    <string name="in_progress">Em progresso</string>
+    <string name="read">Lido</string>
+    <string name="title">Título</string>
+    <string name="author">Autor</string>
+    <string name="creator">Criador</string>
+    <string name="artist">Artista</string>
+    <string name="description">Descrição</string>
+    <string name="move_x_to">Mover para…</string>
+    <string name="add_x_to">Adicionar a…</string>
+
+    <!-- Status -->
+    <string name="ongoing">Em andamento</string>
+    <string name="unknown">Desconhecido</string>
+    <string name="unknown_status">Status desconhecido</string>
+    <string name="licensed">Licenciado</string>
+    <string name="completed">Concluído</string>
+
+    <!-- Demographic -->
+    <string name="shounen">Shounen</string>
+    <string name="shoujo">Shoujo</string>
+    <string name="seinen">Seinen</string>
+    <string name="josei">Josei</string>
+
+    <!-- Content Rating -->
+    <string name="safe">Seguro</string>
+    <string name="suggestive">Sugestivo</string>
+    <string name="erotica">Erótico</string>
+    <string name="pornographic">Pornográfico</string>
+
+
+    <!-- Security -->
+    <string name="unlock_library">Desbloqueie para acessar a Biblioteca</string>
+    <string name="unlock">Desbloquear</string>
+    <string name="lock_with_biometrics">Exigir desbloqueio</string>
+    <string name="lock_when_idle">Bloquear quando inativo</string>
+    <string name="confirm_lock_change">Autentique-se para confirmar a alteração</string>
+
+
+    <!-- Chapters -->
+    <string name="chapters">Capítulos</string>
+    <string name="new_chapters">Novos capítulos</string>
+    <string name="unread">Não lido</string>
+    <string name="last_read_chapter_">Último capítulo lido: %1$s</string>
+    <string name="chapter_">Capítulo %1$s</string>
+    <string name="chapter_x_of_y">Capítulo %1$d de %2$d</string>
+    <string name="all_chapters_read">Todos os capítulos lidos</string>
+    <string name="bookmarked">Marcado</string>
+    <string name="not_bookmarked">Não marcado</string>
+    <string name="marked_as_read">Marcado como lido</string>
+    <string name="marked_as_unread">Marcado como não lido</string>
+    <string name="unavailable">Indisponível</string>
+    <string name="no_unavailable">Sem indisponíveis</string>
+    <string name="available">Disponível</string>
+    <string name="removed_bookmark">Marcador removido</string>
+    <string name="chapters_removed">Capítulos removidos.</string>
+    <string name="chapter_not_found">Capítulo não encontrado</string>
+    <string name="manga_not_found">Mangá não encontrado</string>
+    <string name="chapter_no_longer_available">Este capítulo não está mais disponível</string>
+    <string name="manga_no_longer_available">Este mangá não está mais disponível</string>
+    <string name="no_chapters_error">Nenhum capítulo encontrado</string>
+    <string name="no_pages_found">Nenhuma página encontrada</string>
+    <string name="remove_all_downloads">Remover todos os downloads?</string>
+    <string name="remove_all_read_downloads">Remover todos os downloads lidos?</string>
+
+    <string name="no_chapters_to_delete">Nenhum capítulo para excluir</string>
+    <string name="by_source_order">Por ordem da fonte</string>
+    <string name="by_smart_order">Por ordem inteligente</string>
+    <string name="by_update_date">Por data de envio</string>
+    <string name="scanlators">Scanlators</string>
+
+    <plurals name="remove_n_chapters">
+        <item quantity="one">Remover %1$d capítulo baixado?</item>
+        <item quantity="many">Remover %1$d capítulos baixados?</item>
+        <item quantity="other">Remover %1$d capítulos baixados?</item>
+    </plurals>
+    <plurals name="chapters_plural">
+        <item quantity="one">%1$d capítulo</item>
+        <item quantity="many">%1$d capítulos</item>
+        <item quantity="other">%1$d capítulos</item>
+    </plurals>
+    <plurals name="pages_left">
+        <item quantity="one">%1$d página restante</item>
+        <item quantity="many">%1$d páginas restantes</item>
+        <item quantity="other">%1$d páginas restantes</item>
+    </plurals>
+
+    <!-- Category -->
+    <string name="category">Categoria</string>
+    <string name="categories">Categorias</string>
+    <string name="adding_category_to_queue">Adicionando %1$s à fila de atualização</string>
+    <string name="_already_in_queue">%1$s já está na fila</string>
+    <string name="create_new_category">Criar nova categoria</string>
+    <string name="plus_new_category">+ Nova categoria</string>
+    <string name="new_category">Nova categoria</string>
+    <string name="category_is_empty">A categoria está vazia</string>
+    <string name="show_categories_while_filtering">Mostrar categorias vazias ao filtrar</string>
+    <string name="no_matches_for_filters_short">Nenhum resultado para os seus filtros</string>
+    <string name="top_category">Categoria do topo (%1$s)</string>
+    <string name="default_category">Categoria padrão</string>
+    <string name="first_category">Primeira categoria</string>
+    <string name="categories_on_manual">Categorias a atualizar na atualização manual</string>
+    <string name="categories_in_global_update">Todas as categorias na atualização global</string>
+    <string name="confirm_category_deletion">Excluir categoria?</string>
+    <string name="confirm_category_deletion_message_in">Os mangás em \"%1$s\" serão movidos para a categoria padrão.</string>
+    <string name="confirm_category_deletion_message">Os mangás desta categoria serão movidos para a categoria padrão.</string>
+    <string name="already_in_category">Mangá já está na categoria</string>
+    <string name="add_categories">Adicionar categorias</string>
+    <string name="add_edit_categories">Adicionar/Editar categorias</string>
+    <string name="edit_categories">Editar categorias</string>
+    <string name="edit_category">Editar categoria</string>
+    <string name="manage_category">Gerenciar categoria</string>
+    <string name="move_to_categories">Mover para categorias</string>
+    <plurals name="category_plural">
+        <item quantity="one">%d categoria</item>
+        <item quantity="many">%d categorias</item>
+        <item quantity="other">%d categorias</item>
+    </plurals>
+    <string name="category_with_name_exists">Já existe uma categoria com esse nome</string>
+    <string name="category_cannot_be_blank">O nome da categoria não pode ficar em branco</string>
+    <string name="category_deleted">Categoria excluída</string>
+    <string name="dedupe_categories">Remover categorias duplicadas</string>
+    <string name="dedupe_categories_confirmation">Tem certeza? Isso excluirá todas as categorias que tiverem o mesmo nome de outra e moverá os mangás delas para a outra categoria.</string>
+    <string name="dedupe_categories_summary">Excluir quaisquer categorias que tenham nome duplicado</string>
+    <string name="no_duplicate_categories">Nenhuma categoria duplicada encontrada</string>
+    <string name="dedupe_categories_failed">Não foi possível remover as categorias duplicadas</string>
+    <plurals name="category_duplicates_removed">
+        <item quantity="one">%d categoria duplicada removida</item>
+        <item quantity="many">%d categorias duplicadas removidas</item>
+        <item quantity="other">%d categorias duplicadas removidas</item>
+    </plurals>
+    <string name="library_repair_running">O reparo da biblioteca já está em execução. Tente novamente quando terminar.</string>
+    <string name="library_repair_blocked">O reparo da biblioteca não pode começar enquanto estes estiverem em execução: %1$s</string>
+    <string name="library_repair_work_update">atualização da biblioteca</string>
+    <string name="library_repair_work_restore">restauração</string>
+    <string name="library_repair_work_sync">sincronização do MangaDex</string>
+    <string name="library_repair_work_tracking">sincronização de rastreamento</string>
+    <string name="library_repair_work_downloads">downloads</string>
+    <string name="library_repair_progress">Reparando biblioteca</string>
+    <string name="library_repair_complete">Biblioteca reparada</string>
+    <string name="library_repair_result">%1$d mesclados, %2$d corrigidos, %3$d ignorados, %4$d com falha</string>
+    <string name="library_repair_stopped">Reparo da biblioteca interrompido</string>
+    <string name="library_repair_error">Falha ao reparar a biblioteca</string>
+    <string name="library_repair_not_started">O reparo da biblioteca não foi iniciado</string>
+    <string name="library_repair">Reparar biblioteca</string>
+    <string name="library_repair_summary">Mesclar títulos listados mais de uma vez e corrigir entradas danificadas da biblioteca</string>
+    <string name="library_repair_nothing">Nada para reparar</string>
+    <string name="library_repair_backup_hint">Faça um backup primeiro. O reparo não pode ser desfeito.</string>
+    <plurals name="library_repair_duplicates">
+        <item quantity="one">%d título está listado mais de uma vez</item>
+        <item quantity="many">%d títulos estão listados mais de uma vez</item>
+        <item quantity="other">%d títulos estão listados mais de uma vez</item>
+    </plurals>
+    <plurals name="library_repair_damaged">
+        <item quantity="one">%d entrada danificada não possui cópia</item>
+        <item quantity="many">%d entradas danificadas não possuem cópia</item>
+        <item quantity="other">%d entradas danificadas não possuem cópia</item>
+    </plurals>
+    <plurals name="library_repair_skipped">
+        <item quantity="one">%d entrada será ignorada</item>
+        <item quantity="many">%d entradas serão ignoradas</item>
+        <item quantity="other">%d entradas serão ignoradas</item>
+    </plurals>
+    <string name="long_press_category">Pressione e segure para editar uma categoria</string>
+    <string name="jump_to_category">Ir para categoria</string>
+
+    <!-- Updates -->
+    <string name="update">Atualizar</string>
+    <string name="what_should_update">O que deve ser atualizado?</string>
+    <string name="updating_">Atualizando %1$s</string>
+    <string name="update_available">Atualização disponível</string>
+    <string name="new_version_available">Nova versão disponível!</string>
+    <string name="no_new_updates_available">Nenhuma nova atualização disponível</string>
+    <string name="searching_for_updates">Procurando atualizações…</string>
+    <string name="release_page">Página de lançamento</string>
+    <string name="could_not_install_update">Não foi possível instalar a atualização</string>
+    <string name="update_completed">Atualização concluída</string>
+
+    <!-- Main Screens -->
+
+    <!-- Onboarding -->
+
+    <string name="onboarding_heading">Bem-vindo ao Neko</string>
+    <string name="onboarding_description">Vamos escolher algumas configurações padrão. Você sempre poderá alterá-las depois nas configurações.</string>
+
+    <string name="onboarding_action_next">Próximo</string>
+    <string name="onboarding_action_finish">Começar</string>
+    <string name="onboarding_action_skip">Pular</string>
+    <string name="onboarding_storage_info">Selecione uma pasta onde o %1$s armazenará downloads de capítulos, backups e muito mais.\n\nRecomenda-se uma pasta dedicada.\n\nPasta selecionada: %2$s</string>
+    <string name="onboarding_storage_action_select">Selecionar uma pasta</string>
+    <string name="onboarding_storage_selection_required">É necessário selecionar uma pasta</string>
+    <string name="no_location_set">Nenhum local de armazenamento definido</string>
+    <string name="invalid_location">Local inválido: %s</string>
+    <string name="onboarding_storage_help_info">Está atualizando de uma versão mais antiga e não sabe o que selecionar? Consulte a seção de atualização do Tachiyomi no guia de armazenamento do Mihon para mais informações.</string>
+    <string name="onboarding_storage_help_action">Guia de armazenamento</string>
+    <string name="onboarding_guides_returning_user">Já usou o Neko antes?</string>
+    <string name="onboarding_guides_new_version">Esta versão do aplicativo é uma instalação completamente nova. Portanto, faça um backup de uma versão anterior caso tenha uma instalada. Guarde esse backup em um local seguro e desinstale a versão antiga. Quando terminar, volte aqui.</string>
+    <string name="onboarding_guides_restore_backup">Após a configuração inicial, restaure seu backup em</string>
+    <string name="onboarding_guides_restore_backup_setting_location">Configurações -> Armazenamento e dados</string>
+
+    <string name="onboarding_permission_install_apps">Permissão para instalar aplicativos</string>
+    <string name="onboarding_permission_install_apps_description">Para instalar o aplicativo durante atualizações.</string>
+    <string name="onboarding_permission_notifications">Permissão de notificações</string>
+    <string name="onboarding_permission_notifications_description">Receba notificações sobre atualizações da biblioteca e mais.</string>
+    <string name="onboarding_permission_ignore_battery_opts">Uso de bateria em segundo plano</string>
+    <string name="onboarding_permission_ignore_battery_opts_description">Evite interrupções em atualizações longas da biblioteca, downloads e restaurações de backup.</string>
+    <string name="onboarding_permission_action_grant">Conceder</string>
+
+    <!-- Library -->
+    <string name="library">Biblioteca</string>
+    <string name="your_library">Sua biblioteca</string>
+    <string name="updating_library">Atualizando biblioteca</string>
+    <string name="selected_">Selecionados: %1$d</string>
+    <string name="local">Local</string>
+    <string name="remove_from_library_question">Remover da biblioteca? Todos os arquivos serão excluídos.</string>
+    <string name="manga_from_library">Mangás da biblioteca</string>
+    <string name="delete_downloads">Excluir downloads</string>
+    <string name="deleted_downloads">Downloads excluídos</string>
+    <string name="delete_downloads_question">Excluir capítulos baixados?</string>
+
+    <string name="total_items">%1$d no total</string>
+
+
+    <string name="library_search_hint">Pesquisar título, tags</string>
+    <string name="library_is_empty_add_from_browse">Sua biblioteca está vazia, adicione séries à sua biblioteca pela aba Explorar.</string>
+    <string name="no_matches_for_filters">Nenhum resultado encontrado para os filtros atuais</string>
+    <string name="getting_started_guide">Guia de primeiros passos</string>
+    <string name="show_all_categories">Mostrar todas as categorias</string>
+    <string name="move_dynamic_to_bottom">Mover categorias dinâmicas recolhidas para o final</string>
+    <string name="show_number_of_items">Mostrar número de itens</string>
+    <string name="when_grouping_by_sources_tags">Ao agrupar a biblioteca por fontes, status, etc.</string>
+    <string name="always_show_current_category">Sempre mostrar a categoria atual</string>
+    <string name="category_hopper_long_press">Ação ao pressionar e segurar o seletor de categoria</string>
+    <string name="expand_collapse_all_categories">Expandir/recolher todas as categorias</string>
+    <string name="open_random_series">Abrir uma série aleatória</string>
+    <string name="expand_all_categories">Expandir todas as categorias</string>
+    <string name="collapse_all_categories">Recolher todas as categorias</string>
+    <string name="expand">Expandir</string>
+    <string name="collapse">Recolher</string>
+    <string name="expanded">Expandido</string>
+    <string name="collapsed">Recolhido</string>
+    <string name="reorder_filters">Reordenar filtros</string>
+    <string name="_unread">%d não lido(s)</string>
+    <string name="search_library">Pesquisar na biblioteca</string>
+    <string name="search_globally">Pesquisar no MangaDex</string>
+
+    <string name="copy">Copiar</string>
+    <string name="read_progress">Progresso de leitura</string>
+    <string name="series_type">Tipo de série</string>
+    <string name="series">Séries</string>
+    <string name="group_library_by">Agrupar por</string>
+    <string name="content_rating">Classificação de conteúdo</string>
+    <string name="tracking_status">Status de rastreamento</string>
+    <string name="ungrouped">Sem agrupamento</string>
+
+    <!-- Library Sort -->
+    <string name="sort_by">Ordenar por</string>
+    <string name="total_chapters">Total de capítulos</string>
+    <string name="date_added">Data de adição</string>
+    <string name="last_read">Última leitura</string>
+    <string name="date_fetched">Data de obtenção</string>
+    <string name="last_updated">Última atualização</string>
+    <string name="latest_chapter">Capítulo mais recente</string>
+    <string name="drag_and_drop">Arrastar e soltar</string>
+
+    <!-- Library Display -->
+    <string name="display_options">Opções de exibição</string>
+    <string name="can_be_found_in_library_filters">Também pode ser encontrado expandindo os filtros da biblioteca</string>
+    <string name="display_options_can_be">As opções de exibição podem ser encontradas expandindo o filtro da biblioteca na aba Biblioteca.</string>
+    <string name="list">Lista</string>
+    <string name="comfortable_grid">Confortável</string>
+    <string name="compact_grid">Compacta</string>
+    <string name="download_badge">Selos de download</string>
+    <string name="unread_badge">Selos de não lidos</string>
+    <string name="show_start_reading_button">Mostrar botão de começar a ler</string>
+    <string name="horizontal_categories">Categorias horizontais</string>
+    <string name="show_library_action_bar">Mostrar barra de ações da biblioteca</string>
+    <string name="use_vivid_colors_for_headers">Usar cores vivas nos cabeçalhos</string>
+    <string name="badges">Selos</string>
+    <string name="uniform_grid_covers">Capas uniformes na grade</string>
+    <string name="use_staggered_grid">Usar grade escalonada</string>
+    <string name="show_outline_around_covers">Mostrar contorno ao redor das capas</string>
+    <string name="show_outline_around_cards">Mostrar contorno ao redor dos cartões</string>
+    <string name="grid_size">Tamanho da grade</string>
+    <string name="_per_row">%d por linha</string>
+    <string name="hide_unread_badges">Ocultar selos de não lidos</string>
+    <string name="show_unread_badges">Mostrar selos de não lidos</string>
+    <string name="show_unread_count">Mostrar contagem de não lidos</string>
+    <string name="tap_library_to_show_filters">Toque no ícone da Biblioteca para mostrar os filtros</string>
+    <string name="display_as">Exibir como</string>
+    <string name="grid">Grade</string>
+    <string name="filter_results">Filtrar resultados</string>
+    <string name="hide_library_manga">Fora da biblioteca</string>
+    <string name="show_all_manga">Todos</string>
+    <string name="show_library_manga">Apenas na biblioteca</string>
+    <string name="hide_category_hopper">Ocultar seletor de categoria</string>
+    <string name="more_library_settings">Mais configurações da biblioteca</string>
+    <string name="shift_one_page_over">Deslocar uma página</string>
+    <string name="shift_double_pages">Deslocar páginas duplas</string>
+
+    <!-- Library update service notifications -->
+    <string name="allow_notifications_recommended">Recomenda-se permitir notificações para manter sua biblioteca e o aplicativo atualizados.</string>
+    <string name="checking_for_new_chapters">Verificando novos capítulos</string>
+    <string name="new_chapters_found">Novos capítulos encontrados</string>
+    <plurals name="for_n_titles">
+        <item quantity="one">Para %d título</item>
+        <item quantity="many">Para %d títulos</item>
+        <item quantity="other">Para %d títulos</item>
+    </plurals>
+    <plurals name="notification_and_n_more">
+        <item quantity="one">e mais %1$d capítulo</item>
+        <item quantity="many">e mais %1$d capítulos</item>
+        <item quantity="other">e mais %1$d capítulos</item>
+    </plurals>
+    <string name="notification_update_error">Falha em %1$d atualização(ões)</string>
+    <string name="notification_update_skipped">%1$d atualização(ões) ignorada(s)</string>
+    <string name="skipped_reason_has_unread">Ignorado porque a série tem capítulos não lidos</string>
+    <string name="skipped_reason_not_started">Ignorado porque a série não foi iniciada</string>
+    <string name="skipped_reason_completed">Ignorado porque a série está concluída</string>
+    <string name="skipped_reason_tracking_unfollowed">Ignorado porque pelo menos um rastreador tem o status \"Não seguido\"</string>
+    <string name="skipped_reason_tracking_plan_to_read">Ignorado porque pelo menos um rastreador tem o status \"Pretendo ler\"</string>
+    <string name="skipped_reason_tracking_dropped">Ignorado porque pelo menos um rastreador tem o status \"Abandonado\"</string>
+    <string name="skipped_reason_tracking_on_hold">Ignorado porque pelo menos um rastreador tem o status \"Em espera\"</string>
+    <string name="skipped_reason_tracking_completed">Ignorado porque pelo menos um rastreador tem o status \"Concluído\"</string>
+
+    <plurals name="notification_update_failed">
+        <item quantity="one">%1$d atualização falhou</item>
+        <item quantity="many">%1$d atualizações falharam</item>
+        <item quantity="other">%1$d atualizações falharam</item>
+    </plurals>
+    <string name="channel_errors">Erros</string>
+    <string name="channel_skipped">Ignorados</string>
+
+    <string name="number_of_migrated">somente %d mangá(s) precisaram ser migrados</string>
+
+    <!-- Library settings -->
+    <string name="library_update_frequency">Frequência de atualização da biblioteca</string>
+    <string name="library_update_device_restriction">Restrições do dispositivo para atualização automática da biblioteca</string>
+    <string name="library_update__device_restriction_summary">Atualizar somente quando as condições forem atendidas</string>
+    <string name="restrictions_">Restrições: %1$s</string>
+    <string name="data_saver_warning">Aviso</string>
+    <string name="data_saver_warning_summary">Ao usar uma conexão limitada, o sistema Android pode impedir este aplicativo de executar atualizações em segundo plano para economizar dados. Você pode contornar isso adicionando o aplicativo à lista de exceções nas configurações de Economia de Dados do seu dispositivo.</string>
+    <string name="data_saver_warning_button">Abrir configurações</string>
+
+    <string name="smart_library_update_restrictions">Restrições inteligentes de atualização da biblioteca</string>
+    <string name="smart_library_has_unread">Ignorar mangás com capítulo(s) não lido(s)</string>
+    <string name="smart_library_has_not_started">Ignorar mangás não iniciados</string>
+    <string name="smart_library_status_is_completed">Ignorar mangás com status \"Concluído\"</string>
+    <string name="smart_library_tracking_is_on_hold">Ignorar mangás com status de rastreamento \"Em espera\"</string>
+    <string name="smart_library_tracking_is_completed">Ignorar mangás com status de rastreamento \"Concluído\"</string>
+    <string name="smart_library_tracking_is_dropped">Ignorar mangás com status de rastreamento \"Abandonado\"</string>
+    <string name="smart_library_tracking_is_plan_to_read">Ignorar mangás com status de rastreamento \"Pretendo ler\"</string>
+
+
+    <string name="enable_local_manga">Ativar suporte a mangás locais</string>
+    <string name="enable_local_manga_summary">Quando ativado, as atualizações verificam o sistema de arquivos para cada mangá em busca de downloads locais não vinculados ao MangaDex ou a uma fonte externa. Desative se as atualizações da biblioteca estiverem lentas.</string>
+
+    <string name="chapter_scanlator_filter_option">Tipo de filtro de scanlator de capítulo</string>
+    <string name="chapter_filter_any">Corresponder a qualquer um</string>
+    <string name="chapter_filter_any_summary">Se qualquer um dos grupos de scanlators corresponder ao filtro, o capítulo será filtrado.</string>
+    <string name="chapter_filter_all">Corresponder a todos</string>
+    <string name="chapter_filter_all_summary">Se todos os grupos de scanlators corresponderem ao filtro, o capítulo será filtrado.</string>
+
+
+    <string name="skip_manga_metadata_title">Ignorar atualização de metadados e capas do mangá durante a atualização da biblioteca</string>
+    <string name="skip_manga_metadata_description">Ativar isso acelera a atualização da biblioteca e atualiza apenas os capítulos dos mangás.</string>
+    <string name="prioritize_library_title">Priorizar atualização da biblioteca</string>
+    <string name="prioritize_library_description">Isso acelera drasticamente a atualização da biblioteca, mas impede o uso da aba Explorar ou a leitura de capítulos não baixados. Em dispositivos mais modestos, também pode fazer o dispositivo travar.</string>
+    <string name="include_unavailable">Incluir capítulos indisponíveis</string>
+    <string name="include_unavailable_summary">Se um capítulo foi removido do MangaDex, exibe um espaço reservado para o capítulo removido. Observação: os filtros da biblioteca para capítulos indisponíveis só aparecem após reiniciar o aplicativo.</string>
+    <string name="sort_by_ignoring_articles">Ordenar ignorando artigos</string>
+    <string name="when_sorting_ignore_articles">Ao ordenar alfabeticamente, ignorar artigos (a, an, the) no início dos títulos dos mangás</string>
+    <string name="categories_to_include_in_global_update">Categorias a incluir na atualização global</string>
+    <string name="include_in_global_update">Incluir na atualização global</string>
+    <string name="auto_refresh_covers">Atualizar capas automaticamente</string>
+    <string name="auto_refresh_covers_summary">Atualizar também as capas na biblioteca durante a atualização da biblioteca</string>
+    <string name="dynamic_cover">Capas dinâmicas</string>
+    <string name="dynamic_cover_summary">Mostrar a arte do volume de leitura atual na capa</string>
+    <string name="global_updates">Atualizações globais</string>
+    <string name="display_buttons_bottom_reader">Botões na parte inferior do leitor</string>
+    <string name="certain_buttons_can_be_found">Alguns botões podem ser encontrados em outros lugares se desativados aqui</string>
+    <string name="search_suggestions">Sugestões de pesquisa</string>
+    <string name="search_tips_show_periodically">Dicas de pesquisa aparecerão periodicamente. Pressione e segure a sugestão para pesquisá-la.</string>
+
+    <!-- Feed -->
+    <string name="recents">Recentes</string>
+    <string name="clear_recent_searches">Limpar pesquisas recentes</string>
+    <string name="feed">Feed</string>
+    <string name="updates_and_history">Atualizações e histórico</string>
+    <string name="updates">Atualizações</string>
+    <string name="newly_added">Mangás não iniciados da biblioteca</string>
+    <string name="feed_continue_reading">Continuar lendo</string>
+    <string name="recently_updated_manga">Mangás atualizados recentemente</string>
+    <string name="history">Histórico</string>
+    <string name="summary">Resumo</string>
+    <string name="entire_series">Série inteira</string>
+    <string name="reset_chapter_history">Redefinir histórico do capítulo</string>
+    <string name="recent_updates">Atualizações recentes</string>
+    <string name="search_history">Pesquisar no histórico</string>
+    <string name="search_updates">Pesquisar nas atualizações</string>
+
+    <string name="this_will_remove_the_read_date_for_all">Isso removerá a data de leitura de todos os capítulos de: </string>
+    <string name="this_will_remove_the_read_date">Isso removerá a data de leitura de:</string>
+    <string name="are_you_sure">Tem certeza?</string>
+    <string name="this_will_remove_the_read_date_for_x_question">Isso removerá a data de leitura de \"%1$s\". Tem certeza?</string>
+    <string name="this_will_remove_the_read_date_question">Isso removerá a data de leitura deste capítulo. Tem certeza?</string>
+
+<string name="reset_all_chapters">Redefinir todos os capítulos</string>
+    <string name="reset_all_chapters_for_this_">Redefinir todos os capítulos deste %1$s</string>
+    <string name="last_read_">Lido por último %1$s</string>
+    <string name="read_">Lido %1$s</string>
+    <string name="updated_">Atualizado %1$s</string>
+    <string name="added_">Adicionado %1$s</string>
+    <string name="fetched_">Obtido %1$s</string>
+    <string name="view_history">Ver histórico</string>
+    <string name="view_all_updates">Ver todas as atualizações</string>
+    <string name="search_recents">Pesquisar recentes…</string>
+    <string name="no_recent_read_updated_manga">Nenhum mangá lido ou atualizado recentemente</string>
+    <string name="no_recent_chapters">Nenhum capítulo recente</string>
+    <string name="no_recently_read_manga">Nenhum mangá lido recentemente</string>
+    <string name="grouped">Agrupado</string>
+    <string name="reset_chapter_question">Redefinir capítulo?</string>
+    <string name="remove_all_history_question">Remover todo o histórico?</string>
+    <string name="remove_history">Remover histórico</string>
+    <string name="press_and_hold_to_also_reset">Manter pressionado também redefine o histórico do capítulo</string>
+    <string name="show_download_button">Mostrar botão de download</string>
+    <string name="showing_x_most_recent">Mostrando os 25 capítulos mais recentes</string>
+    <string name="only_unread">Apenas não lidos</string>
+    <string name="only_downloaded">Apenas baixados</string>
+    <string name="unread_or_downloaded">Não lidos ou baixados</string>
+    <string name="clear_history">Limpar histórico</string>
+    <string name="clear_download_source">Limpar fonte</string>
+    <string name="clear_download_queue">Limpar fila de downloads</string>
+    <string name="clear_download_queue_confirmation">Tem certeza?</string>
+    <string name="clear_download_queue_completed">Fila de downloads limpa</string>
+    <string name="clear_history_completed">Histórico excluído</string>
+    <string name="clear_history_confirmation_1">Limpar todo o histórico?</string>
+    <string name="clear_history_confirmation_2">Todo o histórico será perdido e não poderá ser recuperado.</string>
+    <string name="clear_history_confirmation">Tem certeza? Todo o histórico será perdido.</string>
+
+
+    <!-- Recents Settings -->
+    <string name="show_reset_history_button">Mostrar botão de redefinir histórico</string>
+    <string name="show_read_chapters_all">Mostrar capítulos lidos em Agrupado e Tudo</string>
+    <string name="show_title_first">Mostrar título primeiro</string>
+    <string name="a_while_ago">Há algum tempo</string>
+    <string name="show_updated_time">Mostrar horário da atualização</string>
+    <string name="sort_fetched_time">Ordenar por data de obtenção</string>
+    <string name="feed_swipe_refresh_enabled">Ativar deslizar para atualizar a biblioteca</string>
+    <string name="group_chapters_together">Agrupar capítulos</string>
+    <string name="group_no">Não</string>
+    <string name="group_by_series">Por série</string>
+    <string name="group_by_day">Por dia</string>
+    <string name="group_by_week">Por semana</string>
+
+    <string name="uniform_covers">Capas uniformes</string>
+    <string name="affects_library_grid">Afeta as capas na grade da biblioteca</string>
+
+    <!-- Browse -->
+    <string name="home_page">Página inicial</string>
+    <string name="search_filters">Filtros de pesquisa</string>
+    <string name="no_more_results">Sem mais resultados</string>
+    <string name="no_results_found">Nenhum resultado encontrado</string>
+    <string name="load_more">Carregar mais</string>
+    <string name="local_source">Fonte local</string>
+    <string name="other">Outro</string>
+    <string name="global_search">Pesquisa global…</string>
+    <string name="label_global_search">Pesquisa global</string>
+    <string name="latest">Últimos envios</string>
+    <string name="feed_updates">Atualizações do feed</string>
+    <string name="recently_added">Adicionados recentemente</string>
+    <string name="popular_new_titles">Novos títulos populares</string>
+    <string name="latest_chapters">Últimos capítulos</string>
+    <string name="browse">Explorar</string>
+    <string name="has_available_chapters">Possui capítulos disponíveis</string>
+    <string name="tag_inclusion_mode">Modo de inclusão de tags</string>
+    <string name="tag_exclusion_mode">Modo de exclusão de tags</string>
+    <string name="original_language">Idioma original</string>
+    <string name="author_id">ID do autor</string>
+    <string name="list_id">ID da lista</string>
+    <string name="scanlator_group_id">ID do grupo</string>
+    <string name="scanlator_group">Grupo</string>
+    <string name="and">E</string>
+    <string name="or">Ou</string>
+    <string name="publication_demographic">Demografia da publicação</string>
+    <string name="tags">Tags</string>
+    <string name="in_library">Na biblioteca</string>
+    <string name="make_default">Definir como padrão</string>
+    <string name="remove_default">Remover padrão</string>
+    <string name="save_filter">Salvar filtro</string>
+    <string name="delete_filter">Excluir filtro</string>
+    <string name="saved_filter">Filtro salvo</string>
+    <string name="filter_with_name_exists">Já existe um filtro com esse nome</string>
+    <string name="filter_cannot_be_blank">O nome da categoria não pode ficar em branco</string>
+    <string name="search_extensions">Pesquisar extensões…</string>
+    <string name="all_sources">Todas as fontes</string>
+    <string name="sources">Fontes</string>
+    <string name="source_hidden">Fonte oculta</string>
+    <string name="last_used">Usada por último</string>
+    <string name="local_source_help_guide">Guia da fonte local</string>
+    <string name="check_site_in_web">Verificar site no WebView</string>
+
+    <!-- Other Screens -->
+
+    <string name="app_info">Informações do app</string>
+
+    <!-- Reader -->
+    <string name="set_as_cover">Definir como capa</string>
+    <string name="reader_settings">Configurações do leitor</string>
+    <string name="set_as_default_for_all">Definir como padrão para todos</string>
+    <string name="cover_updated">Capa atualizada</string>
+    <string name="page_">Página %1$d</string>
+    <string name="pages_">Páginas %1$s</string>
+    <string name="next_chapter_not_found">Próximo capítulo não encontrado</string>
+    <string name="decode_image_error">Não foi possível carregar a imagem</string>
+    <string name="use_image_as_cover">Usar esta imagem como capa?</string>
+    <string name="reading_mode">Modo de leitura</string>
+    <string name="changing_will_reset_reading_mode">Alterar isso redefinirá o modo de leitura para esta série</string>
+    <string name="finished_chapter">Concluído:</string>
+    <string name="current_chapter">Atual:</string>
+    <string name="next_title">Próximo:</string>
+    <string name="previous_title">Anterior:</string>
+    <string name="theres_no_next_chapter">Não há próximo capítulo</string>
+    <string name="theres_no_previous_chapter">Não há capítulo anterior</string>
+    <string name="loading_pages">Carregando páginas…</string>
+    <string name="failed_to_load_pages_">Falha ao carregar páginas: %1$s</string>
+    <string name="reading_">Lendo %1$s</string>
+    <string name="webtoon_style">estilo Webtoon</string>
+    <string name="next_page">Próxima página</string>
+    <string name="previous_page">Página anterior</string>
+    <string name="next_chapter">Próximo capítulo</string>
+    <string name="previous_chapter">Capítulo anterior</string>
+
+    <string name="set_first_page_as_cover">Definir primeira página como capa</string>
+    <string name="share_first_page">Compartilhar primeira página</string>
+    <string name="save_first_page">Salvar primeira página</string>
+
+    <string name="set_second_page_as_cover">Definir segunda página como capa</string>
+    <string name="share_second_page">Compartilhar segunda página</string>
+    <string name="save_second_page">Salvar segunda página</string>
+
+    <string name="share_combined_pages">Compartilhar páginas combinadas</string>
+    <string name="save_combined_pages">Salvar páginas combinadas</string>
+
+    <!-- Reader settings -->
+    <string name="slider_position">Posição da barra deslizante</string>
+    <string name="left_align">Alinhar à esquerda</string>
+    <string name="horizontal">Horizontal</string>
+    <string name="right_align">Alinhar à direita</string>
+    <string name="fullscreen">Tela cheia</string>
+    <string name="animate_page_transitions">Animar transições de página</string>
+    <string name="enable_zoom_out">Ativar redução de zoom</string>
+    <string name="double_tap_anim_speed">Velocidade da animação de toque duplo</string>
+    <string name="show_page_number">Mostrar número da página</string>
+    <string name="display_profile">Perfil de exibição personalizado</string>
+    <string name="page_preload_amount">Quantidade de páginas pré-carregadas</string>
+    <string name="amount_of_pages_to_preload">Quantidade de páginas para pré-carregar durante a leitura. Valores mais altos resultam em uma leitura mais fluida, ao custo de maior uso de cache e rede.</string>
+    <string name="reduces_banding_impacts_performance">Reduz faixas de cor, mas pode afetar o desempenho</string>
+    <string name="invert_double_pages">Inverter páginas duplas</string>
+    <string name="zoom_double_page_spreads">Aplicar zoom em páginas duplas</string>
+    <string name="navigate_pan">Deslocar ao navegar</string>
+    <string name="split_double_pages_portrait">Dividir páginas duplas no modo retrato</string>
+    <string name="crop_borders">Recortar bordas</string>
+    <string name="crop_borders_paged">Recortar bordas (Paginado)</string>
+    <string name="crop_borders_webtoon">Recortar bordas (Webtoon)</string>
+    <string name="disable_gaps">Desativar espaçamento</string>
+    <string name="remove_crop">Remover recorte</string>
+    <string name="use_custom_brightness">Usar brilho personalizado</string>
+    <string name="grayscale">Escala de cinza</string>
+    <string name="grayscale_toggle">Alternar escala de cinza</string>
+    <string name="pref_inverted_colors">Invertido</string>
+    <string name="double_page_rotate">Girar páginas largas para ajustar</string>
+    <string name="double_page_rotate_reverse">Inverter orientação de páginas largas giradas</string>
+    <string name="use_custom_color_filter">Usar filtro de cor personalizado</string>
+    <string name="color_filter_blend_mode">Modo de mesclagem do filtro de cor</string>
+    <string name="overlay">Sobrepor</string>
+    <string name="multiply">Multiplicar</string>
+    <string name="screen">Tela</string>
+    <string name="dodge_lighten">Subexposição / Clarear</string>
+    <string name="burn_darken">Superexposição / Escurecer</string>
+    <string name="keep_screen_on">Manter tela ligada</string>
+    <string name="skip_read_chapters">Pular capítulos marcados como lidos</string>
+    <string name="skip_duplicate_chapters">Pular capítulos duplicados</string>
+    <string name="skip_filtered_chapters">Pular capítulos filtrados</string>
+    <string name="navigation">Navegação</string>
+    <string name="volume_keys">Teclas de volume</string>
+    <string name="invert_volume_keys">Inverter teclas de volume</string>
+    <string name="background_color">Cor de fundo</string>
+    <string name="white">Branco</string>
+    <string name="black">Preto</string>
+    <string name="smart_by_page">Inteligente (por página)</string>
+    <string name="smart_by_theme">Inteligente (por tema)</string>
+    <string name="smart_by_theme_but_black">Inteligente (por tema, mas preto)</string>
+    <string name="default_reading_mode">Modo de leitura padrão</string>
+    <string name="left_to_right_viewer">Da esquerda para a direita</string>
+    <string name="right_to_left_viewer">Da direita para a esquerda</string>
+    <string name="vertical_viewer">Vertical</string>
+    <string name="paged">Paginado</string>
+    <string name="scale_type">Tipo de escala</string>
+    <string name="double_page_gap">Espaçamento de páginas duplas</string>
+    <string name="tap_zones">Zonas de toque</string>
+    <string name="fit_screen">Ajustar à tela</string>
+    <string name="stretch">Esticar</string>
+    <string name="fit_width">Ajustar à largura</string>
+    <string name="fit_height">Ajustar à altura</string>
+    <string name="original_size">Tamanho original</string>
+    <string name="smart_fit">Ajuste inteligente</string>
+    <string name="zoom_start_position">Posição inicial do zoom</string>
+    <string name="split_double_pages">Dividir páginas duplas</string>
+    <string name="double_page_gap_0">Nenhum</string>
+    <string name="double_page_gap_10">10</string>
+    <string name="double_page_gap_20">20</string>
+    <string name="double_page_gap_30">30</string>
+    <string name="double_page_gap_40">40</string>
+    <string name="double_page_gap_50">50</string>
+    <string name="double_page_gap_60">60</string>
+    <string name="double_page_gap_70">70</string>
+    <string name="double_pages">Páginas duplas</string>
+    <string name="single_page">Página única</string>
+    <string name="switch_to_double">Mudar para páginas duplas</string>
+    <string name="switch_to_single">Mudar para página única</string>
+    <string name="portrait">Retrato</string>
+    <string name="landscape">Paisagem</string>
+    <string name="locked_portrait">Retrato bloqueado</string>
+    <string name="locked_landscape">Paisagem bloqueada</string>
+    <string name="red_initial">R</string>
+    <string name="green_initial">G</string>
+    <string name="blue_initial">B</string>
+    <string name="alpha_initial">A</string>
+    <string name="smart_based_on_page">Inteligente (com base na página)</string>
+    <string name="smart_based_on_page_and_theme">Inteligente (com base na página e no tema)</string>
+    <string name="smart_based_on_page_and_theme_use_black">Inteligente (com base na página e no tema, usando preto)</string>
+    <string name="always_show_chapter_transition">Sempre mostrar transição de capítulo</string>
+    <string name="if_disabled_transition_will_skip">Se desativado, a página de transição será ignorada quando o próximo capítulo já estiver carregado</string>
+    <string name="pref_webtoon_side_padding">Margem lateral</string>
+    <string name="animate_page_transitions_webtoon">Animar transições de página</string>
+    <string name="webtoon_side_padding_0">Nenhuma</string>
+    <string name="webtoon_side_padding_5">5%</string>
+    <string name="webtoon_side_padding_10">10%</string>
+    <string name="webtoon_side_padding_15">15%</string>
+    <string name="webtoon_side_padding_20">20%</string>
+    <string name="webtoon_side_padding_25">25%</string>
+    <string name="l_nav">Em formato de L</string>
+    <string name="kindlish_nav">Estilo Kindle</string>
+    <string name="edge_nav">Bordas</string>
+    <string name="right_and_left_nav">Direita e esquerda</string>
+    <string name="invert_tapping">Inverter zonas de toque</string>
+    <string name="none">Nenhum</string>
+    <string name="horizontally">Horizontalmente</string>
+    <string name="vertically">Verticalmente</string>
+    <string name="both_axes">Ambos os eixos</string>
+    <string name="cutout_area_behavior">Comportamento da área do entalhe</string>
+    <string name="pad_cutout_areas">Preencher áreas do entalhe</string>
+    <string name="start_past_cutout">Iniciar após o entalhe</string>
+    <string name="ignore_cutout_areas">Ignorar áreas do entalhe</string>
+    <string name="cutout_behavior_only_applies">O comportamento da área do entalhe aplica-se apenas no modo retrato com certos tipos de escala</string>
+    <string name="page_layout">Layout da página</string>
+    <string name="automatic_can_still_switch">Este recurso ainda está em Beta. Ao usar o layout de página automático, você ainda pode alternar entre layouts durante a leitura sem substituir esta configuração</string>
+    <string name="automatic_orientation">Automático (com base na orientação)</string>
+    <string name="actions">Ações</string>
+    <string name="show_on_long_press">Mostrar ao manter pressionado</string>
+    <string name="eink">E-Ink</string>
+    <string name="eink_16bit">Cores de 16 bits</string>
+    <string name="eink_16bit_description">Filtro para telas E-Ink coloridas</string>
+    <string name="eink_dither">Dithering Floyd-Steinberg</string>
+    <string name="eink_dither_description">Reduz faixas de cor</string>
+    <string name="save_pages_separately">Salvar páginas em pastas separadas</string>
+    <string name="create_folders_by_manga_title">Cria pastas de acordo com o título do mangá</string>
+    <string name="pref_hide_threshold">Sensibilidade para ocultar o menu ao rolar</string>
+    <string name="pref_highest">Máxima</string>
+    <string name="pref_high">Alta</string>
+    <string name="pref_low">Baixa</string>
+    <string name="pref_lowest">Mínima</string>
+    <plurals name="pages_plural">
+        <item quantity="one">%1$d página</item>
+        <item quantity="many">%1$d páginas</item>
+        <item quantity="other">%1$d páginas</item>
+    </plurals>
+    <plurals name="missing_chapters_warning">
+        <item quantity="one">Pulando %d capítulo, pois está ausente na fonte ou foi filtrado</item>
+        <item quantity="many">Pulando %d capítulos, pois estão ausentes na fonte ou foram filtrados</item>
+        <item quantity="other">Pulando %d capítulos, pois estão ausentes na fonte ou foram filtrados</item>
+    </plurals>
+
+    <!-- Manga details -->
+    <string name="about_this_">Sobre este %1$s</string>
+    <string name="start_reading">Começar a ler</string>
+    <string name="start_reading_chapter_">Começar a ler capítulo %1$s</string>
+    <string name="continue_reading_chapter_">Continuar lendo capítulo %1$s</string>
+    <string name="continue_reading">Continuar lendo</string>
+    <string name="chapters_">Capítulos %1$s</string>
+    <string name="volume_">Volume %1$d</string>
+    <string name="season_">Temporada %1$d</string>
+    <string name="added_to_library">Adicionado à biblioteca</string>
+    <string name="add_to_library">Adicionar à biblioteca</string>
+    <string name="removed_from_library">Removido da biblioteca</string>
+    <string name="_copied_to_clipboard">%1$s copiado para a área de transferência</string>
+    <string name="source_not_installed_">Fonte não instalada: %1$s</string>
+    <string name="no_description">Sem descrição</string>
+    <string name="mark_all_chapters_as_read">Marcar todos os capítulos como lidos?</string>
+    <string name="mark_all_chapters_as_unread">Marcar todos os capítulos como não lidos?</string>
+    <string name="remove_from_library">Remover da biblioteca</string>
+    <string name="select_starting_chapter">Selecionar capítulo inicial</string>
+    <string name="select_ending_chapter">Selecionar capítulo final</string>
+    <string name="search_chapters">Pesquisar capítulos</string>
+    <string name="next_unread">Próximo não lido</string>
+    <string name="next_1_unread">Um</string>
+    <string name="next_2_unread">Dois</string>
+    <string name="next_3_unread">Três</string>
+    <string name="next_5_unread">Cinco</string>
+    <string name="next_10_unread">Dez</string>
+    <string name="next_20_unread">Vinte</string>
+    <plurals name="next_unread_chapters">
+        <item quantity="one">Próximo %d capítulo não lido</item>
+        <item quantity="many">Próximos %d capítulos não lidos</item>
+        <item quantity="other">Próximos %d capítulos não lidos</item>
+    </plurals>
+    <string name="custom_range">Intervalo personalizado</string>
+    <string name="all_read_chapters">Todos os capítulos lidos</string>
+    <string name="all_except_bookmarked">todos exceto marcados</string>
+    <string name="add_x_to_library">Adicionar %1$s à biblioteca?</string>
+    <string name="show_all">Mostrar tudo</string>
+    <string name="show_bookmarked_chapters">Mostrar capítulos marcados</string>
+    <string name="show_downloaded_chapters">Mostrar capítulos baixados</string>
+    <string name="create_manga_folder">Criar pasta do mangá</string>
+    <string name="show_unread_chapters">Mostrar capítulos não lidos</string>
+    <string name="show_read_chapters">Mostrar capítulos lidos</string>
+    <string name="hide_chapter_titles">Ocultar títulos dos capítulos</string>
+    <string name="show_available_chapters">Mostrar capítulos disponíveis</string>
+    <string name="sort_by_source_s_order">Ordenar pela ordem da fonte</string>
+    <string name="sort_by_chapter_number">Ordenar pelo número do capítulo</string>
+    <string name="newest_first">Mais recentes primeiro</string>
+    <string name="oldest_first">Mais antigos primeiro</string>
+    <string name="clear_tags">Limpar tags</string>
+    <string name="reset_tags">Redefinir tags</string>
+    <string name="reset_cover">Redefinir capa</string>
+    <string name="failed_to_update_cover">Falha ao atualizar a capa</string>
+    <string name="must_be_in_library_to_edit">O mangá precisa estar na sua biblioteca para ser editado</string>
+    <string name="remember_this_choice">Lembrar esta escolha</string>
+    <string name="source_not_installed">Fonte não instalada</string>
+    <string name="cover_saved">Capa salva</string>
+    <string name="error_saving_cover">Erro ao salvar a capa</string>
+    <string name="error_refreshing_">Erro ao atualizar %1$s: </string>
+    <string name="error_sharing_cover">Erro ao compartilhar a capa</string>
+    <string name="all_read_manga">Todos os mangás lidos (inclui itens fora da biblioteca)</string>
+    <string name="set_as_default">Definir como padrão</string>
+    <string name="updated_title_to_">Título atualizado para %1$s</string>
+    <plurals name="deleted_chapters">
+        <item quantity="one">Um capítulo foi removido da fonte:\n%2$s\nExcluir o download dele?</item>
+        <item quantity="many">%1$s capítulos foram removidos da fonte:\n%2$s\n\nExcluir os downloads deles?</item>
+        <item quantity="other">%1$s capítulos foram removidos da fonte:\n%2$s\n\nExcluir os downloads deles?</item>
+    </plurals>
+    <string name="globally_blocked_group_">Bloqueado globalmente: %1s</string>
+
+    <!-- Tracking -->
+    <string name="tracking">Rastreamento</string>
+    <string name="tracked">Rastreado</string>
+    <string name="not_tracked">Não rastreado</string>
+    <string name="services">Serviços</string>
+    <string name="tracking_info">Sincronização unidirecional para atualizar o progresso de capítulos nos serviços de rastreamento. Configure o rastreamento para cada mangá individualmente pelo botão de rastreamento.</string>
+    <string name="enhanced_services">Serviços aprimorados</string>
+    <string name="enhanced_tracking_info">Serviços que oferecem recursos aprimorados para fontes específicas. Os mangás são rastreados automaticamente ao serem adicionados à sua biblioteca.</string>
+    <string name="update_tracking_after_reading">Atualizar rastreamento após a leitura</string>
+    <string name="mark_chapters_from_tracker">Marcar capítulos ao sincronizar rastreador</string>
+    <string name="mark_chapters_from_tracker_subtitle">Marca capítulos como lidos ao abrir o mangá, caso haja capítulos não lidos anteriores ao progresso do rastreador.</string>
+
+    <string name="update_tracking_marked_read">Atualizar rastreamento ao marcar como lido</string>
+    <string name="reading">Lendo</string>
+    <string name="currently_reading">Lendo atualmente</string>
+    <string name="dropped">Abandonado</string>
+    <string name="on_hold">Em espera</string>
+    <string name="plan_to_read">Pretendo ler</string>
+    <string name="want_to_read">Quero ler</string>
+    <string name="paused">Pausado</string>
+    <string name="considering">Considerando</string>
+    <string name="repeating">Relendo</string>
+    <string name="rereading">Relendo</string>
+    <string name="score">Nota</string>
+    <string name="status">Status</string>
+    <string name="started">Iniciado:</string>
+    <string name="type">Tipo:</string>
+    <string name="url_not_set_click_again">URL do mangá não definida. Toque no título e selecione o mangá novamente</string>
+    <string name="refresh_tracking">Atualizar rastreamento</string>
+    <string name="add_tracking">Adicionar rastreamento</string>
+    <string name="select_an_entry">Selecione um item</string>
+    <string name="no_match_found">Nenhuma correspondência encontrada</string>
+    <string name="remove_tracking">Remover rastreamento do app</string>
+    <string name="cannot_remove_tracking_while_offline">Não é possível remover o rastreador do %1$s estando offline</string>
+    <string name="remove_tracking_from_">Também remover de %1$s</string>
+    <string name="remove_previous_tracker">Remover rastreador anterior?</string>
+    <string name="remove_x_from_service">Remover %1$s de %2$s</string>
+    <string name="remove_x_from_service_and_add_y">Remover %1$s de %2$s e adicionar %3$s</string>
+    <string name="keep_on_service">Manter em %1$s e remover apenas localmente</string>
+    <string name="keep_both_on_service">Manter ambos em %1$s e substituir apenas localmente</string>
+    <string name="update_tracking_scoring_type">Atualizar tipo de pontuação de %1$s</string>
+    <string name="auto_track">Vincular rastreamento automaticamente</string>
+    <string name="scoring_type_updated">Tipo de pontuação atualizado</string>
+    <string name="could_not_update_scoring_">Não foi possível atualizar o tipo de pontuação: %1$s</string>
+    <string name="current_date_">Data atual: %1$s</string>
+    <string name="started_reading_date">Data de início da leitura</string>
+    <string name="finished_reading_date">Data de término da leitura</string>
+    <string name="myanimelist_relogin">Faça login no MAL novamente</string>
+    <string name="use_suggested_date">Usar data sugerida</string>
+    <string name="use_suggested_date_of_">Usar data sugerida: %1$s</string>
+
+    <string name="failed_to_update_">Falha ao atualizar %1$s</string>
+
+    <!-- Migration -->
+    <string name="select_sources">Selecionar fontes</string>
+    <string name="source_migration">Migração de fonte</string>
+    <string name="migration">Migração</string>
+    <string name="skip_pre_migration">Pular pré-migração</string>
+    <string name="select_a_source_then_item_to_migrate">Selecione uma fonte e, em seguida, selecione um item para migrar</string>
+    <string name="data_to_include_in_migration">Dados para incluir na migração</string>
+    <string name="search_parameter_eg">Parâmetro de pesquisa (ex.: language:english)</string>
+    <string name="include_extra_search_parameter">Incluir parâmetro extra ao pesquisar</string>
+    <string name="use_most_chapters">Usar fonte com mais capítulos (mais lento)</string>
+    <string name="use_first_source">Usar primeira fonte com alternativa</string>
+    <string name="skip_this_step_next_time">Pular esta etapa na próxima vez</string>
+    <string name="to_show_again_setting_sources">Para exibir esta tela novamente, acesse Configurações -> Fontes.</string>
+    <string name="latest_">Mais recente: %1$s</string>
+    <string name="migrating_to">migrando para</string>
+
+<string name="dont_migrate">Não migrar</string>
+    <string name="search_manually">Pesquisar manualmente</string>
+    <string name="migrate_now">Migrar agora</string>
+    <string name="copy_now">Copiar agora</string>
+    <string name="migrate">Migrar</string>
+    <string name="migrate_">Migrar %1$s</string>
+    <string name="copy_value">Copiar</string>
+    <string name="no_chapters_found_for_migration">Nenhum capítulo encontrado; este mangá não pode ser usado para migração</string>
+    <string name="no_alternatives_found">Nenhuma alternativa encontrada</string>
+    <string name="stop_migrating">Parar migração?</string>
+    <plurals name="migrate_manga">
+        <item quantity="one">Migrar %1$d%2$s mangá?</item>
+        <item quantity="many">Migrar %1$d%2$s mangás?</item>
+        <item quantity="other">Migrar %1$d%2$s mangás?</item>
+    </plurals>
+    <plurals name="copy_manga">
+        <item quantity="one">Copiar %1$d%2$s mangá?</item>
+        <item quantity="many">Copiar %1$d%2$s mangás?</item>
+        <item quantity="other">Copiar %1$d%2$s mangás?</item>
+    </plurals>
+    <string name="skipping_">(pulando %1$d)</string>
+    <plurals name="manga_migrated">
+        <item quantity="one">%d mangá migrado</item>
+        <item quantity="many">%d mangás migrados</item>
+        <item quantity="other">%d mangás migrados</item>
+    </plurals>
+
+    <!-- Settings -->
+    <string name="settings">Configurações</string>
+    <string name="general">Geral</string>
+    <string name="reader">Leitor</string>
+    <string name="appearance">Aparência</string>
+    <string name="advanced">Avançado</string>
+    <string name="debug">Depuração</string>
+    <string name="about">Sobre</string>
+    <string name="help">Ajuda</string>
+    <string name="search_settings">Pesquisar configurações</string>
+
+    <string name="turn_on_incognito_mode">Ativar modo anônimo</string>
+    <string name="turn_off_incognito_mode">Desativar modo anônimo</string>
+    <string name="turn_on_">Ativar %s</string>
+    <string name="turn_off_">Desativar %s</string>
+    <string name="incognito_mode">Modo anônimo</string>
+    <string name="pauses_reading_history">Pausa o histórico de leitura</string>
+
+    <!-- General settings -->
+    <string name="app_theme">Tema do aplicativo</string>
+    <string name="light_theme">Tema claro</string>
+    <string name="dark_theme">Tema escuro</string>
+    <string name="amoled_black">Preto AMOLED</string>
+    <string name="dark">Verde Neko</string>
+    <string name="miami_vice">Miami Vice</string>
+    <string name="light_blue">Azul claro</string>
+    <string name="dark_blue">Azul escuro</string>
+    <string name="cherry_blossom">Flor de cerejeira</string>
+    <string name="kitsune_fire">Fogo Kitsune</string>
+    <string name="chocolate">Chocolate</string>
+    <string name="nord">Nord</string>
+    <string name="dynamic">Dinâmico</string>
+    <string name="yotsuba">Yotsuba</string>
+    <string name="tako">Tako</string>
+    <string name="yin">Yin</string>
+    <string name="yang">Yang</string>
+    <string name="chocolate_strawberries">Morango com chocolate</string>
+    <string name="citrus_squeeze">Explosão cítrica</string>
+    <string name="teal_ocean">Oceano turquesa</string>
+    <string name="royal">Real</string>
+    <string name="jungle">Selva</string>
+    <string name="crayon">Giz de cera</string>
+    <string name="monochrome">Monocromático</string>
+    <string name="neon_nights">Noites de neon</string>
+    <string name="tokyo_night">Noite em Tóquio</string>
+    <string name="locale">Idioma</string>
+    <string name="last_used_library_recents">Último usado (Biblioteca ou Feed)</string>
+    <string name="system_default">Padrão do sistema</string>
+    <string name="date_format">Formato de data</string>
+    <string name="open_links_in_browser">Abrir links no navegador</string>
+    <string name="open_links_in_browser_summary">Usar o navegador do dispositivo em vez do WebView do aplicativo</string>
+    <string name="manage_notifications">Gerenciar notificações</string>
+    <string name="check_for_updates">Verificar atualizações</string>
+    <string name="app_updates">Atualizações do aplicativo</string>
+    <string name="updated_to_">Atualizado para v%1$s</string>
+    <string name="secure_screen">Tela segura</string>
+    <string name="secure_screen_summary">A tela segura oculta o conteúdo do aplicativo ao alternar entre apps e bloqueia capturas de tela</string>
+    <string name="hide_bottom_nav">Ocultar navegação inferior automaticamente</string>
+    <string name="side_nav_icon_alignment">Alinhamento dos ícones da navegação lateral</string>
+    <string name="use_side_navigation">Usar navegação lateral</string>
+    <string name="default_behavior">Comportamento padrão</string>
+    <string name="by_default_side_nav_info">Por padrão, a navegação lateral é usada em alguns celulares e tablets pequenos no modo paisagem e é sempre exibida em tablets maiores</string>
+    <string name="follow_system_theme">Seguir tema do sistema</string>
+    <string name="pure_black_dark_mode">Modo escuro preto puro</string>
+    <string name="details_page">Página de detalhes</string>
+    <string name="force_portrait_details">Visualização em painel único</string>
+    <string name="force_portrait_details_description">Em dispositivos largos, força a visualização em painel único em vez de painel duplo.</string>
+    <string name="theme_buttons_based_on_cover">Colorir botões com base na capa</string>
+    <string name="wrap_alt_titles">Quebrar linha nos títulos alternativos; o padrão é rolagem horizontal</string>
+    <string name="chapter_swipe_right_action">Deslizar para a direita em um capítulo</string>
+    <string name="chapter_swipe_left_action">Deslizar para a esquerda em um capítulo</string>
+    <string name="expanded_toolbar">Barra de ferramentas expandida</string>
+    <string name="show_larger_toolbar">Exibe uma barra de ferramentas maior e expandida no topo da maioria das páginas (não aparece em dispositivos menores, independentemente da configuração)</string>
+    <string name="hides_on_scroll">Oculta ao rolar</string>
+    <string name="hide_notification_content">Ocultar conteúdo das notificações</string>
+    <string name="security">Segurança</string>
+    <string name="starting_screen">Tela inicial</string>
+    <string name="back_to_start">Voltar ao início</string>
+    <string name="pref_manage_notifications">Gerenciar notificações</string>
+    <string name="pressing_back_to_start">Pressionar Voltar leva à tela inicial</string>
+    <string name="auto_updates">Atualizações automáticas</string>
+    <string name="auto_update_app">Atualizar aplicativo automaticamente</string>
+    <string name="over_wifi_only">Somente via Wi-Fi</string>
+    <string name="over_any_network">Por qualquer rede</string>
+    <string name="dont_auto_update">Não atualizar automaticamente</string>
+
+    <string name="app_shortcuts">Atalhos do aplicativo</string>
+    <string name="show_recent_sources">Mostrar fontes usadas recentemente</string>
+    <string name="show_recent_series">Mostrar séries recentes</string>
+    <string name="includes_recently_read_updated_added">Inclui séries lidas, atualizadas e adicionadas recentemente</string>
+    <string name="series_opens_new_chapters">Atalhos de séries abrem novos capítulos</string>
+    <string name="no_new_chapters_open_details">Quando não houver novos capítulos, os detalhes da série serão abertos</string>
+
+    <!-- Data and Storage -->
+    <string name="data_storage">Dados e armazenamento</string>
+    <string name="storage_location">Local de armazenamento</string>
+    <string name="storage_location_info">Usado para backups automáticos, imagens salvas e downloads de capítulos.</string>
+    <string name="storage_usage">Uso de armazenamento</string>
+    <string name="storage_usage_info">Mostra o status geral do espaço das unidades de armazenamento do seu dispositivo. Não representa a quantidade de espaço usada pelo Neko em si.</string>
+    <string name="storage_used_of">%1$s usados de %2$s</string>
+    <string name="storage_free">%1$s livres</string>
+    <string name="available_disk_space_info">%1$s livres de %2$s (espaço total da unidade)</string>
+    <string name="backup">Backup</string>
+    <string name="backup_and_restore">Backup e restauração</string>
+    <string name="create_backup">Criar backup</string>
+    <string name="can_be_used_to_restore">Pode ser usado para restaurar a biblioteca atual</string>
+    <string name="restore_backup">Restaurar backup</string>
+    <string name="restore_neko">Os dados do arquivo de backup serão restaurados.</string>
+    <string name="restore_from_backup_file">Restaurar biblioteca a partir de um arquivo de backup</string>
+    <string name="restore_in_progress">Restauração já em andamento</string>
+    <string name="backup_in_progress">Backup já em andamento</string>
+    <string name="backup_location">Local do backup</string>
+    <string name="automatic_backups">Backups automáticos</string>
+    <string name="backup_frequency">Frequência de backup</string>
+    <string name="max_auto_backups">Máximo de backups automáticos</string>
+    <string name="invalid_backup_file">Arquivo de backup inválido</string>
+    <string name="invalid_backup_file_type">Tipo de arquivo de backup inválido: %1$s\nDeve terminar com ".proto.gz" ou ".json".</string>
+    <string name="file_is_missing_data">O arquivo está com dados ausentes.</string>
+    <string name="no_backup_directory_selected">Nenhum diretório de backup selecionado</string>
+    <string name="backup_has_no_manga">O backup não contém nenhum mangá.</string>
+    <string name="backup_failed">Falha no backup</string>
+    <string name="empty_backup_error">Nenhum item na biblioteca para fazer backup</string>
+    <string name="backup_created">Backup criado</string>
+    <string name="restore_completed">Restauração concluída</string>
+    <string name="restore_error">Falha ao restaurar o backup</string>
+    <string name="restore_missing_mangadex">Aviso! Nenhum mangá do MangaDex encontrado no backup.</string>
+    <string name="restore_missing_trackers">Rastreadores desconectados:</string>
+    <string name="restore_content">A restauração usa as fontes para buscar dados; taxas da operadora podem ser aplicadas.\n\nCertifique-se de ter instalado todas as extensões necessárias e feito login nas fontes e serviços de rastreamento antes de restaurar.</string>
+    <string name="restore_content_full">Os dados do arquivo de backup serão restaurados.\n\nVocê precisará instalar quaisquer extensões ausentes e fazer login nos serviços de rastreamento depois para usá-los.</string>
+    <string name="restoring_backup_canceled">Restauração cancelada</string>
+    <string name="backup_restore_invalid_uri">Erro: URI vazia</string>
+    <string name="creating_backup">Criando backup</string>
+    <string name="backup_info">Os backups automáticos são ativados por padrão. Um backup é criado a cada 24 horas e até 6 backups são salvos. Para melhores resultados, guarde cópias manualmente em outros locais também.</string>
+    <string name="last_auto_backup_info">Último backup automático: %1$s</string>
+    <string name="what_should_backup">O que você deseja incluir no backup?</string>
+    <string name="restoring_backup">Restaurando backup</string>
+    <string name="restore_duration">%1$02d min, %2$02d seg</string>
+    <string name="restore_miui_warning">O backup/restauração pode não funcionar corretamente se a Otimização MIUI estiver desativada.</string>
+    <string name="progress">Progresso</string>
+    <string name="complete">Concluído</string>
+    <plurals name="restore_completed_message">
+        <item quantity="one">Concluído em %1$s com %2$s erro</item>
+        <item quantity="many">Concluído em %1$s com %2$s erros</item>
+        <item quantity="other">Concluído em %1$s com %2$s erros</item>
+    </plurals>
+    <string name="not_logged_into_">Não conectado a %1$s</string>
+    <string name="data_management">Gerenciamento de dados</string>
+    <string name="total_cache_usage">Uso total do cache</string>
+
+
+    <!-- Advanced section -->
+    <string name="clear_chapter_cache">Limpar cache de capítulos</string>
+    <string name="crash_logs">Registros de falha</string>
+    <string name="dump_crash_logs">Exportar registros de falha</string>
+    <string name="saves_error_logs">Salva os registros de erro em um arquivo para compartilhar com os desenvolvedores. Se o registro detalhado estiver ativado, logs extras de depuração serão incluídos.</string>
+    <string name="dont_kill_my_app">Don\'t kill my app!</string>
+    <string name="about_dont_kill_my_app">Alguns fabricantes têm restrições adicionais que encerram serviços em segundo plano. Este site tem mais informações sobre como resolver isso.</string>
+    <string name="crash_log_saved">Registros de falha salvos</string>
+    <string name="network">Rede</string>
+    <string name="doh">DNS sobre HTTPS</string>
+
+    <string name="requires_app_restart">Requer reiniciar o aplicativo para entrar em vigor</string>
+    <string name="used_">Usado: %1$s</string>
+    <plurals name="cache_cleared">
+        <item quantity="one">Cache limpo. %d arquivo foi excluído</item>
+        <item quantity="many">Cache limpo. %d arquivos foram excluídos</item>
+        <item quantity="other">Cache limpo. %d arquivos foram excluídos</item>
+    </plurals>
+    <string name="cache_delete_error">Ocorreu um erro ao limpar</string>
+    <string name="clear_cookies">Limpar cookies</string>
+    <string name="cookies_cleared">Cookies limpos</string>
+    <string name="pref_clear_webview_data">Limpar dados do WebView</string>
+    <string name="webview_data_deleted">Dados do WebView limpos</string>
+    <string name="clear_database">Limpar banco de dados</string>
+    <string name="clear_database_summary">Excluir mangás e capítulos que não estão na sua biblioteca</string>
+    <string name="clear_database_confirmation_title">Limpar banco de dados de mangás e capítulos FORA da Biblioteca</string>
+    <string name="clear_database_confirmation">Esta ação não pode ser desfeita e os capítulos lidos (a menos que marcado abaixo) e o progresso serão perdidos.</string>
+    <string name="clear_db_exclude_read">Manter mangás com capítulos lidos</string>
+
+    <string name="clear_database_completed">Registros excluídos</string>
+    <string name="refresh_library_metadata">Atualizar metadados da biblioteca</string>
+    <string name="updates_covers_genres_desc">Atualiza capas, gêneros, descrição e informações de status dos mangás</string>
+    <string name="refresh_tracking_metadata">Atualizar metadados de rastreamento</string>
+    <string name="refresh_tracking_complete">Atualização de rastreamento concluída</string>
+    <string name="updates_tracking_details">Atualiza o status, a nota e o último capítulo lido a partir dos serviços de rastreamento e adiciona automaticamente se ativado e ausente.</string>
+    <string name="clean_up_downloaded_chapters">Limpar capítulos baixados</string>
+    <string name="delete_unused_chapters">Excluir pastas de capítulos inexistentes, baixados parcialmente e lidos</string>
+    <string name="clean_orphaned_downloads">Limpar órfãos</string>
+    <string name="clean_read_downloads">Limpar lidos</string>
+    <string name="clean_read_manga_not_in_library">Limpar mangás fora da biblioteca</string>
+    <string name="starting_cleanup">Iniciando limpeza</string>
+    <string name="no_folders_to_cleanup">Nenhuma pasta para limpar</string>
+    <string name="cleanup_failed">Falha na limpeza</string>
+    <string name="background_activity">Atividade em segundo plano</string>
+    <string name="disable_battery_optimization">Desativar otimização de bateria</string>
+    <string name="disable_if_issues_with_updating">Desative isto se estiver tendo problemas para atualizar ou restaurar sua biblioteca</string>
+    <string name="battery_optimization_disabled">A otimização de bateria já está desativada</string>
+    <plurals name="cleanup_done">
+        <item quantity="one">Limpeza concluída. %d pasta removida</item>
+        <item quantity="many">Limpeza concluída. %d pastas removidas</item>
+        <item quantity="other">Limpeza concluída. %d pastas removidas</item>
+    </plurals>
+    <string name="clean_up_cached_covers">Limpar capas em cache</string>
+    <string name="delete_old_covers_in_library_used_">Excluir capas em cache antigas e sem uso de mangás da sua biblioteca que foram atualizados.\nEm uso atualmente: %1$s</string>
+    <string name="clear_cached_covers_non_library">Limpar capas em cache fora da biblioteca</string>
+    <string name="delete_all_covers__not_in_library_used_">Excluir todas as capas em cache que não estão na sua biblioteca\nEm uso atualmente: %1$s</string>
+
+
+    <!-- About section -->
+    <string name="developer_mode_enabled">Modo de desenvolvedor ativado</string>
+    <string name="developer_mode_disabled">Modo de desenvolvedor desativado</string>
+    <string name="version">Versão</string>
+    <string name="build_time">Data da compilação</string>
+    <string name="send_crash_report">Enviar relatórios de falha</string>
+    <string name="helps_fix_bugs">Ajuda a corrigir bugs. Nenhum dado sensível será enviado</string>
+    <string name="checking_for_updates">Verificando atualizações</string>
+    <string name="build_information">Informações da compilação</string>
+    <string name="whats_new">Novidades</string>
+    <string name="whats_new_this_release">Novidades desta versão</string>
+    <string name="website">Site</string>
+    <string name="open_source_licenses">Licenças de código aberto</string>
+    <string name="privacy_policy">Política de privacidade</string>
+
+    <!-- Signin/Signout dialog -->
+    <string name="sign_in_to_">Entrar em %1$s</string>
+    <string name="username">Nome de usuário</string>
+    <string name="email">Endereço de e-mail</string>
+    <string name="password">Senha</string>
+    <string name="sign_in">Entrar</string>
+    <string name="sign_out">Sair</string>
+    <string name="sign_out_from_">Sair de %1$s?</string>
+    <string name="show_password">Mostrar senha</string>
+
+    <string name="successfully_signed_in">Login realizado com sucesso</string>
+    <string name="username_must_not_be_blank">O nome de usuário ou a senha não podem ficar em branco</string>
+
+    <string name="successfully_signed_out">Você saiu da conta</string>
+
+    <string name="could_not_sign_in">Erro: não foi possível entrar</string>
+
+    <!-- Downloads -->
+    <string name="downloads">Downloads</string>
+    <string name="download_queue">Fila de downloads</string>
+    <string name="downloading_">Baixando: %1$s</string>
+    <string name="cancel_all">Cancelar tudo</string>
+    <string name="move_series">Mover série</string>
+    <string name="move_download">Mover download</string>
+    <string name="to_top">Para o topo</string>
+    <string name="to_bottom">Para o final</string>
+    <string name="move_series_to_top">Mover série para o topo</string>
+    <string name="move_series_to_bottom">Mover série para o final</string>
+    <string name="downloads_swipe_tutorial">Os downloads podem ser cancelados deslizando-os para o lado\nDeslize esta dica para dispensá-la</string>
+    <string name="cancel_all_for_series">Cancelar tudo desta série</string>
+    <string name="downloaded">Baixado</string>
+    <string name="not_downloaded">Não baixado</string>
+    <string name="downloading">Baixando</string>
+    <string name="download">Baixar</string>
+    <string name="start_downloading_now">Baixar imediatamente</string>
+    <string name="remove_download">Remover download</string>
+    <string name="remove_downloads">Remover downloads</string>
+    <string name="downloading_progress">Baixando (%1$d/%2$d)</string>
+    <string name="invalid_download_location">Local de download inválido: %s</string>
+    <string name="download_paused">Download pausado</string>
+    <string name="download_title">Downloads</string>
+    <string name="download_completed">Todos os downloads concluídos</string>
+    <string name="nothing_is_downloading">Nada está sendo baixado no momento</string>
+    <string name="download_complete">Download concluído</string>
+    <string name="download_error">Erro no download</string>
+    <string name="manage_whats_downloading">Gerenciar o que está sendo baixado</string>
+    <string name="visit_recents_for_download_queue">Visite a aba Recentes para acessar a fila de downloads. Você também pode tocar duas vezes ou manter pressionado para acesso rápido</string>
+    <string name="couldnt_download_low_space">Não foi possível baixar capítulos devido ao pouco espaço em disco</string>
+    <string name="download_notifier_split_failed">Não foi possível dividir a imagem baixada</string>
+    <string name="download_notifier_page_not_image">A página baixada não é uma imagem</string>
+    <string name="download_notifier_cannot_create_file">Não foi possível criar um arquivo na pasta de downloads</string>
+    <string name="download_notifier_cannot_create_folder">Não foi possível criar a pasta do capítulo na pasta de downloads</string>
+
+    <!-- Download Notification -->
+    <string name="group_downloader">Downloads</string>
+    <string name="could_not_download_unexpected_error">Não foi possível baixar o capítulo devido a um erro inesperado</string>
+    <string name="no_unmetered_connection">Nenhuma conexão sem limite de dados disponível</string>
+    <string name="unable_to_download">Não foi possível baixar</string>
+    <string name="no_network_connection">Nenhuma conexão de rede disponível</string>
+
+    <!-- Downloads settings -->
+    <string name="only_download_over_unmetered">Baixar somente em conexão sem limite de dados</string>
+    <string name="remove_when_marked_as_read">Remover ao marcar como lido</string>
+    <string name="remove_after_read">Remover após ler</string>
+    <string name="last_read_chapter">Último capítulo lido</string>
+    <string name="second_to_last">Penúltimo capítulo</string>
+    <string name="third_to_last">Antepenúltimo capítulo</string>
+    <string name="fourth_to_last">Quarto último capítulo</string>
+    <string name="fifth_to_last">Quinto último capítulo</string>
+    <string name="download_ahead">Baixar antecipadamente</string>
+    <string name="auto_download_while_reading">Baixar automaticamente durante a leitura</string>
+    <string name="download_ahead_info">Funciona apenas para itens na biblioteca e se o capítulo atual e o próximo já estiverem baixados</string>
+    <string name="download_new_chapters">Baixar novos capítulos</string>
+    <string name="categories_to_include_in_download">Categorias a incluir no download</string>
+    <string name="delete_removed_chapters">Excluir capítulos removidos</string>
+    <string name="delete_downloaded_if_removed_online">Excluir capítulos baixados se a fonte tiver removido o capítulo online</string>
+    <string name="ask_on_chapters_page">Excluir nas atualizações globais, perguntar na página de capítulos</string>
+    <string name="always_keep">Sempre manter</string>
+    <string name="always_delete">Sempre excluir</string>
+    <string name="automatic_removal">Remoção automática</string>
+    <string name="save_chapters_as_cbz">Salvar como arquivo CBZ</string>
+    <string name="split_tall_images_reader">Dividir imagens altas</string>
+    <string name="split_tall_images_download">Dividir imagens altas ao baixar</string>
+    <string name="split_tall_images_summary">Melhora o desempenho do leitor de Webtoon</string>
+
+
+    <!-- Stats -->
+    <string name="stat">Estatística</string>
+    <string name="stats">Estatísticas</string>
+    <string name="statistics">Estatísticas</string>
+    <string name="statistics_details">Detalhes das estatísticas</string>
+    <string name="total_manga">Total de mangás</string>
+    <string name="chapters_read">Capítulos lidos</string>
+    <string name="chapters_bookmarked">Capítulos marcados</string>
+    <string name="chapters_unavailable">Capítulos indisponíveis</string>
+    <string name="most_entries">Mais itens</string>
+    <string name="read_chapter_count">Quantidade de capítulos lidos</string>
+    <string name="average_score">Nota média dos mangás</string>
+    <string name="mean_score">Nota média do usuário</string>
+    <string name="manga_tracked">Mangás rastreados</string>
+    <string name="chapters_downloaded">Capítulos baixados</string>
+    <string name="komga_merged">Mesclados do Komga</string>
+    <string name="mangalife_merged">Mesclados do MangaLife</string>
+    <string name="comick_merged">Mesclados do Comick</string>
+    <string name="suwayomi_merged">Mesclados do Suwayomi</string>
+    <string name="toonily_merged">Mesclados do Toonily</string>
+    <string name="weebcentral_merged">Mesclados do Weeb Central</string>
+    <string name="total_tags">Total de tags</string>
+    <string name="manga_local">Mangás locais</string>
+    <string name="global_update_manga">Atualizados globalmente</string>
+    <string name="unable_to_generate_stats">Biblioteca vazia, não é possível gerar estatísticas</string>
+    <string name="trackers">Rastreadores conectados</string>
+    <string name="n_a">N/D</string>
+    <string name="no_data_to_show_in_chart">Nenhum dado para exibir no gráfico</string>
+    <string name="typeNoSemi">Tipo</string>
+    <string name="read_duration">Tempo de leitura</string>
+    <string name="last_library_update">Última atualização da biblioteca</string>
+    <string name="last_library_update_duration">Duração da última atualização da biblioteca</string>
+    <string name="last_library_update_attempt">Última tentativa de atualização da biblioteca</string>
+    <string name="manga_status_distribution">Distribuição de status</string>
+    <string name="content_rating_distribution">Classificação de conteúdo</string>
+    <string name="manga_score_distribution">Distribuição de notas</string>
+    <string name="view_detailed_statistics">Ver estatísticas detalhadas</string>
+    <string name="detailed_stats">Estatísticas detalhadas</string>
+    <string name="view_simple_statistics">Ver estatísticas simples</string>
+    <string name="simple_stats">Estatísticas simples</string>
+
+    <string name="count">Contagem</string>
+    <string name="not_rated">Sem nota</string>
+    <string name="source">Fonte</string>
+    <string name="tracker">Rastreador</string>
+    <string name="length">Tamanho</string>
+    <string name="start_year">Ano de início</string>
+    <string name="title_count">Quantidade de títulos</string>
+    <string name="no_data_for_filters">Nenhum dado encontrado para os filtros atuais</string>
+    <string name="read_duration_week">Tempo de leitura na semana</string>
+    <plurals name="_series_types">
+        <item quantity="one">%d tipo de série</item>
+        <item quantity="many">%d tipos de série</item>
+        <item quantity="other">%d tipos de série</item>
+    </plurals>
+    <plurals name="_sources">
+        <item quantity="one">%d fonte</item>
+        <item quantity="many">%d fontes</item>
+        <item quantity="other">%d fontes</item>
+    </plurals>
+    <plurals name="_statuses">
+        <item quantity="one">%d status</item>
+        <item quantity="many">%d status</item>
+        <item quantity="other">%d status</item>
+    </plurals>
+    <plurals name="_languages">
+        <item quantity="one">%d idioma</item>
+        <item quantity="many">%d idiomas</item>
+        <item quantity="other">%d idiomas</item>
+    </plurals>
+
+    <!-- Time -->
+    <string name="manual">Manual</string>
+    <string name="off">Desativado</string>
+    <string name="hourly">A cada hora</string>
+    <string name="every_6_hours">A cada 6 horas</string>
+    <string name="every_12_hours">A cada 12 horas</string>
+    <string name="daily">Diariamente</string>
+    <string name="every_2_days">A cada 2 dias</string>
+    <string name="every_3_days">A cada 3 dias</string>
+    <string name="weekly">Semanalmente</string>
+
+<string name="monthly">Mensal</string>
+    <plurals name="after_minutes">
+        <item quantity="one">Após %1$s minuto</item>
+        <item quantity="many">Após %1$s minutos</item>
+        <item quantity="other">Após %1$s minutos</item>
+    </plurals>
+
+    <!-- File Picker Titles -->
+    <string name="select_cover_image">Selecionar imagem de capa</string>
+    <string name="select_backup_file">Selecionar arquivo de backup</string>
+    <string name="file_picker_error">Nenhum seletor de arquivos encontrado</string>
+    <string name="file_picker_uri_permission_unsupported">Falha ao obter acesso persistente à pasta. O aplicativo pode se comportar de forma inesperada.</string>
+
+    <!-- Webview -->
+    <string name="information_cloudflare_bypass_failure">Falha ao contornar o Cloudflare</string>
+    <!-- Do not translate "WebView" -->
+    <string name="information_webview_crashed">O WebView parou de funcionar</string>
+    <string name="information_webview_outdated">Atualize o aplicativo WebView para melhor compatibilidade</string>
+    <!-- Do not translate "WebView" -->
+    <string name="information_webview_required">O WebView é obrigatório para o Neko</string>
+
+    <!-- Miscellaneous -->
+    <string name="add">Adicionar</string>
+    <string name="add_to_">Adicionar a %1$s</string>
+    <string name="added_to_">Adicionado a %1$s</string>
+    <string name="all">Todos</string>
+    <string name="alphabetically">Alfabeticamente</string>
+    <string name="always">Sempre</string>
+    <string name="always_ask">Sempre perguntar</string>
+    <string name="ascending">Crescente</string>
+    <string name="automatic">Automático</string>
+    <string name="back">Voltar</string>
+    <string name="beta">BETA</string>
+    <string name="bottom">Inferior</string>
+    <string name="accept">Aceitar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="ok">OK</string>
+    <string name="center">Centro</string>
+    <string name="change">Alterar</string>
+    <string name="charging">Somente ao carregar</string>
+    <string name="network_not_metered">Somente em rede ilimitada</string>
+    <string name="clear">Limpar</string>
+    <string name="clear_filters">Limpar filtros</string>
+    <string name="close">Fechar</string>
+    <string name="common">Comum</string>
+    <string name="cover_of_image">Capa do mangá</string>
+    <string name="create">Criar</string>
+    <string name="date">Data</string>
+    <string name="descending">Decrescente</string>
+    <string name="default_value">Padrão</string>
+    <string name="delete">Excluir</string>
+    <string name="deleted_">Excluído: %1$s</string>
+    <string name="display">Exibição</string>
+    <string name="download_unread">Baixar não lidos</string>
+    <string name="drag_handle">Alça de arraste</string>
+    <string name="edit">Editar</string>
+    <string name="enable">Ativar</string>
+    <string name="enabled">Ativado</string>
+    <string name="exclude_">Excluir: %s</string>
+    <string name="fast">Rápido</string>
+    <string name="filter">Filtrar</string>
+    <string name="filter_and_display">Filtros e Exibição</string>
+    <string name="forward">Avançar</string>
+    <string name="free">Livre</string>
+    <string name="hide">Ocultar</string>
+    <string name="ignore">Ignorar</string>
+    <string name="include_">Incluir: %s</string>
+    <string name="install">Instalar</string>
+    <string name="installing">Instalando</string>
+    <string name="tap_to_install">Toque para instalar</string>
+    <string name="keep">Manter</string>
+    <string name="keep_in_">Manter em %1$s</string>
+    <string name="left">Esquerda</string>
+    <string name="less">Menos</string>
+    <string name="loading">Carregando…</string>
+    <string name="lock">Bloquear</string>
+    <string name="mark">Marcar</string>
+    <string name="mark_as">Marcar como</string>
+    <string name="mark_as_read">Marcar como lido</string>
+    <string name="mark_read">Marcar como lido</string>
+    <string name="mark_as_unread">Marcar como não lido</string>
+    <string name="mark_all_as">Marcar todos como</string>
+    <string name="mark_all_as_read">Marcar todos como lidos</string>
+    <string name="mark_all_as_unread">Marcar todos como não lidos</string>
+    <string name="mark_range_as">Marcar intervalo como</string>
+    <string name="mark_previous_as">Marcar anteriores como</string>
+    <string name="block_scanlator">Bloquear scanlator</string>
+    <string name="currently_blocked_groups">Grupos bloqueados atualmente</string>
+    <string name="currently_blocked_uploaders">Uploaders bloqueados atualmente</string>
+    <string name="currently_blocked_description">Estes bloqueios valem apenas no aplicativo, pois ele não usa nem sincroniza com as configurações do site MangaDex.</string>
+    <string name="unblock_group">Desbloquear grupos</string>
+    <string name="no_blocked_groups">Nenhum grupo bloqueado</string>
+    <string name="unblock_uploader">Desbloquear uploader</string>
+    <string name="no_blocked_uploaders">Nenhum uploader bloqueado</string>
+    <string name="delete_saved_filters">Excluir filtros salvos</string>
+    <string name="saved_filters_deleted">Filtros salvos excluídos</string>
+    <string name="delete_saved_filters_description">Use isto caso ocorra um erro de análise ao clicar no botão de pesquisa em Explorar, ou se quiser excluir todos os seus filtros de pesquisa salvos.</string>
+
+    <string name="menu">menu</string>
+    <string name="more">Mais</string>
+    <string name="move_to_bottom">Mover para o final</string>
+    <string name="move_to_top">Mover para o topo</string>
+    <string name="move_to_">Mover para %1$s</string>
+    <string name="moved_to_">Movido para %1$s</string>
+    <string name="name">Nome</string>
+    <string name="recently_updated">Atualizado recentemente</string>
+    <string name="recently_installed">Instalado recentemente</string>
+    <string name="language">Idioma</string>
+    <string name="never">Nunca</string>
+    <string name="newest">Mais recente</string>
+    <string name="next">Próximo</string>
+    <string name="next_">Próximo:</string>
+    <string name="no_animation">Sem animação</string>
+    <string name="normal">Normal</string>
+    <string name="oldest">Mais antigo</string>
+    <string name="open">Abrir</string>
+    <string name="open_in_app">Abrir no aplicativo</string>
+    <string name="open_in_browser">Abrir no navegador</string>
+
+    <string name="open_log">Abrir log</string>
+    <string name="open_in_webview">Abrir no WebView</string>
+    <string name="open_merged_in_webview">Abrir fonte mesclada no WebView</string>
+    <string name="merge_source_">Fonte de mesclagem: %1$s</string>
+    <string name="remove_merged_source">Remover fonte mesclada</string>
+    <string name="merged_sources">Fontes mescladas</string>
+    <string name="add_merge_source">Adicionar fonte de mesclagem</string>
+    <string name="options">Opções</string>
+    <string name="pause">Pausar</string>
+    <string name="picture_saved">Imagem salva</string>
+    <string name="could_not_delete_picture">Não foi possível excluir a imagem</string>
+    <string name="pin">Fixar</string>
+    <string name="pinned">Fixado</string>
+    <string name="preview">Prévia</string>
+    <string name="previous">Anterior</string>
+    <string name="refresh">Atualizar</string>
+    <string name="remove">Remover</string>
+    <string name="remove_date">Remover data</string>
+    <string name="remove_from_">Remover de %1$s</string>
+    <string name="reorder">Reordenar</string>
+    <string name="reset">Redefinir</string>
+    <string name="restore">Restaurar</string>
+    <string name="resume">Retomar</string>
+    <string name="retry">Tentar novamente</string>
+    <string name="right">Direita</string>
+    <string name="rotation">Rotação</string>
+    <string name="default_orientation">Orientação padrão</string>
+    <string name="orientation">Orientação</string>
+    <string name="save">Salvar</string>
+    <string name="set">Definir</string>
+    <string name="search">Pesquisar</string>
+    <string name="cancel_search">Cancelar pesquisa</string>
+    <string name="search_">Pesquisar %1$s</string>
+    <string name="select_all">Selecionar tudo</string>
+    <string name="select_none">Desmarcar tudo</string>
+    <string name="selection">Seleção</string>
+    <string name="share">Compartilhar</string>
+    <string name="sort">Ordenar</string>
+    <string name="sort_and_filter">Ordenar e Filtrar</string>
+    <string name="start">Iniciar</string>
+    <string name="stop">Parar</string>
+    <string name="tag">Tag</string>
+    <string name="tap_to_see_details">Toque para ver detalhes</string>
+    <string name="top">Superior</string>
+    <string name="undo">Desfazer</string>
+    <string name="unknown_error">Erro desconhecido</string>
+    <string name="unpin">Desafixar</string>
+    <string name="use_default">Usar padrão</string>
+    <string name="view_log">Ver log</string>
+    <string name="view_all_errors">Ver todos os erros</string>
+    <string name="view_chapters">Ver capítulos</string>
+    <string name="view">Ver</string>
+    <string name="warning">Aviso</string>
+    <string name="wifi">Wi-Fi</string>
+
+
+    <!--NEKO -->
+    <string name="system_default_dark">Padrão do sistema (Claro + Escuro)</string>
+
+    <!-- Backup -->
+    <string name="group_backup_restore">Backup e restauração</string>
+    <string name="backup_restore_progress">Restauração de backup</string>
+    <string name="backup_restore_complete">Restauração de backup concluída</string>
+    <string name="restore_completed_successful">%1$s/%2$s mangás restaurados</string>
+    <string name="restore_completed_errors">%1$s erros encontrados</string>
+    <string name="restore_skipped">%1$s/%2$s mangás foram ignorados por não serem do MangaDex</string>
+    <plurals name="restore_categories">
+        <item quantity="one">%d categoria restaurada</item>
+        <item quantity="many">%d categorias restauradas</item>
+        <item quantity="other">%d categorias restauradas</item>
+    </plurals>
+    <string name="restore_content_skipped">%1$d ignorados</string>
+    <string name="restoring_progress">Restaurando (%1$d/%2$d)</string>
+
+
+    <!-- Status -->
+    <string name="hiatus">Em hiato</string>
+    <string name="cancelled">Cancelado</string>
+    <string name="publication_complete">Publicação concluída</string>
+
+    <!-- Library Filter -->
+    <string name="no_missing_chp">Sem capítulos faltando</string>
+    <string name="has_missing_chp">Capítulos faltando</string>
+    <string name="not_merged">Não mesclado</string>
+    <string name="merged">Mesclado</string>
+    <string name="has_unavailable">Tem indisponíveis</string>
+    <string name="has_available">Tem disponíveis</string>
+
+
+    <!-- Library Sort -->
+    <string name="rating">Avaliação do site</string>
+
+    <string name="next_updated">Próxima atualização prevista</string>
+
+
+    <!--Browse -->
+    <string name="random_manga">Aleatório</string>
+    <string name="apply">Aplicar</string>
+
+
+    <!-- Manga Details-->
+    <string name="artwork">Artes</string>
+    <string name="no_artwork_found">"Nenhuma arte encontrada, tente atualizar o mangá."</string>
+    <string name="similar_work">Obras semelhantes</string>
+    <string name="is_merged">Mesclado</string>
+    <string name="is_not_merged">Mesclar</string>
+    <string name="links">Links</string>
+    <string name="supported_links">Links compatíveis</string>
+    <string name="supported_links_summary">Abrir as configurações do Android para escolher quais links são associados a este aplicativo</string>
+    <string name="system">Sistema</string>
+    <string name="open_external">Abrir links externos</string>
+    <string name="comments">Comentários</string>
+    <string name="comments_unavailable">"Comentários indisponíveis"</string>
+    <string name="remove_bookmark">Remover marcador</string>
+    <string name="add_bookmark">Adicionar marcador</string>
+    <string name="merge_other">Mesclar outra fonte para preencher possíveis capítulos faltando</string>
+    <string name="start_reading_">Começar a ler %1$s</string>
+    <string name="continue_reading_">Continuar lendo %1$s</string>
+    <string name="tap_to_show_similar_manga">Toque aqui para mostrar mangás semelhantes</string>
+    <string name="filter_source">Filtrar fonte</string>
+    <string name="filter_scanlators">Filtrar scanlators</string>
+    <string name="filter_languages">Filtrar idiomas</string>
+
+    <string name="scanlator_groups">Grupos de scanlators</string>
+    <string name="reset_group_filter">Redefinir para todos</string>
+    <string name="hide_button_text">Ocultar texto dos botões do plano de fundo</string>
+    <string name="small">Pequeno</string>
+    <string name="default_size">Padrão</string>
+    <string name="large">Grande</string>
+    <string name="backdrop_size">Alterar tamanho do plano de fundo da tela do mangá</string>
+
+
+    <string name="mdlist">MDList</string>
+
+    <string name="missing_chapters">%1$s capítulos faltando</string>
+
+    <string name="using_cached_source_cant_open">Usando fonte em cache, não é possível abrir este capítulo</string>
+    <string name="site_down">O MangaDex parece estar fora do ar ou sobrecarregado</string>
+    <string name="v3_manga">Não é possível atualizar: esta é uma entrada de mangá V3</string>
+
+
+    <!-- Reader -->
+    <string name="try_similar">Não se esqueça de procurar por \nMangás Semelhantes. Toque no ícone </string>
+    <string name="try_similar_after_click">na tela de informações do mangá</string>
+
+
+    <!-- Crash screen -->
+    <string name="crash_screen_title">Ocorreu um erro inesperado</string>
+    <string name="crash_screen_description">%s encontrou um erro inesperado. Sugerimos tirar uma captura de tela desta mensagem, compartilhar o log de falha e abrir uma issue no GitHub.</string>
+    <string name="crash_screen_restart_application">Reiniciar o aplicativo</string>
+    <string name="share_crash_log">Compartilhar log de falha</string>
+    <string name="crash_log_share_failed">Não foi possível compartilhar o log de falha</string>
+    <string name="crash_log_folder_failed">Não foi possível criar a pasta de logs de falha</string>
+    <string name="crash_log_save_failed">Não foi possível salvar o log de falha</string>
+    <string name="crash_report_dialog_title">%s travou da última vez</string>
+    <string name="crash_report_dialog_body">Um log da falha foi salvo neste dispositivo. Compartilhe-o ao relatar o problema.</string>
+    <string name="dismiss">Dispensar</string>
+
+
+    <!-- MangaDex authentication notification -->
+    <string name="authentication_channel">Login do MangaDex</string>
+    <string name="mangadex_session_expired_title">Desconectado do MangaDex</string>
+    <string name="mangadex_session_expired_body">Sua biblioteca e seu progresso de leitura não estão mais sendo sincronizados. Toque para fazer login novamente.</string>
+
+    <!-- Follows -->
+    <string name="status_channel">Sincronização de status do mangá</string>
+    <string name="syncing_follows">Iniciando sincronização de seguidos</string>
+    <string name="sync_follows_complete">Sincronização de seguidos concluída</string>
+    <string name="sync_to_follows_complete">Sincronização de mangás para a lista de seguidos concluída</string>
+    <string name="not_logged_into_mangadex_cannot_sync">Não conectado ao MangaDex, impossível sincronizar</string>
+
+    <string name="sync_follows_failed">Falha ao sincronizar seguidos</string>
+    <string name="follows">Meus seguidos</string>
+    <string name="add_to_follows">Adicionar aos seguidos do MangaDex</string>
+    <string name="follows_status">Status de seguidos</string>
+    <string name="follows_unfollowed">Não seguido</string>
+    <string name="follows_reading">Lendo</string>
+    <string name="follows_completed">Concluído</string>
+    <string name="follows_on_hold">Em espera</string>
+    <string name="follows_plan_to_read">Pretendo ler</string>
+    <string name="follows_dropped">Abandonado</string>
+    <string name="follows_re_reading">Relendo</string>
+
+    <!-- Similar -->
+    <string name="similar_type">Semelhante</string>
+    <string name="related_type">Relacionado</string>
+    <string name="recommended_type">Recomendado</string>
+    <string name="similar">Mangás semelhantes</string>
+    <string name="similar_credit_title">Créditos de Mangás Semelhantes</string>
+    <string name="similar_credit_message">
+        Para mais informações e para ver o código-fonte:\n%s
+    </string>
+
+    <!-- Cache -->
+    <string name="cache">Cache</string>
+    <string name="parent_cache_folder">Limpar pasta principal de cache</string>
+    <string name="chapter_disk_cache">Limpar cache de capítulos em disco</string>
+    <string name="auto_clear_chapter_cache">Limpar cache de capítulos em disco ao abrir o app</string>
+    <string name="cover_cache">Limpar cache de capas</string>
+    <string name="custom_cover_cache">Limpar cache de capas personalizadas</string>
+    <string name="online_cover_cache">Limpar cache de capas online</string>
+    <string name="image_cache">Limpar cache de imagens</string>
+    <string name="network_cache">Limpar cache de rede</string>
+    <string name="temp_file_cache">Limpar arquivos temporários</string>
+<string name="cache_cleared">Cache limpo</string>
+
+    <!-- Reader Settings -->
+    <string name="skip_hidden_chapters">Pular capítulos ocultos por filtros</string>
+
+    <!-- Merge Settings -->
+    <string name="merge_source_settings">Mesclar fonte</string>
+    <string name="komga">Komga</string>
+    <string name="suwayomi">Suwayomi</string>
+    <string name="signed_in_to">Conectado a: %1$s</string>
+    <string name="minimum_komga_version">Versão mínima necessária do Komga: 0.151.0</string>
+    <string name="minimum_suwayomi_version">Versão mínima necessária do Suwayomi-Server: 2.3.2223</string>
+    <string name="suwayomi_login_mode">Modo de login</string>
+    <string name="suwayomi_login_mode_none">Nenhum</string>
+    <string name="suwayomi_login_mode_basic">Autenticação básica</string>
+    <string name="suwayomi_login_mode_simple">Login simples</string>
+    <string name="suwayomi_login_mode_ui">Login pela interface</string>
+    <string name="local_network_access">Acesso à rede local</string>
+    <string name="local_network_access_summary">Necessário para conectar a um servidor Komga ou Suwayomi na sua rede local. Toque para permitir.</string>
+    <string name="local_network_access_settings_summary">Toque para abrir as configurações do aplicativo e permita Dispositivos por perto em Permissões.</string>
+    <string name="local_network_access_allow">Permitir acesso</string>
+    <string name="local_network_access_hint">O acesso à rede local está desativado. Permita-o em Configurações > Mesclar fonte.</string>
+
+
+    <!-- Site Settings -->
+    <string name="site_specific_settings">MangaDex</string>
+    <string name="chapter_group">Capítulo</string>
+    <string name="image_group">Imagem</string>
+
+    <string name="content_rating_title">Classificação de conteúdo</string>
+    <string name="content_rating_summary">Escolha quais classificações exibir nos resultados. Não escolher nenhuma equivale a escolher todas.</string>
+    <string name="auto_track_content_rating_title">Rastrear classificações de conteúdo automaticamente</string>
+    <string name="auto_track_content_rating_summary">Escolha quais classificações deseja rastrear automaticamente (quando ativado). Não escolher nenhuma equivale a escolher todas.</string>
+
+    <string name="content_rating_safe">Seguro (Sem temas sexuais)</string>
+    <string name="content_rating_suggestive">Sugestivo (Geralmente marcado como Ecchi)</string>
+    <string name="content_rating_erotica">Erótico (Geralmente marcado como Smut)</string>
+    <string name="content_rating_pornographic">Pornográfico (Geralmente marcado como Hentai)</string>
+    <string name="show_languages">Idiomas a exibir</string>
+    <string name="data_saver">Economia de dados</string>
+    <string name="data_saver_summary">Visualizar/baixar imagens de capítulos compactadas</string>
+    <string name="data_saver_disabled">Desativado</string>
+    <string name="data_saver_enabled">Ativado</string>
+    <string name="cover_quality">Qualidade da imagem de capa</string>
+    <string name="original_cover_quality">Original</string>
+    <string name="medium_cover_quality">Média</string>
+    <string name="low_cover_quality">Baixa</string>
+
+
+    <string name="pull_follows_to_library">Importar seguidos do MangaDex</string>
+    <string name="pull_follows_to_library_summary">Importa mangás da sua lista de seguidos do MangaDex para sua biblioteca do Neko caso ainda não tenham sido adicionados.</string>
+    <string name="pull_follows_to_library_toast">%d novos mangás importados do MangaDex</string>
+    <string name="push_favorites_to_mangadex">Enviar biblioteca para os seguidos do MangaDex</string>
+    <string name="push_favorites_to_mangadex_summary">Envia toda a sua biblioteca para a lista de seguidos do MangaDex com o status Lendo</string>
+    <string name="push_favorites_to_mangadex_toast">%d mangás enviados para o MangaDex</string>
+    <string name="low_quality_covers">Usar capas de baixa qualidade</string>
+    <string name="reading_sync">Sincronizar status de leitura automaticamente</string>
+    <string name="reading_sync_summary">Sincronização automática bidirecional do status de lido/não lido de um capítulo com o MangaDex e fontes de mesclagem auto-hospedadas. Apenas importa capítulos lidos para evitar marcar capítulos como não lidos acidentalmente</string>
+    <string name="show_content_rating_filter_in_search">Mostrar filtro de classificação de conteúdo na pesquisa</string>
+    <string name="use_port_443_title">Usar apenas servidores de imagem na porta 443</string>
+    <string name="use_port_443_summary">"Ative para solicitar apenas servidores de imagem que usam a porta 443. Isso permite que usuários com restrições de firewall mais rígidas acessem as imagens do MangaDex"</string>
+
+    <string name="auto_add_to_mangadex_library">Associar automaticamente status do MangaDex a novas entradas da biblioteca</string>
+
+    <!-- Advanced Settings -->
+    <string name="clear_image_cache">Limpar cache de imagens de capa</string>
+    <string name="verbose_logging">Logs detalhados</string>
+    <string name="verbose_logging_summary">Registrar logs detalhados no log do sistema (reduz o desempenho do aplicativo)</string>
+
+    <string name="reindex_downloads">Reindexar downloads</string>
+    <string name="reindex_downloads_summary">Força o aplicativo a verificar novamente os capítulos baixados.</string>
+    <string name="reindex_downloads_invalidate">Reindexando downloads</string>
+    <string name="reindex_downloads_complete">Reindexação concluída</string>
+    <string name="reindexing_downloads_progress">Reindexando (%1$d/%2$d)</string>
+    <string name="reindex_in_progress">Reindexação já em andamento</string>
+
+
+    <!-- Login dialog -->
+    <string name="two_factor">Código 2FA</string>
+    <string name="url">URL</string>
+    <string name="fields_cannot_be_blank">Os campos não podem ficar em branco</string>
+    <string name="myanimelist_creds_missing">Credenciais de login do MAL não encontradas</string>
+
+    <!-- S Pen actions -->
+    <string name="spen_previous_page">Página anterior</string>
+    <string name="spen_next_page">Próxima página</string>
+    <string name="spen_next_chapter">Próximo capítulo</string>
+    <string name="spen_previous_chapter">Capítulo anterior</string>
+    <string name="spen_open_comments">Abrir comentários do capítulo</string>
+
+
+    <string name="pref_dump_crash_logs_summary">Salva logs de erro em um arquivo para compartilhar com os desenvolvedores</string>
+    <string name="channel_crash_logs">Logs de falha</string>
+
+    <string name="scanlator_not_supported_try_webview">%1$s não é compatível, tente no WebView</string>
+    <string name="chapter_not_available">Capítulo não disponível</string>
+    <string name="error_updating_tracked_chapter_">Erro ao atualizar capítulo rastreado: %1$s</string>
+    <string name="error_syncing_read_chapters_">Erro ao sincronizar capítulos lidos do MangaDex: %1$s</string>
+    <string name="publication_year_accessibility">Publicado em %1$d</string>
+    <string name="final_status_label">Final: %1$s</string>
+</resources>
