@@ -1,0 +1,49 @@
+build:
+  maxIssues: 0
+
+complexity:
+  LongParameterList:
+    active: true
+    ignoreAnnotated:
+      - 'Composable'
+
+naming:
+  FunctionNaming:
+    active: true
+    ignoreAnnotated:
+      - 'Composable'
+
+style:
+  ForbiddenImport:
+    active: true
+    imports:
+      - value: 'android.util.Log'
+        reason: 'Use TimberKt instead of android.util.Log.'
+      - value: 'timber.log.Timber'
+        reason: 'Use TimberKt instead of raw Timber.'
+      - value: 'javax.inject.*'
+        reason: 'Use Injekt instead of javax.inject / Hilt / Dagger.'
+      - value: 'dagger.*'
+        reason: 'Use Injekt instead of Dagger / Hilt.'
+      - value: 'org.koin.*'
+        reason: 'Use Injekt instead of Koin.'
+  MagicNumber:
+    active: false
+  UnusedPrivateMember:
+    active: true
+    ignoreAnnotated:
+      - 'Preview'
+      - 'ThemedPreviews'
+
+exceptions:
+  InstanceOfCheckForException:
+    active: false
+  SwallowedException:
+    active: true
+  TooGenericExceptionCaught:
+    active: false
+
+empty-blocks:
+  EmptyCatchBlock:
+    active: true
+    allowedExceptionNameRegex: '_|(ignore|expected).*'

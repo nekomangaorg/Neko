@@ -1,0 +1,43 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:LoggingInterceptor.kt$(trimmed.startsWith("{") &amp;&amp; trimmed.endsWith("}")) || (trimmed.startsWith("[") &amp;&amp; trimmed.endsWith("]"))</ID>
+    <ID>ForbiddenImport:CrashReportingTree.kt$import android.util.Log</ID>
+    <ID>ForbiddenImport:CrashReportingTree.kt$import timber.log.Timber</ID>
+    <ID>ForbiddenImport:DebugReportingTree.kt$import timber.log.Timber</ID>
+    <ID>ForbiddenImport:TimberKt.kt$import timber.log.Timber</ID>
+    <ID>FunctionNaming:Requests.kt$fun DELETE( url: String, headers: Headers = DEFAULT_HEADERS, body: RequestBody = DEFAULT_BODY, cache: CacheControl = DEFAULT_CACHE_CONTROL, ): Request</ID>
+    <ID>FunctionNaming:Requests.kt$fun GET( url: String, headers: Headers = DEFAULT_HEADERS, cache: CacheControl = DEFAULT_CACHE_CONTROL, ): Request</ID>
+    <ID>FunctionNaming:Requests.kt$fun PATCH( url: String, headers: Headers = DEFAULT_HEADERS, body: RequestBody = DEFAULT_BODY, cache: CacheControl = DEFAULT_CACHE_CONTROL, ): Request</ID>
+    <ID>FunctionNaming:Requests.kt$fun POST( url: String, headers: Headers = DEFAULT_HEADERS, body: RequestBody = DEFAULT_BODY, cache: CacheControl = DEFAULT_CACHE_CONTROL, ): Request</ID>
+    <ID>FunctionNaming:Requests.kt$fun PUT( url: String, headers: Headers = DEFAULT_HEADERS, body: RequestBody = DEFAULT_BODY, cache: CacheControl = DEFAULT_CACHE_CONTROL, ): Request</ID>
+    <ID>FunctionNaming:TimberKt.kt$TimberKt$@JvmStatic fun DebugTree()</ID>
+    <ID>FunctionParameterNaming:WebViewInterceptor.kt$_name: String</ID>
+    <ID>FunctionParameterNaming:WebViewInterceptor.kt$_value: String</ID>
+    <ID>InvalidPackageDeclaration:CoroutinesExtensions.kt$package eu.kanade.tachiyomi.util.system</ID>
+    <ID>InvalidPackageDeclaration:NetworkResult.kt$package org.nekomanga.domain.network</ID>
+    <ID>InvalidPackageDeclaration:Requests.kt$package org.nekomanga.core.network</ID>
+    <ID>InvalidPackageDeclaration:StringExtensions.kt$package eu.kanade.tachiyomi.util.lang</ID>
+    <ID>MatchingDeclarationName:NetworkResult.kt$ResultError</ID>
+    <ID>NestedBlockDepth:UniFileExtensions.kt$fun UniFile.toTempFile(context: Context): File</ID>
+    <ID>ReturnCount:CookieInterceptor.kt$CookieInterceptor$override fun intercept(chain: Interceptor.Chain): Response</ID>
+    <ID>ReturnCount:DiskUtil.kt$DiskUtil$fun buildValidFilename(origName: String, suffix: String = ""): String</ID>
+    <ID>ReturnCount:SecureWebViewClient.kt$fun secureShouldInterceptRequest(request: WebResourceRequest?): WebResourceResponse?</ID>
+    <ID>ReturnCount:SecureWebViewClient.kt$fun shouldOverrideUrlLoading(request: WebResourceRequest?): Boolean</ID>
+    <ID>ReturnCount:WebViewInterceptor.kt$WebViewInterceptor$override fun intercept(chain: Interceptor.Chain): Response</ID>
+    <ID>ReturnCount:WebViewInterceptor.kt$private fun isRequestHeaderSafe(_name: String, _value: String): Boolean</ID>
+    <ID>SwallowedException:AndroidPreference.kt$AndroidPreference.ObjectAsInt$e: Exception</ID>
+    <ID>SwallowedException:AndroidPreference.kt$AndroidPreference.ObjectAsString$e: Exception</ID>
+    <ID>SwallowedException:DeviceUtil.kt$DeviceUtil$e: Exception</ID>
+    <ID>SwallowedException:LoggingInterceptor.kt$ex: Exception</ID>
+    <ID>SwallowedException:OkHttpExtensions.kt$ex: Throwable</ID>
+    <ID>SwallowedException:PreferenceStore.kt$e: IllegalArgumentException</ID>
+    <ID>ThrowingExceptionsWithoutMessageOrCause:OkHttpExtensions.kt$Exception()</ID>
+    <ID>TooManyFunctions:AndroidPreference.kt$AndroidPreference&lt;T&gt; : Preference</ID>
+    <ID>TooManyFunctions:DiskUtil.kt$DiskUtil</ID>
+    <ID>TooManyFunctions:DohProviders.kt$tachiyomi.core.network.DohProviders.kt</ID>
+    <ID>TooManyFunctions:StringExtensions.kt$eu.kanade.tachiyomi.util.lang.StringExtensions.kt</ID>
+    <ID>TooManyFunctions:TimberKt.kt$TimberKt</ID>
+  </CurrentIssues>
+</SmellBaseline>
