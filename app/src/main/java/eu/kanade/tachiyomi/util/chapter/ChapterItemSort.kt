@@ -26,7 +26,14 @@ class ChapterItemSort(
         val chapters =
             when {
                 andFiltered -> chapterFilter.filterChapters(rawChapters, manga)
-                else -> rawChapters
+                // As in the reader, chapters of hidden groups and languages are not in the list
+                else ->
+                    chapterFilter.filterChaptersByScanlatorsAndLanguage(
+                        rawChapters,
+                        manga,
+                        chapterFilter.mangaDexPreferences,
+                        chapterFilter.libraryPreferences,
+                    )
             }.filter { it.chapter.scanlator !in MdConstants.UnsupportedOfficialGroupList }
         return chapters.sortedWith(sortComparator(manga, true)).find {
             !it.chapter.read && !it.chapter.isUnavailable

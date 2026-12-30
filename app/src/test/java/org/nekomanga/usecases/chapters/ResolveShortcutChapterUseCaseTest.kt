@@ -18,6 +18,10 @@ import org.junit.Test
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.domain.reader.ReaderPreferences
+import org.nekomanga.domain.site.MangaDexPreferences
+import tachiyomi.core.preference.InMemoryPreferenceStore
 import tachiyomi.core.preference.Preference
 
 class ResolveShortcutChapterUseCaseTest {
@@ -26,6 +30,7 @@ class ResolveShortcutChapterUseCaseTest {
     private lateinit var chapterRepository: ChapterRepository
     private lateinit var mangaRepository: MangaRepository
     private lateinit var downloadManager: DownloadManager
+    private lateinit var mangaDexPreferences: MangaDexPreferences
     private lateinit var mangaDetailsPreferences: MangaDetailsPreferences
     private lateinit var chapterItemSort: ChapterItemSort
     private lateinit var useCase: ResolveShortcutChapterUseCase
@@ -35,16 +40,26 @@ class ResolveShortcutChapterUseCaseTest {
         chapterRepository = mockk()
         mangaRepository = mockk()
         downloadManager = mockk(relaxed = true)
+        mangaDexPreferences = MangaDexPreferences(InMemoryPreferenceStore())
         mangaDetailsPreferences = mockk(relaxed = true)
 
         val sortOrderPref =
             mockk<Preference<Int>> { every { get() } returns Manga.CHAPTER_SORTING_SMART }
         every { mangaDetailsPreferences.sortChapterOrder() } returns sortOrderPref
 
+        val preferences = mockk<PreferencesHelper>(relaxed = true)
         chapterItemSort =
             ChapterItemSort(
-                chapterFilter = mockk<ChapterItemFilter>(relaxed = true),
-                preferences = mockk<PreferencesHelper>(relaxed = true),
+                chapterFilter =
+                    ChapterItemFilter(
+                        preferences = preferences,
+                        mangaDexPreferences = mangaDexPreferences,
+                        libraryPreferences = LibraryPreferences(InMemoryPreferenceStore()),
+                        readerPreferences = ReaderPreferences(InMemoryPreferenceStore()),
+                        mangaDetailsPreferences = mangaDetailsPreferences,
+                        downloadManager = downloadManager,
+                    ),
+                preferences = preferences,
                 mangaDetailsPreferences = mangaDetailsPreferences,
             )
 
@@ -134,6 +149,51 @@ class ResolveShortcutChapterUseCaseTest {
             result?.chapter?.url shouldBe unreadChapter.url
         }
 
+    @Test
+    fun `given chapters of hidden groups and languages when resolving then returns the first one shown`() =
+        runTest(testDispatcher) {
+            // Given
+            mangaDexPreferences.blockedGroups().set(setOf("Blocked Scans"))
+            val manga =
+                createManga().apply {
+                    filtered_scanlators = "Filtered Scans"
+                    filtered_language = "es"
+                }
+            val blocked = createChapter(id = 101L, smartOrder = 4, scanlator = "Blocked Scans")
+            val filtered = createChapter(id = 102L, smartOrder = 3, scanlator = "Filtered Scans")
+            val spanish = createChapter(id = 103L, smartOrder = 2).apply { language = "es" }
+            val shown = createChapter(id = 104L, smartOrder = 1)
+            coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
+            coEvery { chapterRepository.getChaptersForManga(MANGA_ID) } returns
+                listOf(blocked, filtered, spanish, shown)
+
+            // When
+            val result = useCase(MANGA_ID)
+
+            // Then
+            result?.chapter?.id shouldBe shown.id
+        }
+
+    @Test
+    fun `given a filter for read chapters when resolving then still returns the unread one`() =
+        runTest(testDispatcher) {
+            // Given
+            val manga =
+                createManga().apply {
+                    chapter_flags = Manga.CHAPTER_FILTER_LOCAL or Manga.CHAPTER_SHOW_READ
+                }
+            val unreadChapter = createChapter(id = 101L)
+            coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
+            coEvery { chapterRepository.getChaptersForManga(MANGA_ID) } returns
+                listOf(unreadChapter)
+
+            // When
+            val result = useCase(MANGA_ID)
+
+            // Then
+            result?.chapter?.id shouldBe unreadChapter.id
+        }
+
     private fun createManga(id: Long = MANGA_ID): Manga =
         Manga.create("/title/$MANGA_UUID", "Test Manga").apply { this.id = id }
 
@@ -142,6 +202,7 @@ class ResolveShortcutChapterUseCaseTest {
         name: String = "Chapter 1",
         read: Boolean = false,
         smartOrder: Int = 1,
+        scanlator: String = "Fan Scans",
     ): Chapter =
         Chapter.create().apply {
             this.id = id
@@ -149,7 +210,7 @@ class ResolveShortcutChapterUseCaseTest {
             this.url = "/chapter/$CHAPTER_UUID-$id"
             this.name = name
             this.mangadex_chapter_id = "$CHAPTER_UUID-$id"
-            this.scanlator = "Fan Scans"
+            this.scanlator = scanlator
             this.read = read
             this.smart_order = smartOrder
             this.isUnavailable = false
