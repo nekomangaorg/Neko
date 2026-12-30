@@ -82,6 +82,12 @@ class MainActivity : BaseMainActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // When a notification started Neko, the launcher puts a second MainActivity on top. Close
+        // it, so that the screen the user left shows again.
+        if (!isTaskRoot && intent.action == Intent.ACTION_MAIN) {
+            finish()
+            return
+        }
         enableEdgeToEdge()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             // Force the 3-button navigation bar to be transparent
