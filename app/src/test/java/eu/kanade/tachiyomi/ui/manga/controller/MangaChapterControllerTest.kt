@@ -47,16 +47,15 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.R
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.data.database.repository.ChapterRepository
@@ -71,6 +70,8 @@ import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.presentation.components.ChapterDownloadState
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.chapters.CalculateChapterFilterUseCase
 import org.nekomanga.usecases.chapters.ChapterUseCases
 import org.nekomanga.usecases.chapters.OpenChapterUseCase
@@ -79,13 +80,12 @@ import org.nekomanga.usecases.manga.BlockScanlator
 import org.nekomanga.usecases.manga.MangaUseCases
 import tachiyomi.core.preference.InMemoryPreferenceStore
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class MangaChapterControllerTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private val mangaFlow =
         MutableStateFlow(
@@ -129,19 +129,17 @@ class MangaChapterControllerTest {
     private val emittedEvents = mutableListOf<MangaUiEvent>()
     private val controllerScopes = mutableListOf<CoroutineScope>()
 
-    @Before
+    @BeforeEach
     fun setUp() {
         mockkStatic(Dispatchers::class)
-        every { Dispatchers.IO } returns testDispatcher
-        every { Dispatchers.Default } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
+        every { Dispatchers.IO } returns mainDispatcherExtension.testDispatcher
+        every { Dispatchers.Default } returns mainDispatcherExtension.testDispatcher
         mockkStatic(::launchConfirmed)
         every { launchConfirmed(any()) } answers
             {
-                CoroutineScope(testDispatcher).launch(block = firstArg())
+                CoroutineScope(mainDispatcherExtension.testDispatcher).launch(block = firstArg())
             }
 
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(mockk<TrackManager>(relaxed = true))
         Injekt.addSingleton(mockk<MangaMappings>(relaxed = true))
         Injekt.addSingleton(libraryPreferences)
@@ -182,18 +180,17 @@ class MangaChapterControllerTest {
         every { mangaUseCases.blockScanlator } returns blockScanlator
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         controllerScopes.forEach { it.cancel() }
         controllerScopes.clear()
         refreshingHistory.clear()
         emittedEvents.clear()
-        Dispatchers.resetMain()
         unmockkAll()
     }
 
     private fun createController(): MangaChapterControllerImpl {
-        val scope = CoroutineScope(SupervisorJob() + testDispatcher)
+        val scope = CoroutineScope(SupervisorJob() + mainDispatcherExtension.testDispatcher)
         controllerScopes += scope
         return MangaChapterControllerImpl(
             mangaId = MANGA_ID,
@@ -262,7 +259,7 @@ class MangaChapterControllerTest {
 
     @Test
     fun `given filter and sort changes when forceGlobalSort and forceGlobalFilter are used then flags remain independent and setGlobalOption flushes`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val dbManga =
                 Manga.create("/manga/uuid-1", "Test Manga", 1L).apply {
@@ -321,7 +318,7 @@ class MangaChapterControllerTest {
 
     @Test
     fun `given multiple scanlator and language toggles when called in sequence then toggles accumulate atomically and null clears`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val dbManga =
                 Manga.create("/manga/uuid-1", "Test Manga", 1L).apply {
@@ -361,7 +358,7 @@ class MangaChapterControllerTest {
 
     @Test
     fun `given live download state when searching, querying, clearing search, and changing filter then live download overlay is preserved`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ch1 = createDbChapter(1L, "Ch. 1 Alpha", 1f, scanlator = "Group A")
             val ch2 = createDbChapter(2L, "Ch. 2 Beta", 2f, scanlator = "Group B")
@@ -422,7 +419,7 @@ class MangaChapterControllerTest {
 
     @Test
     fun `given multiple downloaded chapters when deleteChapters is called then batched updateRemovedDownload resets all in state and search`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val dbManga = Manga.create("/manga/uuid-1", "Test Manga", 1L).apply { id = MANGA_ID }
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns dbManga
@@ -461,7 +458,7 @@ class MangaChapterControllerTest {
 
     @Test
     fun `given unmerging with local chapters disabled when handleRemovedChapters runs then only merged chapters are deleted via toDbChapter`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val dbManga = Manga.create("/manga/uuid-1", "Test Manga", 1L).apply { id = MANGA_ID }
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns dbManga
@@ -495,7 +492,7 @@ class MangaChapterControllerTest {
 
     @Test
     fun `given non-unmerging removed chapters when deleteRemovedChapters is 0 then removedChapters is populated and clearRemovedChapters resets it`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ch1 = createDbChapter(1L, "Ch. 1", 1f)
             every { downloadManager.getDownloadCount(any()) } returns 1
@@ -523,7 +520,7 @@ class MangaChapterControllerTest {
 
     @Test
     fun `given online and offline states when openComment runs then try-finally resets refreshing on success and failure`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val controller = createController()
             advanceUntilIdle()
@@ -570,7 +567,7 @@ class MangaChapterControllerTest {
 
     @Test
     fun `given chapters when onSearch is called with query and null then searchChapters filters by title, scanlator, or name`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ch1 =
                 createDbChapter(1L, "Ch. 1", 1f, scanlator = "AlphaScans", chapterTitle = "Dawn")
@@ -610,7 +607,7 @@ class MangaChapterControllerTest {
 
     @Test
     fun `given sync read chapters fails with non-cancellation exception when syncChaptersReadStatus runs then error snackbar is emitted only after 3000ms delay`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             mangaDexPreferences.readingSync().set(true)
             onlineStatus = true

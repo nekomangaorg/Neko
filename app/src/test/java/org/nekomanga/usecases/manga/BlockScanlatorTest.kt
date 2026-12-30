@@ -9,23 +9,19 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.verify
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.ScanlatorGroupRepository
 import org.nekomanga.data.database.repository.UploaderRepository
 import org.nekomanga.domain.site.MangaDexPreferences
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.Preference
 
+@ExtendWith(MainDispatcherExtension::class)
 class BlockScanlatorTest {
-
-    private val testDispatcher = StandardTestDispatcher()
 
     private lateinit var scanlatorGroupRepository: ScanlatorGroupRepository
     private lateinit var uploaderRepository: UploaderRepository
@@ -36,9 +32,8 @@ class BlockScanlatorTest {
     private val blockedGroupsPreference = mockk<Preference<Set<String>>>()
     private val blockedUploadersPreference = mockk<Preference<Set<String>>>()
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
         scanlatorGroupRepository = mockk()
         uploaderRepository = mockk()
         mangaUpdateCoordinator = mockk()
@@ -54,11 +49,6 @@ class BlockScanlatorTest {
                 mangaUpdateCoordinator = mangaUpdateCoordinator,
                 mangaDexPreferences = mangaDexPreferences,
             )
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
     }
 
     @Test

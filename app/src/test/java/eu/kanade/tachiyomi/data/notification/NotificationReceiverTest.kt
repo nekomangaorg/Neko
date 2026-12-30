@@ -6,8 +6,8 @@ import android.service.notification.StatusBarNotification
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class NotificationReceiverTest {
 
@@ -21,7 +21,7 @@ class NotificationReceiverTest {
     private val manga1 = Notifications.TAG_NEW_CHAPTERS to 1
     private val manga5 = Notifications.TAG_NEW_CHAPTERS to 5
 
-    @Before
+    @BeforeEach
     fun setup() {
         val notificationManager = mockk<NotificationManager>()
         every { notificationManager.activeNotifications } answers

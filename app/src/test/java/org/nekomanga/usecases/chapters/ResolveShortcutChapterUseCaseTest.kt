@@ -13,8 +13,8 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
@@ -30,7 +30,7 @@ class ResolveShortcutChapterUseCaseTest {
     private lateinit var chapterItemSort: ChapterItemSort
     private lateinit var useCase: ResolveShortcutChapterUseCase
 
-    @Before
+    @BeforeEach
     fun setUp() {
         chapterRepository = mockk()
         mangaRepository = mockk()

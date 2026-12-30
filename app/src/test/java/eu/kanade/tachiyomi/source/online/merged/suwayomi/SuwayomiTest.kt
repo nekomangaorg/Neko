@@ -9,33 +9,27 @@ import java.util.Locale
 import kotlinx.serialization.json.Json
 import okhttp3.RequestBody
 import okio.Buffer
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.nekomanga.testing.InjektResetExtension
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class SuwayomiTest {
 
     private lateinit var suwayomi: Suwayomi
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         val sourceUrl = mockk<Preference<String>> { every { get() } returns "http://localhost" }
         val preferences = mockk<PreferencesHelper>(relaxed = true)
         every { preferences.sourceUrl(any()) } returns sourceUrl
         Injekt.addSingleton(preferences)
         Injekt.addSingleton(mockk<NetworkHelper>(relaxed = true))
         suwayomi = Suwayomi()
-    }
-
-    @After
-    fun tearDown() {
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     private fun <T> withLocale(tag: String, block: () -> T): T {

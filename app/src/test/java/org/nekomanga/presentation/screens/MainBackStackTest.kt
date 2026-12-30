@@ -1,9 +1,9 @@
 package org.nekomanga.presentation.screens
 
 import androidx.navigation3.runtime.NavKey
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Test
 import org.nekomanga.presentation.components.AppBar
 
 class MainBackStackTest {

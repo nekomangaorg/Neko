@@ -3,8 +3,11 @@ package org.nekomanga.domain.filter
 import androidx.compose.ui.state.ToggleableState
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.EnumSource
 import org.nekomanga.presentation.components.toToggleableState
 import org.nekomanga.presentation.components.toTriState
 
@@ -12,22 +15,22 @@ class TriStateTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    @Test
-    fun `given legacy TriState JSON strings when deserializing and re-serializing then round-trips accurately`() {
-        // Given
-        val expectedMappings =
-            listOf(
-                """"Off"""" to TriState.OFF,
-                """"On"""" to TriState.ON,
-                """"Indeterminate"""" to TriState.INDETERMINATE,
-            )
+    @ParameterizedTest
+    @CsvSource(
+        "\"Off\", OFF",
+        "\"On\", ON",
+        "\"Indeterminate\", INDETERMINATE",
+    )
+    fun `given legacy TriState JSON strings when deserializing and re-serializing then round-trips accurately`(
+        rawJson: String,
+        expectedState: TriState,
+    ) {
+        // When
+        val decoded = json.decodeFromString<TriState>(rawJson)
 
-        // When / Then
-        expectedMappings.forEach { (rawJson, expectedState) ->
-            val decoded = json.decodeFromString<TriState>(rawJson)
-            assertEquals(expectedState, decoded)
-            assertEquals(rawJson, json.encodeToString(decoded))
-        }
+        // Then
+        assertEquals(expectedState, decoded)
+        assertEquals(rawJson, json.encodeToString(decoded))
     }
 
     @Test
@@ -59,21 +62,22 @@ class TriStateTest {
         assertEquals(decoded, reDecoded)
     }
 
-    @Test
-    fun `given all TriState values when mapping to ToggleableState and back then round-trips accurately`() {
+    @ParameterizedTest
+    @EnumSource(TriState::class)
+    fun `given all TriState values when mapping to ToggleableState and back then round-trips accurately`(
+        triState: TriState,
+    ) {
         // Given
-        val mappings =
-            listOf(
-                TriState.OFF to ToggleableState.Off,
-                TriState.ON to ToggleableState.On,
-                TriState.INDETERMINATE to ToggleableState.Indeterminate,
-            )
+        val expectedToggleable =
+            when (triState) {
+                TriState.OFF -> ToggleableState.Off
+                TriState.ON -> ToggleableState.On
+                TriState.INDETERMINATE -> ToggleableState.Indeterminate
+            }
 
         // When / Then
-        mappings.forEach { (triState, toggleableState) ->
-            assertEquals(toggleableState, triState.toToggleableState())
-            assertEquals(triState, toggleableState.toTriState())
-            assertEquals(triState, triState.toToggleableState().toTriState())
-        }
+        assertEquals(expectedToggleable, triState.toToggleableState())
+        assertEquals(triState, expectedToggleable.toTriState())
+        assertEquals(triState, triState.toToggleableState().toTriState())
     }
 }

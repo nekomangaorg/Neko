@@ -16,16 +16,16 @@ import io.mockk.every
 import io.mockk.mockk
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.TrackRepository
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class LibraryUpdateJobReadingStatusTest {
 
     private val authService = mockk<MangaDexAuthorizedUserService>()
@@ -39,9 +39,8 @@ class LibraryUpdateJobReadingStatusTest {
             status = FollowStatus.READING.int
         }
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(
             mockk<NetworkServices> {
                 every { authService } returns this@LibraryUpdateJobReadingStatusTest.authService
@@ -67,11 +66,6 @@ class LibraryUpdateJobReadingStatusTest {
                     }
             },
         )
-    }
-
-    @After
-    fun tearDown() {
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

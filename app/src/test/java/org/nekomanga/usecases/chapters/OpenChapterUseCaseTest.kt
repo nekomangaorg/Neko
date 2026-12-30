@@ -11,8 +11,8 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.constants.Constants
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.data.database.repository.ChapterRepository
@@ -27,7 +27,7 @@ class OpenChapterUseCaseTest {
     private lateinit var downloadManager: DownloadManager
     private lateinit var useCase: OpenChapterUseCase
 
-    @Before
+    @BeforeEach
     fun setUp() {
         mangaRepository = mockk()
         chapterRepository = mockk()

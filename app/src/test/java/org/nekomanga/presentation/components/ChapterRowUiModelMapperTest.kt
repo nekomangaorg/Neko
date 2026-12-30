@@ -11,8 +11,8 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
-import org.junit.After
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.R
 import org.nekomanga.constants.Constants
 import org.nekomanga.constants.MdConstants
@@ -21,7 +21,7 @@ import org.nekomanga.domain.chapter.SimpleChapter
 
 class ChapterRowUiModelMapperTest {
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }

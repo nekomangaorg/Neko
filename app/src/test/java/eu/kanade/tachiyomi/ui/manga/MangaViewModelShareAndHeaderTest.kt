@@ -42,15 +42,14 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.R
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.ArtworkRepository
@@ -69,6 +68,8 @@ import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.components.icons.Numeric1BoxOutlineIcon
 import org.nekomanga.presentation.components.icons.Numeric2BoxOutlineIcon
 import org.nekomanga.presentation.screens.manga.HeaderActionId
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.category.GetCategoriesUseCase
 import org.nekomanga.usecases.chapters.ChapterUseCases
@@ -79,13 +80,12 @@ import org.nekomanga.usecases.preferences.GetDateFormatUseCase
 import org.nekomanga.usecases.tracking.TrackUseCases
 import tachiyomi.core.preference.InMemoryPreferenceStore
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class MangaViewModelShareAndHeaderTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     // MangaImpl.equals compares only url, so MutableSharedFlow avoids StateFlow dropping flag
     // updates (initialized, favorite) on rows with the same url.
@@ -113,12 +113,11 @@ class MangaViewModelShareAndHeaderTest {
     private val prepareMangaSharePayload: PrepareMangaSharePayloadUseCase = mockk()
     private val mangaDexPreferences = MangaDexPreferences(InMemoryPreferenceStore())
 
-    @Before
+    @BeforeEach
     fun setUp() {
         mockkStatic(Dispatchers::class)
-        every { Dispatchers.IO } returns testDispatcher
-        every { Dispatchers.Default } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
+        every { Dispatchers.IO } returns mainDispatcherExtension.testDispatcher
+        every { Dispatchers.Default } returns mainDispatcherExtension.testDispatcher
 
         coEvery { mangaRepository.getMangaById(MANGA_ID) } answers { currentMangaRow }
         every { mangaRepository.observeMangaById(MANGA_ID) } returns mangaRowFlow
@@ -140,7 +139,6 @@ class MangaViewModelShareAndHeaderTest {
                 every { this@mockk.invoke() } returns SimpleDateFormat("yyyy-MM-dd", Locale.US)
             }
 
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(mockk<PreferencesHelper>(relaxed = true))
         Injekt.addSingleton(getDateFormatUseCase)
         Injekt.addSingleton(mangaDexPreferences)
@@ -171,16 +169,14 @@ class MangaViewModelShareAndHeaderTest {
         Injekt.addSingleton(mockk<MangaMappings>(relaxed = true))
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
     fun `given prepareMangaSharePayload succeeds when shareManga is called then emits LaunchShareManga with currentArtwork`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             emitMangaRow(createManga())
             val viewModel = MangaViewModel(MANGA_ID)
@@ -211,7 +207,7 @@ class MangaViewModelShareAndHeaderTest {
 
     @Test
     fun `given prepareMangaSharePayload fails when shareManga is called then emits ShowError`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             emitMangaRow(createManga())
             val viewModel = MangaViewModel(MANGA_ID)
@@ -236,7 +232,7 @@ class MangaViewModelShareAndHeaderTest {
 
     @Test
     fun `given missing artworkId when shareCover is called then emits ShowError without calling prepareCoverUri`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             emitMangaRow(createManga())
             val viewModel = MangaViewModel(MANGA_ID)
@@ -259,7 +255,7 @@ class MangaViewModelShareAndHeaderTest {
 
     @Test
     fun `given matching alternative artworkId and prepareCoverUri succeeds when shareCover is called then emits LaunchShareCover`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             emitMangaRow(createManga())
             artworksFlow.value =
@@ -304,7 +300,7 @@ class MangaViewModelShareAndHeaderTest {
 
     @Test
     fun `given matching alternative artworkId and prepareCoverUri fails when shareCover is called then emits ShowError`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             emitMangaRow(createManga())
             artworksFlow.value =
@@ -345,7 +341,7 @@ class MangaViewModelShareAndHeaderTest {
 
     @Test
     fun `given shareManga is in flight when shareManga or shareCover is called again then single-flight guard ignores concurrent calls until completion`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             emitMangaRow(createManga())
             val viewModel = MangaViewModel(MANGA_ID)
@@ -396,7 +392,7 @@ class MangaViewModelShareAndHeaderTest {
 
     @Test
     fun `given shareCover is in flight when shareCover or shareManga is called again then single-flight guard ignores concurrent calls until completion`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             emitMangaRow(createManga())
             artworksFlow.value =
@@ -453,7 +449,7 @@ class MangaViewModelShareAndHeaderTest {
 
     @Test
     fun `given manga state transitions from uninitialized to initialized favorite merged and tracked when flows emit then uuid and headerActions update reactively`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given: uninitialized manga initially
             emitMangaRow(createManga(initialized = false, favorite = false))
             val viewModel = MangaViewModel(MANGA_ID)
@@ -554,7 +550,7 @@ class MangaViewModelShareAndHeaderTest {
 
     @Test
     fun `given initialized manga emits blank url update when mangaFlow emits then existing non-blank uuid is preserved`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             emitMangaRow(createManga(initialized = true))
             val viewModel = MangaViewModel(MANGA_ID)
@@ -576,7 +572,7 @@ class MangaViewModelShareAndHeaderTest {
 
     @Test
     fun `given initialized manga with year when flows emit then state exposes year and resets to null when uninitialized`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given: initialized manga with publication year 1989
             emitMangaRow(createManga(initialized = true, year = 1989))
             val viewModel = MangaViewModel(MANGA_ID)

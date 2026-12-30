@@ -14,10 +14,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
@@ -135,7 +135,7 @@ class UpdateTrackingServiceTest {
 
             val thrown = runCatching { useCase.await(trackItem, serviceItem) }.exceptionOrNull()
 
-            assertTrue("Expected a cancellation, got $thrown", thrown is CancellationException)
+            assertTrue(thrown is CancellationException, "Expected a cancellation, got $thrown")
         }
 
     @Test
@@ -156,7 +156,7 @@ class UpdateTrackingServiceTest {
             }
                 .exceptionOrNull()
 
-            assertTrue("Expected a cancellation, got $thrown", thrown is CancellationException)
+            assertTrue(thrown is CancellationException, "Expected a cancellation, got $thrown")
             assertFalse(sent)
         }
 
@@ -190,7 +190,7 @@ class UpdateTrackingServiceTest {
         runCurrent()
 
         try {
-            assertTrue("The second edit waited for the first one", otherEdit.isCompleted)
+            assertTrue(otherEdit.isCompleted, "The second edit waited for the first one")
         } finally {
             firstSend.complete(TrackingUpdate.Success)
         }

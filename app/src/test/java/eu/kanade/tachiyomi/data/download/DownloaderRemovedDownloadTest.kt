@@ -24,24 +24,25 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.serialization.json.Json
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
  * Deleting a chapter or manga takes its download out of the queue and cancels it, but blocking work
  * such as zipping the pages keeps going and then fails on the deleted files.
  */
+@ExtendWith(InjektResetExtension::class)
 class DownloaderRemovedDownloadTest {
 
     private lateinit var downloader: Downloader
@@ -61,9 +62,14 @@ class DownloaderRemovedDownloadTest {
         }
     private var openMangaDir: () -> UniFile = { mangaDir }
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
+        registerInjektSingletons()
+        stubJobsAndNotifier()
+        downloader = createDownloader()
+    }
+
+    private fun registerInjektSingletons() {
         Injekt.addSingleton(LibraryRepairGate(mockk(relaxed = true), showToast = {}))
         Injekt.addSingleton<Json>(Json)
         Injekt.addSingleton(mockk<ChapterItemFilter>())
@@ -85,16 +91,9 @@ class DownloaderRemovedDownloadTest {
                 every { sortChapterOrder().get() } returns Manga.CHAPTER_SORTING_SOURCE
             },
         )
+    }
 
-        val activeDownloads =
-            mockk<SharedPreferences>(relaxed = true) {
-                every { all } returns emptyMap<String, Any>()
-            }
-        val context =
-            mockk<Context>(relaxed = true) {
-                every { getSharedPreferences(any(), any()) } returns activeDownloads
-            }
-
+    private fun stubJobsAndNotifier() {
         mockkObject(DownloadJob.Companion)
         every { DownloadJob.start(any()) } just runs
         every { DownloadJob.stop(any()) } just runs
@@ -107,7 +106,17 @@ class DownloaderRemovedDownloadTest {
             {
                 errorReported.countDown()
             }
+    }
 
+    private fun createDownloader(): Downloader {
+        val activeDownloads =
+            mockk<SharedPreferences>(relaxed = true) {
+                every { all } returns emptyMap<String, Any>()
+            }
+        val context =
+            mockk<Context>(relaxed = true) {
+                every { getSharedPreferences(any(), any()) } returns activeDownloads
+            }
         val provider =
             mockk<DownloadProvider> {
                 every { findMangaDir(any()) } returns null
@@ -131,16 +140,14 @@ class DownloaderRemovedDownloadTest {
                     }
             }
         val sourceManager = mockk<SourceManager> { every { mangaDex } returns source }
-        downloader =
-            Downloader(context, provider, mockk(), sourceManager, downloaderThreads.dispatcher)
+        return Downloader(context, provider, mockk(), sourceManager, downloaderThreads.dispatcher)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         downloader.pause()
         downloaderThreads.awaitEnd()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

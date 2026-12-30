@@ -34,26 +34,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.TempDir
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
  * Runs the update download against a local server that sends the APK slowly. The update APK is
  * about 40 MB, so on a slow connection it takes longer to download than the shared client's
  * one-minute call timeout. [sharedClient] stands in for that client with a shorter timeout.
  */
+@ExtendWith(InjektResetExtension::class)
 class AppDownloadInstallJobDownloadTest {
 
-    @get:Rule val folder = TemporaryFolder()
+    @TempDir lateinit var folder: File
 
     /** Runs when the response headers are in, before the job gets the response. */
     private var afterHeaders: () -> Unit = {}
@@ -66,13 +66,12 @@ class AppDownloadInstallJobDownloadTest {
     private lateinit var context: Context
     private var server: SlowApkServer? = null
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         val network = mockk<NetworkHelper> { every { client } returns sharedClient }
         Injekt.addSingleton(network)
         Injekt.addSingleton(mockk<PreferencesHelper>(relaxed = true))
-        context = mockk(relaxed = true) { every { externalCacheDir } returns folder.root }
+        context = mockk(relaxed = true) { every { externalCacheDir } returns folder }
 
         mockkStatic(PreferenceManager::class)
         every { PreferenceManager.getDefaultSharedPreferences(any()) } returns
@@ -89,11 +88,10 @@ class AppDownloadInstallJobDownloadTest {
         every { anyConstructed<AppUpdateNotifier>().cancel() } just runs
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         server?.close()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
@@ -109,8 +107,8 @@ class AppDownloadInstallJobDownloadTest {
                 anyConstructed<AppUpdateNotifier>().onDownloadError(any(), any())
             }
             verify(exactly = 1) { anyConstructed<AppUpdateNotifier>().onDownloadFinished(any()) }
-            assertEquals(APK_SIZE.toLong(), File(folder.root, "update.apk").length())
-            assertTrue("the download ended within the call timeout", elapsedMs > CALL_TIMEOUT_MS)
+            assertEquals(APK_SIZE.toLong(), File(folder, "update.apk").length())
+            assertTrue(elapsedMs > CALL_TIMEOUT_MS, "the download ended within the call timeout")
         }
 
     @Test
@@ -129,7 +127,7 @@ class AppDownloadInstallJobDownloadTest {
                 async(Dispatchers.IO) {
                     AppDownloadInstallJob(context, workerParams(server.url)).doWork()
                 }
-            assertTrue("the download did not start", downloading.await(5, TimeUnit.SECONDS))
+            assertTrue(downloading.await(5, TimeUnit.SECONDS), "the download did not start")
             // The Cancel action on the download notification calls stop(), which cancels the call
             // before WorkManager stops the job
             AppDownloadInstallJob.stop(context)
@@ -153,7 +151,7 @@ class AppDownloadInstallJobDownloadTest {
             val job = AppDownloadInstallJob(context, workerParams(server.url))
 
             val download = async(Dispatchers.IO) { job.doWork() }
-            assertTrue("the download did not start", downloading.await(5, TimeUnit.SECONDS))
+            assertTrue(downloading.await(5, TimeUnit.SECONDS), "the download did not start")
             // How WorkManager stops a job that a newer start() replaced or that lost its
             // constraints. AppDownloadInstallJob.stop() does not run.
             job.stop(WorkInfo.STOP_REASON_CANCELLED_BY_APP)
@@ -165,8 +163,8 @@ class AppDownloadInstallJobDownloadTest {
                 anyConstructed<AppUpdateNotifier>().onDownloadError(any(), any())
             }
             assertTrue(
+                File(folder, "update.apk").length() < APK_SIZE,
                 "the stopped job downloaded the whole apk",
-                File(folder.root, "update.apk").length() < APK_SIZE,
             )
         }
 
@@ -182,8 +180,8 @@ class AppDownloadInstallJobDownloadTest {
             val outcome = runCatching { job.doWork() }
 
             assertTrue(
-                "expected a CancellationException, got $outcome",
                 outcome.exceptionOrNull() is CancellationException,
+                "expected a CancellationException, got $outcome",
             )
             assertEquals(0, sharedClient.connectionPool.connectionCount())
         }

@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.data.download
 
 import eu.kanade.tachiyomi.source.model.Page
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 
 class DownloaderReIndexPagesTest {
 

@@ -36,16 +36,15 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.ChapterRepository
@@ -60,6 +59,8 @@ import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.manga.LibraryMangaItem
 import org.nekomanga.domain.site.MangaDexPreferences
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.chapters.ChapterUseCases
 import org.nekomanga.usecases.library.FilterLibraryMangaUseCase
@@ -67,13 +68,15 @@ import org.nekomanga.usecases.library.UpdateLibraryUseCase
 import tachiyomi.core.preference.InMemoryPreferenceStore
 import timber.log.Timber
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class LibraryViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
+
+    private val testDispatcher
+        get() = mainDispatcherExtension.testDispatcher
 
     private lateinit var preferenceStore: InMemoryPreferenceStore
     private lateinit var libraryPreferences: LibraryPreferences
@@ -111,17 +114,21 @@ class LibraryViewModelTest {
         }
     }
 
-    @Before
+    @BeforeEach
     fun setup() {
         Timber.uprootAll()
         mockkStatic(Dispatchers::class)
         every { Dispatchers.IO } returns testDispatcher
         every { Dispatchers.Default } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
-
-        Injekt = InjektScope(DefaultRegistrar())
         LibraryViewModel.onLowMemory()
 
+        stubPreferences()
+        stubRepositories()
+        stubManagersAndUseCases()
+        registerInjektDependencies()
+    }
+
+    private fun stubPreferences() {
         preferenceStore = InMemoryPreferenceStore()
         libraryPreferences = LibraryPreferences(preferenceStore)
         securityPreferences = SecurityPreferences(preferenceStore)
@@ -131,7 +138,9 @@ class LibraryViewModelTest {
         mockPreferences = mockk()
         every { mockPreferences.useVividColorHeaders() } returns
             preferenceStore.getBoolean("vivid_color_headers", true)
+    }
 
+    private fun stubRepositories() {
         libraryMangaFlow = MutableStateFlow(emptyList())
         categoriesFlow = MutableStateFlow(emptyList())
 
@@ -147,7 +156,9 @@ class LibraryViewModelTest {
 
         mockTrackRepository = mockk(relaxed = true)
         every { mockTrackRepository.observeAllTracks() } returns flowOf(emptyList())
+    }
 
+    private fun stubManagersAndUseCases() {
         mockTrackService = mockk()
         every { mockTrackService.id } returns TrackManager.MDLIST
         every { mockTrackService.isLoggedInFlow() } returns flowOf(false)
@@ -173,7 +184,9 @@ class LibraryViewModelTest {
         mockUpdateLibraryUseCase = mockk()
         coEvery { mockUpdateLibraryUseCase() } returns true
         coEvery { mockUpdateLibraryUseCase(any(), any()) } returns true
+    }
 
+    private fun registerInjektDependencies() {
         val filterLibraryMangaUseCase = FilterLibraryMangaUseCase()
         val categoryUseCases =
             CategoryUseCases(mockMangaRepository, mockCategoryRepository, libraryPreferences)
@@ -198,14 +211,12 @@ class LibraryViewModelTest {
         Injekt.addSingleton(mockUpdateLibraryUseCase)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         Timber.uprootAll()
         LibraryViewModel.onLowMemory()
-        Dispatchers.resetMain()
         unmockkAll()
         unmockkStatic(Dispatchers::class)
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     private fun TestScope.subscribeToLibraryState(viewModel: LibraryViewModel): Job {

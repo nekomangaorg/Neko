@@ -3,36 +3,26 @@ package org.nekomanga.usecases.category
 import eu.kanade.tachiyomi.data.database.models.CategoryImpl
 import io.mockk.coEvery
 import io.mockk.mockk
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.CategoryRepository
+import org.nekomanga.testing.MainDispatcherExtension
 
+@ExtendWith(MainDispatcherExtension::class)
 class GetCategoriesUseCaseTest {
 
     private lateinit var categoryRepository: CategoryRepository
     private lateinit var useCase: GetCategoriesUseCase
 
-    private val testDispatcher = StandardTestDispatcher()
-
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
         categoryRepository = mockk()
         useCase = GetCategoriesUseCase(categoryRepository)
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
     }
 
     @Test

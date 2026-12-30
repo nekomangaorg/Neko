@@ -3,7 +3,7 @@ package org.nekomanga.presentation.coil
 import coil3.request.Options
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.presentation.components.sheets.ArtworkItemUiModel
 import org.nekomanga.presentation.components.sheets.ArtworkSheetUiModelMapper

@@ -19,29 +19,29 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.After
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.R
 import org.nekomanga.constants.Constants.TMP_FILE_SUFFIX
 import org.nekomanga.domain.reader.ReaderPreferences
+import org.nekomanga.testing.InjektResetExtension
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class DownloaderCopyImageFromCacheTest {
 
-    @get:Rule val folder = TemporaryFolder()
+    @TempDir lateinit var folder: File
 
     private val context =
         mockk<Context> {
@@ -51,9 +51,8 @@ class DownloaderCopyImageFromCacheTest {
     private lateinit var chapterCache: ChapterCache
     private lateinit var tmpDir: File
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         val preloadPageAmount =
             mockk<Preference<Int>> {
                 every { get() } returns 4
@@ -62,9 +61,9 @@ class DownloaderCopyImageFromCacheTest {
         Injekt.addSingleton(
             mockk<ReaderPreferences> { every { preloadPageAmount() } returns preloadPageAmount },
         )
-        val cacheRoot = folder.newFolder("cache")
+        val cacheRoot = folder.resolve("cache").apply { mkdirs() }
         chapterCache = ChapterCache(mockk<Context> { every { cacheDir } returns cacheRoot })
-        tmpDir = folder.newFolder("chapter_tmp")
+        tmpDir = folder.resolve("chapter_tmp").apply { mkdirs() }
 
         // UniFile's RawFile checks names with TextUtils, which the android.jar stub does not run.
         mockkStatic(TextUtils::class)
@@ -103,10 +102,9 @@ class DownloaderCopyImageFromCacheTest {
             }
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

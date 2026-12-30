@@ -20,20 +20,17 @@ import io.mockk.mockkConstructor
 import io.mockk.mockkObject
 import io.mockk.runs
 import io.mockk.unmockkAll
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
@@ -43,35 +40,72 @@ import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.domain.storage.StorageManager
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@ExtendWith(InjektResetExtension::class)
 class ReaderViewModelChapterSwapTest {
+
+    // A coroutine on the unconfined dispatcher resumes inline only when its waker does not run
+    // on an unconfined dispatcher itself, and the swap runs on Main.
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private val downloadManager: DownloadManager = mockk(relaxed = true)
     private val queueDeleteSaw = mutableListOf<Long?>()
 
+    private lateinit var mangaRepository: MangaRepository
+    private lateinit var chapterRepository: ChapterRepository
+    private lateinit var chapterItemFilter: ChapterItemFilter
+    private lateinit var sourceManager: SourceManager
+    private lateinit var mangaDexPreferences: MangaDexPreferences
+    private lateinit var storageManager: StorageManager
+    private lateinit var preferences: PreferencesHelper
+    private lateinit var mangaDetailsPreferences: MangaDetailsPreferences
+    private lateinit var readerPreferences: ReaderPreferences
+    private lateinit var securityPreferences: SecurityPreferences
+
     private lateinit var viewModel: ReaderViewModel
 
-    @Before
+    @BeforeEach
     fun setup() {
-        // A coroutine on the unconfined dispatcher resumes inline only when its waker does not run
-        // on an unconfined dispatcher itself, and the swap runs on Main.
-        Dispatchers.setMain(StandardTestDispatcher())
-        Injekt = InjektScope(DefaultRegistrar())
+        stubRepositories()
+        chapterItemFilter = mockk()
+        every { chapterItemFilter.filterChaptersForReader(any(), any(), any(), any()) } answers
+            {
+                firstArg()
+            }
 
+        sourceManager = mockk(relaxed = true)
+        mangaDexPreferences = mockk()
+        every { mangaDexPreferences.readingSync() } returns preference(false)
+        storageManager = mockk(relaxed = true)
+        preferences = mockk(relaxed = true)
+        mangaDetailsPreferences = mockk(relaxed = true)
+        every { mangaDetailsPreferences.sortChapterOrder() } returns preference(0)
+        registerInjektDependencies()
+
+        readerPreferences = mockk(relaxed = true)
+        every { readerPreferences.defaultReadingMode() } returns preference(0)
+        // Skips saving progress and history, which this test is not about
+        securityPreferences = mockk(relaxed = true)
+        every { securityPreferences.incognitoMode() } returns preference(true)
+        stubNotificationAndLoader()
+
+        viewModel = buildViewModel()
+    }
+
+    private fun stubRepositories() {
         val manga =
             Manga.create("/title/$MANGA_UUID", "Title").apply {
                 id = MANGA_ID
                 viewer_flags = 0
             }
-        val mangaRepository: MangaRepository = mockk(relaxed = true)
+        mangaRepository = mockk(relaxed = true)
         coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
-        val chapterRepository: ChapterRepository = mockk(relaxed = true)
+        chapterRepository = mockk(relaxed = true)
         coEvery { chapterRepository.getChaptersForManga(MANGA_ID) } returns
             (1L..4L).map { chapterId ->
                 Chapter.create().apply {
@@ -82,22 +116,11 @@ class ReaderViewModelChapterSwapTest {
                     chapter_txt = "Ch.$chapterId"
                 }
             }
+    }
 
-        val chapterItemFilter: ChapterItemFilter = mockk()
-        every { chapterItemFilter.filterChaptersForReader(any(), any(), any(), any()) } answers
-            {
-                firstArg()
-            }
-
-        val sourceManager: SourceManager = mockk(relaxed = true)
+    private fun registerInjektDependencies() {
         val libraryPreferences: LibraryPreferences = mockk()
         every { libraryPreferences.enableLocalChapters() } returns preference(false)
-        val mangaDexPreferences: MangaDexPreferences = mockk()
-        every { mangaDexPreferences.readingSync() } returns preference(false)
-        val storageManager: StorageManager = mockk(relaxed = true)
-        val preferences: PreferencesHelper = mockk(relaxed = true)
-        val mangaDetailsPreferences: MangaDetailsPreferences = mockk(relaxed = true)
-        every { mangaDetailsPreferences.sortChapterOrder() } returns preference(0)
         Injekt.addSingleton(sourceManager)
         Injekt.addSingleton(downloadManager)
         Injekt.addSingleton(libraryPreferences)
@@ -108,13 +131,9 @@ class ReaderViewModelChapterSwapTest {
         Injekt.addSingleton(chapterItemFilter)
         Injekt.addSingleton(mockk<MangaMappings>(relaxed = true))
         Injekt.addSingleton<Application>(mockk(relaxed = true))
+    }
 
-        val readerPreferences: ReaderPreferences = mockk(relaxed = true)
-        every { readerPreferences.defaultReadingMode() } returns preference(0)
-        // Skips saving progress and history, which this test is not about
-        val securityPreferences: SecurityPreferences = mockk(relaxed = true)
-        every { securityPreferences.incognitoMode() } returns preference(true)
-
+    private fun stubNotificationAndLoader() {
         mockkObject(NotificationReceiver.Companion)
         every { NotificationReceiver.dismissNotification(any(), any(), any()) } just runs
         mockkConstructor(ChapterLoader::class)
@@ -124,34 +143,32 @@ class ReaderViewModelChapterSwapTest {
                 queueDeleteSaw += viewModel.state.value.viewerChapters?.currChapter?.chapter?.id
                 null
             }
-
-        viewModel =
-            ReaderViewModel(
-                savedState = SavedStateHandle(),
-                appDatabase = mockk(relaxed = true),
-                chapterRepository = chapterRepository,
-                historyRepository = mockk(relaxed = true),
-                readingHistoryStatRepository = mockk<ReadingHistoryStatRepository>(relaxed = true),
-                mangaRepository = mangaRepository,
-                trackRepository = mockk(relaxed = true),
-                sourceManager = sourceManager,
-                downloadManager = downloadManager,
-                coverCache = mockk(relaxed = true),
-                preferences = preferences,
-                mangaDexPreferences = mangaDexPreferences,
-                readerPreferences = readerPreferences,
-                securityPreferences = securityPreferences,
-                chapterItemFilter = chapterItemFilter,
-                storageManager = storageManager,
-                mangaDetailsPreferences = mangaDetailsPreferences,
-            )
     }
 
-    @After
+    private fun buildViewModel(): ReaderViewModel =
+        ReaderViewModel(
+            savedState = SavedStateHandle(),
+            appDatabase = mockk(relaxed = true),
+            chapterRepository = chapterRepository,
+            historyRepository = mockk(relaxed = true),
+            readingHistoryStatRepository = mockk<ReadingHistoryStatRepository>(relaxed = true),
+            mangaRepository = mangaRepository,
+            trackRepository = mockk(relaxed = true),
+            sourceManager = sourceManager,
+            downloadManager = downloadManager,
+            coverCache = mockk(relaxed = true),
+            preferences = preferences,
+            mangaDexPreferences = mangaDexPreferences,
+            readerPreferences = readerPreferences,
+            securityPreferences = securityPreferences,
+            chapterItemFilter = chapterItemFilter,
+            storageManager = storageManager,
+            mangaDetailsPreferences = mangaDetailsPreferences,
+        )
+
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Dispatchers.resetMain()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

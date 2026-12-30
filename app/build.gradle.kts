@@ -263,6 +263,12 @@ dependencies {
     implementation(libs.bundles.results)
 
     testImplementation(libs.junit)
+    testImplementation(platform(libs.junit5.bom))
+    testImplementation(libs.junit5.jupiter.api)
+    testImplementation(libs.junit5.jupiter.params)
+    testRuntimeOnly(libs.junit5.jupiter.engine)
+    testRuntimeOnly(libs.junit5.vintage.engine)
+    testRuntimeOnly(libs.junit5.platform.launcher)
     testImplementation(libs.kotest.assertions)
     testImplementation(libs.mockk) { exclude(group = "junit", module = "junit") }
     testImplementation(kotlinx.coroutines.test)
@@ -290,7 +296,6 @@ val syncRobolectricSdks =
 val isCi = providers.environmentVariable("CI").orNull == "true"
 
 tasks.withType<Test>().configureEach {
-    useJUnit()
     dependsOn(syncRobolectricSdks)
     jvmArgumentProviders.add(RobolectricOfflineArgsProvider(robolectricSdkDir))
     maxParallelForks =

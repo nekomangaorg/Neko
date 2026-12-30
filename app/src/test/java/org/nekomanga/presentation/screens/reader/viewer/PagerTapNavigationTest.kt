@@ -2,10 +2,10 @@ package org.nekomanga.presentation.screens.reader.viewer
 
 import androidx.compose.ui.geometry.Offset
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation.NavigationRegion
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class PagerTapNavigationTest {
 
@@ -123,7 +123,7 @@ class PagerTapNavigationTest {
             onNavigateAdjacent = { forward -> navigated = forward },
         )
 
-        assertTrue("Menu should be dismissed when navigating with visible menu", menuToggled)
+        assertTrue(menuToggled, "Menu should be dismissed when navigating with visible menu")
         assertEquals(true, navigated)
     }
 
@@ -141,8 +141,8 @@ class PagerTapNavigationTest {
         )
 
         assertTrue(
-            "Menu should be dismissed when navigating backward with visible menu",
             menuToggled,
+            "Menu should be dismissed when navigating backward with visible menu",
         )
         assertEquals(false, navigated)
     }

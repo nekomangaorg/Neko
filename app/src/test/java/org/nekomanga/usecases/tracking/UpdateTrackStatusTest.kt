@@ -12,9 +12,9 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
 
@@ -98,7 +98,7 @@ class UpdateTrackStatusTest {
 
             val result = useCase.await(unfollowedIndex, mdListTrackAndService)
 
-            assertTrue("Expected an error, got $result", result is TrackingUpdate.Error)
+            assertTrue(result is TrackingUpdate.Error, "Expected an error, got $result")
             val error = result as TrackingUpdate.Error
             assertEquals("Error updating tracker", error.message)
             assertTrue(error.exception is MdListStatusUpdateFailed)
@@ -115,7 +115,7 @@ class UpdateTrackStatusTest {
             }
                 .exceptionOrNull()
 
-            assertTrue("Expected a cancellation, got $thrown", thrown is CancellationException)
+            assertTrue(thrown is CancellationException, "Expected a cancellation, got $thrown")
         }
 
     @Test

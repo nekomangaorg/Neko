@@ -3,9 +3,11 @@ package org.nekomanga.usecases.filter
 import eu.kanade.tachiyomi.source.model.MangaTag
 import eu.kanade.tachiyomi.source.online.utils.MdLang
 import eu.kanade.tachiyomi.source.online.utils.MdSort
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.nekomanga.domain.filter.DexFilters
 import org.nekomanga.domain.filter.Filter
 import org.nekomanga.domain.filter.QueryType
@@ -153,52 +155,18 @@ class CalculateDexFilterUseCaseTest {
         assertEquals(TagMode.And, result.tagExclusionMode.mode)
     }
 
-    @Test
-    fun `when query is Title, updates queryMode to Title and updates query text`() {
+    @ParameterizedTest
+    @EnumSource(QueryType::class)
+    fun `when query is updated, updates queryMode and query text`(queryType: QueryType) {
         val current = createDefaultDexFilters()
-        val newFilter = Filter.Query("Naruto", QueryType.Title)
+        val text = "Query-${queryType.name}"
+        val newFilter = Filter.Query(text, queryType)
 
         val result = useCase(current, newFilter)
 
-        assertEquals(QueryType.Title, result.queryMode)
-        assertEquals("Naruto", result.query.text)
-        assertEquals(QueryType.Title, result.query.type)
-    }
-
-    @Test
-    fun `when query is Author, updates queryMode to Author and updates query text`() {
-        val current = createDefaultDexFilters()
-        val newFilter = Filter.Query("Oda", QueryType.Author)
-
-        val result = useCase(current, newFilter)
-
-        assertEquals(QueryType.Author, result.queryMode)
-        assertEquals("Oda", result.query.text)
-        assertEquals(QueryType.Author, result.query.type)
-    }
-
-    @Test
-    fun `when query is Group, updates queryMode to Group and updates query text`() {
-        val current = createDefaultDexFilters()
-        val newFilter = Filter.Query("ScanlationGroup", QueryType.Group)
-
-        val result = useCase(current, newFilter)
-
-        assertEquals(QueryType.Group, result.queryMode)
-        assertEquals("ScanlationGroup", result.query.text)
-        assertEquals(QueryType.Group, result.query.type)
-    }
-
-    @Test
-    fun `when query is List, updates queryMode to List and updates query text`() {
-        val current = createDefaultDexFilters()
-        val newFilter = Filter.Query("MyCustomList", QueryType.List)
-
-        val result = useCase(current, newFilter)
-
-        assertEquals(QueryType.List, result.queryMode)
-        assertEquals("MyCustomList", result.query.text)
-        assertEquals(QueryType.List, result.query.type)
+        assertEquals(queryType, result.queryMode)
+        assertEquals(text, result.query.text)
+        assertEquals(queryType, result.query.type)
     }
 
     @Test

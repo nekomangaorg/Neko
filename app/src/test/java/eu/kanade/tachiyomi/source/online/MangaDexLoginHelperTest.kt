@@ -33,9 +33,11 @@ import okhttp3.Response
 import okhttp3.ResponseBody
 import okio.Buffer
 import okio.BufferedSource
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.domain.site.MangaDexPreferences
 import tachiyomi.core.network.HttpException
@@ -50,7 +52,7 @@ class MangaDexLoginHelperTest {
     private lateinit var context: Context
     private lateinit var loginHelper: MangaDexLoginHelper
 
-    @Before
+    @BeforeEach
     fun setUp() {
         preferenceStore = InMemoryPreferenceStore()
         preferences = MangaDexPreferences(preferenceStore)
@@ -65,76 +67,27 @@ class MangaDexLoginHelperTest {
             )
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }
 
-    @Test
-    fun `HTTP 400 classifies as persistent`() {
-        val outcome = classifyHttpFailure(400)
+    @ParameterizedTest
+    @ValueSource(ints = [400, 401, 403, 600])
+    fun `HTTP status classifies as persistent`(code: Int) {
+        val outcome = classifyHttpFailure(code)
 
         outcome.shouldBeInstanceOf<RefreshOutcome.Persistent>()
-        (outcome.cause as HttpException).code shouldBe 400
+        (outcome.cause as HttpException).code shouldBe code
     }
 
-    @Test
-    fun `HTTP 401 classifies as persistent`() {
-        val outcome = classifyHttpFailure(401)
-
-        outcome.shouldBeInstanceOf<RefreshOutcome.Persistent>()
-    }
-
-    @Test
-    fun `HTTP 403 classifies as persistent`() {
-        val outcome = classifyHttpFailure(403)
-
-        outcome.shouldBeInstanceOf<RefreshOutcome.Persistent>()
-    }
-
-    @Test
-    fun `HTTP 500 classifies as transient`() {
-        val outcome = classifyHttpFailure(500)
+    @ParameterizedTest
+    @ValueSource(ints = [429, 500, 502, 503, 599])
+    fun `HTTP status classifies as transient`(code: Int) {
+        val outcome = classifyHttpFailure(code)
 
         outcome.shouldBeInstanceOf<RefreshOutcome.Transient>()
-        (outcome.cause as HttpException).code shouldBe 500
-    }
-
-    @Test
-    fun `HTTP 502 classifies as transient`() {
-        val outcome = classifyHttpFailure(502)
-
-        outcome.shouldBeInstanceOf<RefreshOutcome.Transient>()
-    }
-
-    @Test
-    fun `HTTP 503 classifies as transient`() {
-        val outcome = classifyHttpFailure(503)
-
-        outcome.shouldBeInstanceOf<RefreshOutcome.Transient>()
-    }
-
-    @Test
-    fun `HTTP 599 classifies as transient`() {
-        val outcome = classifyHttpFailure(599)
-
-        outcome.shouldBeInstanceOf<RefreshOutcome.Transient>()
-    }
-
-    @Test
-    fun `HTTP 429 classifies as transient`() {
-        val outcome = classifyHttpFailure(429)
-
-        outcome.shouldBeInstanceOf<RefreshOutcome.Transient>()
-        (outcome.cause as HttpException).code shouldBe 429
-    }
-
-    @Test
-    fun `HTTP 600 classifies as persistent`() {
-        // Out of the 5xx range; treat as protocol error.
-        val outcome = classifyHttpFailure(600)
-
-        outcome.shouldBeInstanceOf<RefreshOutcome.Persistent>()
+        (outcome.cause as HttpException).code shouldBe code
     }
 
     @Test

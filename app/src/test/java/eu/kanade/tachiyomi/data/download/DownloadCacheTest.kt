@@ -12,7 +12,6 @@ import io.mockk.verify
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
@@ -21,31 +20,35 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.constants.Constants.TMP_DIR_SUFFIX
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.storage.StorageManager
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@ExtendWith(InjektResetExtension::class)
 class DownloadCacheTest {
 
     private val testDispatcher = StandardTestDispatcher()
+
+    @JvmField
+    @RegisterExtension
+    val mainDispatcherExtension = MainDispatcherExtension(testDispatcher)
 
     private lateinit var provider: DownloadProvider
     private lateinit var sourceManager: SourceManager
@@ -55,11 +58,8 @@ class DownloadCacheTest {
     /** The row after a change gave it the name of its download folder as its title. */
     private val renamedManga = Manga.create("/manga/123", "Sample Manga").apply { id = 123L }
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
-        Dispatchers.setMain(testDispatcher)
-
         provider = mockk(relaxed = true)
         sourceManager = mockk(relaxed = true)
         storageManager = mockk(relaxed = true)
@@ -72,11 +72,9 @@ class DownloadCacheTest {
         Injekt.addSingleton(mangaRepository)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
@@ -346,8 +344,8 @@ class DownloadCacheTest {
             releaseFirstRead.complete(Unit)
 
             assertNotNull(
-                "No renew ran after the forced one",
                 awaitReal { repeat(2) { renewsDone.receive() } },
+                "No renew ran after the forced one",
             )
             assertEquals(1, cache.getDownloadCount(renamedManga))
             assertEquals(2, rowReads.get())
@@ -378,7 +376,7 @@ class DownloadCacheTest {
             cache.isReindexing.set(false)
             cache.getDownloadCount(renamedManga)
 
-            assertNotNull("No renew ran after the reindex", awaitReal { renewsDone.receive() })
+            assertNotNull(awaitReal { renewsDone.receive() }, "No renew ran after the reindex")
             assertEquals(1, cache.getDownloadCount(renamedManga))
             assertEquals(2, rowReads.get())
 
@@ -423,14 +421,14 @@ class DownloadCacheTest {
             cache.cancelRenewJob()
 
             assertNull(
-                "A renew started when the renew was cancelled",
                 awaitReal(timeoutMillis = 500) { renewsDone.receive() },
+                "A renew started when the renew was cancelled",
             )
             assertEquals(2, rowReads.get())
 
             cache.getDownloadCount(renamedManga)
 
-            assertNotNull("No renew ran at the lookup", awaitReal { renewsDone.receive() })
+            assertNotNull(awaitReal { renewsDone.receive() }, "No renew ran at the lookup")
             assertEquals(3, rowReads.get())
 
             changesJob.cancel()

@@ -28,17 +28,18 @@ import io.mockk.unmockkAll
 import io.mockk.verify
 import java.util.IdentityHashMap
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.R
 import org.nekomanga.core.security.SecurityPreferences
+import org.nekomanga.testing.InjektResetExtension
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class LibraryUpdateNotifierTest {
 
     private lateinit var context: Context
@@ -50,15 +51,20 @@ class LibraryUpdateNotifierTest {
     /** Posted notifications by (tag, id), the pair Android uses to tell them apart. */
     private val active = mutableMapOf<Pair<String?, Int>, Notification>()
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         active.clear()
         hideContent = mockk<Preference<Boolean>> { every { get() } returns false }
         Injekt.addSingleton(
             mockk<SecurityPreferences> { every { hideNotificationContent() } returns hideContent },
         )
 
+        stubNotificationManager()
+        stubNotificationBuilders()
+        stubFrameworkStaticsAndIntents()
+    }
+
+    private fun stubNotificationManager() {
         // notify(id) is notify(null, id).
         notificationManager = mockk<NotificationManager>()
         every { notificationManager.notify(any(), any(), any()) } answers
@@ -72,7 +78,9 @@ class LibraryUpdateNotifierTest {
 
         context = mockk(relaxed = true)
         every { context.getSystemService(Context.NOTIFICATION_SERVICE) } returns notificationManager
+    }
 
+    private fun stubNotificationBuilders() {
         val autoCancelByBuilder = IdentityHashMap<Any, Boolean>()
         mockkConstructor(NotificationCompat.Builder::class)
         every { anyConstructed<NotificationCompat.Builder>().setAutoCancel(any()) } answers
@@ -89,7 +97,9 @@ class LibraryUpdateNotifierTest {
                 }
             }
         mockkConstructor(NotificationCompat.BigTextStyle::class)
+    }
 
+    private fun stubFrameworkStaticsAndIntents() {
         mockkStatic(ContextCompat::class)
         every { ContextCompat.checkSelfPermission(any(), any()) } returns
             PackageManager.PERMISSION_GRANTED
@@ -126,10 +136,9 @@ class LibraryUpdateNotifierTest {
         } returns logPendingIntent
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

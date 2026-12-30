@@ -13,21 +13,20 @@ import java.io.RandomAccessFile
 import java.nio.channels.Channels
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
-import org.junit.After
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.R
 import org.nekomanga.constants.Constants.TMP_DIR_SUFFIX
 
 class DownloaderArchiveChapterTest {
 
-    @get:Rule val folder = TemporaryFolder()
+    @TempDir lateinit var folder: File
 
     private val context =
         mockk<Context> {
@@ -37,19 +36,19 @@ class DownloaderArchiveChapterTest {
     private lateinit var mangaDir: File
     private lateinit var tmpDir: File
 
-    @Before
+    @BeforeEach
     fun setup() {
         // UniFile's RawFile checks names with TextUtils, which the android.jar stub does not run.
         mockkStatic(TextUtils::class)
         every { TextUtils.isEmpty(any()) } answers { firstArg<CharSequence?>().isNullOrEmpty() }
 
-        mangaDir = folder.newFolder("manga")
+        mangaDir = folder.resolve("manga").apply { mkdirs() }
         tmpDir = File(mangaDir, "$CHAPTER$TMP_DIR_SUFFIX").apply { mkdir() }
         File(tmpDir, "001.png").writeBytes(PAGE_1)
         File(tmpDir, "002.png").writeBytes(PAGE_2)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }

@@ -16,9 +16,9 @@ import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.Base64
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.constants.MdConstants
 import tachiyomi.core.preference.InMemoryPreferenceStore
 
@@ -27,14 +27,14 @@ class MangaDexPreferencesTest {
     private lateinit var preferenceStore: InMemoryPreferenceStore
     private lateinit var mangaDexPreferences: MangaDexPreferences
 
-    @Before
+    @BeforeEach
     fun setUp() {
         preferenceStore = InMemoryPreferenceStore()
         mangaDexPreferences = MangaDexPreferences(preferenceStore)
         stubAndroidBase64AndUri()
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }

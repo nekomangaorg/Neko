@@ -8,22 +8,22 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import java.io.File
-import org.junit.After
-import org.junit.Assert.assertSame
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.BuildConfig
 
 class UriExtensionsTest {
 
     private val context = mockk<Context>()
 
-    @Before
+    @BeforeEach
     fun setUp() {
         mockkStatic(FileProvider::class)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkStatic(FileProvider::class)
     }

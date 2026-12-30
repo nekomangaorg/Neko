@@ -7,40 +7,30 @@ import coil3.request.ImageRequest
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.nekomanga.testing.MainDispatcherExtension
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class MemoryCacheWarmManagerTest {
+
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private val context = mockk<Context>(relaxed = true)
     private val imageLoader = mockk<ImageLoader>(relaxed = true)
-    private val testDispatcher = StandardTestDispatcher()
     private lateinit var warmManager: MemoryCacheWarmManager
 
-    @Before
+    @BeforeEach
     fun setUp() {
-        Dispatchers.setMain(testDispatcher)
         warmManager =
             MemoryCacheWarmManager(
                 context = context,
                 imageLoaderProvider = { imageLoader },
                 maxTextureSizeProvider = { 4096 },
             )
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
     }
 
     @Test

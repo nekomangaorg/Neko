@@ -3,15 +3,15 @@ package eu.kanade.tachiyomi.util.manga
 import android.graphics.Bitmap
 import io.mockk.every
 import io.mockk.mockk
-import org.junit.Assert.assertSame
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class MangaShortcutManagerTest {
 
     private lateinit var shortcutManager: MangaShortcutManager
 
-    @Before
+    @BeforeEach
     fun setup() {
         shortcutManager =
             MangaShortcutManager(
