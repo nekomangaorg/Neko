@@ -198,8 +198,12 @@ class SimilarViewModel(val mangaUUID: String) : ViewModel() {
         viewModelScope.launchIO {
             do {
                 val oldGroups = _similarScreenState.value.allDisplayManga
+                if (oldGroups.isEmpty()) return@launchIO
+
+                val mangaIds = oldGroups.values.flatten().map { it.mangaId }.distinct()
+                val existingMangas = mangaRepository.getMangaByIds(mangaIds).associateBy { it.id }
                 val newGroups = oldGroups.mapValues { (_, list) ->
-                    list.resyncDisplayManga(mangaRepository)
+                    list.resyncDisplayManga(existingMangas)
                 }
                 // Groups that changed meanwhile, for example by a refresh, are read again
                 val newState = _similarScreenState.updateAndGet {

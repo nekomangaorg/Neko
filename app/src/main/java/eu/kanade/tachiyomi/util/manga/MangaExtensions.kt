@@ -308,8 +308,11 @@ suspend fun List<DisplayManga>.resyncDisplayManga(
 
     // The repository chunks internally to respect the SQLite bind-variable limit.
     val mangaIds = this.map { it.mangaId }.distinct()
-    val existingMangas = mangaRepository.getMangaByIds(mangaIds).associateBy { it.id }
+    return this.resyncDisplayManga(mangaRepository.getMangaByIds(mangaIds).associateBy { it.id })
+}
 
+/** [existingMangas] has the database manga by their ids. Titles that are not in it are dropped. */
+fun List<DisplayManga>.resyncDisplayManga(existingMangas: Map<Long?, Manga>): List<DisplayManga> {
     return this.mapNotNull { displayManga ->
         val dbManga = existingMangas[displayManga.mangaId]
         when (dbManga == null) {

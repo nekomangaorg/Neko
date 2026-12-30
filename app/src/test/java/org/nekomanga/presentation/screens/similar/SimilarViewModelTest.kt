@@ -14,6 +14,7 @@ import io.mockk.unmockkAll
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -264,6 +265,53 @@ class SimilarViewModelTest {
             // Then
             viewModel.relatedTitle?.inLibrary shouldBe true
             viewModel.relatedTitle?.currentArtwork?.originalCover shouldBe "new cover"
+        }
+
+    @Test
+    fun `given a title is in two groups when the user returns then one query reads both groups`() =
+        runTest {
+            // Given
+            val sequel = displayManga(1L, "Title").copy(displayText = "Sequel")
+            val match = displayManga(1L, "Title").copy(displayText = "90.00% match")
+            coEvery { mockSimilarMangaRepository.fetchSimilar("manga-uuid-123", false) } returns
+                listOf(
+                    SimilarMangaGroup(SimilarMangaGroupType.Related, listOf(sequel)),
+                    SimilarMangaGroup(SimilarMangaGroupType.Similar, listOf(match)),
+                )
+            val viewModel = SimilarViewModel("manga-uuid-123")
+            advanceUntilIdle()
+            libraryIds += 1L
+            answerLibraryReads()
+
+            // When
+            viewModel.updateMangaForChanges()
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 1) { mockMangaRepository.getMangaByIds(any()) }
+            val titles = viewModel.similarScreenState.value.filteredDisplayManga.values.flatten()
+            titles.map { it.inLibrary to it.displayText } shouldBe
+                listOf(true to "Sequel", true to "90.00% match")
+        }
+
+    @Test
+    fun `given the titles are still loading when the screen opens then does not read the library`() =
+        runTest {
+            // Given
+            coEvery { mockSimilarMangaRepository.fetchSimilar("manga-uuid-123", false) } coAnswers
+                {
+                    awaitCancellation()
+                }
+            answerLibraryReads()
+            val viewModel = SimilarViewModel("manga-uuid-123")
+            advanceUntilIdle()
+
+            // When
+            viewModel.updateMangaForChanges()
+            advanceUntilIdle()
+
+            // Then
+            coVerify(exactly = 0) { mockMangaRepository.getMangaByIds(any()) }
         }
 
     @Test
