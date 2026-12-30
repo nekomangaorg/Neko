@@ -125,15 +125,17 @@ internal fun PreferenceItem(item: Preference.PreferenceItem<*>, highlighted: Boo
                     },
                 )
             }
-            is Preference.PreferenceItem.BasicListPreference -> {
-                /*ListPreferenceWidget(
+            is Preference.PreferenceItem.BasicListPreference<*> -> {
+                ListPreferenceWidget(
                     value = item.value,
                     title = item.title,
-                    subtitle = item.subtitleProvider(item.value, item.entries),
+                    subtitle = item.internalSubtitleProvider(item.value, item.entries),
                     icon = item.icon,
                     entries = item.entries,
-                    onValueChange = { scope.launch { item.onValueChanged(it) } },
-                )*/
+                    onValueChange = { newValue ->
+                        scope.launch { item.internalOnValueChanged(newValue!!) }
+                    },
+                )
             }
             is Preference.PreferenceItem.MultiSelectListPreference -> {
                 val values by item.pref.collectAsState()
@@ -146,6 +148,19 @@ internal fun PreferenceItem(item: Preference.PreferenceItem<*>, highlighted: Boo
                                 item.pref.set(newValues.toMutableSet())
                             }
                         }
+                    },
+                )
+            }
+            is Preference.PreferenceItem.BasicMultiSelectListPreference -> {
+                MultiSelectListPreferenceWidget(
+                    title = item.title,
+                    subtitle = item.subtitleProvider(item.values, item.entries),
+                    dialogTitle = item.dialogTitle ?: item.title,
+                    icon = item.icon,
+                    entries = item.entries,
+                    values = item.values,
+                    onValuesChange = { newValues ->
+                        scope.launch { item.onValueChanged(newValues) }
                     },
                 )
             }

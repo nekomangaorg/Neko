@@ -14,11 +14,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
-import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.source.online.merged.suwayomi.LoginMode
 import eu.kanade.tachiyomi.ui.setting.MergeLoginEvent
 import eu.kanade.tachiyomi.ui.setting.MergeScreenState
 import eu.kanade.tachiyomi.ui.setting.MergeScreenType
+import eu.kanade.tachiyomi.ui.setting.MergeSettingsUiState
 import kotlinx.coroutines.flow.SharedFlow
 import org.nekomanga.R
 import org.nekomanga.logging.TimberKt
@@ -35,17 +35,23 @@ internal class MergeSettingsScreen(
     onNavigationIconClick: (() -> Unit)?,
     val komgaState: MergeScreenState,
     val suwayomiState: MergeScreenState,
+    val uiState: MergeSettingsUiState,
+    val onSuwayomiLoginModeChanged: (LoginMode) -> Unit,
+    val onMarkLocalNetworkAccessRequested: () -> Unit,
     val logout: (MergeScreenType) -> Unit,
     val login: (MergeScreenType, String, String, String) -> Unit,
     val loginEvent: SharedFlow<MergeLoginEvent>,
-    val preferences: PreferencesHelper,
 ) : SearchableSettings(onNavigationIconClick, incognitoMode) {
 
     override fun getTitleRes(): Int = R.string.merge_source_settings
 
     @Composable
     override fun getPreferences(): List<Preference> {
-        val localNetwork = rememberLocalNetworkAccess(preferences)
+        val localNetwork =
+            rememberLocalNetworkAccess(
+                hasRequestedLocalNetworkAccess = uiState.hasRequestedLocalNetworkAccess,
+                onMarkLocalNetworkAccessRequested = onMarkLocalNetworkAccessRequested,
+            )
         return listOfNotNull(
             localNetworkRow(localNetwork),
             mergeGroup(
@@ -139,7 +145,7 @@ internal class MergeSettingsScreen(
                 showUrlField = true,
                 showCredentialsField = {
                     if (sourceName == suwayomi) {
-                        preferences.suwayomiLoginMode().get() != LoginMode.None
+                        uiState.suwayomiLoginMode != LoginMode.None
                     } else true
                 },
                 onDismiss = { showLoginDialog = false },
@@ -176,13 +182,17 @@ internal class MergeSettingsScreen(
                             logout = { showLogoutDialog = true },
                         ),
                         if (sourceName == stringResource(R.string.suwayomi)) {
-                            Preference.PreferenceItem.ListPreference(
-                                pref = preferences.suwayomiLoginMode(),
+                            Preference.PreferenceItem.BasicListPreference(
+                                value = uiState.suwayomiLoginMode,
                                 title = stringResource(R.string.suwayomi_login_mode),
                                 entries =
                                     LoginMode.entries
                                         .associateWith { stringResource(it.titleResId) }
                                         .toMap(),
+                                onValueChanged = { mode ->
+                                    onSuwayomiLoginModeChanged(mode)
+                                    true
+                                },
                             )
                         } else null,
                         Preference.PreferenceItem.InfoPreference(title = infoText),

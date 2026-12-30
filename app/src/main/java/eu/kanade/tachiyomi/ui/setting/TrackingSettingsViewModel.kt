@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.data.track.TrackManager
 import eu.kanade.tachiyomi.data.track.TrackService
 import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
+import eu.kanade.tachiyomi.data.track.mangabaka.MangaBakaApi
 import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeListApi
 import eu.kanade.tachiyomi.util.system.launchIO
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -20,15 +21,14 @@ import org.nekomanga.core.preferences.observeAndUpdate
 import org.nekomanga.domain.track.TrackServiceItem
 import org.nekomanga.domain.track.toTrackServiceItem
 import org.nekomanga.usecases.tracking.TrackUseCases
-import uy.kohesive.injekt.injectLazy
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
-class TrackingSettingsViewModel : ViewModel() {
-
-    val preferences: PreferencesHelper by injectLazy()
-
-    private val trackManager: TrackManager by injectLazy()
-
-    private val trackUseCases: TrackUseCases by injectLazy()
+class TrackingSettingsViewModel(
+    private val preferences: PreferencesHelper = Injekt.get(),
+    private val trackManager: TrackManager = Injekt.get(),
+    private val trackUseCases: TrackUseCases = Injekt.get(),
+) : ViewModel() {
 
     private val _loginEvent = MutableSharedFlow<MergeLoginEvent>()
     val loginEvent = _loginEvent.asSharedFlow()
@@ -36,6 +36,11 @@ class TrackingSettingsViewModel : ViewModel() {
     private val _state =
         MutableStateFlow(
             TrackingSettingsState(
+                autoUpdateTrack = preferences.autoUpdateTrack().get(),
+                trackMarkedAsRead = preferences.trackMarkedAsRead().get(),
+                syncChaptersWithTracker = preferences.syncChaptersWithTracker().get(),
+                autoTrackContentRatingSelections =
+                    preferences.autoTrackContentRatingSelections().get(),
                 anilist = trackManager.aniList.toTrackServiceItem(),
                 kitsu = trackManager.kitsu.toTrackServiceItem(),
                 mal = trackManager.myAnimeList.toTrackServiceItem(),
@@ -47,6 +52,21 @@ class TrackingSettingsViewModel : ViewModel() {
     val state = _state.asStateFlow()
 
     init {
+        preferences.autoUpdateTrack().changes().observeAndUpdate(viewModelScope) { enabled ->
+            _state.update { it.copy(autoUpdateTrack = enabled) }
+        }
+        preferences.trackMarkedAsRead().changes().observeAndUpdate(viewModelScope) { enabled ->
+            _state.update { it.copy(trackMarkedAsRead = enabled) }
+        }
+        preferences.syncChaptersWithTracker().changes().observeAndUpdate(viewModelScope) { enabled
+            ->
+            _state.update { it.copy(syncChaptersWithTracker = enabled) }
+        }
+        preferences.autoTrackContentRatingSelections().changes().observeAndUpdate(viewModelScope) {
+            selections ->
+            _state.update { it.copy(autoTrackContentRatingSelections = selections) }
+        }
+
         preferences.autoAddTracker().changes().observeAndUpdate(viewModelScope) { set ->
             _state.update {
                 it.copy(
@@ -113,6 +133,29 @@ class TrackingSettingsViewModel : ViewModel() {
         }
     }
 
+    fun setAutoUpdateTrack(enabled: Boolean) {
+        preferences.autoUpdateTrack().set(enabled)
+    }
+
+    fun setTrackMarkedAsRead(enabled: Boolean) {
+        preferences.trackMarkedAsRead().set(enabled)
+    }
+
+    fun setSyncChaptersWithTracker(enabled: Boolean) {
+        preferences.syncChaptersWithTracker().set(enabled)
+    }
+
+    fun setAutoTrackContentRatingSelections(selections: Set<String>) {
+        preferences.autoTrackContentRatingSelections().set(selections)
+    }
+
+    /** Generates PKCE credentials, stores the verifier, and returns the MangaBaka auth URL. */
+    fun createMangaBakaAuthUrl(): Uri {
+        val pkceCodes = MangaBakaApi.getPkceS256ChallengeCode()
+        preferences.mangabakaCodeVerifier().set(pkceCodes.codeVerifier)
+        return MangaBakaApi.authUrl(pkceCodes.codeChallenge)
+    }
+
     fun login(trackServiceItem: TrackServiceItem, username: String, password: String) {
         viewModelScope.launchIO {
             val loginSuccessful =
@@ -146,6 +189,10 @@ class TrackingSettingsViewModel : ViewModel() {
 
     @Immutable
     data class TrackingSettingsState(
+        val autoUpdateTrack: Boolean = true,
+        val trackMarkedAsRead: Boolean = false,
+        val syncChaptersWithTracker: Boolean = false,
+        val autoTrackContentRatingSelections: Set<String> = emptySet(),
         val anilist: TrackServiceItem,
         val anilistUsername: String = "",
         val aniListIsLoggedIn: Boolean = false,

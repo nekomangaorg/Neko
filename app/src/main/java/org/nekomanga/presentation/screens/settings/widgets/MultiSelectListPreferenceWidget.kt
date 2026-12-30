@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.DialogProperties
 import org.nekomanga.R
@@ -27,26 +28,47 @@ fun MultiSelectListPreferenceWidget(
     values: Set<String>,
     onValuesChange: (Set<String>) -> Unit,
 ) {
+    MultiSelectListPreferenceWidget(
+        title = preference.title,
+        subtitle = preference.subtitleProvider(values, preference.entries),
+        dialogTitle = preference.dialogTitle ?: preference.title,
+        icon = preference.icon,
+        entries = preference.entries,
+        values = values,
+        onValuesChange = onValuesChange,
+    )
+}
+
+@Composable
+fun MultiSelectListPreferenceWidget(
+    title: String,
+    subtitle: String?,
+    dialogTitle: String = title,
+    icon: ImageVector?,
+    entries: Map<String, String>,
+    values: Set<String>,
+    onValuesChange: (Set<String>) -> Unit,
+) {
     var isDialogShown by remember { mutableStateOf(false) }
 
     TextPreferenceWidget(
-        title = preference.title,
-        subtitle = preference.subtitleProvider(values, preference.entries),
-        icon = preference.icon,
+        title = title,
+        subtitle = subtitle,
+        icon = icon,
         onPreferenceClick = { isDialogShown = true },
     )
 
     if (isDialogShown) {
         val selected = remember {
-            preference.entries.keys.filter { values.contains(it) }.toMutableStateList()
+            entries.keys.filter { values.contains(it) }.toMutableStateList()
         }
         AlertDialog(
             containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(Size.tiny),
             onDismissRequest = { isDialogShown = false },
-            title = { Text(text = preference.dialogTitle ?: preference.title) },
+            title = { Text(text = dialogTitle) },
             text = {
                 LazyColumn {
-                    preference.entries.forEach { current ->
+                    entries.forEach { current ->
                         item(key = current.key) {
                             val isSelected = selected.contains(current.key)
                             CheckboxRow(

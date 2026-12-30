@@ -1,25 +1,25 @@
 package org.nekomanga.presentation.components.theme
 
-import android.content.Context
+import android.content.res.Configuration
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.app.ActivityCompat
+import androidx.compose.ui.tooling.preview.Preview
 import com.google.android.material.color.DynamicColors
-import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import eu.kanade.tachiyomi.util.system.getActivity
 import jp.wasabeef.gap.Gap
 import org.nekomanga.R
 import org.nekomanga.domain.theme.Themes
-import org.nekomanga.presentation.extensions.collectAsStateWithLifecycle
+import org.nekomanga.presentation.theme.NekoTheme
 import org.nekomanga.presentation.theme.Size
+import org.nekomanga.presentation.theme.colorSchemeFromTheme
 import org.nekomanga.presentation.theme.followsSystem
 import org.nekomanga.presentation.theme.isDarkTheme
 import org.nekomanga.presentation.theme.styleRes
@@ -59,51 +59,6 @@ fun ThemeSelector(
     }
 }
 
-@Composable
-fun ThemeSelector(
-    modifier: Modifier = Modifier,
-    preferences: PreferencesHelper,
-    darkThemeSelector: Boolean,
-) {
-    val nightMode by preferences.nightMode().collectAsStateWithLifecycle()
-    val darkAppTheme by preferences.darkTheme().collectAsStateWithLifecycle()
-    val lightAppTheme by preferences.lightTheme().collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val followingSystemTheme = nightMode == AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-
-    val selectedTheme =
-        when {
-            darkThemeSelector && nightMode == AppCompatDelegate.MODE_NIGHT_NO -> null
-            !darkThemeSelector && nightMode == AppCompatDelegate.MODE_NIGHT_YES -> null
-            darkThemeSelector -> darkAppTheme
-            else -> lightAppTheme
-        }
-
-    ThemeSelector(
-        currentTheme = selectedTheme,
-        darkThemeSelector = darkThemeSelector,
-        onThemeChange = { theme ->
-            val alreadySelected =
-                isSelected(
-                    theme = theme,
-                    isDarkTheme = darkThemeSelector,
-                    darkAppTheme = darkAppTheme,
-                    lightAppTheme = lightAppTheme,
-                    nightMode = nightMode,
-                )
-            themeClicked(
-                theme = theme,
-                context = context,
-                isSelected = alreadySelected,
-                followingSystemTheme = followingSystemTheme,
-                preferences = preferences,
-                isDarkTheme = darkThemeSelector,
-            )
-        },
-        modifier = modifier,
-    )
-}
-
 internal fun availableThemes(darkThemeSelector: Boolean, supportsDynamic: Boolean): List<Themes> {
     return Themes.entries.filter {
         (if (darkThemeSelector) (it.isDarkTheme() || it.followsSystem())
@@ -126,31 +81,25 @@ fun isSelected(
     }
 }
 
-private fun themeClicked(
-    theme: Themes,
-    context: Context,
-    isSelected: Boolean,
-    followingSystemTheme: Boolean,
-    preferences: PreferencesHelper,
-    isDarkTheme: Boolean,
-) {
-    val nightMode =
-        when (isDarkTheme) {
-            true -> {
-                preferences.darkTheme().set(theme)
-                AppCompatDelegate.MODE_NIGHT_YES
-            }
-            false -> {
-                preferences.lightTheme().set(theme)
-                AppCompatDelegate.MODE_NIGHT_NO
-            }
+@Preview(name = "Light", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ThemeSelectorPreview() {
+    val isDark = isSystemInDarkTheme()
+    NekoTheme(
+        colorScheme =
+            colorSchemeFromTheme(
+                context = LocalContext.current,
+                theme = Themes.Neko,
+                isSystemInDarkTheme = isDark,
+            ),
+    ) {
+        Surface {
+            ThemeSelector(
+                currentTheme = Themes.Neko,
+                darkThemeSelector = isDark,
+                onThemeChange = {},
+            )
         }
-
-    if (followingSystemTheme && isSelected) {
-        preferences.nightMode().set(nightMode)
-    } else if (!followingSystemTheme) {
-        preferences.nightMode().set(nightMode)
     }
-
-    context.getActivity()?.let { activity -> ActivityCompat.recreate(activity) }
 }

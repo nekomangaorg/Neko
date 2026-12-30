@@ -2,15 +2,21 @@ package org.nekomanga.presentation.screens.settings.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import eu.kanade.tachiyomi.data.preference.PreferencesHelper
+import eu.kanade.tachiyomi.ui.setting.GeneralSettingsUiState
 import org.nekomanga.R
 import org.nekomanga.presentation.screens.settings.Preference
 import org.nekomanga.presentation.screens.settings.widgets.SearchTerm
 
 internal class GeneralSettingsScreen(
     incognitoMode: Boolean,
-    val preferencesHelper: PreferencesHelper,
+    val uiState: GeneralSettingsUiState,
     val showNotificationSetting: Boolean,
+    val onStartingTabChanged: (Int) -> Unit,
+    val onDateFormatChanged: (String) -> Unit,
+    val onOpenLinksInBrowserChanged: (Boolean) -> Unit,
+    val onShowSeriesInShortcutsChanged: (Boolean) -> Unit,
+    val onOpenChapterInShortcutsChanged: (Boolean) -> Unit,
+    val onAppShouldAutoUpdateChanged: (Int) -> Unit,
     onNavigationIconClick: (() -> Unit)?,
     val manageNotificationsClicked: () -> Unit,
 ) : SearchableSettings(onNavigationIconClick, incognitoMode) {
@@ -20,8 +26,8 @@ internal class GeneralSettingsScreen(
     @Composable
     override fun getPreferences(): List<Preference> {
         return listOf(
-            Preference.PreferenceItem.ListPreference(
-                pref = preferencesHelper.startingTab(),
+            Preference.PreferenceItem.BasicListPreference(
+                value = uiState.startingTab,
                 title = stringResource(R.string.starting_screen),
                 entries =
                     mapOf(
@@ -33,9 +39,13 @@ internal class GeneralSettingsScreen(
                 subtitleProvider = { value, options ->
                     options[value] ?: stringResource(R.string.last_used_library_recents)
                 },
+                onValueChanged = { tab ->
+                    onStartingTabChanged(tab)
+                    true
+                },
             ),
-            Preference.PreferenceItem.ListPreference(
-                pref = preferencesHelper.dateFormatPreference(),
+            Preference.PreferenceItem.BasicListPreference(
+                value = uiState.dateFormat,
                 title = stringResource(R.string.date_format),
                 entries =
                     mapOf(
@@ -44,11 +54,19 @@ internal class GeneralSettingsScreen(
                         "dd/MM/yy" to "dd/MM/yy",
                         "yyyy-MM-dd" to "yyyy-MM-dd",
                     ),
+                onValueChanged = { format ->
+                    onDateFormatChanged(format)
+                    true
+                },
             ),
-            Preference.PreferenceItem.SwitchPreference(
-                pref = preferencesHelper.openLinksInBrowser(),
+            Preference.PreferenceItem.BasicSwitchPreference(
+                checked = uiState.openLinksInBrowser,
                 title = stringResource(R.string.open_links_in_browser),
                 subtitle = stringResource(R.string.open_links_in_browser_summary),
+                onValueChanged = { enabled ->
+                    onOpenLinksInBrowserChanged(enabled)
+                    true
+                },
             ),
             Preference.PreferenceItem.TextPreference(
                 title = stringResource(R.string.manage_notifications),
@@ -66,15 +84,23 @@ internal class GeneralSettingsScreen(
             title = stringResource(R.string.app_shortcuts),
             preferenceItems =
                 listOf(
-                    Preference.PreferenceItem.SwitchPreference(
-                        pref = preferencesHelper.showSeriesInShortcuts(),
+                    Preference.PreferenceItem.BasicSwitchPreference(
+                        checked = uiState.showSeriesInShortcuts,
                         title = stringResource(R.string.show_recent_series),
                         subtitle = stringResource(R.string.includes_recently_read_updated_added),
+                        onValueChanged = { enabled ->
+                            onShowSeriesInShortcutsChanged(enabled)
+                            true
+                        },
                     ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        pref = preferencesHelper.openChapterInShortcuts(),
+                    Preference.PreferenceItem.BasicSwitchPreference(
+                        checked = uiState.openChapterInShortcuts,
                         title = stringResource(R.string.series_opens_new_chapters),
                         subtitle = stringResource(R.string.no_new_chapters_open_details),
+                        onValueChanged = { enabled ->
+                            onOpenChapterInShortcutsChanged(enabled)
+                            true
+                        },
                     ),
                 ),
         )
@@ -86,8 +112,8 @@ internal class GeneralSettingsScreen(
             title = stringResource(R.string.auto_updates),
             preferenceItems =
                 listOf(
-                    Preference.PreferenceItem.ListPreference(
-                        pref = preferencesHelper.appShouldAutoUpdate(),
+                    Preference.PreferenceItem.BasicListPreference(
+                        value = uiState.appShouldAutoUpdate,
                         title = stringResource(R.string.auto_update_app),
                         entries =
                             mapOf(
@@ -95,6 +121,10 @@ internal class GeneralSettingsScreen(
                                 1 to stringResource(R.string.over_wifi_only),
                                 2 to stringResource(R.string.dont_auto_update),
                             ),
+                        onValueChanged = { mode ->
+                            onAppShouldAutoUpdateChanged(mode)
+                            true
+                        },
                     ),
                 ),
         )

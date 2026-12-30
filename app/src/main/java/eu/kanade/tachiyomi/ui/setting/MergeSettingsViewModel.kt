@@ -5,8 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.source.SourceManager
+import eu.kanade.tachiyomi.source.online.merged.suwayomi.LoginMode
 import eu.kanade.tachiyomi.util.system.launchIO
-import kotlin.getValue
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -15,14 +15,14 @@ import kotlinx.coroutines.flow.update
 import org.nekomanga.core.preferences.observeAndUpdate
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import uy.kohesive.injekt.injectLazy
 
-class MergeSettingsViewModel : ViewModel() {
+class MergeSettingsViewModel(
+    private val preferences: PreferencesHelper = Injekt.get(),
+    private val sourceManager: SourceManager = Injekt.get(),
+) : ViewModel() {
 
-    val preferences by injectLazy<PreferencesHelper>()
-
-    private val komga by lazy { Injekt.get<SourceManager>().komga }
-    private val suwayomi by lazy { Injekt.get<SourceManager>().suwayomi }
+    private val komga by lazy { sourceManager.komga }
+    private val suwayomi by lazy { sourceManager.suwayomi }
 
     private val _loginEvent = MutableSharedFlow<MergeLoginEvent>()
     val loginEvent = _loginEvent.asSharedFlow()
@@ -33,6 +33,15 @@ class MergeSettingsViewModel : ViewModel() {
     private val _suwayomiMergeScreenState =
         MutableStateFlow(MergeScreenState(MergeScreenType.SUWAYOMI))
     val suwayomiMergeScreenState = _suwayomiMergeScreenState.asStateFlow()
+
+    private val _uiState =
+        MutableStateFlow(
+            MergeSettingsUiState(
+                suwayomiLoginMode = preferences.suwayomiLoginMode().get(),
+                hasRequestedLocalNetworkAccess = preferences.hasRequestedLocalNetworkAccess().get(),
+            ),
+        )
+    val uiState = _uiState.asStateFlow()
 
     init {
         preferences.sourceUrl(komga).changes().observeAndUpdate(viewModelScope) { url ->
@@ -46,6 +55,23 @@ class MergeSettingsViewModel : ViewModel() {
                 it.copy(isLoggedIn = url.isNotBlank(), currentUrl = url)
             }
         }
+
+        preferences.suwayomiLoginMode().changes().observeAndUpdate(viewModelScope) { mode ->
+            _uiState.update { it.copy(suwayomiLoginMode = mode) }
+        }
+
+        preferences.hasRequestedLocalNetworkAccess().changes().observeAndUpdate(viewModelScope) {
+            requested ->
+            _uiState.update { it.copy(hasRequestedLocalNetworkAccess = requested) }
+        }
+    }
+
+    fun setSuwayomiLoginMode(mode: LoginMode) {
+        preferences.suwayomiLoginMode().set(mode)
+    }
+
+    fun markLocalNetworkAccessRequested() {
+        preferences.hasRequestedLocalNetworkAccess().set(true)
     }
 
     fun logout(mergeScreenType: MergeScreenType) {
@@ -96,4 +122,10 @@ data class MergeScreenState(
     val mergeScreenType: MergeScreenType,
     val isLoggedIn: Boolean = false,
     val currentUrl: String = "",
+)
+
+@Immutable
+data class MergeSettingsUiState(
+    val suwayomiLoginMode: LoginMode = LoginMode.None,
+    val hasRequestedLocalNetworkAccess: Boolean = false,
 )

@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.setting
 
 import android.app.Application
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.crashlytics.FirebaseCrashlytics
@@ -31,9 +32,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.nekomanga.R
 import org.nekomanga.core.network.NetworkPreferences
+import org.nekomanga.core.preferences.observeAndUpdate
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.HistoryRepository
@@ -65,8 +68,8 @@ class AdvancedSettingsViewModel(
             !dir.exists() || dir.deleteRecursively()
         }
     },
+    private val preferences: PreferencesHelper = Injekt.get(),
 ) : ViewModel() {
-    val preferences: PreferencesHelper by injectLazy()
 
     val readerPreferences: ReaderPreferences by injectLazy()
 
@@ -88,6 +91,12 @@ class AdvancedSettingsViewModel(
 
     private val libraryRepairGate: LibraryRepairGate by injectLazy()
 
+    private val _uiState =
+        MutableStateFlow(
+            AdvancedSettingsUiState(sendCrashReports = preferences.sendCrashReports().get()),
+        )
+    val uiState = _uiState.asStateFlow()
+
     private val _toastEvent = MutableSharedFlow<UiText>()
     val toastEvent = _toastEvent.asSharedFlow()
 
@@ -98,6 +107,12 @@ class AdvancedSettingsViewModel(
 
     /** The last repair check, so a tap while it counts gets it instead of a second check. */
     private var libraryRepairCheck: Job? = null
+
+    init {
+        preferences.sendCrashReports().changes().observeAndUpdate(viewModelScope) { enabled ->
+            _uiState.update { it.copy(sendCrashReports = enabled) }
+        }
+    }
 
     fun clearNetworkCookies() {
         viewModelScope.launchUI {
@@ -298,6 +313,11 @@ class AdvancedSettingsViewModel(
         _libraryRepairConfirm.value = null
     }
 
+    fun setSendCrashReports(enabled: Boolean) {
+        preferences.sendCrashReports().set(enabled)
+        setCrashlyticsCollectionEnabled(enabled)
+    }
+
     fun setCrashlyticsCollectionEnabled(enabled: Boolean) {
         setCrashlyticsEnabled(enabled)
     }
@@ -308,7 +328,7 @@ class AdvancedSettingsViewModel(
                 dumpCrashLogsAction(application)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Throwable) {
+            } catch (e: Exception) {
                 TimberKt.e(e) { "Error dumping crash logs" }
             }
         }
@@ -324,9 +344,11 @@ class AdvancedSettingsViewModel(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Throwable) {
+            } catch (e: Exception) {
                 TimberKt.e(e) { "Error clearing webview data" }
                 _toastEvent.emit(UiText.StringResource(R.string.cache_delete_error))
             }
         }
 }
+
+@Immutable data class AdvancedSettingsUiState(val sendCrashReports: Boolean = true)

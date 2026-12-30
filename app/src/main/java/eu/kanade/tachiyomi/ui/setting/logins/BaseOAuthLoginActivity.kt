@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.ui.base.activity.BaseThemedActivity
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import org.nekomanga.presentation.screens.LoadingScreen
 import org.nekomanga.presentation.theme.NekoTheme
+import org.nekomanga.presentation.theme.nekoThemeColorScheme
 import uy.kohesive.injekt.injectLazy
 
 abstract class BaseOAuthLoginActivity : BaseThemedActivity() {
@@ -22,7 +23,18 @@ abstract class BaseOAuthLoginActivity : BaseThemedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        setContent { NekoTheme { LoadingScreen() } }
+        setContent {
+            NekoTheme(
+                colorScheme =
+                    nekoThemeColorScheme(
+                        nightMode = preferences.nightMode().get(),
+                        lightTheme = preferences.lightTheme().get(),
+                        darkTheme = preferences.darkTheme().get(),
+                    ),
+            ) {
+                LoadingScreen()
+            }
+        }
 
         handleResult(intent.data)
     }

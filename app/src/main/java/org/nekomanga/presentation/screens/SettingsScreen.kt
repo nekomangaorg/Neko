@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,11 +16,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -29,16 +30,22 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import eu.kanade.tachiyomi.ui.main.ObserveAsEvents
 import eu.kanade.tachiyomi.ui.setting.AdvancedSettingsViewModel
+import eu.kanade.tachiyomi.ui.setting.AppearanceSettingsViewModel
 import eu.kanade.tachiyomi.ui.setting.DataStorageSettingsViewModel
 import eu.kanade.tachiyomi.ui.setting.DebugSettingsViewModel
 import eu.kanade.tachiyomi.ui.setting.DownloadSettingsViewModel
+import eu.kanade.tachiyomi.ui.setting.GeneralSettingsViewModel
 import eu.kanade.tachiyomi.ui.setting.LibrarySettingsViewModel
 import eu.kanade.tachiyomi.ui.setting.MangaDexSettingsViewModel
 import eu.kanade.tachiyomi.ui.setting.MergeSettingsViewModel
 import eu.kanade.tachiyomi.ui.setting.ReaderSettingsViewModel
 import eu.kanade.tachiyomi.ui.setting.SettingsViewModel
 import eu.kanade.tachiyomi.ui.setting.TrackingSettingsViewModel
+import eu.kanade.tachiyomi.util.system.appDelegateNightMode
+import eu.kanade.tachiyomi.util.system.getActivity
+import eu.kanade.tachiyomi.util.system.isInNightMode
 import org.nekomanga.presentation.screens.settings.SettingsMainScreen
 import org.nekomanga.presentation.screens.settings.editCategoryscreens.AddEditCategoriesScreen
 import org.nekomanga.presentation.screens.settings.screens.AdvancedSettingsScreen
@@ -98,29 +105,60 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                     }
                 },
                 incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
-                developerMode = settingsVm.preferences.developerMode().get(),
+                developerMode = settingsVm.developerMode.collectAsStateWithLifecycle().value,
                 onNavigationIconClick = onBackPressed,
                 selectedScreen = selectedScreen,
             )
         }
 
         entry<Screens.Settings.General> { screen ->
+            val vm: GeneralSettingsViewModel = viewModel()
             GeneralSettingsScreen(
                     onNavigationIconClick = detailNavigationIconClick(screen),
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
-                    preferencesHelper = settingsVm.preferences,
+                    uiState = vm.uiState.collectAsStateWithLifecycle().value,
                     showNotificationSetting = true,
+                    onStartingTabChanged = vm::setStartingTab,
+                    onDateFormatChanged = vm::setDateFormat,
+                    onOpenLinksInBrowserChanged = vm::setOpenLinksInBrowser,
+                    onShowSeriesInShortcutsChanged = vm::setShowSeriesInShortcuts,
+                    onOpenChapterInShortcutsChanged = vm::setOpenChapterInShortcuts,
+                    onAppShouldAutoUpdateChanged = vm::setAppShouldAutoUpdate,
                     manageNotificationsClicked = { manageNotificationClick(context) },
                 )
                 .Content()
         }
         entry<Screens.Settings.Appearance> { screen ->
+            val vm: AppearanceSettingsViewModel = viewModel()
+            ObserveAsEvents(flow = vm.recreateActivityEvent) { event ->
+                context.getActivity()?.let { activity ->
+                    val targetNightMode = event.nightMode
+                    val willFlipNightMode =
+                        when (targetNightMode) {
+                            AppCompatDelegate.MODE_NIGHT_YES -> !activity.isInNightMode()
+                            AppCompatDelegate.MODE_NIGHT_NO -> activity.isInNightMode()
+                            else -> false
+                        }
+                    if (targetNightMode != null) {
+                        AppCompatDelegate.setDefaultNightMode(targetNightMode)
+                    }
+                    if (!willFlipNightMode) {
+                        ActivityCompat.recreate(activity)
+                    }
+                }
+            }
             AppearanceSettingsScreen(
                     onNavigationIconClick = detailNavigationIconClick(screen),
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
-                    preferences = settingsVm.preferences,
-                    libraryPreferences = settingsVm.libraryPreferences,
                     mangaDetailsPreferences = settingsVm.mangaDetailsPreferences,
+                    uiState = vm.uiState.collectAsStateWithLifecycle().value,
+                    onThemeSelected = vm::selectTheme,
+                    onFollowSystemThemeChanged = { followSystem ->
+                        vm.setFollowSystemTheme(followSystem, context.appDelegateNightMode())
+                    },
+                    onUseVividColorHeadersChanged = vm::setUseVividColorHeaders,
+                    onSideNavIconAlignmentChanged = vm::setSideNavIconAlignment,
+                    onSideNavModeChanged = vm::setSideNavMode,
                 )
                 .Content()
         }
@@ -147,7 +185,7 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
             val vm: LibrarySettingsViewModel = viewModel()
             AddEditCategoriesScreen(
                     onNavigationIconClick = detailNavigationIconClick(screen),
-                    categories = vm.allCategories.collectAsState().value,
+                    categories = vm.allCategories.collectAsStateWithLifecycle().value,
                     addUpdateCategory = vm::addUpdateCategory,
                     deleteCategory = vm::deleteCategory,
                     onChangeOrder = vm::onChangeOrder,
@@ -195,9 +233,11 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
                     onNavigationIconClick = detailNavigationIconClick(screen),
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
                     loginEvent = vm.loginEvent,
-                    komgaState = vm.komgaMergeScreenState.collectAsState().value,
-                    suwayomiState = vm.suwayomiMergeScreenState.collectAsState().value,
-                    preferences = vm.preferences,
+                    komgaState = vm.komgaMergeScreenState.collectAsStateWithLifecycle().value,
+                    suwayomiState = vm.suwayomiMergeScreenState.collectAsStateWithLifecycle().value,
+                    uiState = vm.uiState.collectAsStateWithLifecycle().value,
+                    onSuwayomiLoginModeChanged = vm::setSuwayomiLoginMode,
+                    onMarkLocalNetworkAccessRequested = vm::markLocalNetworkAccessRequested,
                 )
                 .Content()
         }
@@ -215,10 +255,18 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
             val vm: DownloadSettingsViewModel = viewModel()
 
             DownloadSettingsScreen(
-                    preferences = vm.preferences,
+                    uiState = vm.uiState.collectAsStateWithLifecycle().value,
                     readerPreferences = vm.readerPreferences,
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
-                    allCategories = vm.allCategories.collectAsState().value,
+                    allCategories = vm.allCategories.collectAsStateWithLifecycle().value,
+                    onDownloadOnlyOverUnmeteredChanged = vm::setDownloadOnlyOverUnmetered,
+                    onSaveChaptersAsCBZChanged = vm::setSaveChaptersAsCBZ,
+                    onRemoveAfterMarkedAsReadChanged = vm::setRemoveAfterMarkedAsRead,
+                    onRemoveAfterReadSlotsChanged = vm::setRemoveAfterReadSlots,
+                    onDownloadNewChaptersChanged = vm::setDownloadNewChapters,
+                    onDownloadNewChapterCategoriesChanged = vm::setDownloadNewChapterCategories,
+                    onAutoDownloadWhileReadingChanged = vm::setAutoDownloadWhileReading,
+                    onDeleteRemovedChaptersChanged = vm::setDeleteRemovedChapters,
                     onNavigationIconClick = detailNavigationIconClick(screen),
                 )
                 .Content()
@@ -228,8 +276,13 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
             val vm: TrackingSettingsViewModel = viewModel()
 
             TrackingSettingsScreen(
-                    preferences = vm.preferences,
-                    trackingScreenState = vm.state.collectAsState().value,
+                    trackingScreenState = vm.state.collectAsStateWithLifecycle().value,
+                    onAutoUpdateTrackChanged = vm::setAutoUpdateTrack,
+                    onTrackMarkedAsReadChanged = vm::setTrackMarkedAsRead,
+                    onSyncChaptersWithTrackerChanged = vm::setSyncChaptersWithTracker,
+                    onAutoTrackContentRatingSelectionsChanged =
+                        vm::setAutoTrackContentRatingSelections,
+                    createMangaBakaAuthUrl = vm::createMangaBakaAuthUrl,
                     updateAutoAddTrack = vm::updateAutoAddTrack,
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
                     loginEvent = vm.loginEvent,
@@ -251,12 +304,12 @@ fun SettingsScreen(windowSizeClass: WindowSizeClass, onBackPressed: () -> Unit, 
             val vm: AdvancedSettingsViewModel = viewModel()
 
             AdvancedSettingsScreen(
-                    preferences = vm.preferences,
+                    uiState = vm.uiState.collectAsStateWithLifecycle().value,
                     readerPreferences = vm.readerPreferences,
                     networkPreferences = vm.networkPreference,
                     incognitoMode = settingsVm.securityPreferences.incognitoMode().get(),
                     toastEvent = vm.toastEvent,
-                    setCrashlyticsCollectionEnabled = vm::setCrashlyticsCollectionEnabled,
+                    onSendCrashReportsChanged = vm::setSendCrashReports,
                     dumpCrashLogs = vm::dumpCrashLogs,
                     clearWebViewData = vm::clearWebViewData,
                     clearNetworkCookies = vm::clearNetworkCookies,

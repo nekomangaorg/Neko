@@ -9,6 +9,7 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.appcompat.view.menu.MenuBuilder
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionContext
 import androidx.core.content.ContextCompat
@@ -26,9 +27,16 @@ import org.nekomanga.presentation.theme.NekoTheme
 
 inline fun ComponentActivity.setComposeContent(
     parent: CompositionContext? = null,
+    noinline colorScheme: (@Composable () -> ColorScheme)? = null,
     crossinline content: @Composable () -> Unit,
 ) {
-    setContent(parent) { NekoTheme { content() } }
+    setContent(parent) {
+        if (colorScheme != null) {
+            NekoTheme(colorScheme = colorScheme()) { content() }
+        } else {
+            NekoTheme { content() }
+        }
+    }
 }
 
 /**

@@ -1,6 +1,7 @@
 package org.nekomanga.presentation.screens.settings.screens
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,8 +10,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import eu.kanade.tachiyomi.data.preference.PreferencesHelper
-import eu.kanade.tachiyomi.data.track.mangabaka.MangaBakaApi
 import eu.kanade.tachiyomi.jobs.tracking.TrackingSyncJob
 import eu.kanade.tachiyomi.ui.setting.MergeLoginEvent
 import eu.kanade.tachiyomi.ui.setting.TrackingSettingsViewModel
@@ -26,8 +25,12 @@ import org.nekomanga.presentation.screens.settings.widgets.SearchTerm
 
 internal class TrackingSettingsScreen(
     incognitoMode: Boolean,
-    val preferences: PreferencesHelper,
     val trackingScreenState: TrackingSettingsViewModel.TrackingSettingsState,
+    val onAutoUpdateTrackChanged: (Boolean) -> Unit,
+    val onTrackMarkedAsReadChanged: (Boolean) -> Unit,
+    val onSyncChaptersWithTrackerChanged: (Boolean) -> Unit,
+    val onAutoTrackContentRatingSelectionsChanged: (Set<String>) -> Unit,
+    val createMangaBakaAuthUrl: () -> Uri,
     val updateAutoAddTrack: (Boolean, TrackServiceItem) -> Unit,
     val logout: (TrackServiceItem) -> Unit,
     val login: (TrackServiceItem, String, String) -> Unit,
@@ -42,35 +45,50 @@ internal class TrackingSettingsScreen(
         val context = LocalContext.current
 
         return (listOf(
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = preferences.autoUpdateTrack(),
+                Preference.PreferenceItem.BasicSwitchPreference(
+                    checked = trackingScreenState.autoUpdateTrack,
                     title = stringResource(R.string.update_tracking_after_reading),
+                    onValueChanged = { enabled ->
+                        onAutoUpdateTrackChanged(enabled)
+                        true
+                    },
                 ),
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = preferences.trackMarkedAsRead(),
+                Preference.PreferenceItem.BasicSwitchPreference(
+                    checked = trackingScreenState.trackMarkedAsRead,
                     title = stringResource(R.string.update_tracking_marked_read),
+                    onValueChanged = { enabled ->
+                        onTrackMarkedAsReadChanged(enabled)
+                        true
+                    },
                 ),
-                Preference.PreferenceItem.SwitchPreference(
-                    pref = preferences.syncChaptersWithTracker(),
+                Preference.PreferenceItem.BasicSwitchPreference(
+                    checked = trackingScreenState.syncChaptersWithTracker,
                     title = stringResource(R.string.mark_chapters_from_tracker),
                     subtitle = stringResource(R.string.mark_chapters_from_tracker_subtitle),
+                    onValueChanged = { enabled ->
+                        onSyncChaptersWithTrackerChanged(enabled)
+                        true
+                    },
                 ),
-                Preference.PreferenceItem.MultiSelectListPreference(
-                    pref = preferences.autoTrackContentRatingSelections(),
+                Preference.PreferenceItem.BasicMultiSelectListPreference(
+                    values = trackingScreenState.autoTrackContentRatingSelections,
                     title = stringResource(R.string.auto_track_content_rating_title),
                     subtitle = stringResource(R.string.auto_track_content_rating_summary),
                     entries =
                         mapOf(
-                                MdConstants.ContentRating.safe to
-                                    stringResource(R.string.content_rating_safe),
-                                MdConstants.ContentRating.suggestive to
-                                    stringResource(R.string.content_rating_suggestive),
-                                MdConstants.ContentRating.erotica to
-                                    stringResource(R.string.content_rating_erotica),
-                                MdConstants.ContentRating.pornographic to
-                                    stringResource(R.string.content_rating_pornographic),
-                            )
-                            .toMap(),
+                            MdConstants.ContentRating.safe to
+                                stringResource(R.string.content_rating_safe),
+                            MdConstants.ContentRating.suggestive to
+                                stringResource(R.string.content_rating_suggestive),
+                            MdConstants.ContentRating.erotica to
+                                stringResource(R.string.content_rating_erotica),
+                            MdConstants.ContentRating.pornographic to
+                                stringResource(R.string.content_rating_pornographic),
+                        ),
+                    onValueChanged = { selections ->
+                        onAutoTrackContentRatingSelectionsChanged(selections)
+                        true
+                    },
                 ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(R.string.refresh_tracking_metadata),
@@ -113,7 +131,7 @@ internal class TrackingSettingsScreen(
                         showLoginDialog = false
                     },
                     onConfirm = { username, password, _ ->
-                        trackServiceForLoginLogout?.let { login(it, username, password) }
+                        login(trackServiceForLoginLogout, username, password)
                     },
                 )
             }
@@ -129,7 +147,7 @@ internal class TrackingSettingsScreen(
                         trackServiceIdForLoginLogout = null
                         showLogoutDialog = false
                     },
-                    onConfirm = { trackServiceForLoginLogout?.let { logout(it) } },
+                    onConfirm = { logout(trackServiceForLoginLogout) },
                 )
             }
         }
@@ -286,11 +304,7 @@ internal class TrackingSettingsScreen(
                                     trackingScreenState.mangaBakaUsername
                                 else null,
                             isLoggedIn = trackingScreenState.mangaBakaIsLoggedIn,
-                            login = {
-                                val pkceCodes = MangaBakaApi.getPkceS256ChallengeCode()
-                                preferences.mangabakaCodeVerifier().set(pkceCodes.codeVerifier)
-                                context.openInBrowser(MangaBakaApi.authUrl(pkceCodes.codeChallenge))
-                            },
+                            login = { context.openInBrowser(createMangaBakaAuthUrl()) },
                             logout = {
                                 trackServiceIdForLoginLogout = trackingScreenState.mangaBaka.id
                                 showLogoutDialog = true
