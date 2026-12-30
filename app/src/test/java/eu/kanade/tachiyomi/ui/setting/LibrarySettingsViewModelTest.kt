@@ -6,33 +6,31 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import io.mockk.verify
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.category.CategoryUseCases
 import tachiyomi.core.preference.Preference
 
 class LibrarySettingsViewModelTest {
 
-    private val mainDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private lateinit var libraryPreferences: LibraryPreferences
     private lateinit var preferences: PreferencesHelper
     private lateinit var categoryUseCases: CategoryUseCases
     private lateinit var application: Application
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(mainDispatcher)
         libraryPreferences = mockk(relaxed = true)
         preferences = mockk(relaxed = true)
         categoryUseCases = mockk(relaxed = true)
@@ -41,15 +39,14 @@ class LibrarySettingsViewModelTest {
         every { categoryUseCases.getCategories.observe() } returns emptyFlow()
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
     }
 
     @Test
     fun `given new interval when onUpdateIntervalChanged then persists preference before scheduling task on ioDispatcher`() =
-        runTest(mainDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             val events = mutableListOf<String>()
@@ -81,7 +78,7 @@ class LibrarySettingsViewModelTest {
 
     @Test
     fun `given new restrictions when onUpdateRestrictionsChanged then persists preference before scheduling task on ioDispatcher`() =
-        runTest(mainDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             val events = mutableListOf<String>()

@@ -3,7 +3,7 @@ package eu.kanade.tachiyomi.source.online.merged.comix
 import eu.kanade.tachiyomi.util.chapter.getChapterNum
 import io.kotest.matchers.shouldBe
 import java.util.Locale
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class ComixDtoTest {
 

@@ -1,16 +1,15 @@
 package eu.kanade.tachiyomi.crash
 
 import java.io.File
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 class CrashRoutingTest {
 
-    @get:Rule val tempFolder = TemporaryFolder()
+    @TempDir lateinit var tempFolder: File
 
     @Test
     fun `a crash with a visible activity shows the crash screen`() {
@@ -53,7 +52,7 @@ class CrashRoutingTest {
     @Test
     fun `reads the process name up to the first NUL`() {
         val cmdline =
-            tempFolder.newFile("cmdline").apply {
+            tempFolder.resolve("cmdline").apply {
                 writeText("org.nekomanga.neko:error_handler\u0000\u0000")
             }
 
@@ -62,6 +61,6 @@ class CrashRoutingTest {
 
     @Test
     fun `an unreadable cmdline gives an empty name`() {
-        assertEquals("", processNameFromCmdline(File(tempFolder.root, "missing")))
+        assertEquals("", processNameFromCmdline(File(tempFolder, "missing")))
     }
 }

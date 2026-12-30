@@ -31,19 +31,20 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.serialization.json.Json
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class DownloaderQueueChaptersTest {
 
     private lateinit var context: Context
@@ -62,9 +63,8 @@ class DownloaderQueueChaptersTest {
     private val manga = Manga.create("/title/1", "Manga").apply { id = 1L }
     private val gate = LibraryRepairGate(mockk(relaxed = true), showToast = {})
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(gate)
         Injekt.addSingleton<Json>(Json)
         Injekt.addSingleton(mockk<ChapterItemFilter>())
@@ -129,12 +129,11 @@ class DownloaderQueueChaptersTest {
             Downloader(context, provider, mockk(), sourceManager, downloaderThreads.dispatcher)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         downloader.pause()
         downloaderThreads.awaitEnd()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

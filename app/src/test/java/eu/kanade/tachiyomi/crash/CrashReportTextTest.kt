@@ -1,9 +1,9 @@
 package eu.kanade.tachiyomi.crash
 
 import java.io.IOException
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class CrashReportTextTest {
 
@@ -61,6 +61,6 @@ class CrashReportTextTest {
     fun `formatTime writes the date, the time and the zone offset`() {
         val time = CrashReportText.formatTime(1_800_000_000_000L)
 
-        assertTrue(time, Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [+-]\d{4}""").matches(time))
+        assertTrue(Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [+-]\d{4}""").matches(time), time)
     }
 }

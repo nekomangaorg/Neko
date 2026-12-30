@@ -28,17 +28,18 @@ import io.mockk.unmockkAll
 import io.mockk.verify
 import java.util.IdentityHashMap
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.R
 import org.nekomanga.core.security.SecurityPreferences
+import org.nekomanga.testing.InjektResetExtension
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class LibraryUpdateNotifierTest {
 
     private lateinit var context: Context
@@ -50,9 +51,8 @@ class LibraryUpdateNotifierTest {
     /** Posted notifications by (tag, id), the pair Android uses to tell them apart. */
     private val active = mutableMapOf<Pair<String?, Int>, Notification>()
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         active.clear()
         hideContent = mockk<Preference<Boolean>> { every { get() } returns false }
         Injekt.addSingleton(
@@ -126,10 +126,9 @@ class LibraryUpdateNotifierTest {
         } returns logPendingIntent
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

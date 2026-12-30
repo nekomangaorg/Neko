@@ -18,8 +18,8 @@ import io.mockk.mockk
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertSame
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Test
 import org.nekomanga.R
 import org.nekomanga.constants.Constants
 import org.nekomanga.data.database.repository.ChapterRepository

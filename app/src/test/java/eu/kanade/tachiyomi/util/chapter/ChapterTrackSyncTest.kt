@@ -11,26 +11,29 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.track.store.DelayedTrackingStore
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class ChapterTrackSyncTest {
 
     private val testDispatcher = StandardTestDispatcher()
+
+    @JvmField
+    @RegisterExtension
+    val mainDispatcherExtension = MainDispatcherExtension(testDispatcher)
     private lateinit var mockTrackRepository: TrackRepository
     private lateinit var mockMangaRepository: MangaRepository
     private lateinit var mockChapterRepository: ChapterRepository
@@ -39,10 +42,8 @@ class ChapterTrackSyncTest {
     private lateinit var delayedTrackingStore: DelayedTrackingStore
     private lateinit var context: Context
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
-        Dispatchers.setMain(testDispatcher)
         mockTrackRepository = mockk(relaxed = true)
         mockMangaRepository = mockk(relaxed = true)
         mockChapterRepository = mockk(relaxed = true)
@@ -62,12 +63,6 @@ class ChapterTrackSyncTest {
         Injekt.addSingleton(delayedTrackingStore)
 
         mockkStatic("eu.kanade.tachiyomi.util.system.ContextExtensionsKt")
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

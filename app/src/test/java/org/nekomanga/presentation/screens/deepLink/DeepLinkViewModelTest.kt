@@ -5,28 +5,21 @@ import eu.kanade.tachiyomi.source.online.MangaDex
 import eu.kanade.tachiyomi.util.manga.MangaMappings
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@ExtendWith(MainDispatcherExtension::class, InjektResetExtension::class)
 class DeepLinkViewModelTest {
-
-    private val testDispatcher = StandardTestDispatcher()
 
     private lateinit var mockMangaMappings: MangaMappings
     private lateinit var mockSourceManager: SourceManager
@@ -35,11 +28,8 @@ class DeepLinkViewModelTest {
 
     private lateinit var viewModel: DeepLinkViewModel
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
-        Dispatchers.setMain(testDispatcher)
-
         mockMangaMappings = mockk()
         mockSourceManager = mockk()
         mockMangaDex = mockk()
@@ -52,12 +42,6 @@ class DeepLinkViewModelTest {
         Injekt.addSingleton(mockMangaRepository)
 
         viewModel = DeepLinkViewModel()
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

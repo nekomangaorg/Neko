@@ -22,23 +22,24 @@ import java.util.Collections
 import kotlin.concurrent.thread
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.serialization.json.Json
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
  * DownloadJob ends once [Downloader.isRunning] reads false, so a downloader that restarts itself
  * must never read as stopped from another thread halfway through.
  */
+@ExtendWith(InjektResetExtension::class)
 class DownloaderRestartTest {
 
     private lateinit var activeDownloads: SharedPreferences
@@ -58,9 +59,8 @@ class DownloaderRestartTest {
     private val readsDuringRestart = Collections.synchronizedList(mutableListOf<Boolean>())
     private val readers = mutableListOf<Thread>()
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(LibraryRepairGate(mockk(relaxed = true), showToast = {}))
         Injekt.addSingleton<Json>(Json)
         Injekt.addSingleton(mockk<ChapterItemFilter>())
@@ -115,12 +115,11 @@ class DownloaderRestartTest {
         check(downloader.isRunning)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         downloader.pause()
         downloaderThreads.awaitEnd()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
@@ -224,7 +223,7 @@ class DownloaderRestartTest {
 
     private fun assertReadsSawRunning() {
         readers.forEach { it.join(10_000) }
-        assertTrue("no isRunning read happened during the restart", readsDuringRestart.isNotEmpty())
+        assertTrue(readsDuringRestart.isNotEmpty(), "no isRunning read happened during the restart")
         assertEquals(List(readsDuringRestart.size) { true }, readsDuringRestart.toList())
         assertTrue(downloader.isRunning)
     }

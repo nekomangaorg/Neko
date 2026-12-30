@@ -5,11 +5,11 @@ import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPageSplit
 import eu.kanade.tachiyomi.util.system.GLUtil
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class CheckTallPageUseCaseTest {
 
@@ -178,8 +178,8 @@ class CheckTallPageUseCaseTest {
         nonNullSplits.forEach { split ->
             val sliceBytes = 4800L * split.splitHeight.toLong() * 4L
             assertTrue(
-                "Slice bytes $sliceBytes must not exceed MAX_CANVAS_BITMAP_BYTES",
                 sliceBytes <= GLUtil.MAX_CANVAS_BITMAP_BYTES,
+                "Slice bytes $sliceBytes must not exceed MAX_CANVAS_BITMAP_BYTES",
             )
         }
     }
@@ -198,8 +198,8 @@ class CheckTallPageUseCaseTest {
         val nonNullSplits = splits!!
         nonNullSplits.forEach { split ->
             assertTrue(
-                "Slice height ${split.splitHeight} must not exceed maxCanvasTextureSize",
                 split.splitHeight <= GLUtil.maxCanvasTextureSize,
+                "Slice height ${split.splitHeight} must not exceed maxCanvasTextureSize",
             )
         }
     }
@@ -256,8 +256,8 @@ class CheckTallPageUseCaseTest {
         nonNullSplits.forEach { split ->
             val sliceBytes = 15000L * split.splitHeight.toLong() * 4L
             assertTrue(
-                "Slice bytes $sliceBytes must not exceed MAX_CANVAS_BITMAP_BYTES",
                 sliceBytes <= GLUtil.MAX_CANVAS_BITMAP_BYTES,
+                "Slice bytes $sliceBytes must not exceed MAX_CANVAS_BITMAP_BYTES",
             )
         }
     }

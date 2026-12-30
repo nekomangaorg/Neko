@@ -40,16 +40,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.R
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.ArtworkRepository
@@ -72,6 +71,8 @@ import org.nekomanga.domain.storage.StorageManager
 import org.nekomanga.presentation.components.ChapterDownloadState
 import org.nekomanga.presentation.components.ChapterUiAction
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.chapters.ChapterUseCases
 import org.nekomanga.usecases.chapters.MarkChapterUseCase
@@ -86,13 +87,12 @@ import org.nekomanga.usecases.preferences.GetDateFormatUseCase
 import org.nekomanga.usecases.tracking.TrackUseCases
 import tachiyomi.core.preference.InMemoryPreferenceStore
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class MangaViewModelChapterActionsTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private val mangaFlow = MutableStateFlow<Manga?>(null)
     private val chaptersFlow = MutableSharedFlow<List<Chapter>>(replay = 1)
@@ -124,16 +124,15 @@ class MangaViewModelChapterActionsTest {
     private val trackUseCases: TrackUseCases = mockk(relaxed = true)
     private val snackbarManager = AppSnackbarManager()
 
-    @Before
+    @BeforeEach
     fun setUp() {
         mockkStatic(Dispatchers::class)
-        every { Dispatchers.IO } returns testDispatcher
-        every { Dispatchers.Default } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
+        every { Dispatchers.IO } returns mainDispatcherExtension.testDispatcher
+        every { Dispatchers.Default } returns mainDispatcherExtension.testDispatcher
         mockkStatic(::launchConfirmed)
         every { launchConfirmed(any()) } answers
             {
-                CoroutineScope(testDispatcher).launch(block = firstArg())
+                CoroutineScope(mainDispatcherExtension.testDispatcher).launch(block = firstArg())
             }
 
         coEvery { mangaRepository.getMangaById(MANGA_ID) } answers { mangaFlow.value }
@@ -171,7 +170,6 @@ class MangaViewModelChapterActionsTest {
         val trackManager: TrackManager = mockk(relaxed = true)
         every { trackManager.services } returns hashMapOf()
 
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(preferences)
         Injekt.addSingleton(mockk<GetDateFormatUseCase>(relaxed = true))
         Injekt.addSingleton(MangaDexPreferences(InMemoryPreferenceStore()))
@@ -202,16 +200,14 @@ class MangaViewModelChapterActionsTest {
         Injekt.addSingleton(mockk<MangaMappings>(relaxed = true))
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
     fun `given available chapter when ChapterUiAction Open runs then emits OpenReader event`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val manga = createManga()
             val chapter = createChapter(id = 101L)
@@ -230,7 +226,7 @@ class MangaViewModelChapterActionsTest {
 
     @Test
     fun `given unsupported scanlator when ChapterUiAction Open runs then emits scanlator ShowNotice event`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val manga = createManga()
             val chapter = createChapter(id = 101L, scanlator = "Tapas")
@@ -257,7 +253,7 @@ class MangaViewModelChapterActionsTest {
 
     @Test
     fun `given unavailable chapter when ChapterUiAction Open runs then emits chapter_not_available ShowNotice event`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val manga = createManga()
             val chapter = createChapter(id = 101L, isUnavailable = true)
@@ -280,7 +276,7 @@ class MangaViewModelChapterActionsTest {
 
     @Test
     fun `given in-flight openChapter job when second openChapter arrives then duplicate tap is ignored`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val manga = createManga()
             val firstChapter = createChapter(id = 101L, uuid = "uuid-101")
@@ -308,7 +304,7 @@ class MangaViewModelChapterActionsTest {
 
     @Test
     fun `given unread chapter and all-read chapters when openNextUnreadChapter runs then opens next unread or no-ops`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val manga = createManga()
             val readChapter =
@@ -346,7 +342,7 @@ class MangaViewModelChapterActionsTest {
 
     @Test
     fun `given Bookmark and MarkRead actions when onChapterUiAction runs then delegates matching ChapterItem to markChapters`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val manga = createManga()
             val chapter = createChapter(id = 101L)
@@ -378,7 +374,7 @@ class MangaViewModelChapterActionsTest {
 
     @Test
     fun `given single chapter Download action when unsupported or unavailable or eligible then emits notice or starts download`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val manga = createManga()
             val unsupported =
@@ -436,7 +432,7 @@ class MangaViewModelChapterActionsTest {
 
     @Test
     fun `given OpenInBrowser action when chapter is available unavailable or url resolution fails then emits OpenWebView or ShowNotice`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val manga = createManga()
             val available =
@@ -482,7 +478,7 @@ class MangaViewModelChapterActionsTest {
 
     @Test
     fun `given BlockScanlator and MarkPrevious actions when searching vs browsing then routes to blockScanlator and uses active or search list`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val manga = createManga()
             val first =
@@ -548,7 +544,7 @@ class MangaViewModelChapterActionsTest {
 
     @Test
     fun `given active search query when onSearch chapters update and download status changes then syncs activeChapterRows and searchChapterRows`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val manga = createManga()
             val prologue =

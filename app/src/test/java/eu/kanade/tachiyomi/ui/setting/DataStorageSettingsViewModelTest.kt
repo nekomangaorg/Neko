@@ -21,7 +21,6 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.toList
@@ -29,18 +28,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.storage.StoragePreferences
 import org.nekomanga.presentation.screens.settings.StorageUsageUiModel
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.preferences.GetDateFormatUseCase
 import tachiyomi.core.preference.Preference
 import tachiyomi.core.util.storage.DiskUtil
@@ -48,7 +47,7 @@ import timber.log.Timber
 
 class DataStorageSettingsViewModelTest {
 
-    private val mainDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private lateinit var libraryPreferences: LibraryPreferences
     private lateinit var storagePreferences: StoragePreferences
@@ -60,10 +59,8 @@ class DataStorageSettingsViewModelTest {
     private lateinit var lastAutoBackupPref: Preference<Long>
     private lateinit var lastAutoBackupFlow: MutableStateFlow<Long>
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(mainDispatcher)
-
         libraryPreferences = mockk(relaxed = true)
         storagePreferences = mockk(relaxed = true)
         application = mockk(relaxed = true)
@@ -93,14 +90,13 @@ class DataStorageSettingsViewModelTest {
         every { DiskUtil.observeDiskSpace(any(), any(), any()) } returns emptyFlow()
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
     }
 
     private fun createViewModel(
-        ioDispatcher: CoroutineDispatcher = mainDispatcher,
+        ioDispatcher: CoroutineDispatcher = mainDispatcherExtension.testDispatcher,
         startBackupCreator: (Uri, Int) -> Unit = { _, _ -> },
         startBackupRestore: (Uri) -> Unit = {},
         loadStorageUsageAction: (() -> List<StorageUsageUiModel>)? = null,
@@ -137,7 +133,7 @@ class DataStorageSettingsViewModelTest {
 
     @Test
     fun `given valid external storage when collecting storageUsage then emits StorageUsageUiModel on ioDispatcher`() =
-        runTest(mainDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             val storageFile = File("/storage/emulated/0")
@@ -177,7 +173,7 @@ class DataStorageSettingsViewModelTest {
 
     @Test
     fun `given invalid total or negative available storage when collecting storageUsage then filters out invalid entries`() =
-        runTest(mainDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             val zeroTotal = File("/storage/zero-total")
@@ -228,7 +224,7 @@ class DataStorageSettingsViewModelTest {
 
     @Test
     fun `given available space exceeds total space when collecting storageUsage then clamps available to total`() =
-        runTest(mainDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             val storageFile = File("/storage/clamped")
@@ -263,7 +259,7 @@ class DataStorageSettingsViewModelTest {
 
     @Test
     fun `given empty external storages when collecting storageUsage then emits emptyList`() =
-        runTest(mainDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             every { DiskUtil.getExternalStorages(application) } returns emptyList()
@@ -284,7 +280,7 @@ class DataStorageSettingsViewModelTest {
 
     @Test
     fun `given loadStorageUsageAction throws exception when collecting storageUsage then catches gracefully and emits emptyList`() =
-        runTest(mainDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             val errorLogs = mutableListOf<String>()
@@ -320,7 +316,7 @@ class DataStorageSettingsViewModelTest {
 
     @Test
     fun `given loadStorageUsageAction throws CancellationException when collecting storageUsage then rethrows without logging error`() =
-        runTest(mainDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             val errorLogs = mutableListOf<String>()
@@ -356,7 +352,7 @@ class DataStorageSettingsViewModelTest {
 
     @Test
     fun `given lastAutoBackupTimestamp changes when collecting lastAutoBackupText then emits null for 0L and formatted text for non-zero`() =
-        runTest(mainDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             every { getDateFormatUseCase.invoke() } returns dateFormat
@@ -403,8 +399,8 @@ class DataStorageSettingsViewModelTest {
 
         // Then
         assertTrue(
-            "Expected '$filename' to match Backup.filenameRegex",
             Backup.filenameRegex.matches(filename),
+            "Expected '$filename' to match Backup.filenameRegex",
         )
     }
 

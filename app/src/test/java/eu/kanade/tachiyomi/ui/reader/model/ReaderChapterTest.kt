@@ -2,17 +2,17 @@ package eu.kanade.tachiyomi.ui.reader.model
 
 import android.util.Log
 import eu.kanade.tachiyomi.data.database.models.Chapter
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import timber.log.Timber
 
 class ReaderChapterTest {
 
     private val warnings = mutableListOf<String>()
 
-    @Before
+    @BeforeEach
     fun setUp() {
         Timber.plant(
             object : Timber.Tree() {
@@ -23,7 +23,7 @@ class ReaderChapterTest {
         )
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         Timber.uprootAll()
     }

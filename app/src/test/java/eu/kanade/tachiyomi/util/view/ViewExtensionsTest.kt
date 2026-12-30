@@ -10,19 +10,19 @@ import io.mockk.runs
 import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class ViewExtensionsTest {
 
-    @Before
+    @BeforeEach
     fun setUp() {
         mockkStatic(ViewCompat::class)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }

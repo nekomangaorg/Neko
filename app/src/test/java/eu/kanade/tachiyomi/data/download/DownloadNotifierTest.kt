@@ -15,17 +15,18 @@ import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.R
 import org.nekomanga.core.security.SecurityPreferences
+import org.nekomanga.testing.InjektResetExtension
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class DownloadNotifierTest {
 
     private lateinit var context: Context
@@ -36,9 +37,8 @@ class DownloadNotifierTest {
     private lateinit var mockCompleteBuilder: NotificationCompat.Builder
     private lateinit var mockNotification: Notification
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         context = mockk(relaxed = true)
         notificationManager = mockk(relaxed = true)
         securityPreferences = mockk(relaxed = true)
@@ -80,10 +80,9 @@ class DownloadNotifierTest {
             "Reindexing (1/10)"
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

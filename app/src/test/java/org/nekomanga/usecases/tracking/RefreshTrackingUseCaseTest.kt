@@ -8,27 +8,23 @@ import eu.kanade.tachiyomi.data.track.TrackService
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.chapter.ChapterItem
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(MainDispatcherExtension::class, InjektResetExtension::class)
 class RefreshTrackingUseCaseTest {
 
-    private val testDispatcher = StandardTestDispatcher()
     private lateinit var mockTrackRepository: TrackRepository
     private lateinit var mockChapterRepository: ChapterRepository
 
@@ -36,10 +32,8 @@ class RefreshTrackingUseCaseTest {
     private lateinit var preferences: PreferencesHelper
     private lateinit var useCase: RefreshTrackingUseCase
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
-        Dispatchers.setMain(testDispatcher)
         mockTrackRepository = mockk()
         mockChapterRepository = mockk()
         trackManager = mockk()
@@ -58,12 +52,6 @@ class RefreshTrackingUseCaseTest {
                 trackManager,
                 preferences,
             )
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

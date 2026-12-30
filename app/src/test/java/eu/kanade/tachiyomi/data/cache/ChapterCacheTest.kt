@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.cache
 import android.content.Context
 import io.mockk.every
 import io.mockk.mockk
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.flow.emptyFlow
 import okhttp3.MediaType.Companion.toMediaType
@@ -14,29 +15,27 @@ import okio.Buffer
 import okio.Source
 import okio.Timeout
 import okio.buffer
-import org.junit.After
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertThrows
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.domain.reader.ReaderPreferences
+import org.nekomanga.testing.InjektResetExtension
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class ChapterCacheTest {
 
-    @get:Rule val folder = TemporaryFolder()
+    @TempDir lateinit var folder: File
 
     private lateinit var chapterCache: ChapterCache
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         val preloadPageAmount =
             mockk<Preference<Int>> {
                 every { get() } returns 4
@@ -45,13 +44,8 @@ class ChapterCacheTest {
         Injekt.addSingleton(
             mockk<ReaderPreferences> { every { preloadPageAmount() } returns preloadPageAmount },
         )
-        val cacheRoot = folder.newFolder("cache")
+        val cacheRoot = folder.resolve("cache").apply { mkdirs() }
         chapterCache = ChapterCache(mockk<Context> { every { cacheDir } returns cacheRoot })
-    }
-
-    @After
-    fun tearDown() {
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

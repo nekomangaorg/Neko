@@ -7,7 +7,6 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -15,13 +14,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class SharedWorkTest {
 
     private val sharedWork = SharedWork<String>()
@@ -47,7 +45,7 @@ class SharedWorkTest {
         fun finish() = release.countDown()
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         releases.forEach { it.countDown() }
         callers.cancel()
@@ -92,8 +90,8 @@ class SharedWorkTest {
                 }
 
             assertNull(
-                "run started while the first was still running",
                 started.poll(500, TimeUnit.MILLISECONDS),
+                "run started while the first was still running",
             )
             work.finish()
             assertEquals("decoded", withTimeout(5_000) { waiter.await() })
@@ -114,7 +112,7 @@ class SharedWorkTest {
             work.finish()
 
             assertEquals("decoded", withTimeout(5_000) { caller.await() })
-            assertTrue("put ran after clear: $puts", puts.isEmpty())
+            assertTrue(puts.isEmpty(), "put ran after clear: $puts")
         }
 
     @Test
@@ -131,7 +129,7 @@ class SharedWorkTest {
         dispatcher.scheduler.runCurrent()
 
         assertEquals("decoded", withTimeout(5_000) { caller.await() })
-        assertTrue("put ran after clear: $puts", puts.isEmpty())
+        assertTrue(puts.isEmpty(), "put ran after clear: $puts")
     }
 
     @Test
@@ -178,8 +176,8 @@ class SharedWorkTest {
                 sharedWork.await(key) { thirdRun.run() }
             }
         assertNull(
-            "run started while newer work was still running",
             started.poll(500, TimeUnit.MILLISECONDS),
+            "run started while newer work was still running",
         )
         newer.finish()
         assertEquals("newer", withTimeout(5_000) { lateCaller.await() })
@@ -203,8 +201,8 @@ class SharedWorkTest {
 
         val starterFailure = withTimeout(5_000) { starter.await() }.exceptionOrNull()
         val waiterFailure = withTimeout(5_000) { waiter.await() }.exceptionOrNull()
-        assertTrue("starter got $starterFailure", starterFailure is IOException)
-        assertTrue("waiter got $waiterFailure", waiterFailure is IOException)
+        assertTrue(starterFailure is IOException, "starter got $starterFailure")
+        assertTrue(waiterFailure is IOException, "waiter got $waiterFailure")
         assertEquals("retry", withTimeout(5_000) { sharedWork.await(key) { "retry" } })
     }
 

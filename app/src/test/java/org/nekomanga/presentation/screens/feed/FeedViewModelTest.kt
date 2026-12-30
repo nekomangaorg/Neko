@@ -37,15 +37,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.R
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.core.security.SecurityPreferences
@@ -68,18 +67,22 @@ import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.screens.download.DownloadDisplayState
 import org.nekomanga.presentation.screens.download.DownloadRowAction
 import org.nekomanga.presentation.screens.download.DownloadRowUiModel
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.chapters.ValidateChapterDownloadUseCase
 import org.nekomanga.usecases.library.UpdateLibraryUseCase
 import tachiyomi.core.preference.Preference
 import timber.log.Timber
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class FeedViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
+
+    private val testDispatcher
+        get() = mainDispatcherExtension.testDispatcher
 
     private lateinit var mockApplication: Application
     private lateinit var mockPreferences: PreferencesHelper
@@ -200,15 +203,13 @@ class FeedViewModelTest {
             }
     }
 
-    @Before
+    @BeforeEach
     fun setup() {
         Timber.uprootAll()
         mockkStatic(Dispatchers::class)
         every { Dispatchers.IO } returns testDispatcher
         every { Dispatchers.Default } returns testDispatcher
 
-        Injekt = InjektScope(DefaultRegistrar())
-        Dispatchers.setMain(testDispatcher)
         FeedViewModel.onLowMemory()
 
         feedViewTypeFlow.value = FeedScreenType.History
@@ -300,14 +301,12 @@ class FeedViewModelTest {
         Injekt.addSingleton(validateChapterDownloadUseCase)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         Timber.uprootAll()
         FeedViewModel.onLowMemory()
-        Dispatchers.resetMain()
         unmockkAll()
         unmockkStatic(Dispatchers::class)
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

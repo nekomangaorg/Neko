@@ -9,7 +9,7 @@ import io.kotest.matchers.shouldBe
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
 import org.nekomanga.presentation.components.icons.MangadexLogo

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.source.online.merged.kagane
 
 import io.kotest.matchers.shouldBe
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class KaganeLangTest {
 

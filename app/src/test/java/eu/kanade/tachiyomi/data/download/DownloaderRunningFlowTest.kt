@@ -22,19 +22,20 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.serialization.json.Json
-import org.junit.After
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /** DownloadJob waits on [Downloader.isRunningFlow], so it has to follow [Downloader.isRunning]. */
+@ExtendWith(InjektResetExtension::class)
 class DownloaderRunningFlowTest {
 
     private lateinit var downloader: Downloader
@@ -43,9 +44,8 @@ class DownloaderRunningFlowTest {
 
     private val manga = Manga.create("/title/1", "Manga").apply { id = 1L }
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(LibraryRepairGate(mockk(relaxed = true), showToast = {}))
         Injekt.addSingleton<Json>(Json)
         Injekt.addSingleton(mockk<ChapterItemFilter>())
@@ -90,12 +90,11 @@ class DownloaderRunningFlowTest {
             Downloader(context, provider, mockk(), sourceManager, downloaderThreads.dispatcher)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         downloader.pause()
         downloaderThreads.awaitEnd()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

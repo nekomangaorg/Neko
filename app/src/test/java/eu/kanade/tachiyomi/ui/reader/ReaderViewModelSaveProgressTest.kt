@@ -31,7 +31,6 @@ import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -39,17 +38,17 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.AppDatabase
 import org.nekomanga.data.database.repository.ChapterRepository
@@ -65,14 +64,16 @@ import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.domain.reader.ReadingModeType
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.domain.storage.StorageManager
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@ExtendWith(InjektResetExtension::class)
 class ReaderViewModelSaveProgressTest {
+
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private val appDatabase: AppDatabase = mockk()
     private val chapterRepository: ChapterRepository = mockk(relaxed = true)
@@ -89,11 +90,8 @@ class ReaderViewModelSaveProgressTest {
 
     private lateinit var viewModel: ReaderViewModel
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(StandardTestDispatcher())
-        Injekt = InjektScope(DefaultRegistrar())
-
         val manga =
             Manga.create("/title/$MANGA_UUID", "Title").apply {
                 id = MANGA_ID
@@ -186,11 +184,9 @@ class ReaderViewModelSaveProgressTest {
             )
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Dispatchers.resetMain()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
@@ -336,7 +332,7 @@ class ReaderViewModelSaveProgressTest {
         // Then
         assertEquals(2, durations.size)
         assertEquals(25L, durations[0])
-        assertEquals("Second save must not double-count reset timer", 0L, durations[1])
+        assertEquals(0L, durations[1], "Second save must not double-count reset timer")
     }
 
     @Test
@@ -500,11 +496,11 @@ class ReaderViewModelSaveProgressTest {
 
             val manga = viewModel.state.value.manga!!
             assertEquals(
-                "reading mode and orientation",
                 ReadingModeType.WEBTOON.flagValue to OrientationType.LANDSCAPE.flagValue,
                 manga.readingModeType to manga.orientationType,
+                "reading mode and orientation",
             )
-            assertEquals("saved last", manga.viewerFlags, savedFlags.last())
+            assertEquals(manga.viewerFlags, savedFlags.last(), "saved last")
         }
 
     /** Opens Ch.3. It is unread, so the reader starts at its stored page. */

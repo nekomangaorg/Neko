@@ -22,10 +22,11 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 
 /**
  * The Download button in both update dialogs (main screen and About), the update notification's
@@ -40,7 +41,7 @@ class AppDownloadInstallJobStartTest {
     private val context = mockk<Context>(relaxed = true)
     private val preferences = mockk<SharedPreferences>(relaxed = true)
 
-    @Before
+    @BeforeEach
     fun setup() {
         mockkObject(WorkManager.Companion)
         every { WorkManager.getInstance(any<Context>()) } returns workManager
@@ -48,13 +49,14 @@ class AppDownloadInstallJobStartTest {
         every { PreferenceManager.getDefaultSharedPreferences(any()) } returns preferences
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         workInfoReleased.countDown()
         unmockkAll()
     }
 
-    @Test(timeout = 10_000)
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
     fun `start leaves the calling thread free while WorkManager is busy`() {
         // WorkManager answers state queries on its task executor, which can be busy
         every { workManager.getWorkInfosForUniqueWork(WORK_NAME) } returns
@@ -126,8 +128,8 @@ class AppDownloadInstallJobStartTest {
             val otherWorkRan = CountDownLatch(1)
             callingThread.execute { otherWorkRan.countDown() }
             assertTrue(
-                "the calling thread waited for WorkManager",
                 otherWorkRan.await(5, TimeUnit.SECONDS),
+                "the calling thread waited for WorkManager",
             )
         } finally {
             workInfoReleased.countDown()

@@ -40,26 +40,26 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.constants.Constants.TMP_DIR_SUFFIX
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.reader.ReaderPreferences
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /** Downloads with the setting "Split tall images while downloading". */
+@ExtendWith(InjektResetExtension::class)
 class DownloaderSplitTallImagesTest {
 
-    @get:Rule val folder = TemporaryFolder()
+    @TempDir lateinit var folder: File
 
     private lateinit var downloader: Downloader
     private val downloaderThreads = DownloaderThreads()
@@ -72,13 +72,12 @@ class DownloaderSplitTallImagesTest {
     private var splitTallImages = true
     private var pages = emptyList<Page>()
 
-    @Before
+    @BeforeEach
     fun setup() {
-        val mangaDir = folder.newFolder("manga")
+        val mangaDir = folder.resolve("manga").apply { mkdirs() }
         chapterDir = File(mangaDir, CHAPTER_DIR)
         tmpDir = File(mangaDir, CHAPTER_DIR + TMP_DIR_SUFFIX).apply { mkdir() }
 
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(LibraryRepairGate(mockk(relaxed = true), showToast = {}))
         Injekt.addSingleton<Json>(Json)
         Injekt.addSingleton(mockk<ChapterItemFilter>())
@@ -179,12 +178,11 @@ class DownloaderSplitTallImagesTest {
             )
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         downloader.pause()
         downloaderThreads.awaitEnd()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

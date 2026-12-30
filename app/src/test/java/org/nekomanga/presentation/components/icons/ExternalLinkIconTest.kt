@@ -2,10 +2,10 @@ package org.nekomanga.presentation.components.icons
 
 import eu.kanade.tachiyomi.data.external.ExternalLinkVectorIcon
 import eu.kanade.tachiyomi.data.track.TrackManager
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
 class ExternalLinkIconTest {
 
@@ -59,7 +59,7 @@ class ExternalLinkIconTest {
         }
 
         nonVectorTrackerIds.forEach { id ->
-            assertNull("Expected null for trackerId $id", trackerLogoVector(id))
+            assertNull(trackerLogoVector(id), "Expected null for trackerId $id")
         }
     }
 }

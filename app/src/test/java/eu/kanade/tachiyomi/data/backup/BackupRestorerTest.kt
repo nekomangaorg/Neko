@@ -34,11 +34,12 @@ import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.AppDatabase
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.ChapterRepository
@@ -48,15 +49,15 @@ import org.nekomanga.data.database.repository.MergeMangaRepository
 import org.nekomanga.data.database.repository.ReadingHistoryStat
 import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.data.database.repository.TrackRepository
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
  * Library rows can hold source -1, the value a manga has before anything sets it. Backups list
  * those rows like any other, and Pull follows adds a second row for the same title next to them.
  */
+@ExtendWith(InjektResetExtension::class)
 class BackupRestorerTest {
 
     private val context = mockk<Context>(relaxed = true)
@@ -82,10 +83,8 @@ class BackupRestorerTest {
     private var databaseRows = emptyList<Manga>()
     private var storedMerges = emptyList<MergeMangaImpl>()
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
-
         mockkObject(BackupUtil)
         mockkStatic("eu.kanade.tachiyomi.util.system.ContextExtensionsKt")
         every { any<Context>().notificationManager } returns mockk(relaxed = true)
@@ -160,10 +159,9 @@ class BackupRestorerTest {
         Injekt.addSingleton(sourceManager)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

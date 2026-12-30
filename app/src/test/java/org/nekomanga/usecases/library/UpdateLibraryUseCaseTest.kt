@@ -16,16 +16,17 @@ import io.mockk.runs
 import io.mockk.slot
 import io.mockk.unmockkAll
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.library.LibrarySort
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class UpdateLibraryUseCaseTest {
 
     private lateinit var mockContext: Context
@@ -34,9 +35,8 @@ class UpdateLibraryUseCaseTest {
         suspend (Context, Category?, List<Long>?) -> Boolean
     private lateinit var mockStopLibraryUpdate: suspend (Context) -> Unit
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         mockAppContext = mockk()
         mockContext = mockk()
         every { mockContext.applicationContext } returns mockAppContext
@@ -44,10 +44,9 @@ class UpdateLibraryUseCaseTest {
         mockStopLibraryUpdate = mockk()
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

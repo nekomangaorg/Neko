@@ -6,7 +6,7 @@ import eu.kanade.tachiyomi.data.track.TrackStatuses
 import eu.kanade.tachiyomi.data.track.mangaupdates.MangaUpdates
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import io.kotest.matchers.shouldBe
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.nekomanga.data.database.entity.ArtworkEntity
 import org.nekomanga.data.database.entity.ChapterEntity
 import org.nekomanga.data.database.entity.HistoryEntity

@@ -15,30 +15,28 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import io.mockk.verify
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.domain.reader.ReaderPreferences
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@ExtendWith(InjektResetExtension::class)
 class PagerViewerTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
+
     private lateinit var mockActivity: ReaderActivity
     private lateinit var mockViewModel: ReaderViewModel
     private lateinit var mockPreferences: PreferencesHelper
@@ -73,11 +71,8 @@ class PagerViewerTest {
         return readerChapter
     }
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
-        Injekt = InjektScope(DefaultRegistrar())
-
         mockActivity = mockk(relaxed = true)
         mockViewModel = mockk(relaxed = true)
         every { mockActivity.viewModel } returns mockViewModel
@@ -119,11 +114,9 @@ class PagerViewerTest {
         Injekt.addSingleton(mockDownloadManager)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
@@ -161,8 +154,8 @@ class PagerViewerTest {
 
         // Assert: requestedPagePosition must NOT be re-set to 0
         assertNull(
-            "requestedPagePosition should remain null on background reload to avoid jumping back to page 0",
             viewer.requestedPagePosition,
+            "requestedPagePosition should remain null on background reload to avoid jumping back to page 0",
         )
     }
 
@@ -336,8 +329,8 @@ class PagerViewerTest {
 
         viewer.moveToPage(targetPage, false)
         assertNull(
-            "Page not yet in items should not set requestedPagePosition immediately",
             viewer.requestedPagePosition,
+            "Page not yet in items should not set requestedPagePosition immediately",
         )
 
         // Now chapter 2 becomes active

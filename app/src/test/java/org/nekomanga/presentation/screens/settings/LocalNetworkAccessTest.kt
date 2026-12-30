@@ -7,10 +7,10 @@ import eu.kanade.tachiyomi.data.database.models.MergeType
 import io.mockk.mockk
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import org.w3c.dom.Element
 
 class LocalNetworkAccessTest {
@@ -252,7 +252,7 @@ class LocalNetworkAccessTest {
                 (usesPermission.item(it) as Element).getAttributeNS(ANDROID_NS, "name")
             }
 
-        assertTrue("$permissions", Manifest.permission.ACCESS_LOCAL_NETWORK in permissions)
+        assertTrue(Manifest.permission.ACCESS_LOCAL_NETWORK in permissions, "$permissions")
     }
 
     @Test

@@ -6,34 +6,30 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.domain.navigation.SideNavAlignment
 import org.nekomanga.domain.navigation.SideNavMode
 import org.nekomanga.domain.theme.Themes
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.Preference
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class AppearanceSettingsViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private lateinit var preferences: PreferencesHelper
     private lateinit var nightModePref: FakePreference<Int>
@@ -43,10 +39,8 @@ class AppearanceSettingsViewModelTest {
     private lateinit var sideNavAlignmentPref: FakePreference<SideNavAlignment>
     private lateinit var sideNavModePref: FakePreference<SideNavMode>
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
-
         nightModePref = FakePreference("night_mode", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         lightThemePref = FakePreference("light_theme", Themes.Neko)
         darkThemePref = FakePreference("dark_theme", Themes.Neko)
@@ -64,15 +58,14 @@ class AppearanceSettingsViewModelTest {
         }
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
     }
 
     @Test
     fun `given follow system when tapping unselected light theme then updates lightTheme and stays follow system`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val viewModel = AppearanceSettingsViewModel(preferences)
             val events = mutableListOf<RecreateActivityEvent>()
@@ -99,7 +92,7 @@ class AppearanceSettingsViewModelTest {
 
     @Test
     fun `given follow system when tapping already selected light theme then switches to MODE_NIGHT_NO`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val viewModel = AppearanceSettingsViewModel(preferences)
             val events = mutableListOf<RecreateActivityEvent>()
@@ -124,7 +117,7 @@ class AppearanceSettingsViewModelTest {
 
     @Test
     fun `given light mode when selecting dark theme then flips to MODE_NIGHT_YES and emits recreate event`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             nightModePref.set(AppCompatDelegate.MODE_NIGHT_NO)
             val viewModel = AppearanceSettingsViewModel(preferences)
@@ -165,7 +158,7 @@ class AppearanceSettingsViewModelTest {
 
     @Test
     fun `given fixed dark mode when changing dark theme then emits RecreateActivityEvent`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             nightModePref.set(AppCompatDelegate.MODE_NIGHT_YES)
             val viewModel = AppearanceSettingsViewModel(preferences)
@@ -190,7 +183,7 @@ class AppearanceSettingsViewModelTest {
 
     @Test
     fun `given follow system toggled off when setFollowSystemTheme then persists fallbackNightMode without emitting recreate`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val viewModel = AppearanceSettingsViewModel(preferences)
             val events = mutableListOf<RecreateActivityEvent>()
@@ -215,7 +208,7 @@ class AppearanceSettingsViewModelTest {
 
     @Test
     fun `given follow system toggled on when setFollowSystemTheme then persists follow system and emits recreate`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             nightModePref.set(AppCompatDelegate.MODE_NIGHT_NO)
             val viewModel = AppearanceSettingsViewModel(preferences)
@@ -245,7 +238,7 @@ class AppearanceSettingsViewModelTest {
 
     @Test
     fun `given vivid headers, sideNavIconAlignment, and sideNavMode setters when invoked then updates preferences and emits recreate only for sideNavMode`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val viewModel = AppearanceSettingsViewModel(preferences)
             val events = mutableListOf<RecreateActivityEvent>()

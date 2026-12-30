@@ -20,26 +20,25 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.domain.site.MangaDexPreferences
+import org.nekomanga.testing.InjektResetExtension
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class ImageHandlerTest {
 
     private val requestedUrls = Collections.synchronizedList(mutableListOf<String>())
     private val atHomeService = mockk<MangaDexAtHomeService>()
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         val client =
             OkHttpClient.Builder()
                 .addInterceptor { chain ->
@@ -72,11 +71,6 @@ class ImageHandlerTest {
                 every { atHomeService } returns this@ImageHandlerTest.atHomeService
             },
         )
-    }
-
-    @After
-    fun tearDown() {
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

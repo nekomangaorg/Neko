@@ -24,42 +24,43 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.extension.ExtendWith
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
  * Pull-to-refresh, the category refresh button and the Cancel action on the update notification end
  * up in [LibraryUpdateJob.startNow] and [LibraryUpdateJob.stop]. Both must leave the calling thread
  * free while WorkManager looks up the update's state.
  */
+@ExtendWith(InjektResetExtension::class)
 class LibraryUpdateJobStartStopTest {
 
     private val workManager = mockk<WorkManager>(relaxed = true)
     private val workInfoReleased = CountDownLatch(1)
     private val context = mockk<Context>(relaxed = true)
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(LibraryRepairGate(context, showToast = {}))
         mockkObject(WorkManager.Companion)
         every { WorkManager.getInstance(any<Context>()) } returns workManager
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         workInfoReleased.countDown()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
-    @Test(timeout = 10_000)
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
     fun `startNow leaves the calling thread free while WorkManager is busy`() {
         // WorkManager answers state queries on its task executor, which can be busy
         every { workManager.getWorkInfosByTag(LibraryUpdateJob.TAG) } returns
@@ -71,7 +72,8 @@ class LibraryUpdateJobStartStopTest {
         assertCallingThreadStaysFree { LibraryUpdateJob.startNow(context) }
     }
 
-    @Test(timeout = 10_000)
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
     fun `stop leaves the calling thread free while WorkManager is busy`() {
         every { workManager.getWorkInfos(any<WorkQuery>()) } returns
             workInfos {
@@ -157,8 +159,8 @@ class LibraryUpdateJobStartStopTest {
             val otherWorkRan = CountDownLatch(1)
             callingThread.execute { otherWorkRan.countDown() }
             assertTrue(
-                "the calling thread waited for WorkManager",
                 otherWorkRan.await(5, TimeUnit.SECONDS),
+                "the calling thread waited for WorkManager",
             )
         } finally {
             workInfoReleased.countDown()

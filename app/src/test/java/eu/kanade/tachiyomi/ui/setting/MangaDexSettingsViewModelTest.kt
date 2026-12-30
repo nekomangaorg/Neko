@@ -25,27 +25,25 @@ import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.data.database.repository.BrowseFilterRepository
 import org.nekomanga.domain.site.MangaDexPreferences
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.InMemoryPreferenceStore
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class MangaDexSettingsViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private lateinit var preferenceStore: InMemoryPreferenceStore
     private lateinit var mangaDexPreferences: MangaDexPreferences
@@ -54,10 +52,8 @@ class MangaDexSettingsViewModelTest {
     private lateinit var mangaDexLoginHelper: MangaDexLoginHelper
     private lateinit var browseFilterRepository: BrowseFilterRepository
 
-    @Before
+    @BeforeEach
     fun setUp() {
-        Injekt = InjektScope(DefaultRegistrar())
-        Dispatchers.setMain(testDispatcher)
         stubAndroidBase64AndUri()
 
         preferenceStore = InMemoryPreferenceStore()
@@ -73,16 +69,14 @@ class MangaDexSettingsViewModelTest {
         browseFilterRepository = mockk(relaxed = true)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
     fun `given invalidated session and deleted codeVerifier when createLoginUrl is called then generates and persists fresh verifier matching challenge`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given — simulate previous session invalidated (poison-loop repro from #3632)
             mangaDexPreferences.setTokens(refresh = "old_refresh", session = "old_session")
             val oldVerifier = mangaDexPreferences.generateCodeVerifier()
@@ -116,7 +110,7 @@ class MangaDexSettingsViewModelTest {
 
     @Test
     fun `given multiple invalidate cycles when createLoginUrl is called again then generates fresh verifier each time`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val viewModel =
                 MangaDexSettingsViewModel(
@@ -149,7 +143,7 @@ class MangaDexSettingsViewModelTest {
 
     @Test
     fun `given createLoginUrl is in flight when concurrent createLoginUrl is invoked then returns null and resets guard afterward`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val enteredGeneration = CompletableDeferred<Unit>()
             val releaseGeneration = CountDownLatch(1)
@@ -197,7 +191,7 @@ class MangaDexSettingsViewModelTest {
 
     @Test
     fun `given generateCodeVerifier throws exception when createLoginUrl fails then resets guard so subsequent retry succeeds`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val spiedPreferences = spyk(mangaDexPreferences)
             var failOnce = true
@@ -230,7 +224,7 @@ class MangaDexSettingsViewModelTest {
 
     @Test
     fun `given preference flows update when observing state then updates isLoggedIn and blocked sets`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val viewModel =
                 MangaDexSettingsViewModel(

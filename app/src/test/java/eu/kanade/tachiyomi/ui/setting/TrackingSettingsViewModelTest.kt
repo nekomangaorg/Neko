@@ -18,25 +18,21 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
 import io.mockk.verify
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.tracking.TrackUseCases
 import tachiyomi.core.preference.Preference
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class TrackingSettingsViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private lateinit var preferences: PreferencesHelper
     private lateinit var trackManager: TrackManager
@@ -47,10 +43,8 @@ class TrackingSettingsViewModelTest {
     private lateinit var syncChaptersWithTrackerPref: Preference<Boolean>
     private lateinit var autoTrackContentRatingPref: Preference<Set<String>>
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
-
         mockkObject(AnilistApi.Companion)
         mockkObject(MyAnimeListApi.Companion)
         mockkObject(MangaBakaApi.Companion)
@@ -93,15 +87,14 @@ class TrackingSettingsViewModelTest {
         trackUseCases = mockk(relaxed = true)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
     }
 
     @Test
     fun `given PKCE codes when createMangaBakaAuthUrl then persists verifier and returns auth url`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val pkceCodes =
                 PkceCodes(codeVerifier = "verifier-123", codeChallenge = "challenge-456")
@@ -126,7 +119,7 @@ class TrackingSettingsViewModelTest {
 
     @Test
     fun `given tracking preference setters when invoked then persists values`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val viewModel =
                 TrackingSettingsViewModel(

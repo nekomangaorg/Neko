@@ -15,19 +15,19 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /** Uses the real MangaDex service with a fake server behind it. */
+@ExtendWith(InjektResetExtension::class)
 class ListHandlerTest {
 
     /** The number of titles in the list. */
@@ -53,9 +53,8 @@ class ListHandlerTest {
             .build()
     }
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         val okHttpClient = OkHttpClient.Builder().addInterceptor(server).build()
         Injekt.addSingleton(
             mockk<NetworkHelper> {
@@ -73,11 +72,6 @@ class ListHandlerTest {
                 every { coverQuality().get() } returns 0
             },
         )
-    }
-
-    @After
-    fun tearDown() {
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

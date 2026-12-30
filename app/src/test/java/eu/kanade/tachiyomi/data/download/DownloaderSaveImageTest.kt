@@ -23,21 +23,20 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import okio.ForwardingSource
 import okio.buffer
-import org.junit.After
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.R
 import org.nekomanga.constants.Constants.TMP_FILE_SUFFIX
 
 class DownloaderSaveImageTest {
 
-    @get:Rule val folder = TemporaryFolder()
+    @TempDir lateinit var folder: File
 
     private lateinit var tmpDir: File
 
@@ -48,9 +47,9 @@ class DownloaderSaveImageTest {
                 CANNOT_CREATE_FILE
         }
 
-    @Before
+    @BeforeEach
     fun setup() {
-        tmpDir = folder.newFolder("chapter_tmp")
+        tmpDir = folder.resolve("chapter_tmp").apply { mkdirs() }
 
         // UniFile's RawFile checks names with TextUtils and builds its uri with Uri.fromFile, and
         // the android.jar stubs run neither.
@@ -94,7 +93,7 @@ class DownloaderSaveImageTest {
             }
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }

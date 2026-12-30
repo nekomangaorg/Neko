@@ -2,7 +2,7 @@ package org.nekomanga.data.database.mapper
 
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import io.kotest.matchers.shouldBe
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.nekomanga.data.database.entity.MangaEntity
 import org.nekomanga.data.database.model.LibraryMangaRaw
 import org.nekomanga.domain.library.ScanlatorFilterOption

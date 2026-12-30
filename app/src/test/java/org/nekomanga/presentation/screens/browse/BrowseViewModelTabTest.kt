@@ -26,12 +26,12 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.R
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.core.security.SecurityPreferences
@@ -52,17 +52,22 @@ import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.filter.CalculateDexFilterUseCase
 import org.nekomanga.usecases.manga.MangaUseCases
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /** Opens another tab, or starts another search, while Browse still waits for an answer. */
+@ExtendWith(InjektResetExtension::class)
 class BrowseViewModelTabTest {
+
+    // Runs each launch in place, so a test sees the result of a call at once
+    @RegisterExtension
+    val mainDispatcherExtension = MainDispatcherExtension(UnconfinedTestDispatcher())
 
     /** The requests of one kind. Each one waits until the test answers it. */
     private class Requests<T> {
@@ -108,18 +113,13 @@ class BrowseViewModelTabTest {
     private val BrowseViewModel.state: BrowseScreenState
         get() = browseScreenState.value
 
-    @Before
+    @BeforeEach
     fun setup() {
-        // Runs each launch in place, so a test sees the result of a call at once
-        val testDispatcher = UnconfinedTestDispatcher()
         mockkStatic(Dispatchers::class)
-        every { Dispatchers.IO } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
+        every { Dispatchers.IO } returns mainDispatcherExtension.testDispatcher
 
         mockkStatic(Context::activeNetworkState)
         setOnline(true)
-
-        Injekt = InjektScope(DefaultRegistrar())
 
         val mockBrowseRepository = mockk<BrowseRepository>()
         every { mockBrowseRepository.isLoggedInFlow() } returns flowOf(true)
@@ -188,12 +188,10 @@ class BrowseViewModelTabTest {
         Injekt.addSingleton(CalculateDexFilterUseCase())
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
         unmockkStatic(Dispatchers::class)
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     private fun setOnline(online: Boolean) {

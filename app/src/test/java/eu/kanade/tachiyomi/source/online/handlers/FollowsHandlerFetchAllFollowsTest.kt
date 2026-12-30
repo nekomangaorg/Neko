@@ -22,21 +22,22 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
+import org.nekomanga.testing.InjektResetExtension
 import timber.log.Timber
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /** Uses the real MangaDex service with a fake server behind it. */
+@ExtendWith(InjektResetExtension::class)
 class FollowsHandlerFetchAllFollowsTest {
 
     /** The number of titles the account follows. A page has only its first title in it. */
@@ -72,7 +73,7 @@ class FollowsHandlerFetchAllFollowsTest {
             .build()
     }
 
-    @Before
+    @BeforeEach
     fun setup() {
         Timber.plant(
             object : Timber.Tree() {
@@ -81,7 +82,6 @@ class FollowsHandlerFetchAllFollowsTest {
                 }
             },
         )
-        Injekt = InjektScope(DefaultRegistrar())
         val okHttpClient = OkHttpClient.Builder().addInterceptor(server).build()
         Injekt.addSingleton(
             mockk<NetworkHelper> {
@@ -99,10 +99,9 @@ class FollowsHandlerFetchAllFollowsTest {
         )
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         Timber.uprootAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

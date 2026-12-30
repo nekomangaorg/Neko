@@ -6,8 +6,8 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.SimpleChapter
@@ -19,7 +19,7 @@ class MarkChaptersRemoteTest {
     private lateinit var mangaDexPreferences: MangaDexPreferences
     private lateinit var markChaptersRemote: MarkChaptersRemote
 
-    @Before
+    @BeforeEach
     fun setup() {
         statusHandler = mockk()
         mangaDexPreferences = mockk()

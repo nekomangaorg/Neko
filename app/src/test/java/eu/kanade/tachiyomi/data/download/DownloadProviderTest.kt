@@ -11,25 +11,25 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import java.io.File
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.constants.Constants.TMP_DIR_SUFFIX
 import org.nekomanga.domain.storage.StorageManager
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class DownloadProviderTest {
 
-    @get:Rule val folder = TemporaryFolder()
+    @TempDir lateinit var folder: File
 
     private lateinit var provider: DownloadProvider
     private lateinit var mangaDir: File
@@ -49,16 +49,15 @@ class DownloadProviderTest {
             url = "/manga/coffee/chapter-5"
         }
 
-    @Before
+    @BeforeEach
     fun setup() {
         // UniFile's RawFile checks names with TextUtils, which the android.jar stub does not run.
         mockkStatic(TextUtils::class)
         every { TextUtils.isEmpty(any()) } answers { firstArg<CharSequence?>().isNullOrEmpty() }
 
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(mockk<SourceManager>(relaxed = true))
 
-        val downloadsDir = folder.newFolder("downloads")
+        val downloadsDir = folder.resolve("downloads").apply { mkdirs() }
         val storageManager =
             mockk<StorageManager> {
                 every { getDownloadsDirectory() } returns UniFile.fromFile(downloadsDir)
@@ -70,10 +69,9 @@ class DownloadProviderTest {
         mangaDir.mkdirs()
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

@@ -15,7 +15,7 @@ import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.parser.CancellationToken
 import org.intellij.markdown.parser.MarkdownParser
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class MarkdownRenderTest {
 

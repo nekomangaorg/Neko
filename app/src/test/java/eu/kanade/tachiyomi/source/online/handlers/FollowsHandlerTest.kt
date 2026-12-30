@@ -17,24 +17,25 @@ import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.After
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.nekomanga.testing.InjektResetExtension
 import retrofit2.Response
 import timber.log.Timber
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class FollowsHandlerTest {
 
     private val authService = mockk<MangaDexAuthorizedUserService>()
     private val errors = mutableListOf<String>()
 
-    @Before
+    @BeforeEach
     fun setup() {
         Timber.plant(
             object : Timber.Tree() {
@@ -43,7 +44,6 @@ class FollowsHandlerTest {
                 }
             },
         )
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(
             mockk<NetworkServices> {
                 every { authService } returns this@FollowsHandlerTest.authService
@@ -52,10 +52,9 @@ class FollowsHandlerTest {
         coEvery { authService.updateReadingStatusForManga(MANGA_ID, any()) } returns ok()
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         Timber.uprootAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
@@ -140,7 +139,7 @@ class FollowsHandlerTest {
         coEvery { authService.removeRating(MANGA_ID) } returns httpError(404)
 
         assertTrue(FollowsHandler().updateRating(track(score = 0f)))
-        assertTrue("Expected no error log, got $errors", errors.isEmpty())
+        assertTrue(errors.isEmpty(), "Expected no error log, got $errors")
     }
 
     @Test
@@ -170,8 +169,8 @@ class FollowsHandlerTest {
 
         assertFalse(FollowsHandler().updateRating(track(score = 7f)))
         assertTrue(
-            "Expected an error log for $MANGA_ID, got $errors",
             errors.any { MANGA_ID in it },
+            "Expected an error log for $MANGA_ID, got $errors",
         )
     }
 

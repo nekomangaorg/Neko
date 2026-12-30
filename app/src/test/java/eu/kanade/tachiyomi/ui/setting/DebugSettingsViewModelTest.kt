@@ -13,36 +13,37 @@ import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
 import java.io.IOException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.R
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class DebugSettingsViewModelTest {
+
+    @JvmField
+    @RegisterExtension
+    val mainDispatcherExtension = MainDispatcherExtension(UnconfinedTestDispatcher())
 
     private val authService = mockk<MangaDexAuthorizedUserService>()
     private val followsHandler =
         mockk<FollowsHandler> { coEvery { updateFollowStatus(any(), any()) } returns true }
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(
             mockk<NetworkServices> {
                 every { authService } returns this@DebugSettingsViewModelTest.authService
@@ -50,12 +51,6 @@ class DebugSettingsViewModelTest {
         )
         Injekt.addSingleton(StatusHandler())
         Injekt.addSingleton(followsHandler)
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

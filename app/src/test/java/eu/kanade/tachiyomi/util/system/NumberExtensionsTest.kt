@@ -2,7 +2,7 @@ package eu.kanade.tachiyomi.util.system
 
 import io.kotest.matchers.shouldBe
 import java.util.Locale
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class NumberExtensionsTest {
 
