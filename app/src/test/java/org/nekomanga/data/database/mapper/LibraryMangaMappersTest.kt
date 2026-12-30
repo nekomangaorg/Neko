@@ -219,6 +219,28 @@ class LibraryMangaMappersTest {
     }
 
     @Test
+    fun `given a blocked uploader when mapping then only their chapters without a group are left out`() {
+        // Given
+        val raw =
+            createLibraryMangaRaw(
+                unread = "Group A [;] BlockedUser [-] 4 [.] No Group [;] BlockedUser [-] 2",
+                hasRead = "Group A [;] BlockedUser [-] 3 [.] No Group [;] BlockedUser [-] 1",
+            )
+
+        // When
+        val result =
+            raw.toLibraryManga(
+                blockedGroups = emptySet(),
+                blockedUploaders = setOf("BlockedUser"),
+                scanlatorFilterOption = ScanlatorFilterOption.ALL,
+            )
+
+        // Then
+        result.unread shouldBe 4
+        result.read shouldBe 3
+    }
+
+    @Test
     fun `given LibraryMangaRaw with year and null year when mapped to LibraryManga then year is preserved`() {
         // Given
         val rawWithYear = createLibraryMangaRaw(unread = "", hasRead = "", year = 2019)
