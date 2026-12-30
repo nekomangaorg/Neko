@@ -4,8 +4,13 @@ import com.android.build.gradle.BasePlugin
 import com.ncorti.ktfmt.gradle.tasks.KtfmtCheckTask
 import com.ncorti.ktfmt.gradle.tasks.KtfmtFormatTask
 import io.gitlab.arturbosch.detekt.Detekt
+import io.gitlab.arturbosch.detekt.DetektCreateBaselineTask
 import io.gitlab.arturbosch.detekt.DetektPlugin
+import io.gitlab.arturbosch.detekt.extensions.DetektExtension
+import javax.inject.Inject
+import org.gradle.api.file.FileCollection
 import org.gradle.api.tasks.testing.logging.TestLogEvent
+import org.gradle.process.ExecOperations
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
@@ -21,7 +26,20 @@ plugins {
   alias(kotlinx.plugins.serialization) apply false
   alias(libs.plugins.firebase) apply false
   alias(libs.plugins.ktfmt)
-  alias(libs.plugins.detekt)
+  alias(libs.plugins.detekt) apply false
+}
+
+interface DetektExecService {
+  @get:Inject val execOperations: ExecOperations
+
+  fun runCli(detektClasspath: FileCollection, cliArgs: List<String>) {
+    execOperations.javaexec {
+      classpath = detektClasspath
+      mainClass.set("io.gitlab.arturbosch.detekt.cli.Main")
+      jvmArgs("-Djava.version=21")
+      args = cliArgs
+    }
+  }
 }
 
 subprojects {
@@ -53,12 +71,92 @@ subprojects {
   }
 
   plugins.withType<DetektPlugin> {
+    val baselineName = project.path.removePrefix(":").replace(':', '-')
+    val baselineFile =
+        rootProject.layout.projectDirectory.file("config/detekt/baseline-$baselineName.xml").asFile
+    val configFile = rootProject.layout.projectDirectory.file("config/detekt/detekt.yml").asFile
+    val srcDir = project.layout.projectDirectory.dir("src").asFile
+    extensions.configure<DetektExtension> {
+      buildUponDefaultConfig = true
+      config.setFrom(configFile)
+      baseline = baselineFile
+    }
+    val isJdk25OrHigher = JavaVersion.current().majorVersion.toInt() >= 25
+    val detektService = if (isJdk25OrHigher) objects.newInstance<DetektExecService>() else null
     tasks.withType<Detekt>().configureEach {
+      jvmTarget = "17"
       reports {
         html.required.set(true)
         xml.required.set(true)
         txt.required.set(true)
         sarif.required.set(true)
+      }
+      if (detektService != null) {
+        // Detekt 1.23.8 embeds Kotlin 2.0.x intellij-core whose JavaVersion.parse() rejects JDK
+        // 25+.
+        // Run detekt-cli in a forked child JVM so the Gradle daemon is never mutated.
+        actions.clear()
+        doLast(
+            Action<Task> {
+              val detektTask = this as Detekt
+              if (!srcDir.exists()) return@Action
+              val cliArgs = buildList {
+                add("--config")
+                add(configFile.absolutePath)
+                if (baselineFile.exists()) {
+                  add("--baseline")
+                  add(baselineFile.absolutePath)
+                }
+                add("--build-upon-default-config")
+                add("--jvm-target")
+                add("17")
+                add("--input")
+                add(srcDir.absolutePath)
+                detektTask.reports.html.outputLocation.orNull?.asFile?.let {
+                  add("--report")
+                  add("html:${it.absolutePath}")
+                }
+                detektTask.reports.xml.outputLocation.orNull?.asFile?.let {
+                  add("--report")
+                  add("xml:${it.absolutePath}")
+                }
+                detektTask.reports.txt.outputLocation.orNull?.asFile?.let {
+                  add("--report")
+                  add("txt:${it.absolutePath}")
+                }
+                detektTask.reports.sarif.outputLocation.orNull?.asFile?.let {
+                  add("--report")
+                  add("sarif:${it.absolutePath}")
+                }
+              }
+              detektService.runCli(detektTask.detektClasspath, cliArgs)
+            },
+        )
+      }
+    }
+    tasks.withType<DetektCreateBaselineTask>().configureEach {
+      jvmTarget = "17"
+      if (detektService != null) {
+        actions.clear()
+        doLast(
+            Action<Task> {
+              val baselineTask = this as DetektCreateBaselineTask
+              if (!srcDir.exists()) return@Action
+              val cliArgs = buildList {
+                add("--create-baseline")
+                add("--config")
+                add(configFile.absolutePath)
+                add("--baseline")
+                add(baselineFile.absolutePath)
+                add("--build-upon-default-config")
+                add("--jvm-target")
+                add("17")
+                add("--input")
+                add(srcDir.absolutePath)
+              }
+              detektService.runCli(baselineTask.detektClasspath, cliArgs)
+            },
+        )
       }
     }
   }

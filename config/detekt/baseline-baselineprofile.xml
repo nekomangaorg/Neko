@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>TooGenericExceptionThrown:BaselineProfileGenerator.kt$BaselineProfileGenerator$throw RuntimeException( "Main screen (Library/Feed/Browse) failed to load on startup", )</ID>
+    <ID>TooGenericExceptionThrown:BaselineProfileGenerator.kt$BaselineProfileGenerator$throw RuntimeException("App failed to launch for baseline profile generation")</ID>
+    <ID>TooGenericExceptionThrown:BaselineProfileGenerator.kt$throw RuntimeException("Could not find element to click: $by")</ID>
+  </CurrentIssues>
+</SmellBaseline>
