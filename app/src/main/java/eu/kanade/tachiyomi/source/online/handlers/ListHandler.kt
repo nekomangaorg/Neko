@@ -60,19 +60,9 @@ class ListHandler {
                             ),
                         )
                     false -> {
-                        val mangaIds =
-                            when (allMangaIds.size < MdConstants.Limits.manga) {
-                                true -> allMangaIds
-                                false -> {
-
-                                    val initial = MdUtil.getMangaListOffset(page)
-                                    val potentialMax =
-                                        MdUtil.getMangaListOffset(page) + MdConstants.Limits.manga
-                                    val end = min(potentialMax, allMangaIds.size - 1)
-
-                                    allMangaIds.subList(initial, end)
-                                }
-                            }
+                        val start = MdUtil.getMangaListOffset(page)
+                        val end = min(start + MdConstants.Limits.manga, allMangaIds.size)
+                        val mangaIds = allMangaIds.subList(start, end)
 
                         val enabledContentRatings =
                             mangaDexPreferences.visibleContentRatings().get()
@@ -106,9 +96,7 @@ class ListHandler {
                                             mangaListDto.data
                                                 .map { it.toSourceManga(coverQuality) }
                                                 .toList(),
-                                        hasNextPage =
-                                            (mangaListDto.limit + mangaListDto.offset) <
-                                                listDto.data.relationships.size,
+                                        hasNextPage = end < allMangaIds.size,
                                     ),
                                 )
                             }
