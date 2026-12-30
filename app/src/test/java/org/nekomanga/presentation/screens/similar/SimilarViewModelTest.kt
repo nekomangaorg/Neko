@@ -1,8 +1,10 @@
 package org.nekomanga.presentation.screens.similar
 
+import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.maps.shouldBeEmpty
+import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -10,6 +12,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -34,6 +37,7 @@ import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.similar.SimilarMangaGroup
 import org.nekomanga.domain.similar.SimilarMangaGroupType
+import org.nekomanga.presentation.screens.browse.LibraryEntryVisibility
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.manga.MangaUseCases
 import tachiyomi.core.preference.Preference
@@ -55,6 +59,8 @@ class SimilarViewModelTest {
     private lateinit var mockCategoryRepository: CategoryRepository
     private lateinit var mockMangaUseCases: MangaUseCases
 
+    private val libraryIds = mutableSetOf<Long>()
+
     private fun <T> mockPreference(defaultValue: T): Preference<T> {
         val pref = mockk<Preference<T>>()
         every { pref.get() } returns defaultValue
@@ -72,6 +78,34 @@ class SimilarViewModelTest {
             userTitle = "",
         )
     }
+
+    /** The manga has one related title. */
+    private fun answerWithRelated(title: DisplayManga) {
+        coEvery { mockSimilarMangaRepository.fetchSimilar("manga-uuid-123", false) } returns
+            listOf(SimilarMangaGroup(SimilarMangaGroupType.Related, listOf(title)))
+    }
+
+    /** A read of titles gets their data at its start, and then waits for [answer]. */
+    private fun answerLibraryReads(
+        answer: CompletableDeferred<Unit> = CompletableDeferred(Unit),
+    ) {
+        coEvery { mockMangaRepository.getMangaByIds(any()) } coAnswers
+            {
+                val rows =
+                    firstArg<List<Long>>().map { mangaId ->
+                        Manga.create("/manga/$mangaId", "Title $mangaId").apply {
+                            id = mangaId
+                            favorite = mangaId in libraryIds
+                            thumbnail_url = "new cover"
+                        }
+                    }
+                answer.await()
+                rows
+            }
+    }
+
+    private val SimilarViewModel.relatedTitle: DisplayManga?
+        get() = similarScreenState.value.filteredDisplayManga[R.string.related_type]?.single()
 
     @Before
     fun setup() {
@@ -196,4 +230,67 @@ class SimilarViewModelTest {
         viewModel.similarScreenState.value.allDisplayManga.shouldBeEmpty()
         assertFalse(viewModel.similarScreenState.value.isRefreshing)
     }
+
+    @Test
+    fun `given all titles are in the library when library titles are hidden then has no group`() =
+        runTest {
+            // Given
+            answerWithRelated(displayManga(1L, "Related").copy(inLibrary = true))
+            every { mockPreferences.browseDisplayMode() } returns
+                mockPreference(LibraryEntryVisibility.SHOW_NOT_IN_LIBRARY)
+
+            // When
+            val viewModel = SimilarViewModel("manga-uuid-123")
+            advanceUntilIdle()
+
+            // Then
+            viewModel.similarScreenState.value.filteredDisplayManga.shouldBeEmpty()
+        }
+
+    @Test
+    fun `given a title changed on its own screen when the user returns then shows the changes`() =
+        runTest {
+            // Given
+            answerWithRelated(displayManga(1L, "Related"))
+            val viewModel = SimilarViewModel("manga-uuid-123")
+            advanceUntilIdle()
+            libraryIds += 1L
+            answerLibraryReads()
+
+            // When
+            viewModel.updateMangaForChanges()
+            advanceUntilIdle()
+
+            // Then
+            viewModel.relatedTitle?.inLibrary shouldBe true
+            viewModel.relatedTitle?.currentArtwork?.originalCover shouldBe "new cover"
+        }
+
+    @Test
+    fun `given titles are read from the library when the user adds one then shows it as added`() =
+        runTest {
+            // Given
+            answerWithRelated(displayManga(1L, "Related"))
+            coEvery { mockMangaUseCases.toggleMangaFavorite(1L, any(), any()) } answers
+                {
+                    libraryIds += 1L
+                    true
+                }
+            val viewModel = SimilarViewModel("manga-uuid-123")
+            advanceUntilIdle()
+            val libraryRead = CompletableDeferred<Unit>()
+            answerLibraryReads(libraryRead)
+            viewModel.updateMangaForChanges()
+            advanceUntilIdle()
+
+            // When
+            viewModel.toggleFavorite(1L, emptyList())
+            advanceUntilIdle()
+            libraryRead.complete(Unit)
+            advanceUntilIdle()
+
+            // Then
+            viewModel.relatedTitle?.inLibrary shouldBe true
+            viewModel.relatedTitle?.currentArtwork?.originalCover shouldBe "new cover"
+        }
 }
