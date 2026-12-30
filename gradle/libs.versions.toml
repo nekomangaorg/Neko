@@ -1,6 +1,6 @@
 [versions]
 aboutlibVersion = "15.3.0"
-asmVersion = "9.9"
+asmVersion = "9.11.1"
 cascadeComposeVersion = "2.3.0"
 cascadeVersion = "2.3.0"
 coilVersion = "3.7.0"
