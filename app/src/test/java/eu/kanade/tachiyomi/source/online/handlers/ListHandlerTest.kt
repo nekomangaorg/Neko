@@ -31,7 +31,7 @@ import uy.kohesive.injekt.registry.default.DefaultRegistrar
 class ListHandlerTest {
 
     /** The number of titles in the list. */
-    private var total = 0
+    @Volatile private var total = 0
 
     /** The path of every request. */
     private val requests = CopyOnWriteArrayList<String>()
@@ -111,6 +111,26 @@ class ListHandlerTest {
             listOf(LIST_PATH, MdConstants.Api.manga, LIST_PATH, MdConstants.Api.manga),
             requests,
         )
+    }
+
+    @Test
+    fun `an empty list has no titles and sends no search`() = runTest {
+        total = 0
+
+        assertEmptyLastPage(ListHandler().retrieveMangaFromList(LIST_ID, 1))
+    }
+
+    @Test
+    fun `a page after the last one has no titles and sends no search`() = runTest {
+        total = 20
+
+        assertEmptyLastPage(ListHandler().retrieveMangaFromList(LIST_ID, 2))
+    }
+
+    private fun assertEmptyLastPage(page: Result<ListResults, ResultError>) {
+        assertEquals(emptyList<String>(), page.titles())
+        assertEquals(false, page.get()?.hasNextPage)
+        assertEquals(listOf(LIST_PATH), requests)
     }
 
     private fun titlesOfList() = List(total) { "Title $it" }.sorted()
