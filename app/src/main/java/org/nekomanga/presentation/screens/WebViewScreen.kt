@@ -39,13 +39,12 @@ import org.nekomanga.presentation.screens.webview.WebviewTopBar
 import tachiyomi.core.util.system.WebViewUtil
 import tachiyomi.core.util.system.secureShouldInterceptRequest
 import tachiyomi.core.util.system.setDefaultSettings
-import tachiyomi.core.util.system.shouldOverrideUrlLoading
 
 @Composable
 fun WebViewScreen(
     title: String,
     url: String,
-    headers: Map<String, String> = emptyMap(),
+    userAgent: String = WebViewUtil.getDefaultUserAgent(),
     onBackPressed: () -> Unit,
 ) {
 
@@ -61,7 +60,7 @@ fun WebViewScreen(
     WebViewWrapper(
         title = title,
         url = url,
-        headers = headers,
+        userAgent = userAgent,
         onShare = { url ->
             val intent =
                 Intent(Intent.ACTION_SEND).apply {
@@ -89,7 +88,7 @@ fun WebViewScreen(
 fun WebViewWrapper(
     title: String,
     url: String,
-    headers: Map<String, String> = emptyMap(),
+    userAgent: String,
     onShare: (String) -> Unit,
     onOpenInBrowser: (String) -> Unit,
     canOpenInApp: (String) -> Boolean,
@@ -155,15 +154,6 @@ fun WebViewWrapper(
                         request: WebResourceRequest?,
                     ): WebResourceResponse? = secureShouldInterceptRequest(request)
 
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView?,
-                        request: WebResourceRequest?,
-                    ): Boolean {
-                        if (!shouldOverrideUrlLoading(request))
-                            request?.let { view?.loadUrl(it.url.toString(), headers) }
-                        return super.shouldOverrideUrlLoading(view, request)
-                    }
-
                     // Android closes the app when a WebView does not handle this
                     override fun onRenderProcessGone(
                         view: WebView,
@@ -179,23 +169,7 @@ fun WebViewWrapper(
                 state = state,
                 modifier = Modifier.fillMaxSize(),
                 navigator = navigator,
-                onCreated = { webView ->
-                    webView.setDefaultSettings()
-
-                    // Debug mode (chrome://inspect/#devices)
-                    if (
-                        BuildConfig.DEBUG &&
-                            0 != context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE
-                    ) {
-                        WebView.setWebContentsDebuggingEnabled(true)
-                    }
-
-                    val userAgent =
-                        headers.entries
-                            .firstOrNull { it.key.equals("user-agent", ignoreCase = true) }
-                            ?.value ?: WebViewUtil.getDefaultUserAgent()
-                    webView.settings.userAgentString = userAgent
-                },
+                onCreated = { webView -> webView.applySettings(userAgent) },
                 client = webClient,
                 onDispose = { webview ->
                     runCatching { CookieManager.getInstance().flush() }
@@ -204,4 +178,17 @@ fun WebViewWrapper(
             )
         }
     }
+}
+
+private fun WebView.applySettings(userAgent: String) {
+    setDefaultSettings()
+
+    // Debug mode (chrome://inspect/#devices)
+    if (
+        BuildConfig.DEBUG && 0 != context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE
+    ) {
+        WebView.setWebContentsDebuggingEnabled(true)
+    }
+
+    settings.userAgentString = userAgent
 }

@@ -8,14 +8,15 @@ import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.common.net.HttpHeaders
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.source.SourceManager
-import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.security.SecureActivityDelegate
 import eu.kanade.tachiyomi.util.system.setThemeByPref
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.nekomanga.R
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.presentation.screens.WebViewScreen
@@ -55,8 +56,7 @@ open class WebViewActivity : AppCompatActivity() {
 
         val url = extras.getString(URL_KEY) ?: return
 
-        val source = sourceManager.get(extras.getLong(SOURCE_KEY)) as? HttpSource ?: return
-        val headers = source.headers.toMultimap().mapValues { it.value.getOrNull(0) ?: "" }
+        val userAgent = userAgentFor(url, sourceManager.mangaDex.headers[HttpHeaders.USER_AGENT])
 
         setContent {
             NekoTheme(
@@ -70,7 +70,7 @@ open class WebViewActivity : AppCompatActivity() {
                 WebViewScreen(
                     title = title.toString(),
                     url = url,
-                    headers = headers,
+                    userAgent = userAgent,
                     onBackPressed = { finish() },
                 )
             }
@@ -78,17 +78,22 @@ open class WebViewActivity : AppCompatActivity() {
     }
 
     companion object {
-        const val SOURCE_KEY = "source_key"
         const val URL_KEY = "url_key"
         const val TITLE_KEY = "title_key"
 
-        fun newIntent(context: Context, sourceId: Long, url: String, title: String?): Intent {
-            val intent = Intent(context, WebViewActivity::class.java)
-            intent.putExtra(SOURCE_KEY, sourceId)
-            intent.putExtra(URL_KEY, url)
-            intent.putExtra(TITLE_KEY, title)
-            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            return intent
+        private const val MANGADEX_HOST = "mangadex.org"
+
+        /**
+         * Returns the user agent for the page at [url]. MangaDex lets [mangaDexUserAgent] pass, but
+         * asks a browser for a check first. Other sites get the user agent that the merged sources
+         * behind Cloudflare send. With another one, Cloudflare can refuse the clearance cookie from
+         * this page.
+         */
+        internal fun userAgentFor(url: String, mangaDexUserAgent: String?): String {
+            val host = url.toHttpUrlOrNull()?.host.orEmpty()
+            val isMangaDex = host == MANGADEX_HOST || host.endsWith(".$MANGADEX_HOST")
+
+            return mangaDexUserAgent?.takeIf { isMangaDex } ?: WebViewUtil.getDefaultUserAgent()
         }
 
         fun newIntent(context: Context, url: String, title: String?): Intent {
