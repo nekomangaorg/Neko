@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -125,6 +126,7 @@ constructor(
      */
     private val updatesMutex = Mutex()
     private val historyMutex = Mutex()
+    private val summaryMutex = Mutex()
 
     private val updatesPaginator =
         DefaultPaginator(
@@ -248,7 +250,14 @@ constructor(
             .filter { it != null && it != LibraryUpdateJob.STARTING_UPDATE_SOURCE }
             // One refresh covers all manga that were updated while the last refresh was running.
             .conflate()
-            .onEach { withIOContext { reloadUpdatesPages() } }
+            .onEach {
+                withIOContext {
+                    reloadUpdatesPages()
+                    if (_feedScreenState.value.feedScreenType == FeedScreenType.Summary) {
+                        reloadSummary()
+                    }
+                }
+            }
             .launchIn(viewModelScope)
         viewModelScope.launchIO {
             val downloads =
@@ -537,35 +546,44 @@ constructor(
     }
 
     fun loadSummaryPage() {
-        viewModelScope.launchIO {
-            feedRepository.getSummaryUpdatesList().onOk { list ->
-                _summaryScreenPagingState.update { state ->
-                    state.copy(
-                        updatesFeedMangaList = list.toFeedMangaList(),
-                        updatingUpdates = false,
-                    )
-                }
-            }
-        }
+        viewModelScope.launchIO { reloadSummary() }
+    }
 
-        viewModelScope.launchIO {
-            feedRepository.getSummaryContinueReadingList().onOk { list ->
-                _summaryScreenPagingState.update { state ->
-                    state.copy(
-                        continueReadingList = list.toFeedMangaList(),
-                        updatingContinueReading = false,
-                    )
+    /** Reads the lists of the Summary again. Each one shows as soon as it is there. */
+    private suspend fun reloadSummary() {
+        summaryMutex.withLock {
+            coroutineScope {
+                launch {
+                    feedRepository.getSummaryUpdatesList().onOk { list ->
+                        _summaryScreenPagingState.update { state ->
+                            state.copy(
+                                updatesFeedMangaList = list.toFeedMangaList(),
+                                updatingUpdates = false,
+                            )
+                        }
+                    }
                 }
-            }
-        }
 
-        viewModelScope.launchIO {
-            feedRepository.getSummaryNewlyAddedList().onOk { list ->
-                _summaryScreenPagingState.update { state ->
-                    state.copy(
-                        newlyAddedFeedMangaList = list.toFeedMangaList(),
-                        updatingNewlyAdded = false,
-                    )
+                launch {
+                    feedRepository.getSummaryContinueReadingList().onOk { list ->
+                        _summaryScreenPagingState.update { state ->
+                            state.copy(
+                                continueReadingList = list.toFeedMangaList(),
+                                updatingContinueReading = false,
+                            )
+                        }
+                    }
+                }
+
+                launch {
+                    feedRepository.getSummaryNewlyAddedList().onOk { list ->
+                        _summaryScreenPagingState.update { state ->
+                            state.copy(
+                                newlyAddedFeedMangaList = list.toFeedMangaList(),
+                                updatingNewlyAdded = false,
+                            )
+                        }
+                    }
                 }
             }
         }
