@@ -191,11 +191,10 @@ suspend fun syncChaptersWithSource(
             }
     }
 
-    val sourceChapters = finalRawSourceChapters.mapIndexed { i, sChapter ->
+    val sourceChapters = finalRawSourceChapters.map { sChapter ->
         Chapter.create().apply {
             copyFrom(sChapter)
             manga_id = manga.id
-            source_order = i
         }
     }
 
@@ -203,10 +202,25 @@ suspend fun syncChaptersWithSource(
     val dbChaptersByUrl = dbChapters.associateBy { it.url }
     val sourceChaptersByUrl = sourceChapters.associateBy { it.url }
 
-    // If merged source had an error, we need to get them from the db so the smart order is kept
+    // If merged source had an error, we need to get them from the db so both orders are kept
     val allChapters = sourceChapters.toMutableList()
     if (preserveMissingMergedChapters)
-        allChapters += dbChapters.filter { it.isMergedChapter() && it.url !in sourceChaptersByUrl }
+        allChapters +=
+            dbChapters
+                .filter { it.isMergedChapter() && it.url !in sourceChaptersByUrl }
+                .sortedBy { it.smart_order }
+    // A library update passes the newest chapter first, the manga page the oldest one. The chapter
+    // list and the reader expect the oldest chapter at 0, and MangaDex first for the same number.
+    // Chapters without a number, such as Komga's, are newest first in both lists.
+    allChapters
+        .sortedWith(
+            compareByDescending<Chapter> { getChapterNum(it) }
+                .thenByDescending {
+                    if (it.isMergedChapter() || it.isLocalSource()) it.scanlator else null
+                },
+        )
+        .asReversed()
+        .forEachIndexed { i, chapter -> chapter.source_order = i }
     val sortedChapters = reorderChapters(allChapters)
     val (mergeErrorDbChapters, finalChapters) =
         sortedChapters
@@ -229,11 +243,12 @@ suspend fun syncChaptersWithSource(
     val toAdd = mutableListOf<Chapter>()
 
     // Chapters whose metadata have changed.
-    // This includes the smart order changes when there is a merged source error.
+    // This includes the changes of both orders when there is a merged source error.
     val toChange =
         mergeErrorDbChapters
             .map { chapter ->
                 val dbChapter = dbChaptersByUrl[chapter.url]!!
+                dbChapter.source_order = chapter.source_order
                 dbChapter.smart_order = chapter.smart_order
                 dbChapter
             }
