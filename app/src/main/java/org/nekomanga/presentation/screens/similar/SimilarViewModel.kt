@@ -6,15 +6,16 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.util.category.CategoryUtil
+import eu.kanade.tachiyomi.util.manga.resyncDisplayManga
 import eu.kanade.tachiyomi.util.system.launchIO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import org.nekomanga.R
-import org.nekomanga.constants.MdConstants
 import org.nekomanga.core.preferences.observeAndUpdate
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.MangaRepository
@@ -157,19 +158,19 @@ class SimilarViewModel(val mangaUUID: String) : ViewModel() {
                     }
                     .toList()
             }
-            .toMap()
+            .filterValues { it.isNotEmpty() }
     }
 
     private fun updateDisplayManga(mangaId: Long, favorite: Boolean) {
         viewModelScope.launch {
-            val currentAll = _similarScreenState.value.allDisplayManga
-            val updatedAll = currentAll.mapValues { (_, list) ->
-                list.map { manga ->
-                    if (manga.mangaId == mangaId) manga.copy(inLibrary = favorite) else manga
-                }
-            }
-
             _similarScreenState.update {
+                val updatedAll =
+                    it.allDisplayManga.mapValues { (_, list) ->
+                        list.map { manga ->
+                            if (manga.mangaId == mangaId) manga.copy(inLibrary = favorite)
+                            else manga
+                        }
+                    }
                 it.copy(
                     allDisplayManga = updatedAll,
                     filteredDisplayManga = updatedAll.filterByVisibility(preferences),
@@ -192,48 +193,28 @@ class SimilarViewModel(val mangaUUID: String) : ViewModel() {
         preferences.browseAsList().set(!similarScreenState.value.isList)
     }
 
-    fun updateCovers() {
+    /** Reads the titles from the library again. */
+    fun updateMangaForChanges() {
         viewModelScope.launchIO {
-            val allMangaIds =
-                _similarScreenState.value.allDisplayManga.values
-                    .asSequence()
-                    .flatten()
-                    .map { it.mangaId }
-                    .distinct()
-                    .toList()
+            do {
+                val oldGroups = _similarScreenState.value.allDisplayManga
+                if (oldGroups.isEmpty()) return@launchIO
 
-            if (allMangaIds.isEmpty()) return@launchIO
-
-            val fetchedMangas =
-                allMangaIds
-                    .chunked(900)
-                    .flatMap { chunk -> mangaRepository.getMangaByIds(chunk) }
-                    .associateBy { it.id }
-
-            val newDisplayManga =
-                _similarScreenState.value.allDisplayManga.mapValues { (_, list) ->
-                    list.map { manga ->
-                        val dbManga = fetchedMangas[manga.mangaId]
-                        if (dbManga != null) {
-                            manga.copy(
-                                currentArtwork =
-                                    manga.currentArtwork.copy(
-                                        cover = dbManga.user_cover ?: "",
-                                        originalCover =
-                                            dbManga.thumbnail_url ?: MdConstants.noCoverUrl,
-                                    ),
-                            )
-                        } else {
-                            manga
-                        }
-                    }
+                val mangaIds = oldGroups.values.flatten().map { it.mangaId }.distinct()
+                val existingMangas = mangaRepository.getMangaByIds(mangaIds).associateBy { it.id }
+                val newGroups = oldGroups.mapValues { (_, list) ->
+                    list.resyncDisplayManga(existingMangas)
                 }
-            _similarScreenState.update {
-                it.copy(
-                    allDisplayManga = newDisplayManga,
-                    filteredDisplayManga = newDisplayManga.filterByVisibility(preferences),
-                )
-            }
+                // Groups that changed meanwhile, for example by a refresh, are read again
+                val newState = _similarScreenState.updateAndGet {
+                    if (it.allDisplayManga === oldGroups)
+                        it.copy(
+                            allDisplayManga = newGroups,
+                            filteredDisplayManga = newGroups.filterByVisibility(preferences),
+                        )
+                    else it
+                }
+            } while (newState.allDisplayManga !== newGroups)
         }
     }
 
