@@ -10,9 +10,11 @@ import android.webkit.WebView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
 import okhttp3.Cookie
-import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
@@ -31,6 +33,9 @@ class CloudflareInterceptor(
 
     private val executor = ContextCompat.getMainExecutor(context)
 
+    /** The check that runs now for each host. Its result says if the check was passed. */
+    private val runningChecks = ConcurrentHashMap<String, FutureTask<Boolean>>()
+
     override fun shouldIntercept(response: Response): Boolean {
         // Check if Cloudflare anti-bot is on
         // Checking the cf-mitigated header is the official way to detect a Cloudflare challenge:
@@ -46,9 +51,8 @@ class CloudflareInterceptor(
     ): Response {
         try {
             response.close()
-            cookieManager.remove(request.url, COOKIE_NAMES, 0)
-            val oldCookie = cookieManager.get(request.url).firstOrNull { it.name == "cf_clearance" }
-            resolveWithWebView(request, oldCookie)
+            // Throw exception if we failed to bypass Cloudflare
+            if (!passCheck(request, response)) throw CloudflareBypassException()
 
             return chain.proceed(request)
         }
@@ -62,8 +66,41 @@ class CloudflareInterceptor(
         }
     }
 
+    /**
+     * Passes the check that [refusal] asks for, and returns if that worked. Only one check runs at
+     * a time for each host. Requests that meet it at the same time wait for it and share its
+     * result.
+     */
+    private fun passCheck(request: Request, refusal: Response): Boolean {
+        val host = request.url.host
+        val check = FutureTask { hasNewClearance(refusal) || resolveWithWebView(request) }
+        val runningCheck = runningChecks.putIfAbsent(host, check)
+        if (runningCheck == null) {
+            check.run()
+            runningChecks.remove(host)
+        }
+
+        return (runningCheck ?: check).get()
+    }
+
+    /** Returns if a check was passed after the request that got [refusal] was sent. */
+    private fun hasNewClearance(refusal: Response): Boolean {
+        val sentRequest = refusal.networkResponse?.request ?: return false
+        val clearance = getClearance(sentRequest.url)
+
+        return clearance != null &&
+            "${clearance.name}=${clearance.value}" !in sentRequest.header("Cookie").orEmpty()
+    }
+
+    private fun getClearance(url: HttpUrl): Cookie? {
+        return cookieManager.get(url).firstOrNull { it.name in COOKIE_NAMES }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
-    private fun resolveWithWebView(originalRequest: Request, oldCookie: Cookie?) {
+    private fun resolveWithWebView(originalRequest: Request): Boolean {
+        cookieManager.remove(originalRequest.url, COOKIE_NAMES, 0)
+        val oldCookie = getClearance(originalRequest.url)
+
         // We need to lock this thread until the WebView finds the challenge solution url, because
         // OkHttp doesn't support asynchronous interceptors.
         val latch = CountDownLatch(1)
@@ -71,11 +108,13 @@ class CloudflareInterceptor(
         var webview: WebView? = null
 
         var challengeFound = false
-        var cloudflareBypassed = false
-        var isWebViewOutdated = false
 
         val origRequestUrl = originalRequest.url.toString()
         val headers = parseHeaders(originalRequest.headers)
+
+        fun isCloudFlareBypassed(): Boolean {
+            return getClearance(originalRequest.url).let { it != null && it != oldCookie }
+        }
 
         executor.execute {
             val wv = createWebView(originalRequest).also { webview = it }
@@ -96,15 +135,7 @@ class CloudflareInterceptor(
                 object : SecureWebViewClient() {
 
                     override fun onPageFinished(view: WebView, url: String) {
-                        fun isCloudFlareBypassed(): Boolean {
-                            return cookieManager
-                                .get(origRequestUrl.toHttpUrl())
-                                .firstOrNull { it.name == "cf_clearance" }
-                                .let { it != null && it != oldCookie }
-                        }
-
                         if (isCloudFlareBypassed()) {
-                            cloudflareBypassed = true
                             latch.countDown()
                         }
 
@@ -164,9 +195,14 @@ class CloudflareInterceptor(
 
         latch.awaitFor30Seconds()
 
+        // The page behind a passed check can be an error, for example when the address only takes
+        // POST requests. So only the cookie tells if the check was passed.
+        val cloudflareBypassed = isCloudFlareBypassed()
+
         executor.execute {
-            if (!cloudflareBypassed) {
-                isWebViewOutdated = webview?.isOutdated() == true
+            // Prompt user to update WebView if it seems too outdated
+            if (!cloudflareBypassed && webview?.isOutdated() == true) {
+                context.toast(R.string.information_webview_outdated, Toast.LENGTH_LONG)
             }
 
             webview?.run {
@@ -175,15 +211,7 @@ class CloudflareInterceptor(
             }
         }
 
-        // Throw exception if we failed to bypass Cloudflare
-        if (!cloudflareBypassed) {
-            // Prompt user to update WebView if it seems too outdated
-            if (isWebViewOutdated) {
-                context.toast(R.string.information_webview_outdated, Toast.LENGTH_LONG)
-            }
-
-            throw CloudflareBypassException()
-        }
+        return cloudflareBypassed
     }
 }
 
