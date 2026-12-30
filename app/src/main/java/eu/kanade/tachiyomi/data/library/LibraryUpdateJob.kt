@@ -47,6 +47,7 @@ import eu.kanade.tachiyomi.source.online.handlers.StatusHandler
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import eu.kanade.tachiyomi.source.online.utils.MdUtil
 import eu.kanade.tachiyomi.util.chapter.ChapterUtil
+import eu.kanade.tachiyomi.util.chapter.addEndMark
 import eu.kanade.tachiyomi.util.chapter.getChapterNum
 import eu.kanade.tachiyomi.util.chapter.mergeSorted
 import eu.kanade.tachiyomi.util.chapter.syncChaptersWithSource
@@ -413,22 +414,7 @@ class LibraryUpdateJob(private val context: Context, workerParameters: WorkerPar
                                                     "Merged Chapter --${mergeManga.mergeType}-- ${it.message(context)}"
                                             }
                                             .getOrElse { emptyList() }
-                                            .map { (sChapter, status) ->
-                                                val sameVolume =
-                                                    sChapter.vol == "" ||
-                                                        manga.last_volume_number == null ||
-                                                        sChapter.vol ==
-                                                            manga.last_volume_number.toString()
-                                                if (
-                                                    manga.last_chapter_number != null &&
-                                                        sChapter.chapter_number ==
-                                                            manga.last_chapter_number?.toFloat() &&
-                                                        sameVolume
-                                                ) {
-                                                    sChapter.name += " [END]"
-                                                }
-                                                sChapter to status
-                                            }
+                                            .onEach { (sChapter, _) -> sChapter.addEndMark(manga) }
                                     }
                                 }
                             }

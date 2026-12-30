@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.util.chapter
 
+import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import org.nekomanga.domain.chapter.ChapterItem
@@ -26,6 +28,47 @@ class ChapterExtensionsTest {
         val missing = list.getMissingChapters()
         missing.count shouldBe ""
         missing.estimatedChapters shouldBe ""
+    }
+
+    @Test
+    fun `Last chapter number gets the end mark in the last volume only`() {
+        nameWithEndMark(volume = "2", lastVolume = 2) shouldBe "Ch.5 [END]"
+        nameWithEndMark(volume = "1", lastVolume = 2) shouldBe "Ch.5"
+        nameWithEndMark(volume = "1.5", lastVolume = 2) shouldBe "Ch.5"
+    }
+
+    @Test
+    fun `MangaBall volume with its prefix is compared by number`() {
+        nameWithEndMark(volume = "Vol.2", lastVolume = 2) shouldBe "Ch.5 [END]"
+        nameWithEndMark(volume = "Vol.1", lastVolume = 2) shouldBe "Ch.5"
+    }
+
+    @Test
+    fun `Last chapter gets the end mark when one of the volumes is unknown`() {
+        nameWithEndMark(volume = "", lastVolume = 2) shouldBe "Ch.5 [END]"
+        nameWithEndMark(volume = "1", lastVolume = null) shouldBe "Ch.5 [END]"
+    }
+
+    @Test
+    fun `Chapter that is not the last one gets no end mark`() {
+        nameWithEndMark(volume = "2", lastVolume = 2, lastChapter = 6) shouldBe "Ch.5"
+        nameWithEndMark(volume = "2", lastVolume = 2, lastChapter = null) shouldBe "Ch.5"
+    }
+
+    private fun nameWithEndMark(volume: String, lastVolume: Int?, lastChapter: Int? = 5): String {
+        val manga =
+            SManga.create().apply {
+                last_volume_number = lastVolume
+                last_chapter_number = lastChapter
+            }
+        val chapter =
+            SChapter.create().apply {
+                name = "Ch.5"
+                vol = volume
+                chapter_number = 5f
+            }
+        chapter.addEndMark(manga)
+        return chapter.name
     }
 
     private fun createChp(chapNum: Float, chapName: String): ChapterItem {

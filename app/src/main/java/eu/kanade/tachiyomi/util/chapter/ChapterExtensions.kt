@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.util.chapter
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.tachiyomi.source.model.SChapter
+import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.isLocalSource
 import eu.kanade.tachiyomi.source.model.isMergedChapter
 import kotlin.math.floor
@@ -59,6 +61,20 @@ fun List<ChapterItem>.getMissingChapters(): MissingChapterHolder {
         estimatedChapters =
             missingRanges.takeIf { it.isNotEmpty() }?.joinToString(Constants.SEPARATOR) ?: "",
     )
+}
+
+/**
+ * Adds "[END]" to the name of the last chapter of [manga]. Some titles start their chapter numbers
+ * again in each volume, so a chapter that has a volume must be in the last one.
+ */
+fun SChapter.addEndMark(manga: SManga) {
+    // MangaBall gives "Vol.3", the other sources give "3"
+    val volume = vol.removePrefix("Vol.").toFloatOrNull()
+    val lastVolume = manga.last_volume_number?.toFloat()
+    val inLastVolume = volume == null || lastVolume == null || volume == lastVolume
+    if (inLastVolume && chapter_number == manga.last_chapter_number?.toFloat()) {
+        name += " [END]"
+    }
 }
 
 /**
