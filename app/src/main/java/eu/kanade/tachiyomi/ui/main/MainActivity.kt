@@ -84,7 +84,11 @@ class MainActivity : BaseMainActivity() {
         super.onCreate(savedInstanceState)
         // When a notification started Neko, the launcher puts a second MainActivity on top. Close
         // it, so that the screen the user left shows again.
-        if (!isTaskRoot && intent.action == Intent.ACTION_MAIN) {
+        if (
+            !isTaskRoot &&
+                intent.action == Intent.ACTION_MAIN &&
+                intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+        ) {
             finish()
             return
         }

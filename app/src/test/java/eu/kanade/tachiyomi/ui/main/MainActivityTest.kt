@@ -66,6 +66,11 @@ class MainActivityTest {
     }
 
     @Test
+    fun `given an open Neko when something other than the launcher starts it then it stays open`() {
+        assertFalse(closesItself(Intent(Intent.ACTION_MAIN), isTaskRoot = false))
+    }
+
+    @Test
     fun `given an open reader when it opens its settings then they stay open`() {
         val settingsIntent = MainActivity.openReaderSettings(application)
 
