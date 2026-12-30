@@ -126,6 +126,12 @@ class MangaViewModelChapterActionsTest {
 
     @BeforeEach
     fun setUp() {
+        stubDispatchers()
+        stubFlowAndUseCases()
+        registerInjektDependencies()
+    }
+
+    private fun stubDispatchers() {
         mockkStatic(Dispatchers::class)
         every { Dispatchers.IO } returns mainDispatcherExtension.testDispatcher
         every { Dispatchers.Default } returns mainDispatcherExtension.testDispatcher
@@ -134,7 +140,9 @@ class MangaViewModelChapterActionsTest {
             {
                 CoroutineScope(mainDispatcherExtension.testDispatcher).launch(block = firstArg())
             }
+    }
 
+    private fun stubFlowAndUseCases() {
         coEvery { mangaRepository.getMangaById(MANGA_ID) } answers { mangaFlow.value }
         every { mangaRepository.observeMangaById(MANGA_ID) } returns mangaFlow
         every { chapterRepository.observeChaptersForManga(MANGA_ID) } returns chaptersFlow
@@ -166,7 +174,9 @@ class MangaViewModelChapterActionsTest {
         every { chapterUseCases.validateChapterNotBlocked(any(), any(), any(), any()) } returns true
         every { mangaUseCases.blockScanlator } returns blockScanlatorUseCase
         every { sourceManager.mangaDex } returns mangaDexSource
+    }
 
+    private fun registerInjektDependencies() {
         val trackManager: TrackManager = mockk(relaxed = true)
         every { trackManager.services } returns hashMapOf()
 

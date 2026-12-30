@@ -71,21 +71,50 @@ class ReaderViewModelChapterLinkTest {
         val sourceManager: SourceManager = mockk()
         every { sourceManager.mangaDex } returns mangaDex
         val downloadManager: DownloadManager = mockk(relaxed = true)
-        val libraryPreferences: LibraryPreferences = mockk()
-        every { libraryPreferences.enableLocalChapters() } returns preference(false)
         val mangaDexPreferences: MangaDexPreferences = mockk()
         every { mangaDexPreferences.readingSync() } returns preference(false)
         val storageManager: StorageManager = mockk(relaxed = true)
+        registerInjektDependencies(
+            sourceManager = sourceManager,
+            downloadManager = downloadManager,
+            mangaDexPreferences = mangaDexPreferences,
+            storageManager = storageManager,
+        )
+        stubRepositories()
+
+        val readerPreferences: ReaderPreferences = mockk(relaxed = true)
+        every { readerPreferences.defaultReadingMode() } returns preference(0)
+        viewModel =
+            buildViewModel(
+                sourceManager = sourceManager,
+                downloadManager = downloadManager,
+                mangaDexPreferences = mangaDexPreferences,
+                readerPreferences = readerPreferences,
+                storageManager = storageManager,
+            )
+    }
+
+    private fun registerInjektDependencies(
+        sourceManager: SourceManager,
+        downloadManager: DownloadManager,
+        mangaDexPreferences: MangaDexPreferences,
+        storageManager: StorageManager,
+    ) {
+        val libraryPreferences: LibraryPreferences = mockk()
+        every { libraryPreferences.enableLocalChapters() } returns preference(false)
+        val application: Application = mockk()
+        every { application.getString(R.string.chapter_not_found) } returns "Chapter not found"
+        every { application.getString(R.string.manga_not_found) } returns "Manga not found"
+
         Injekt.addSingleton(sourceManager)
         Injekt.addSingleton(downloadManager)
         Injekt.addSingleton(libraryPreferences)
         Injekt.addSingleton(mangaDexPreferences)
         Injekt.addSingleton(storageManager)
-        val application: Application = mockk()
-        every { application.getString(R.string.chapter_not_found) } returns "Chapter not found"
-        every { application.getString(R.string.manga_not_found) } returns "Manga not found"
         Injekt.addSingleton(application)
+    }
 
+    private fun stubRepositories() {
         mockkStatic("androidx.room.RoomDatabaseKt")
         val transaction = slot<suspend () -> Unit>()
         coEvery { appDatabase.withTransaction(capture(transaction)) } coAnswers
@@ -119,33 +148,35 @@ class ReaderViewModelChapterLinkTest {
         coEvery { mangaRepository.getMangaByUrl(manga.url) } returns manga
         // Stops the reader init right after the sync, this test is about what the sync did.
         coEvery { mangaRepository.getMangaById(MANGA_ID) } returns null
-
         coEvery { mangaDex.getMangaIdFromChapterId(LINKED_UUID) } returns MANGA_UUID
-
-        val readerPreferences: ReaderPreferences = mockk(relaxed = true)
-        every { readerPreferences.defaultReadingMode() } returns preference(0)
-
-        viewModel =
-            ReaderViewModel(
-                savedState = SavedStateHandle(),
-                appDatabase = appDatabase,
-                chapterRepository = chapterRepository,
-                historyRepository = mockk(relaxed = true),
-                readingHistoryStatRepository = mockk<ReadingHistoryStatRepository>(relaxed = true),
-                mangaRepository = mangaRepository,
-                trackRepository = mockk(relaxed = true),
-                sourceManager = sourceManager,
-                downloadManager = downloadManager,
-                coverCache = mockk(relaxed = true),
-                preferences = mockk(relaxed = true),
-                mangaDexPreferences = mangaDexPreferences,
-                readerPreferences = readerPreferences,
-                securityPreferences = mockk(relaxed = true),
-                chapterItemFilter = mockk(relaxed = true),
-                storageManager = storageManager,
-                mangaDetailsPreferences = mockk(relaxed = true),
-            )
     }
+
+    private fun buildViewModel(
+        sourceManager: SourceManager,
+        downloadManager: DownloadManager,
+        mangaDexPreferences: MangaDexPreferences,
+        readerPreferences: ReaderPreferences,
+        storageManager: StorageManager,
+    ): ReaderViewModel =
+        ReaderViewModel(
+            savedState = SavedStateHandle(),
+            appDatabase = appDatabase,
+            chapterRepository = chapterRepository,
+            historyRepository = mockk(relaxed = true),
+            readingHistoryStatRepository = mockk<ReadingHistoryStatRepository>(relaxed = true),
+            mangaRepository = mangaRepository,
+            trackRepository = mockk(relaxed = true),
+            sourceManager = sourceManager,
+            downloadManager = downloadManager,
+            coverCache = mockk(relaxed = true),
+            preferences = mockk(relaxed = true),
+            mangaDexPreferences = mangaDexPreferences,
+            readerPreferences = readerPreferences,
+            securityPreferences = mockk(relaxed = true),
+            chapterItemFilter = mockk(relaxed = true),
+            storageManager = storageManager,
+            mangaDetailsPreferences = mockk(relaxed = true),
+        )
 
     @AfterEach
     fun tearDown() {

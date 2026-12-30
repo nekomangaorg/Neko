@@ -85,6 +85,13 @@ class BackupRestorerTest {
 
     @BeforeEach
     fun setup() {
+        stubRestoreHelpersAndTransaction()
+        stubRepositories()
+        stubTrackers()
+        registerInjektSingletons()
+    }
+
+    private fun stubRestoreHelpersAndTransaction() {
         mockkObject(BackupUtil)
         mockkStatic("eu.kanade.tachiyomi.util.system.ContextExtensionsKt")
         every { any<Context>().notificationManager } returns mockk(relaxed = true)
@@ -114,7 +121,9 @@ class BackupRestorerTest {
             {
                 transaction.captured.invoke()
             }
+    }
 
+    private fun stubRepositories() {
         every { sourceManager.isMangadex(any()) } answers { callOriginal() }
         every { sourceManager.isMangadexOrUnset(any(), any()) } answers { callOriginal() }
         coEvery { categoryRepository.getCategories() } returns emptyList()
@@ -141,12 +150,17 @@ class BackupRestorerTest {
         coEvery { mergeMangaRepository.insertMergeManga(capture(insertedMerges)) } returns 1L
         coEvery { trackRepository.insertTracks(capture(insertedTracks)) } just runs
         coEvery { historyRepository.upsertHistoryList(capture(upsertedHistory)) } just runs
+    }
+
+    private fun stubTrackers() {
         // MDList's values, since every track in these tests is an MDList track
         every { trackService.completedStatus() } returns FollowStatus.COMPLETED.int
         every { trackService.readingStatus() } returns FollowStatus.READING.int
         every { trackService.rereadingStatus() } returns FollowStatus.RE_READING.int
         every { trackManager.getService(any()) } returns trackService
+    }
 
+    private fun registerInjektSingletons() {
         Injekt.addSingleton(appDatabase)
         Injekt.addSingleton(categoryRepository)
         Injekt.addSingleton(chapterRepository)

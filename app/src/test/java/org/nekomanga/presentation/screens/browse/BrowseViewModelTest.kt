@@ -215,7 +215,13 @@ class BrowseViewModelTest {
         every { any<Context>().activeNetworkState() } returns online
 
         savedFilterStore.clear()
+        initMocks()
+        stubPreferences()
+        stubRepositories()
+        registerInjektDependencies()
+    }
 
+    private fun initMocks() {
         mockContext = mockk(relaxed = true)
         mockBrowseRepository = mockk()
         mockPreferences = mockk()
@@ -228,7 +234,9 @@ class BrowseViewModelTest {
         mockCategoryRepository = mockk()
         mockMangaUseCases = mockk(relaxed = true)
         calculateDexFilterUseCase = CalculateDexFilterUseCase()
+    }
 
+    private fun stubPreferences() {
         every { mockPreferences.context } returns mockContext
         every { mockPreferences.browseAsList() } returns mockPreference(false)
         every { mockPreferences.browseDisplayMode() } returns mockPreference(0)
@@ -247,7 +255,9 @@ class BrowseViewModelTest {
         every { mockMangaDexPreferences.showContentRatingFilter() } returns mockPreference(true)
 
         every { mockSecurityPreferences.incognitoMode() } returns mockPreference(false)
+    }
 
+    private fun stubRepositories() {
         every { mockBrowseRepository.isLoggedInFlow() } returns flowOf(false)
         // A homepage that loaded always has sections
         coEvery { mockBrowseRepository.getHomePage() } returns
@@ -278,7 +288,9 @@ class BrowseViewModelTest {
                 val targetName = firstArg<String>()
                 savedFilterStore.removeAll { it.name == targetName }
             }
+    }
 
+    private fun registerInjektDependencies() {
         val categoryUseCases =
             CategoryUseCases(
                 mangaRepository = mockMangaRepository,

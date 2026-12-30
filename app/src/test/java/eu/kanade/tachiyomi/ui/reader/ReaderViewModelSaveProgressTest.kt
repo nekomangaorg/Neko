@@ -82,6 +82,15 @@ class ReaderViewModelSaveProgressTest {
     private val mangaRepository: MangaRepository = mockk(relaxed = true)
     private val readingHistoryStatRepository: ReadingHistoryStatRepository = mockk(relaxed = true)
 
+    private lateinit var chapterItemFilter: ChapterItemFilter
+    private lateinit var sourceManager: SourceManager
+    private lateinit var mangaDexPreferences: MangaDexPreferences
+    private lateinit var storageManager: StorageManager
+    private lateinit var preferences: PreferencesHelper
+    private lateinit var mangaDetailsPreferences: MangaDetailsPreferences
+    private lateinit var readerPreferences: ReaderPreferences
+    private lateinit var securityPreferences: SecurityPreferences
+
     /** Chapter id and last_page_read of each chapter passed to updateChaptersProgress. */
     private val savedProgress = CopyOnWriteArrayList<Pair<Long?, Int>>()
 
@@ -92,6 +101,34 @@ class ReaderViewModelSaveProgressTest {
 
     @BeforeEach
     fun setup() {
+        stubRepositories()
+
+        chapterItemFilter = mockk()
+        every { chapterItemFilter.filterChaptersForReader(any(), any(), any(), any()) } answers
+            {
+                firstArg()
+            }
+        sourceManager = mockk(relaxed = true)
+        mangaDexPreferences = mockk()
+        every { mangaDexPreferences.readingSync() } returns preference(false)
+        storageManager = mockk(relaxed = true)
+        preferences = mockk(relaxed = true)
+        mangaDetailsPreferences = mockk(relaxed = true)
+        every { mangaDetailsPreferences.sortChapterOrder() } returns preference(0)
+        registerInjektDependencies()
+
+        readerPreferences = mockk(relaxed = true)
+        every { readerPreferences.defaultReadingMode() } returns preference(0)
+        every { readerPreferences.defaultOrientationType() } returns preference(0)
+        val incognitoMode: Preference<Boolean> = mockk { every { get() } answers { incognito } }
+        securityPreferences = mockk(relaxed = true)
+        every { securityPreferences.incognitoMode() } returns incognitoMode
+        stubNotificationAndLoader()
+
+        viewModel = buildViewModel()
+    }
+
+    private fun stubRepositories() {
         val manga =
             Manga.create("/title/$MANGA_UUID", "Title").apply {
                 id = MANGA_ID
@@ -121,22 +158,11 @@ class ReaderViewModelSaveProgressTest {
             {
                 transaction.captured.invoke()
             }
+    }
 
-        val chapterItemFilter: ChapterItemFilter = mockk()
-        every { chapterItemFilter.filterChaptersForReader(any(), any(), any(), any()) } answers
-            {
-                firstArg()
-            }
-
-        val sourceManager: SourceManager = mockk(relaxed = true)
+    private fun registerInjektDependencies() {
         val libraryPreferences: LibraryPreferences = mockk()
         every { libraryPreferences.enableLocalChapters() } returns preference(false)
-        val mangaDexPreferences: MangaDexPreferences = mockk()
-        every { mangaDexPreferences.readingSync() } returns preference(false)
-        val storageManager: StorageManager = mockk(relaxed = true)
-        val preferences: PreferencesHelper = mockk(relaxed = true)
-        val mangaDetailsPreferences: MangaDetailsPreferences = mockk(relaxed = true)
-        every { mangaDetailsPreferences.sortChapterOrder() } returns preference(0)
         Injekt.addSingleton(sourceManager)
         Injekt.addSingleton(downloadManager)
         Injekt.addSingleton(libraryPreferences)
@@ -147,42 +173,37 @@ class ReaderViewModelSaveProgressTest {
         Injekt.addSingleton(chapterItemFilter)
         Injekt.addSingleton(mockk<MangaMappings>(relaxed = true))
         Injekt.addSingleton<Application>(mockk(relaxed = true))
+    }
 
-        val readerPreferences: ReaderPreferences = mockk(relaxed = true)
-        every { readerPreferences.defaultReadingMode() } returns preference(0)
-        every { readerPreferences.defaultOrientationType() } returns preference(0)
-        val incognitoMode: Preference<Boolean> = mockk { every { get() } answers { incognito } }
-        val securityPreferences: SecurityPreferences = mockk(relaxed = true)
-        every { securityPreferences.incognitoMode() } returns incognitoMode
-
+    private fun stubNotificationAndLoader() {
         mockkObject(NotificationReceiver.Companion)
         every { NotificationReceiver.dismissNotification(any(), any(), any()) } just runs
         mockkConstructor(ChapterLoader::class)
         coEvery { anyConstructed<ChapterLoader>().loadChapter(any()) } just runs
         coEvery { downloadManager.getQueuedDownloadOrNull(any()) } returns null
-
-        viewModel =
-            ReaderViewModel(
-                savedState = SavedStateHandle(),
-                appDatabase = appDatabase,
-                chapterRepository = chapterRepository,
-                historyRepository = historyRepository,
-                readingHistoryStatRepository = readingHistoryStatRepository,
-                mangaRepository = mangaRepository,
-                trackRepository = mockk(relaxed = true),
-                sourceManager = sourceManager,
-                downloadManager = downloadManager,
-                coverCache = mockk(relaxed = true),
-                preferences = preferences,
-                mangaDexPreferences = mangaDexPreferences,
-                readerPreferences = readerPreferences,
-                securityPreferences = securityPreferences,
-                chapterItemFilter = chapterItemFilter,
-                storageManager = storageManager,
-                mangaDetailsPreferences = mangaDetailsPreferences,
-                clock = { fakeClockMs },
-            )
     }
+
+    private fun buildViewModel(): ReaderViewModel =
+        ReaderViewModel(
+            savedState = SavedStateHandle(),
+            appDatabase = appDatabase,
+            chapterRepository = chapterRepository,
+            historyRepository = historyRepository,
+            readingHistoryStatRepository = readingHistoryStatRepository,
+            mangaRepository = mangaRepository,
+            trackRepository = mockk(relaxed = true),
+            sourceManager = sourceManager,
+            downloadManager = downloadManager,
+            coverCache = mockk(relaxed = true),
+            preferences = preferences,
+            mangaDexPreferences = mangaDexPreferences,
+            readerPreferences = readerPreferences,
+            securityPreferences = securityPreferences,
+            chapterItemFilter = chapterItemFilter,
+            storageManager = storageManager,
+            mangaDetailsPreferences = mangaDetailsPreferences,
+            clock = { fakeClockMs },
+        )
 
     @AfterEach
     fun tearDown() {

@@ -84,6 +84,11 @@ class BrowseViewModelSearchTest {
         every { any<Context>().activeNetworkState() } returns
             NetworkState(isConnected = true, isValidated = true, isUnmetered = true)
 
+        stubBrowseRepository()
+        registerInjektDependencies()
+    }
+
+    private fun stubBrowseRepository() {
         mockBrowseRepository = mockk()
         every { mockBrowseRepository.isLoggedInFlow() } returns flowOf(true)
         coEvery { mockBrowseRepository.getHomePage() } returns
@@ -96,7 +101,9 @@ class BrowseViewModelSearchTest {
                 if (requestsFail) Err(ResultError.Generic("timeout"))
                 else Ok(true to listOf(displayManga(page)))
             }
+    }
 
+    private fun registerInjektDependencies() {
         val mockPreferences = mockk<PreferencesHelper>()
         every { mockPreferences.context } returns mockk(relaxed = true)
         every { mockPreferences.browseAsList() } returns mockPreference(false)

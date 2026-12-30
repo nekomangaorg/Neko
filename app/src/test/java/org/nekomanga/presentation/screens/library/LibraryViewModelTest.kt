@@ -120,9 +120,15 @@ class LibraryViewModelTest {
         mockkStatic(Dispatchers::class)
         every { Dispatchers.IO } returns testDispatcher
         every { Dispatchers.Default } returns testDispatcher
-
         LibraryViewModel.onLowMemory()
 
+        stubPreferences()
+        stubRepositories()
+        stubManagersAndUseCases()
+        registerInjektDependencies()
+    }
+
+    private fun stubPreferences() {
         preferenceStore = InMemoryPreferenceStore()
         libraryPreferences = LibraryPreferences(preferenceStore)
         securityPreferences = SecurityPreferences(preferenceStore)
@@ -132,7 +138,9 @@ class LibraryViewModelTest {
         mockPreferences = mockk()
         every { mockPreferences.useVividColorHeaders() } returns
             preferenceStore.getBoolean("vivid_color_headers", true)
+    }
 
+    private fun stubRepositories() {
         libraryMangaFlow = MutableStateFlow(emptyList())
         categoriesFlow = MutableStateFlow(emptyList())
 
@@ -148,7 +156,9 @@ class LibraryViewModelTest {
 
         mockTrackRepository = mockk(relaxed = true)
         every { mockTrackRepository.observeAllTracks() } returns flowOf(emptyList())
+    }
 
+    private fun stubManagersAndUseCases() {
         mockTrackService = mockk()
         every { mockTrackService.id } returns TrackManager.MDLIST
         every { mockTrackService.isLoggedInFlow() } returns flowOf(false)
@@ -174,7 +184,9 @@ class LibraryViewModelTest {
         mockUpdateLibraryUseCase = mockk()
         coEvery { mockUpdateLibraryUseCase() } returns true
         coEvery { mockUpdateLibraryUseCase(any(), any()) } returns true
+    }
 
+    private fun registerInjektDependencies() {
         val filterLibraryMangaUseCase = FilterLibraryMangaUseCase()
         val categoryUseCases =
             CategoryUseCases(mockMangaRepository, mockCategoryRepository, libraryPreferences)

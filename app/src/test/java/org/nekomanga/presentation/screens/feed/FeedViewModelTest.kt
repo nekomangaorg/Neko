@@ -225,7 +225,13 @@ class FeedViewModelTest {
         mockUpdateLibraryUseCase = mockk()
         validateChapterDownloadUseCase = ValidateChapterDownloadUseCase()
 
-        // Feed view type preference with reactive changes flow
+        stubPreferences()
+        stubDownloadManager()
+        stubRepositoryAndUseCases()
+        registerInjektDependencies()
+    }
+
+    private fun stubPreferences() {
         val feedViewTypePref = mockk<Preference<FeedScreenType>>()
         every { feedViewTypePref.get() } answers { feedViewTypeFlow.value }
         every { feedViewTypePref.changes() } returns feedViewTypeFlow
@@ -236,7 +242,6 @@ class FeedViewModelTest {
             }
         every { mockPreferences.feedViewType() } returns feedViewTypePref
 
-        // Other preferences
         every { mockLibraryPreferences.outlineOnCovers() } returns mockPreference(false)
         every { mockMangaDetailsPreferences.dynamicCovers() } returns mockPreference(false)
         every { mockPreferences.feedViewOutlineCards() } returns mockPreference(false)
@@ -249,8 +254,9 @@ class FeedViewModelTest {
         every { mockPreferences.useVividColorHeaders() } returns mockPreference(false)
         every { mockPreferences.sortFetchedTime() } returns mockPreference(false)
         every { mockPreferences.removeAfterMarkedAsRead() } returns mockPreference(false)
+    }
 
-        // DownloadManager flows
+    private fun stubDownloadManager() {
         every { mockDownloadManager.queueState } returns downloadQueueState
         every { mockDownloadManager.isDownloaderRunning } returns downloaderRunning
         every { mockDownloadManager.networkStateFlow() } returns downloadNetworkState
@@ -265,8 +271,9 @@ class FeedViewModelTest {
                     downloadQueueState.value = reordered
                 }
             }
+    }
 
-        // FeedRepository defaults
+    private fun stubRepositoryAndUseCases() {
         coEvery { mockFeedRepository.getSummaryUpdatesList() } returns Ok(emptyList())
         coEvery { mockFeedRepository.getSummaryContinueReadingList() } returns Ok(emptyList())
         coEvery { mockFeedRepository.getSummaryNewlyAddedList() } returns Ok(emptyList())
@@ -289,7 +296,9 @@ class FeedViewModelTest {
 
         coEvery { mockUpdateLibraryUseCase() } returns true
         coEvery { mockUpdateLibraryUseCase.stop() } just runs
+    }
 
+    private fun registerInjektDependencies() {
         Injekt.addSingleton(mockApplication)
         Injekt.addSingleton(mockPreferences)
         Injekt.addSingleton(mockLibraryPreferences)

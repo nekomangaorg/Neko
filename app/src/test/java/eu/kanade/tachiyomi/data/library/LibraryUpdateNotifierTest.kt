@@ -59,6 +59,12 @@ class LibraryUpdateNotifierTest {
             mockk<SecurityPreferences> { every { hideNotificationContent() } returns hideContent },
         )
 
+        stubNotificationManager()
+        stubNotificationBuilders()
+        stubFrameworkStaticsAndIntents()
+    }
+
+    private fun stubNotificationManager() {
         // notify(id) is notify(null, id).
         notificationManager = mockk<NotificationManager>()
         every { notificationManager.notify(any(), any(), any()) } answers
@@ -72,7 +78,9 @@ class LibraryUpdateNotifierTest {
 
         context = mockk(relaxed = true)
         every { context.getSystemService(Context.NOTIFICATION_SERVICE) } returns notificationManager
+    }
 
+    private fun stubNotificationBuilders() {
         val autoCancelByBuilder = IdentityHashMap<Any, Boolean>()
         mockkConstructor(NotificationCompat.Builder::class)
         every { anyConstructed<NotificationCompat.Builder>().setAutoCancel(any()) } answers
@@ -89,7 +97,9 @@ class LibraryUpdateNotifierTest {
                 }
             }
         mockkConstructor(NotificationCompat.BigTextStyle::class)
+    }
 
+    private fun stubFrameworkStaticsAndIntents() {
         mockkStatic(ContextCompat::class)
         every { ContextCompat.checkSelfPermission(any(), any()) } returns
             PackageManager.PERMISSION_GRANTED

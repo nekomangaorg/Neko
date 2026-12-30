@@ -121,6 +121,10 @@ class BrowseViewModelTabTest {
         mockkStatic(Context::activeNetworkState)
         setOnline(true)
 
+        registerInjektDependencies(stubBrowseRepository())
+    }
+
+    private fun stubBrowseRepository(): BrowseRepository {
         val mockBrowseRepository = mockk<BrowseRepository>()
         every { mockBrowseRepository.isLoggedInFlow() } returns flowOf(true)
         coEvery { mockBrowseRepository.getHomePage() } coAnswers { homePage.send() }
@@ -131,7 +135,10 @@ class BrowseViewModelTabTest {
                 searches.send()
             }
         coEvery { mockBrowseRepository.getRandomManga() } coAnswers { randomTitles.send() }
+        return mockBrowseRepository
+    }
 
+    private fun registerInjektDependencies(mockBrowseRepository: BrowseRepository) {
         val mockPreferences = mockk<PreferencesHelper>()
         every { mockPreferences.context } returns mockk(relaxed = true)
         every { mockPreferences.browseAsList() } returns mockPreference(false)

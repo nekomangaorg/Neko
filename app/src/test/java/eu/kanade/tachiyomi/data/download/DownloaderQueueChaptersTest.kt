@@ -65,6 +65,13 @@ class DownloaderQueueChaptersTest {
 
     @BeforeEach
     fun setup() {
+        registerInjektSingletons()
+        context = createContextWithActiveDownloads()
+        stubJobsAndNotifier()
+        downloader = createDownloader()
+    }
+
+    private fun registerInjektSingletons() {
         Injekt.addSingleton(gate)
         Injekt.addSingleton<Json>(Json)
         Injekt.addSingleton(mockk<ChapterItemFilter>())
@@ -79,7 +86,9 @@ class DownloaderQueueChaptersTest {
                 every { sortChapterOrder().get() } returns Manga.CHAPTER_SORTING_SOURCE
             },
         )
+    }
 
+    private fun createContextWithActiveDownloads(): Context {
         val editor = mockk<SharedPreferences.Editor>(relaxed = true)
         every { editor.putString(any(), any()) } answers
             {
@@ -105,11 +114,12 @@ class DownloaderQueueChaptersTest {
                         editor
                     }
             }
-        context =
-            mockk(relaxed = true) {
-                every { getSharedPreferences(any(), any()) } returns activeDownloads
-            }
+        return mockk(relaxed = true) {
+            every { getSharedPreferences(any(), any()) } returns activeDownloads
+        }
+    }
 
+    private fun stubJobsAndNotifier() {
         mockkObject(DownloadJob.Companion)
         every { DownloadJob.start(any()) } just runs
         every { DownloadJob.stop(any()) } just runs
@@ -118,15 +128,16 @@ class DownloaderQueueChaptersTest {
         mockkConstructor(DownloadNotifier::class)
         every { anyConstructed<DownloadNotifier>().onPaused() } just runs
         every { anyConstructed<DownloadNotifier>().onComplete() } just runs
+    }
 
+    private fun createDownloader(): Downloader {
         provider =
             mockk<DownloadProvider> {
                 every { findMangaDir(any()) } returns null
                 every { chapterDirDoesNotExist(any(), any()) } returns true
             }
         sourceManager = mockk { every { mangaDex } returns mockk() }
-        downloader =
-            Downloader(context, provider, mockk(), sourceManager, downloaderThreads.dispatcher)
+        return Downloader(context, provider, mockk(), sourceManager, downloaderThreads.dispatcher)
     }
 
     @AfterEach

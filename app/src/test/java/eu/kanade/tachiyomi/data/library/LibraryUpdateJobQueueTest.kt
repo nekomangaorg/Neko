@@ -99,6 +99,13 @@ class LibraryUpdateJobQueueTest {
 
     @BeforeEach
     fun setup() {
+        stubWorkManagerAndNotifications()
+        stubPreferences()
+        stubRepositoriesAndSource()
+        registerInjektSingletons()
+    }
+
+    private fun stubWorkManagerAndNotifications() {
         mockkObject(WorkManager.Companion)
         every { WorkManager.getInstance(any<Context>()) } returns workManager
         val running = mockk<WorkInfo> { every { state } returns WorkInfo.State.RUNNING }
@@ -114,34 +121,18 @@ class LibraryUpdateJobQueueTest {
         every { anyConstructed<LibraryUpdateNotifier>().cancelProgressNotification() } just runs
         mockkObject(Notifications)
         every { Notifications.isNotificationChannelEnabled(any(), any()) } returns false
+    }
 
+    private fun stubPreferences() {
         every { libraryPreferences.autoUpdateMangaRestrictions().get() } answers { restrictions }
         every { libraryPreferences.whichCategoriesToUpdate().get() } returns emptySet()
         every { libraryPreferences.whichCategoriesToExclude().get() } returns emptySet()
         every { libraryPreferences.skipMangaMetadataDuringUpdate().get() } returns false
         every { libraryPreferences.updateCovers().get() } returns false
         every { libraryPreferences.prioritizeLibraryUpdates().get() } returns false
+    }
 
-        val mangaDexPreferences =
-            mockk<MangaDexPreferences>(relaxed = true) {
-                every { blockedGroups().get() } returns emptySet()
-                every { blockedUploaders().get() } returns emptySet()
-                every { readingSync().get() } returns false
-            }
-        val preferences =
-            mockk<PreferencesHelper>(relaxed = true) {
-                every { downloadNewChapters().get() } returns false
-            }
-        val sourceManager =
-            mockk<SourceManager> {
-                every { mangaDex } returns this@LibraryUpdateJobQueueTest.mangaDex
-            }
-        val mergeMangaRepository =
-            mockk<MergeMangaRepository> {
-                coEvery { getMergeMangaList(any<Long>()) } returns emptyList()
-            }
-        val trackManager = mockk<TrackManager>(relaxed = true)
-
+    private fun stubRepositoriesAndSource() {
         coEvery { trackRepository.getAllTracks() } returns emptyList()
         coEvery { trackRepository.getTracksForManga(any()) } returns emptyList()
         coEvery { mangaDex.fetchMangaAndChapterDetails(any(), any()) } returns
@@ -165,6 +156,28 @@ class LibraryUpdateJobQueueTest {
                     libraryRows
                 }
             }
+    }
+
+    private fun registerInjektSingletons() {
+        val mangaDexPreferences =
+            mockk<MangaDexPreferences>(relaxed = true) {
+                every { blockedGroups().get() } returns emptySet()
+                every { blockedUploaders().get() } returns emptySet()
+                every { readingSync().get() } returns false
+            }
+        val preferences =
+            mockk<PreferencesHelper>(relaxed = true) {
+                every { downloadNewChapters().get() } returns false
+            }
+        val sourceManager =
+            mockk<SourceManager> {
+                every { mangaDex } returns this@LibraryUpdateJobQueueTest.mangaDex
+            }
+        val mergeMangaRepository =
+            mockk<MergeMangaRepository> {
+                coEvery { getMergeMangaList(any<Long>()) } returns emptyList()
+            }
+        val trackManager = mockk<TrackManager>(relaxed = true)
 
         Injekt.addSingleton(mangaRepository)
         Injekt.addSingleton(trackRepository)

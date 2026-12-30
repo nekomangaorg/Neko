@@ -74,7 +74,7 @@ class MainDispatcherExtensionTest {
         val mainDispatcherExtension = MainDispatcherExtension(UnconfinedTestDispatcher())
 
         @Test
-        fun `given explicit UnconfinedTestDispatcher when registered then exposes testDispatcher and installs it as Main`() {
+        fun `given UnconfinedTestDispatcher when registered then installs Main`() {
             // Given
             var executedEagerly = false
 

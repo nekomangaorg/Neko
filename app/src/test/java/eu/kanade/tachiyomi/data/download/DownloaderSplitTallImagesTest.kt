@@ -78,6 +78,13 @@ class DownloaderSplitTallImagesTest {
         chapterDir = File(mangaDir, CHAPTER_DIR)
         tmpDir = File(mangaDir, CHAPTER_DIR + TMP_DIR_SUFFIX).apply { mkdir() }
 
+        registerInjektSingletons()
+        stubJobsAndNotifier()
+        stubAndroidAndImageStatics()
+        downloader = createDownloader()
+    }
+
+    private fun registerInjektSingletons() {
         Injekt.addSingleton(LibraryRepairGate(mockk(relaxed = true), showToast = {}))
         Injekt.addSingleton<Json>(Json)
         Injekt.addSingleton(mockk<ChapterItemFilter>())
@@ -99,7 +106,9 @@ class DownloaderSplitTallImagesTest {
                 every { sortChapterOrder().get() } returns Manga.CHAPTER_SORTING_SOURCE
             },
         )
+    }
 
+    private fun stubJobsAndNotifier() {
         mockkObject(DownloadJob.Companion)
         every { DownloadJob.start(any()) } just runs
         every { DownloadJob.stop(any()) } just runs
@@ -110,7 +119,9 @@ class DownloaderSplitTallImagesTest {
         every { anyConstructed<DownloadNotifier>().onPaused() } just runs
         every { anyConstructed<DownloadNotifier>().onComplete() } just runs
         every { anyConstructed<DownloadNotifier>().onError(any(), any(), any()) } just runs
+    }
 
+    private fun stubAndroidAndImageStatics() {
         // UniFile's RawFile checks names with TextUtils and builds its uri with Uri.fromFile, and
         // the android.jar stubs run neither.
         mockkStatic(TextUtils::class)
@@ -137,7 +148,9 @@ class DownloaderSplitTallImagesTest {
                 }
                 image.delete()
             }
+    }
 
+    private fun createDownloader(): Downloader {
         // Storage lists files in any order. Here the parts of a page come before its whole image.
         val chapterTmpDir = spyk(UniFile.fromFile(tmpDir)!!)
         every { chapterTmpDir.listFiles() } answers
@@ -168,14 +181,13 @@ class DownloaderSplitTallImagesTest {
                         every { all } returns emptyMap<String, Any>()
                     }
             }
-        downloader =
-            Downloader(
-                context,
-                provider,
-                mockk { every { addChapter(any(), any()) } just runs },
-                mockk<SourceManager> { every { mangaDex } returns source },
-                downloaderThreads.dispatcher,
-            )
+        return Downloader(
+            context,
+            provider,
+            mockk { every { addChapter(any(), any()) } just runs },
+            mockk<SourceManager> { every { mangaDex } returns source },
+            downloaderThreads.dispatcher,
+        )
     }
 
     @AfterEach
