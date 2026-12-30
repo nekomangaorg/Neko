@@ -74,9 +74,36 @@ jobs:
       - name: Build App
         run: ./gradlew assembleStandardRelease
 
+      - name: Resolve Android Build Tools version
+        id: build_tools
+        run: |
+          set -euo pipefail
+          # r0adkll/sign-android-release defaults to 29.0.3 when BUILD_TOOLS_VERSION is unset.
+          # Select the newest installed stable build-tools version with zipalign and apksigner.
+          build_tools_dir="${ANDROID_HOME:-}/build-tools"
+          if [ ! -d "$build_tools_dir" ]; then
+            echo "Android build-tools directory not found at $build_tools_dir" >&2
+            exit 1
+          fi
+          build_tools_version=""
+          while IFS= read -r candidate; do
+            if [ -x "$build_tools_dir/$candidate/zipalign" ] && [ -x "$build_tools_dir/$candidate/apksigner" ]; then
+              build_tools_version="$candidate"
+              break
+            fi
+          done < <(find "$build_tools_dir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V -r || true)
+          if [ -z "$build_tools_version" ]; then
+            echo "Failed to find valid Android build-tools in $build_tools_dir" >&2
+            exit 1
+          fi
+          echo "Using Android build-tools $build_tools_version"
+          echo "version=$build_tools_version" >> "$GITHUB_OUTPUT"
+
       - name: Sign APKs
         id: sign_app
         uses: r0adkll/sign-android-release@349ebdef58775b1e0d8099458af0816dc79b6407 # v1
+        env:
+          BUILD_TOOLS_VERSION: ${{ steps.build_tools.outputs.version }}
         with:
           releaseDirectory: app/build/outputs/apk/standard/release
           signingKeyBase64: ${{ secrets.SIGNING_KEY }}
