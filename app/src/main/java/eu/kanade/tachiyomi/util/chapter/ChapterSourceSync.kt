@@ -212,9 +212,10 @@ suspend fun syncChaptersWithSource(
     // A library update passes the newest chapter first, the manga page the oldest one. The chapter
     // list and the reader expect the oldest chapter at 0, and MangaDex first for the same number.
     // Chapters without a number, such as Komga's, are newest first in both lists.
+    val chapterNum = comparableChapterNum(allChapters)
     allChapters
         .sortedWith(
-            compareByDescending<Chapter> { getChapterNum(it) }
+            compareByDescending<Chapter> { chapterNum(it) }
                 .thenByDescending {
                     if (it.isMergedChapter() || it.isLocalSource()) it.scanlator else null
                 },

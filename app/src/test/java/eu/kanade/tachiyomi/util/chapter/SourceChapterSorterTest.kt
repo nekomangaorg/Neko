@@ -108,12 +108,6 @@ class SourceChapterSorterTest {
     }
 
     @Test
-    fun `getChapterNum for ChapterItem parses chapter number correctly`() {
-        getChapterNum(createChapterItem("Name", chapterTxt = "Ch. 7")) shouldBe 7f
-        getChapterNum(createChapterItem("oneshot", scanlator = "Normal")) shouldBe 0f
-    }
-
-    @Test
     fun `mergeSorted merges multiple sorted lists using a comparator`() {
         val list1 = listOf(4, 2)
         val list2 = listOf(3, 1)
@@ -231,6 +225,30 @@ class SourceChapterSorterTest {
 
         // Merged: V2 Ch 1.5 (vol 2), V1 Ch 1.8 (vol 1), VNull Ch 1.7 (null vol)
         reordered.map { it.name } shouldBe listOf("V2 Ch 1.5", "V1 Ch 1.8", "VNull Ch 1.7")
+    }
+
+    @Test
+    fun `reorderChapters counts the parts of a chapter that has a tenth part`() {
+        val newestFirst =
+            listOf("85", "84.11", "84.10", "84.9", "84.2", "84.1", "84", "83.5", "83.25", "83")
+        val chapters = newestFirst.map { createChapter("Ch.$it", chapterTxt = "Ch.$it") }
+
+        reorderChapters(chapters.reversed()).map { it.name } shouldBe chapters.map { it.name }
+    }
+
+    @Test
+    fun `reorderChapters counts the parts in every volume and without one`() {
+        val chapters =
+            listOf(
+                createChapter("Ch.84.10", vol = "12", chapterTxt = "Ch.84.10"),
+                createChapter("Ch.84.9", chapterTxt = "Ch.84.9"),
+                createChapter("Ch.84.8", vol = "12", chapterTxt = "Ch.84.8"),
+                createChapter("Ch.84.1", chapterTxt = "Ch.84.1"),
+                createChapter("Ch.0.10", vol = "0", chapterTxt = "Ch.0.10"),
+                createChapter("Ch.0.9", vol = "0", chapterTxt = "Ch.0.9"),
+            )
+
+        reorderChapters(chapters.reversed()).map { it.name } shouldBe chapters.map { it.name }
     }
 
     @Test

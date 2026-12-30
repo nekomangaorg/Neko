@@ -8,6 +8,8 @@ import org.nekomanga.domain.chapter.ChapterItem
 
 /** This attempts to create a smart source order used when a manga is merged */
 fun reorderChapters(sourceChapters: List<Chapter>): List<Chapter> {
+    val chapterNum = comparableChapterNum(sourceChapters)
+
     // Mangadex and other sources tend to not always include a volume number, so we'll try to
     // interpolate
 
@@ -20,24 +22,24 @@ fun reorderChapters(sourceChapters: List<Chapter>): List<Chapter> {
     var (zeroVolume, nonZeroVolume) = nonSpecials.partition { getVolumeNum(it) == 0 }
     zeroVolume =
         zeroVolume.sortedWith(
-            compareByDescending<Chapter> { getChapterNum(it) == null }
-                .thenByDescending { getChapterNum(it) },
+            compareByDescending<Chapter> { chapterNum(it) == null }
+                .thenByDescending { chapterNum(it) },
         )
 
     var (nullVolume, withVolume) = nonZeroVolume.partition { getVolumeNum(it) == null }
     nullVolume =
         nullVolume.sortedWith(
-            compareByDescending<Chapter> { getChapterNum(it) == null }
-                .thenByDescending { getChapterNum(it) },
+            compareByDescending<Chapter> { chapterNum(it) == null }
+                .thenByDescending { chapterNum(it) },
         )
     withVolume =
         withVolume.sortedWith(
             compareByDescending<Chapter> { getVolumeNum(it) }
-                .thenByDescending { getChapterNum(it) == null }
-                .thenByDescending { getChapterNum(it) },
+                .thenByDescending { chapterNum(it) == null }
+                .thenByDescending { chapterNum(it) },
         )
 
-    val comp = compareBy<Chapter> { getChapterNum(it) != null }.thenBy { getChapterNum(it) }
+    val comp = compareBy<Chapter> { chapterNum(it) != null }.thenBy { chapterNum(it) }
     // If the chapter number resets on volume change,
     // we assume null volume chapters are part of volume 1.
     // This includes volumes with only null chapters.
@@ -47,8 +49,8 @@ fun reorderChapters(sourceChapters: List<Chapter>): List<Chapter> {
             .values
             .windowed(2)
             .any { (a, b) ->
-                val first = a.mapNotNull { getChapterNum(it) }.minOrNull()
-                val second = b.mapNotNull { getChapterNum(it) }.maxOrNull()
+                val first = a.mapNotNull { chapterNum(it) }.minOrNull()
+                val second = b.mapNotNull { chapterNum(it) }.maxOrNull()
                 first == null ||
                     second == null ||
                     (first < second &&
@@ -99,31 +101,61 @@ fun <T> List<List<T>>.mergeSorted(comparator: Comparator<T>): List<T> {
 }
 
 fun getChapterNum(chapter: SChapter): Float? {
-    return when (chapter.name.contains("oneshot", true) && !chapter.isMergedChapter()) {
-        true -> 0f
-        false -> {
-            val txt = chapter.chapter_txt
-            txt.subStringFloatOrNull("Ch.")
-                ?: txt.subStringFloatOrNull("Chp.")
-                ?: txt.subStringFloatOrNull("Chapter")
-                ?: txt.substringBeforeLast(".cbz")
-                    .substringBeforeLast(".zip")
-                    .split(" - ")
-                    .getOrNull(1)
-                    ?.toFloatOrNull()
+    return getChapterNumText(chapter)?.toFloat()
+}
+
+/**
+ * Returns a function that gives the number to compare the chapters of a manga by.
+ *
+ * Chapter 5.10 is the tenth part of chapter 5 and comes after 5.9, but as a decimal it is 5.1. So
+ * the parts of a chapter that has a tenth part are counted. 5.1 gives 5.001 and 5.10 gives 5.010.
+ * Other numbers stay decimal, because 5.25 comes before 5.5.
+ */
+fun comparableChapterNum(chapters: List<SChapter>): (SChapter) -> Float? {
+    val countedChapters =
+        chapters
+            .mapNotNull { getChapterNumText(it) }
+            .filter { it.endsWith(".10") }
+            .mapTo(HashSet()) { it.toFloat().toInt() }
+
+    return { chapter ->
+        getChapterNumText(chapter)?.let { text ->
+            val number = text.toFloat()
+            val whole = number.toInt()
+            if (whole in countedChapters) {
+                whole + (text.substringAfter('.', "").toIntOrNull() ?: 0) / 1000f
+            } else {
+                number
+            }
         }
     }
 }
 
-fun getChapterNum(chapter: ChapterItem): Float? {
-    return getChapterNum(chapter.chapter.toDbChapter())
+/** Returns the number of a chapter as it is written, or null if it has none. */
+private fun getChapterNumText(chapter: SChapter): String? {
+    return when (chapter.name.contains("oneshot", true) && !chapter.isMergedChapter()) {
+        true -> "0"
+        false -> {
+            val txt = chapter.chapter_txt
+            txt.subStringNumberOrNull("Ch.")
+                ?: txt.subStringNumberOrNull("Chp.")
+                ?: txt.subStringNumberOrNull("Chapter")
+                ?: txt.substringBeforeLast(".cbz")
+                    .substringBeforeLast(".zip")
+                    .split(" - ")
+                    .getOrNull(1)
+                    ?.numberOrNull()
+        }
+    }
 }
 
-private fun String.subStringFloatOrNull(delimiter: String): Float? {
+private fun String.subStringNumberOrNull(delimiter: String): String? {
     return this.substringAfter(delimiter)
         .takeWhile { it.isWhitespace() || it.isDigit() || it == '.' }
-        .toFloatOrNull()
+        .numberOrNull()
 }
+
+private fun String.numberOrNull(): String? = takeIf { it.toFloatOrNull() != null }?.trim()
 
 fun getVolumeNum(chapter: SChapter): Int? {
     return chapter.vol.toIntOrNull()

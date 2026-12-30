@@ -248,6 +248,16 @@ class ChapterSourceSyncTest {
     }
 
     @Test
+    fun `the source order counts the parts of a chapter that has a tenth part`() = runTest {
+        assertSourceOrder(
+            listOf("Ch.5", "Ch.5.1", "Ch.5.2", "Ch.5.9", "Ch.5.10", "Ch.6"),
+            listOf("Ch.6", "Ch.5.10", "Ch.5.9", "Ch.5.2", "Ch.5.1", "Ch.5").map {
+                sourceChapter(it)
+            },
+        )
+    }
+
+    @Test
     fun `the source order puts MangaDex before the other sources for the same number`() = runTest {
         val file = download("Ch.1 Local.cbz")
         every { downloadManager.getAllDownloads(manga) } returns listOf(file)
