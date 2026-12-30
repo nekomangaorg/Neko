@@ -263,10 +263,6 @@ internal class AppearanceSettingsScreen(
                     title = stringResource(R.string.use_side_navigation),
                     group = stringResource(R.string.navigation),
                 ),
-                SearchTerm(
-                    title = stringResource(R.string.by_default_side_nav_info),
-                    group = stringResource(R.string.navigation),
-                ),
             )
         }
     }
