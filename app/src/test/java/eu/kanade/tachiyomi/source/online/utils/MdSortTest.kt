@@ -10,7 +10,10 @@ class MdSortTest {
     fun `no two options ask MangaDex for the same order`() {
         val optionsByOrder = MdSort.entries.groupBy { it.key to it.state }
 
-        assertEquals(emptyList<List<MdSort>>(), optionsByOrder.values.filter { it.size > 1 })
+        assertEquals(
+            emptyMap<Pair<String, SortState>, List<MdSort>>(),
+            optionsByOrder.filterValues { it.size > 1 },
+        )
     }
 
     @Test
