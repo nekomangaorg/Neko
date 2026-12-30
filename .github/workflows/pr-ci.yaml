@@ -149,7 +149,7 @@ jobs:
           cache-read-only: true
 
       - name: Generate Room schemas via KSP
-        run: ./gradlew :app:kspStandardDebugKotlin
+        run: ./gradlew :app:kspDebugKotlin
 
       - name: Verify Room schemas are up to date
         run: |

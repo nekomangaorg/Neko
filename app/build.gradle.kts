@@ -377,6 +377,12 @@ tasks.register("lintDebug") {
     dependsOn("lintStandardDebug")
 }
 
+tasks.register("kspDebugKotlin") {
+    description = "Run KSP Kotlin compilation for the standardDebug build."
+    group = "build"
+    dependsOn("kspStandardDebugKotlin")
+}
+
 tasks.withType<KotlinCompile>().configureEach {
     compilerOptions {
         freeCompilerArgs.addAll(
