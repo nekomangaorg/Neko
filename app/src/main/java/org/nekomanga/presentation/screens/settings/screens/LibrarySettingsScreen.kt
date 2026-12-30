@@ -299,10 +299,6 @@ internal class LibrarySettingsScreen(
                     group = stringResource(R.string.general),
                 ),
                 SearchTerm(
-                    title = stringResource(R.string.display_options_can_be),
-                    group = stringResource(R.string.general),
-                ),
-                SearchTerm(
                     title = stringResource(R.string.chapter_scanlator_filter_option),
                     group = stringResource(R.string.general),
                 ),
