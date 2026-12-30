@@ -668,6 +668,34 @@ class FeedViewModelListsTest {
         }
 
     @Test
+    fun `given the Summary is open when the library update adds a chapter then it shows it`() =
+        runTest {
+            val viewModel = openFeed(FeedScreenType.Summary)
+
+            repository.chapters += updates(1)
+            LibraryUpdateJob.updateMutableFlow.tryEmit(1)
+            advanceUntilIdle()
+
+            viewModel.summaryUpdates() shouldContainExactly listOf(1L)
+        }
+
+    @Test
+    fun `given the library update refreshes the Summary when a chapter is read then it stays read`() =
+        runTest {
+            repository.chapters += updates(2)
+            val viewModel = openFeed(FeedScreenType.Summary)
+            val chapter = viewModel.summaryScreenPagingState.value.updatesFeedMangaList.first()
+            LibraryUpdateJob.updateMutableFlow.tryEmit(1)
+            advanceTimeBy(LOAD_TIME + LOAD_TIME / 2)
+
+            repository.summaryLoadTime = LOAD_TIME / 10
+            viewModel.toggleChapterRead(chapter.chapters.single())
+            advanceUntilIdle()
+
+            viewModel.summaryUpdates() shouldContainExactly listOf(2L)
+        }
+
+    @Test
     fun `given the end of History is loaded when more chapters are read then more can load`() =
         runTest {
             repository.chapters += historyOf(40).takeLast(10)
@@ -822,6 +850,9 @@ class FeedViewModelListsTest {
     private fun FeedViewModel.historySearch(): List<List<Long>> =
         historyScreenPagingState.value.searchHistoryFeedMangaList.chapterIds()
 
+    private fun FeedViewModel.summaryUpdates(): List<Long> =
+        summaryScreenPagingState.value.updatesFeedMangaList.chapterIds().flatten()
+
     private fun FeedViewModel.shownUpdates(): List<Long> =
         updatesScreenPagingState.value.shownFeedMangaList.chapterIds().flatten()
 
@@ -890,6 +921,7 @@ class FeedViewModelListsTest {
     private class FakeFeedRepository : FeedRepository by mockk<FeedRepository>(relaxed = true) {
         val chapters = mutableListOf<StoredChapter>()
         var updatesRequests = 0
+        var summaryLoadTime = LOAD_TIME
 
         override suspend fun getUpdatesPage(
             searchQuery: String,
@@ -941,12 +973,14 @@ class FeedViewModelListsTest {
             return page(groups.map { rows -> feedItem(rows) { it.toChapterItem(it.lastRead) } })
         }
 
-        override suspend fun getSummaryUpdatesList(): Result<List<FeedItem>, ResultError.Generic> =
-            Ok(
+        override suspend fun getSummaryUpdatesList(): Result<List<FeedItem>, ResultError.Generic> {
+            val items =
                 chapters
                     .filter { it.uploaded > 0 && !it.read }
-                    .map { row -> feedItem(listOf(row)) { it.toChapterItem() } },
-            )
+                    .map { row -> feedItem(listOf(row)) { it.toChapterItem() } }
+            delay(summaryLoadTime)
+            return Ok(items)
+        }
 
         override suspend fun getSummaryContinueReadingList():
             Result<List<FeedItem>, ResultError.Generic> =

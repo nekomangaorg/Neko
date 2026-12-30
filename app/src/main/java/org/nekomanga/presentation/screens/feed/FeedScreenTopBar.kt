@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import org.nekomanga.R
@@ -67,25 +68,28 @@ fun FeedScreenTopBar(
                 else -> ""
             }
 
-        SearchOutlineTopAppBar(
-            onSearch = feedScreenActions.search,
-            searchPlaceHolder = searchHint,
-            color = color,
-            incognitoMode = feedScreenState.incognitoMode,
-            actions = {
-                AppBarActions(
-                    actions =
-                        listOf(
-                            AppBar.Action(
-                                title = UiText.StringResource(R.string.settings),
-                                icon = Icons.Outlined.Tune,
-                                onClick = openSheetClick,
+        // A change of the tab ends the search, so the text goes too
+        key(feedScreenState.feedScreenType) {
+            SearchOutlineTopAppBar(
+                onSearch = feedScreenActions.search,
+                searchPlaceHolder = searchHint,
+                color = color,
+                incognitoMode = feedScreenState.incognitoMode,
+                actions = {
+                    AppBarActions(
+                        actions =
+                            listOf(
+                                AppBar.Action(
+                                    title = UiText.StringResource(R.string.settings),
+                                    icon = Icons.Outlined.Tune,
+                                    onClick = openSheetClick,
+                                ),
+                                mainDropDown,
                             ),
-                            mainDropDown,
-                        ),
-                )
-            },
-            scrollBehavior = scrollBehavior,
-        )
+                    )
+                },
+                scrollBehavior = scrollBehavior,
+            )
+        }
     }
 }
