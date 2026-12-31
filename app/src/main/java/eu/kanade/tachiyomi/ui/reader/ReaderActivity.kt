@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -124,7 +125,6 @@ import eu.kanade.tachiyomi.util.system.setThemeByPref
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.system.withUIContext
 import eu.kanade.tachiyomi.util.view.doOnApplyWindowInsetsCompat
-import eu.kanade.tachiyomi.util.view.popupMenu
 import eu.kanade.tachiyomi.util.view.snack
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -179,6 +179,7 @@ import org.nekomanga.presentation.screens.reader.ReaderChaptersSheet
 import org.nekomanga.presentation.screens.reader.ReaderChaptersSheetUiState
 import org.nekomanga.presentation.screens.reader.ReaderPageAction
 import org.nekomanga.presentation.screens.reader.ReaderPageActionsSheet
+import org.nekomanga.presentation.screens.reader.ReaderPageLayoutDialog
 import org.nekomanga.presentation.screens.reader.ReaderQuickActionId
 import org.nekomanga.presentation.screens.reader.ReaderSettingsAction
 import org.nekomanga.presentation.screens.reader.ReaderSettingsSheet
@@ -886,6 +887,8 @@ class ReaderActivity : BaseMainActivity() {
 
                     val onGrayscaleClick: () -> Unit = { readerPreferences.grayscale().toggle() }
 
+                    var showPageLayoutDialog by rememberSaveable { mutableStateOf(false) }
+
                     val onDoublePageClick: () -> Unit = {
                         if (readerPreferences.pageLayout().get() == PageLayout.AUTOMATIC.value) {
                             (viewer as? PagerViewer)?.config?.let { config ->
@@ -893,7 +896,7 @@ class ReaderActivity : BaseMainActivity() {
                                 reloadChapters(config.doublePages, true)
                             }
                         } else {
-                            showPageLayoutMenu()
+                            showPageLayoutDialog = true
                         }
                     }
 
@@ -1229,6 +1232,38 @@ class ReaderActivity : BaseMainActivity() {
                                 )
                             }
                         }
+                    }
+                    if (showPageLayoutDialog) {
+                        val config = (viewer as? PagerViewer)?.config
+                        val selectedLayout =
+                            when {
+                                config?.doublePages == true -> PageLayout.DOUBLE_PAGES
+                                config?.splitPages == true -> PageLayout.SPLIT_PAGES
+                                else -> PageLayout.SINGLE_PAGE
+                            }
+                        ReaderPageLayoutDialog(
+                            selectedLayout = selectedLayout,
+                            onSelectLayout = { newLayout ->
+                                if (
+                                    readerPreferences.pageLayout().get() ==
+                                        PageLayout.AUTOMATIC.value
+                                ) {
+                                    (viewer as? PagerViewer)?.config?.let { pagerConfig ->
+                                        pagerConfig.doublePages =
+                                            newLayout == PageLayout.DOUBLE_PAGES
+                                        if (newLayout == PageLayout.SINGLE_PAGE) {
+                                            readerPreferences.automaticSplitsPage().set(false)
+                                        } else if (newLayout == PageLayout.SPLIT_PAGES) {
+                                            readerPreferences.automaticSplitsPage().set(true)
+                                        }
+                                        reloadChapters(pagerConfig.doublePages, true)
+                                    }
+                                } else {
+                                    readerPreferences.pageLayout().set(newLayout.value)
+                                }
+                            },
+                            onDismiss = { showPageLayoutDialog = false },
+                        )
                     }
                     AnimatedVisibility(
                         visible =
@@ -1665,40 +1700,6 @@ class ReaderActivity : BaseMainActivity() {
                     true
                 }
             }
-    }
-
-    private fun showPageLayoutMenu() {
-        with(window.decorView) {
-            val config = (viewer as? PagerViewer)?.config
-            val selectedId =
-                when {
-                    config?.doublePages == true -> PageLayout.DOUBLE_PAGES
-                    config?.splitPages == true -> PageLayout.SPLIT_PAGES
-                    else -> PageLayout.SINGLE_PAGE
-                }
-            popupMenu(
-                items =
-                    listOf(PageLayout.SINGLE_PAGE, PageLayout.DOUBLE_PAGES, PageLayout.SPLIT_PAGES)
-                        .map { it.value to it.stringRes },
-                selectedItemId = selectedId.value,
-            ) {
-                val newLayout = PageLayout.fromPreference(itemId)
-
-                if (readerPreferences.pageLayout().get() == PageLayout.AUTOMATIC.value) {
-                    (viewer as? PagerViewer)?.config?.let { config ->
-                        config.doublePages = newLayout == PageLayout.DOUBLE_PAGES
-                        if (newLayout == PageLayout.SINGLE_PAGE) {
-                            readerPreferences.automaticSplitsPage().set(false)
-                        } else if (newLayout == PageLayout.SPLIT_PAGES) {
-                            readerPreferences.automaticSplitsPage().set(true)
-                        }
-                        reloadChapters(config.doublePages, true)
-                    }
-                } else {
-                    readerPreferences.pageLayout().set(newLayout.value)
-                }
-            }
-        }
     }
 
     fun hideMenu() {

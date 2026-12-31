@@ -2,7 +2,6 @@
 aboutlibVersion = "15.3.0"
 asmVersion = "9.11.1"
 cascadeComposeVersion = "2.3.0"
-cascadeVersion = "2.3.0"
 coilVersion = "3.7.0"
 fastAdapterVersion = "5.7.0"
 firebaseBomVersion = "35.3.0"
@@ -26,7 +25,6 @@ telephoto-zoomable = { module = "me.saket.telephoto:zoomable", version.ref = "te
 telephoto-zoomable-image-coil = { module = "me.saket.telephoto:zoomable-image-coil3", version.ref = "telephotoVersion" }
 telephoto-subsampling = { module = "me.saket.telephoto:sub-sampling-image", version.ref = "telephotoVersion" }
 cascade-compose = { module = "me.saket.cascade:cascade-compose", version.ref = "cascadeComposeVersion" }
-cascade = { module = "me.saket.cascade:cascade", version.ref = "cascadeVersion" }
 injekt-core = { module = "uy.kohesive.injekt:injekt-core", version.ref = "injektCoreVersion" }
 material = "com.google.android.material:material:1.14.0"
 desugaring = "com.android.tools:desugar_jdk_libs:2.1.5"
