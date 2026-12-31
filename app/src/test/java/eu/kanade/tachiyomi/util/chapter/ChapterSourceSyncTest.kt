@@ -7,6 +7,8 @@ import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.isLocalSource
+import io.kotest.assertions.withClue
+import io.kotest.matchers.shouldBe
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -29,6 +31,8 @@ import org.nekomanga.constants.MdConstants
 import org.nekomanga.data.database.AppDatabase
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
+import org.nekomanga.domain.chapter.toChapterItem
+import org.nekomanga.domain.chapter.toSimpleChapter
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.testing.InjektResetExtension
@@ -57,6 +61,7 @@ class ChapterSourceSyncTest {
 
     private val urlLookups = mutableListOf<List<String>>()
     private val insertedBatches = mutableListOf<List<Chapter>>()
+    private val updatedBatches = mutableListOf<List<Chapter>>()
 
     @BeforeEach
     fun setup() {
@@ -92,7 +97,7 @@ class ChapterSourceSyncTest {
             }
         coEvery { chapterRepository.deleteChapter(any()) } just Runs
         coEvery { chapterRepository.deleteChapters(any()) } just Runs
-        coEvery { chapterRepository.updateChapters(any()) } just Runs
+        coEvery { chapterRepository.updateChapters(capture(updatedBatches)) } just Runs
 
         every { downloadManager.getAllDownloads(manga) } returns emptyList()
     }
@@ -234,14 +239,165 @@ class ChapterSourceSyncTest {
         coVerify { chapterRepository.deleteChapter(localChapter) }
     }
 
-    private suspend fun syncChapters() {
+    @Test
+    fun `the source order starts with the oldest chapter`() = runTest {
+        assertSourceOrder(
+            listOf("Ch.1", "Ch.2 B", "Ch.2 A", "Ch.3"),
+            listOf("Ch.3", "Ch.2 A", "Ch.2 B", "Ch.1").map { sourceChapter(it) },
+        )
+    }
+
+    @Test
+    fun `the source order puts MangaDex before the other sources for the same number`() = runTest {
+        val file = download("Ch.1 Local.cbz")
+        every { downloadManager.getAllDownloads(manga) } returns listOf(file)
+
+        assertSourceOrder(
+            listOf("Ch.1", "Ch.1 Comix", "Ch.1 Local", "Ch.1 Toonily", "Ch.2", "Ch.2 Toonily"),
+            listOf("Ch.2", "Ch.1").map { sourceChapter(it) },
+            listOf("Ch.2 Toonily", "Ch.1 Toonily").map { sourceChapter(it, "Toonily") },
+            listOf(sourceChapter("Ch.1 Comix", "Comix")),
+        )
+    }
+
+    @Test
+    fun `the source order puts a local chapter between the chapters next to it`() = runTest {
+        val file = download("Ch.2.cbz")
+        every { downloadManager.getAllDownloads(manga) } returns listOf(file)
+
+        assertSourceOrder(
+            listOf("Ch.1", "Ch.2", "Ch.3"),
+            listOf("Ch.3", "Ch.1").map { sourceChapter(it) },
+        )
+    }
+
+    @Test
+    fun `the source order starts with the oldest chapter for chapters without a number`() =
+        runTest {
+            assertSourceOrder(
+                listOf("1 - One", "2 - Two", "3 - Three", "Ch.1", "Ch.2"),
+                listOf("Ch.2", "Ch.1").map { sourceChapter(it) },
+                listOf("3 - Three", "2 - Two", "1 - One").map { komgaChapter(it) },
+            )
+        }
+
+    @Test
+    fun `both orders keep the place of the chapters of a merged source that failed`() = runTest {
+        // The database returns the chapters in the order in which they were added.
+        listOf(
+                sourceChapter("Ch.2 Comix", "Comix") to 1,
+                komgaChapter("2 - Two") to 5,
+                komgaChapter("1 - One") to 6,
+                komgaChapter("3 - Three") to 4,
+            )
+            .forEachIndexed { i, (chapter, smartOrder) ->
+                chaptersInDatabase.add(
+                    Chapter.create().apply {
+                        copyFrom(chapter)
+                        id = 30L + i
+                        manga_id = 1L
+                        smart_order = smartOrder
+                    },
+                )
+            }
+        val expected =
+            listOf("1 - One", "2 - Two", "3 - Three", "Ch.1", "Ch.2", "Ch.2 Comix", "Ch.3")
+
+        assertSourceOrder(
+            expected,
+            listOf("Ch.3", "Ch.2", "Ch.1").map { sourceChapter(it) },
+            mergedSourceFailed = true,
+        )
+        storedChapters(Manga.CHAPTER_SORTING_SMART).filter { it.contains(" - ") } shouldBe
+            listOf("1 - One", "2 - Two", "3 - Three")
+    }
+
+    @Test
+    fun `a library update corrects a stored order that starts with the newest chapter`() = runTest {
+        val newestFirst = listOf("Ch.3", "Ch.2", "Ch.1").map { sourceChapter(it) }
+        newestFirst.forEachIndexed { i, chapter ->
+            chaptersInDatabase.add(
+                Chapter.create().apply {
+                    copyFrom(chapter)
+                    id = 30L + i
+                    manga_id = 1L
+                    source_order = i
+                    smart_order = i
+                    ChapterRecognition.parseChapterNumber(this, manga)
+                },
+            )
+        }
+
+        syncChapters(newestFirst)
+
+        updatedBatches.flatten().associate { it.name to it.source_order } shouldBe
+            mapOf("Ch.3" to 2, "Ch.1" to 0)
+    }
+
+    private suspend fun syncChapters(
+        sourceChapters: List<SChapter> = listOf(SChapter.create().apply { copyFrom(ownChapter) }),
+        mergedSourceFailed: Boolean = false,
+    ) {
         syncChaptersWithSource(
             appDatabase,
             chapterRepository,
             mangaRepository,
-            rawSourceChapters = listOf(SChapter.create().apply { copyFrom(ownChapter) }),
+            rawSourceChapters = sourceChapters,
             manga = manga,
+            preserveMissingMergedChapters = mergedSourceFailed,
         )
+    }
+
+    private fun sourceChapter(name: String, scanlator: String = "Group"): SChapter =
+        SChapter.create().apply {
+            url = "/chapter/$name"
+            this.name = name
+            chapter_txt = name
+            this.scanlator = scanlator
+        }
+
+    /** Komga gives no chapter text, so its chapters have no number to sort by. */
+    private fun komgaChapter(name: String): SChapter =
+        sourceChapter(name, "Komga").apply { chapter_txt = "" }
+
+    /**
+     * Checks the source order after a library update and after a refresh of the manga page, which
+     * put the lists of the [sources] together in different ways.
+     */
+    private suspend fun assertSourceOrder(
+        expected: List<String>,
+        vararg sources: List<SChapter>,
+        mergedSourceFailed: Boolean = false,
+    ) {
+        val libraryUpdate =
+            sources
+                .toList()
+                .mergeSorted(
+                    compareBy<SChapter> { getChapterNum(it) != null }.thenBy { getChapterNum(it) },
+                )
+        val mangaPage = sources.toList().flatten().sortedWith(compareBy { getChapterNum(it) })
+
+        mapOf("library update" to libraryUpdate, "manga page" to mangaPage).forEach {
+            (caller, sourceChapters) ->
+            insertedBatches.clear()
+            updatedBatches.clear()
+            syncChapters(sourceChapters, mergedSourceFailed)
+            withClue(caller) {
+                storedChapters(Manga.CHAPTER_SORTING_SOURCE) shouldBe expected
+            }
+        }
+    }
+
+    /** Returns the chapters that the sync stored in the order in which the reader opens them. */
+    private fun storedChapters(sorting: Int): List<String> {
+        manga.setChapterOrder(sorting, Manga.CHAPTER_SORT_DESC)
+        val readerOrder =
+            ChapterItemSort(mockk(), mockk(), mockk()).sortComparator(manga, forceAscending = true)
+        return (insertedBatches + updatedBatches)
+            .flatten()
+            .map { it.toSimpleChapter()!!.toChapterItem() }
+            .sortedWith(readerOrder)
+            .map { it.chapter.name }
     }
 
     private fun localChaptersInserted(): List<String> =
