@@ -80,7 +80,7 @@ class SecureActivityDelegateTest {
     }
 
     @Test
-    fun `given biometrics enabled and success and app locked when promptLockIfNeeded then starts BiometricActivity with non-null options bundle`() {
+    fun `given biometrics enabled and locked when promptLockIfNeeded then starts BiometricActivity with options`() {
         // Given
         securityPreferences.useBiometrics().set(true)
         securityPreferences.lockAfter().set(0)
@@ -101,7 +101,7 @@ class SecureActivityDelegateTest {
     }
 
     @Test
-    fun `given biometrics enabled but canAuthenticate fails when promptLockIfNeeded then disables useBiometrics and does not start activity`() {
+    fun `given biometrics unavailable when promptLockIfNeeded then disables useBiometrics without launching`() {
         // Given
         securityPreferences.useBiometrics().set(true)
         securityPreferences.lockAfter().set(0)
@@ -119,7 +119,7 @@ class SecureActivityDelegateTest {
     }
 
     @Test
-    fun `given isAuthenticating is true when promptLockIfNeeded then returns early without starting activity or mutating useBiometrics`() {
+    fun `given authenticating when promptLockIfNeeded then returns early without launching or mutating prefs`() {
         // Given
         AuthenticatorUtil.isAuthenticating = true
         securityPreferences.useBiometrics().set(true)
