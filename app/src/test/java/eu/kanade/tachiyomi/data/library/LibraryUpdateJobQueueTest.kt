@@ -42,34 +42,39 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.MergeMangaRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.site.MangaDexPreferences
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.library.ShouldUpdateMangaUseCase
 import org.nekomanga.usecases.manga.MangaUseCases
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
  * A library grouped by anything but category refreshes one section at a time. When an update is
  * already running, the job adds that section to its queue and later writes each queued row back
  * whole, so those rows must carry everything the database holds.
  */
+@ExtendWith(InjektResetExtension::class)
 class LibraryUpdateJobQueueTest {
+
+    @JvmField
+    @RegisterExtension
+    val mainDispatcherExtension = MainDispatcherExtension(UnconfinedTestDispatcher())
 
     private val context = mockk<Context>(relaxed = true)
     private val workManager = mockk<WorkManager>(relaxed = true)
@@ -92,11 +97,15 @@ class LibraryUpdateJobQueueTest {
     private var libraryRows = emptyList<LibraryManga>()
     private var restrictions = emptySet<String>()
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        stubWorkManagerAndNotifications()
+        stubPreferences()
+        stubRepositoriesAndSource()
+        registerInjektSingletons()
+    }
 
+    private fun stubWorkManagerAndNotifications() {
         mockkObject(WorkManager.Companion)
         every { WorkManager.getInstance(any<Context>()) } returns workManager
         val running = mockk<WorkInfo> { every { state } returns WorkInfo.State.RUNNING }
@@ -112,34 +121,18 @@ class LibraryUpdateJobQueueTest {
         every { anyConstructed<LibraryUpdateNotifier>().cancelProgressNotification() } just runs
         mockkObject(Notifications)
         every { Notifications.isNotificationChannelEnabled(any(), any()) } returns false
+    }
 
+    private fun stubPreferences() {
         every { libraryPreferences.autoUpdateMangaRestrictions().get() } answers { restrictions }
         every { libraryPreferences.whichCategoriesToUpdate().get() } returns emptySet()
         every { libraryPreferences.whichCategoriesToExclude().get() } returns emptySet()
         every { libraryPreferences.skipMangaMetadataDuringUpdate().get() } returns false
         every { libraryPreferences.updateCovers().get() } returns false
         every { libraryPreferences.prioritizeLibraryUpdates().get() } returns false
+    }
 
-        val mangaDexPreferences =
-            mockk<MangaDexPreferences>(relaxed = true) {
-                every { blockedGroups().get() } returns emptySet()
-                every { blockedUploaders().get() } returns emptySet()
-                every { readingSync().get() } returns false
-            }
-        val preferences =
-            mockk<PreferencesHelper>(relaxed = true) {
-                every { downloadNewChapters().get() } returns false
-            }
-        val sourceManager =
-            mockk<SourceManager> {
-                every { mangaDex } returns this@LibraryUpdateJobQueueTest.mangaDex
-            }
-        val mergeMangaRepository =
-            mockk<MergeMangaRepository> {
-                coEvery { getMergeMangaList(any<Long>()) } returns emptyList()
-            }
-        val trackManager = mockk<TrackManager>(relaxed = true)
-
+    private fun stubRepositoriesAndSource() {
         coEvery { trackRepository.getAllTracks() } returns emptyList()
         coEvery { trackRepository.getTracksForManga(any()) } returns emptyList()
         coEvery { mangaDex.fetchMangaAndChapterDetails(any(), any()) } returns
@@ -163,6 +156,28 @@ class LibraryUpdateJobQueueTest {
                     libraryRows
                 }
             }
+    }
+
+    private fun registerInjektSingletons() {
+        val mangaDexPreferences =
+            mockk<MangaDexPreferences>(relaxed = true) {
+                every { blockedGroups().get() } returns emptySet()
+                every { blockedUploaders().get() } returns emptySet()
+                every { readingSync().get() } returns false
+            }
+        val preferences =
+            mockk<PreferencesHelper>(relaxed = true) {
+                every { downloadNewChapters().get() } returns false
+            }
+        val sourceManager =
+            mockk<SourceManager> {
+                every { mangaDex } returns this@LibraryUpdateJobQueueTest.mangaDex
+            }
+        val mergeMangaRepository =
+            mockk<MergeMangaRepository> {
+                coEvery { getMergeMangaList(any<Long>()) } returns emptyList()
+            }
+        val trackManager = mockk<TrackManager>(relaxed = true)
 
         Injekt.addSingleton(mangaRepository)
         Injekt.addSingleton(trackRepository)
@@ -179,12 +194,10 @@ class LibraryUpdateJobQueueTest {
         Injekt.addSingleton(gate)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         finishJob.complete(Unit)
         unmockkAll()
-        Dispatchers.resetMain()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

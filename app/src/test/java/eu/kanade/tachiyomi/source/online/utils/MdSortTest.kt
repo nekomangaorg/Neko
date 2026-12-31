@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.source.online.utils
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import org.nekomanga.domain.details.SortState
 
 class MdSortTest {

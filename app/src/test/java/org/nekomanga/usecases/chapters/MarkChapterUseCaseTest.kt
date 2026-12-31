@@ -5,39 +5,28 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.SimpleChapter
+import org.nekomanga.testing.MainDispatcherExtension
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@ExtendWith(MainDispatcherExtension::class)
 class MarkChapterUseCaseTest {
 
-    private val testDispatcher = StandardTestDispatcher()
     private lateinit var mockChapterRepository: ChapterRepository
     private lateinit var markChapterUseCase: MarkChapterUseCase
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
         mockChapterRepository = mockk()
         markChapterUseCase = MarkChapterUseCase(mockChapterRepository)
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
     }
 
     @Test
@@ -74,7 +63,7 @@ class MarkChapterUseCaseTest {
 
             val updatedChapter = updatedChapters.first()
             assertEquals(1L, updatedChapter.id)
-            assertFalse("Chapter should be marked as unread", updatedChapter.read)
+            assertFalse(updatedChapter.read, "Chapter should be marked as unread")
             assertEquals(expectedLastRead, updatedChapter.last_page_read)
             assertEquals(expectedPagesLeft, updatedChapter.pages_left)
         }

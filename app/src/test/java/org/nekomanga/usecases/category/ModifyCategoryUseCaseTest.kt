@@ -9,14 +9,10 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.verify
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.category.CategoryItem
@@ -24,8 +20,10 @@ import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.library.LibrarySort
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.DisplayManga
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.Preference
 
+@ExtendWith(MainDispatcherExtension::class)
 class ModifyCategoryUseCaseTest {
 
     private lateinit var categoryRepository: CategoryRepository
@@ -33,20 +31,12 @@ class ModifyCategoryUseCaseTest {
     private lateinit var libraryPreferences: LibraryPreferences
     private lateinit var useCase: ModifyCategoryUseCase
 
-    private val testDispatcher = StandardTestDispatcher()
-
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
         categoryRepository = mockk()
         mangaRepository = mockk()
         libraryPreferences = mockk()
         useCase = ModifyCategoryUseCase(categoryRepository, mangaRepository, libraryPreferences)
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
     }
 
     @Test

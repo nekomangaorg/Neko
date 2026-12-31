@@ -16,16 +16,15 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.R
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.CategoryRepository
@@ -39,17 +38,21 @@ import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.similar.SimilarMangaGroup
 import org.nekomanga.domain.similar.SimilarMangaGroupType
 import org.nekomanga.presentation.screens.browse.LibraryEntryVisibility
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.manga.MangaUseCases
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class SimilarViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
+
+    private val testDispatcher
+        get() = mainDispatcherExtension.testDispatcher
 
     private lateinit var mockSimilarMangaRepository: SimilarMangaRepository
     private lateinit var mockPreferences: PreferencesHelper
@@ -108,13 +111,10 @@ class SimilarViewModelTest {
     private val SimilarViewModel.relatedTitle: DisplayManga?
         get() = similarScreenState.value.filteredDisplayManga[R.string.related_type]?.single()
 
-    @Before
+    @BeforeEach
     fun setup() {
         mockkStatic(Dispatchers::class)
         every { Dispatchers.IO } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
-
-        Injekt = InjektScope(DefaultRegistrar())
 
         mockSimilarMangaRepository = mockk()
         mockPreferences = mockk()
@@ -154,12 +154,10 @@ class SimilarViewModelTest {
         Injekt.addSingleton(mockMangaUseCases)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
         unmockkStatic(Dispatchers::class)
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

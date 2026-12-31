@@ -26,16 +26,15 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
@@ -51,17 +50,18 @@ import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.presentation.screens.browse.LibraryEntryVisibility
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.manga.MangaUseCases
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class DisplayViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private lateinit var mockDisplayRepository: DisplayRepository
     private lateinit var mockPreferences: PreferencesHelper
@@ -153,13 +153,10 @@ class DisplayViewModelTest {
     private val DisplayViewModel.shownTitles: List<Long>
         get() = state.filteredDisplayManga.map { it.mangaId }
 
-    @Before
+    @BeforeEach
     fun setup() {
         mockkStatic(Dispatchers::class)
-        every { Dispatchers.IO } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
-
-        Injekt = InjektScope(DefaultRegistrar())
+        every { Dispatchers.IO } returns mainDispatcherExtension.testDispatcher
 
         mockDisplayRepository = mockk()
         mockPreferences = mockk()
@@ -200,12 +197,10 @@ class DisplayViewModelTest {
         Injekt.addSingleton(mockMangaUseCases)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
         unmockkStatic(Dispatchers::class)
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

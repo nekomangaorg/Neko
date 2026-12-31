@@ -18,22 +18,25 @@ import io.mockk.runs
 import io.mockk.unmockkAll
 import io.mockk.verify
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.storage.StorageManager
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
  * The download queue's Resume button calls [DownloadManager.startDownloads] on the main thread. A
  * downloader started outside DownloadJob runs with no worker holding the foreground service.
  */
+@ExtendWith(InjektResetExtension::class)
 class DownloadManagerStartDownloadsTest {
 
     private val workManager = mockk<WorkManager>()
@@ -43,9 +46,8 @@ class DownloadManagerStartDownloadsTest {
     private lateinit var downloadManager: DownloadManager
     private val gate = LibraryRepairGate(mockk(relaxed = true), showToast = {})
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(gate)
         Injekt.addSingleton(mockk<SourceManager> { every { mangaDex } returns mockk() })
         Injekt.addSingleton(
@@ -78,14 +80,14 @@ class DownloadManagerStartDownloadsTest {
         downloadManager = DownloadManager(context, StandardTestDispatcher())
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         workInfoReleased.countDown()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
-    @Test(timeout = 10_000)
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
     fun `startDownloads does not wait for WorkManager to report the worker state`() {
         // WorkManager answers state queries on its task executor, which can be busy
         every { workManager.getWorkInfosForUniqueWork(any()) } returns

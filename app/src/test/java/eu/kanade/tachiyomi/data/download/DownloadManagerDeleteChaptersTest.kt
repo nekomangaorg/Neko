@@ -20,35 +20,35 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.storage.StorageManager
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
  * Deleting chapters removes their folders, and the manga folder once nothing is left in it. A
  * chapter that is still downloading sits in the manga folder as a `_tmp` folder.
  */
+@ExtendWith(InjektResetExtension::class)
 class DownloadManagerDeleteChaptersTest {
 
-    @get:Rule val folder = TemporaryFolder()
+    @TempDir lateinit var folder: File
 
     private val manga = Manga.create("/title/1", "Manga").apply { id = 1L }
 
     private lateinit var mangaDir: File
     private lateinit var downloadManager: DownloadManager
 
-    @Before
+    @BeforeEach
     fun setup() {
         // UniFile's RawFile and the chapter folder lookup call TextUtils, which the android.jar
         // stub does not run.
@@ -59,11 +59,10 @@ class DownloadManagerDeleteChaptersTest {
                 firstArg<CharSequence>().all { it.isDigit() }
             }
 
-        val downloadsDir = folder.newFolder("downloads")
+        val downloadsDir = folder.resolve("downloads").apply { mkdirs() }
         mangaDir = File(downloadsDir, "MangaDex (EN)/Manga").apply { mkdirs() }
 
         val source = mockk<MangaDex> { every { this@mockk.toString() } returns "MangaDex" }
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(mockk<SourceManager> { every { mangaDex } returns source })
         Injekt.addSingleton(
             mockk<StorageManager> {
@@ -87,10 +86,9 @@ class DownloadManagerDeleteChaptersTest {
         downloadManager = DownloadManager(context)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

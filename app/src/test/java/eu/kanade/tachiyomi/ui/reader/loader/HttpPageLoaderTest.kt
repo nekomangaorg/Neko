@@ -24,9 +24,9 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class HttpPageLoaderTest {
 
@@ -37,7 +37,7 @@ class HttpPageLoaderTest {
     private lateinit var cachedFile: File
     private lateinit var loader: HttpPageLoader
 
-    @Before
+    @BeforeEach
     fun setUp() {
         cachedFile = File.createTempFile("page", ".0").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         every { chapterCache.isImageInCache(IMAGE_URL) } returns true
@@ -49,7 +49,7 @@ class HttpPageLoaderTest {
         loader = HttpPageLoader(chapter, source, chapterCache)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         loader.recycle()
         cachedFile.delete()

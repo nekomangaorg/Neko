@@ -22,20 +22,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.domain.manga.MangaItem
 import org.nekomanga.presentation.components.sheets.MergeSearchItemUiModel
 import org.nekomanga.presentation.components.sheets.MergeSheetSearchResult
 import org.nekomanga.presentation.components.sheets.MergeSourceUiModel
 import org.nekomanga.presentation.components.sheets.MergedItemUiModel
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.manga.AddMergedManga
 import org.nekomanga.usecases.manga.GetAvailableMergeSourcesUseCase
 import org.nekomanga.usecases.manga.MergeMangaUseCases
@@ -44,7 +43,7 @@ import org.nekomanga.usecases.manga.SearchMergedManga
 
 class MangaMergeControllerTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private val mangaFlow = MutableStateFlow(MangaItem(id = MANGA_ID))
     private val mergedFlow =
@@ -59,12 +58,11 @@ class MangaMergeControllerTest {
     private val refreshCalls = mutableListOf<Pair<Boolean, Boolean>>()
     private val controllerScopes = mutableListOf<CoroutineScope>()
 
-    @Before
+    @BeforeEach
     fun setUp() {
         mockkStatic(Dispatchers::class)
-        every { Dispatchers.IO } returns testDispatcher
-        every { Dispatchers.Default } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
+        every { Dispatchers.IO } returns mainDispatcherExtension.testDispatcher
+        every { Dispatchers.Default } returns mainDispatcherExtension.testDispatcher
 
         every { getAvailableMergeSources.getConfiguredMergeTypes() } returns listOf(MergeType.Komga)
         every { getAvailableMergeSources.invoke(any(), any()) } answers
@@ -110,17 +108,16 @@ class MangaMergeControllerTest {
         every { mergeMangaUseCases.removeMergedManga } returns removeMergedManga
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         controllerScopes.forEach { it.cancel() }
         controllerScopes.clear()
         refreshCalls.clear()
-        Dispatchers.resetMain()
         unmockkAll()
     }
 
     private fun createController(initialManga: MangaItem? = null): MangaMergeControllerImpl {
-        val scope = CoroutineScope(SupervisorJob() + testDispatcher)
+        val scope = CoroutineScope(SupervisorJob() + mainDispatcherExtension.testDispatcher)
         controllerScopes += scope
         return MangaMergeControllerImpl(
             mangaId = MANGA_ID,
@@ -135,7 +132,7 @@ class MangaMergeControllerTest {
 
     @Test
     fun `given uninitialized then initialized manga when state updates then mergeSheetUiState reflects titles and merged items`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val initialManga =
                 MangaItem(
@@ -182,7 +179,7 @@ class MangaMergeControllerTest {
 
     @Test
     fun `given overlapping searches when searchMergedManga is called then stale search is cancelled and only latest result emits`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val existingMerged =
                 MergeMangaImpl(
@@ -258,7 +255,7 @@ class MangaMergeControllerTest {
 
     @Test
     fun `given empty or failing search when searchMergedManga completes then NoResult or Error is emitted`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val controller = createController()
             advanceUntilIdle()
@@ -286,7 +283,7 @@ class MangaMergeControllerTest {
 
     @Test
     fun `given active search when clearMergeSearch is called then job is cancelled and state resets to Initial`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val controller = createController()
             advanceUntilIdle()
@@ -323,7 +320,7 @@ class MangaMergeControllerTest {
 
     @Test
     fun `given searchItem when addMergedManga is called then search clears, use case executes, and onRefresh is invoked`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val controller = createController()
             advanceUntilIdle()
@@ -375,7 +372,7 @@ class MangaMergeControllerTest {
 
     @Test
     fun `given merged item when removeMergedManga returns false then onRefresh unmerging is invoked`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val existingMerged =
                 MergeMangaImpl(
@@ -412,7 +409,7 @@ class MangaMergeControllerTest {
 
     @Test
     fun `given merged item when removeMergedManga returns true then onRefresh is not invoked`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val controller = createController()
             advanceUntilIdle()

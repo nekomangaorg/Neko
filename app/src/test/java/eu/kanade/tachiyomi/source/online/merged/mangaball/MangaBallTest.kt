@@ -3,7 +3,7 @@ package eu.kanade.tachiyomi.source.online.merged.mangaball
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.Json
 import okio.Buffer
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class MangaBallTest {
 

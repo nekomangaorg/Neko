@@ -25,21 +25,22 @@ import kotlin.concurrent.thread
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.serialization.json.Json
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
  * Reordering the queue builds the new queue from the current one. Downloads that change while the
  * reorder runs must come out the way they would without it.
  */
+@ExtendWith(InjektResetExtension::class)
 class DownloaderUpdateQueueTest {
 
     private lateinit var downloader: Downloader
@@ -51,9 +52,8 @@ class DownloaderUpdateQueueTest {
 
     private val manga = Manga.create("/title/1", "Manga").apply { id = 1L }
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(LibraryRepairGate(mockk(relaxed = true), showToast = {}))
         Injekt.addSingleton<Json>(Json)
         Injekt.addSingleton(mockk<ChapterItemFilter>())
@@ -103,12 +103,11 @@ class DownloaderUpdateQueueTest {
             Downloader(context, provider, mockk(), sourceManager, downloaderThreads.dispatcher)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         downloader.pause()
         downloaderThreads.awaitEnd()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

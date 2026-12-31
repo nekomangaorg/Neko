@@ -10,82 +10,50 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import java.io.IOException
 import java.io.InputStream
+import java.util.stream.Stream
 import okio.Buffer
 import okio.Source
 import okio.Timeout
 import okio.buffer
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import tachiyomi.decoder.Format
 import tachiyomi.decoder.ImageType
 
 class ImageUtilTest {
 
-    @Test
-    fun testToImageUtilType() {
+    @ParameterizedTest(name = "{0} -> {1}")
+    @MethodSource("imageTypeMappings")
+    fun testToImageUtilType(format: Format, expectedType: ImageUtil.ImageType) {
         with(ImageUtil) {
-            fun mockType(fmt: Format): ImageType {
-                val m = mockk<ImageType>()
-                every { m.format } returns fmt
-                return m
-            }
-
-            val typeMappings =
-                mapOf(
-                    Format.Avif to ImageUtil.ImageType.AVIF,
-                    Format.Gif to ImageUtil.ImageType.GIF,
-                    Format.Heif to ImageUtil.ImageType.HEIF,
-                    Format.Jpeg to ImageUtil.ImageType.JPEG,
-                    Format.Jxl to ImageUtil.ImageType.JXL,
-                    Format.Png to ImageUtil.ImageType.PNG,
-                    Format.Webp to ImageUtil.ImageType.WEBP,
-                )
-
-            typeMappings.forEach { (format, expectedType) ->
-                assertEquals(expectedType, mockType(format).toImageUtilType())
-            }
+            val mockType = mockk<ImageType> { every { this@mockk.format } returns format }
+            assertEquals(expectedType, mockType.toImageUtilType())
         }
     }
 
-    @Test
-    fun testIsAnimatedAndSupported() {
+    @ParameterizedTest(name = "{4}")
+    @MethodSource("animatedSupportCases")
+    fun testIsAnimatedAndSupported(
+        format: Format,
+        isAnimated: Boolean,
+        sdkInt: Int,
+        expected: Boolean,
+        description: String,
+    ) {
         with(ImageUtil) {
-            fun mockType(fmt: Format, animated: Boolean): ImageType {
-                val m = mockk<ImageType>()
-                every { m.format } returns fmt
-                every { m.isAnimated } returns animated
-                return m
-            }
-
-            listOf(
-                    // Gif is always supported
-                    TestCase(Format.Gif, true, 21, true, "Animated GIF below P"),
-                    TestCase(Format.Gif, true, 30, true, "Animated GIF above P"),
-
-                    // WebP supported on P (28) +
-                    TestCase(Format.Webp, true, 28, true, "Animated WebP on P"),
-                    TestCase(Format.Webp, true, 29, true, "Animated WebP on Q"),
-                    TestCase(Format.Webp, true, 27, false, "Animated WebP below P"),
-                    TestCase(Format.Webp, false, 28, false, "Non-animated WebP on P"),
-
-                    // Heif supported on R (30) +
-                    TestCase(Format.Heif, true, 30, true, "Animated HEIF on R"),
-                    TestCase(Format.Heif, true, 31, true, "Animated HEIF on S"),
-                    TestCase(Format.Heif, true, 29, false, "Animated HEIF below R"),
-                    TestCase(Format.Heif, false, 30, false, "Non-animated HEIF on R"),
-
-                    // Others are not supported
-                    TestCase(Format.Jpeg, true, 30, false, "Animated JPEG"),
-                    TestCase(Format.Png, true, 30, false, "Animated PNG"),
-                )
-                .forEach { (format, isAnimated, sdkInt, expected, description) ->
-                    val mock = mockType(format, isAnimated)
-                    val actual = mock.isAnimatedAndSupported(sdkInt = sdkInt)
-                    assertEquals("Test case '$description' failed", expected, actual)
+            val mockType =
+                mockk<ImageType> {
+                    every { this@mockk.format } returns format
+                    every { this@mockk.isAnimated } returns isAnimated
                 }
+            val actual = mockType.isAnimatedAndSupported(sdkInt = sdkInt)
+            assertEquals(expected, actual, "Test case '$description' failed")
         }
     }
 
@@ -167,7 +135,7 @@ class ImageUtilTest {
 
         assertEquals(750, options.outWidth)
         assertEquals(129357, options.outHeight)
-        assertTrue("read ${upstream.bytesRead} bytes", upstream.bytesRead < 1024 * 1024)
+        assertTrue(upstream.bytesRead < 1024 * 1024, "read ${upstream.bytesRead} bytes")
     }
 
     @Test
@@ -217,11 +185,38 @@ class ImageUtilTest {
         override fun close() {}
     }
 
-    data class TestCase(
-        val format: Format,
-        val isAnimated: Boolean,
-        val sdkInt: Int,
-        val expected: Boolean,
-        val description: String,
-    )
+    private companion object {
+        @JvmStatic
+        fun imageTypeMappings(): Stream<Arguments> =
+            Stream.of(
+                Arguments.of(Format.Avif, ImageUtil.ImageType.AVIF),
+                Arguments.of(Format.Gif, ImageUtil.ImageType.GIF),
+                Arguments.of(Format.Heif, ImageUtil.ImageType.HEIF),
+                Arguments.of(Format.Jpeg, ImageUtil.ImageType.JPEG),
+                Arguments.of(Format.Jxl, ImageUtil.ImageType.JXL),
+                Arguments.of(Format.Png, ImageUtil.ImageType.PNG),
+                Arguments.of(Format.Webp, ImageUtil.ImageType.WEBP),
+            )
+
+        @JvmStatic
+        fun animatedSupportCases(): Stream<Arguments> =
+            Stream.of(
+                // Gif is always supported
+                Arguments.of(Format.Gif, true, 21, true, "Animated GIF below P"),
+                Arguments.of(Format.Gif, true, 30, true, "Animated GIF above P"),
+                // WebP supported on P (28) +
+                Arguments.of(Format.Webp, true, 28, true, "Animated WebP on P"),
+                Arguments.of(Format.Webp, true, 29, true, "Animated WebP on Q"),
+                Arguments.of(Format.Webp, true, 27, false, "Animated WebP below P"),
+                Arguments.of(Format.Webp, false, 28, false, "Non-animated WebP on P"),
+                // Heif supported on R (30) +
+                Arguments.of(Format.Heif, true, 30, true, "Animated HEIF on R"),
+                Arguments.of(Format.Heif, true, 31, true, "Animated HEIF on S"),
+                Arguments.of(Format.Heif, true, 29, false, "Animated HEIF below R"),
+                Arguments.of(Format.Heif, false, 30, false, "Non-animated HEIF on R"),
+                // Others are not supported
+                Arguments.of(Format.Jpeg, true, 30, false, "Animated JPEG"),
+                Arguments.of(Format.Png, true, 30, false, "Animated PNG"),
+            )
+    }
 }

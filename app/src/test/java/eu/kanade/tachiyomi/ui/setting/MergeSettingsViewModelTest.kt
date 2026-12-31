@@ -7,39 +7,33 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.Preference
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class MergeSettingsViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private lateinit var preferences: PreferencesHelper
     private lateinit var sourceManager: SourceManager
     private lateinit var suwayomiLoginModePref: FakePreference<LoginMode>
     private lateinit var hasRequestedLocalNetworkAccessPref: FakePreference<Boolean>
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
-
         suwayomiLoginModePref = FakePreference("suwayomi_login_mode", LoginMode.None)
         hasRequestedLocalNetworkAccessPref = FakePreference("has_requested_local_network", false)
 
@@ -57,15 +51,14 @@ class MergeSettingsViewModelTest {
         sourceManager = mockk(relaxed = true)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
     }
 
     @Test
     fun `given initial preferences when created then uiState reflects initial values`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given / When
             val viewModel = MergeSettingsViewModel(preferences, sourceManager)
 
@@ -81,7 +74,7 @@ class MergeSettingsViewModelTest {
 
     @Test
     fun `given suwayomiLoginMode and local network setters when invoked then updates preferences and uiState`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val viewModel = MergeSettingsViewModel(preferences, sourceManager)
 

@@ -5,9 +5,9 @@ import eu.kanade.tachiyomi.data.database.models.MangaImpl
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import io.mockk.every
 import io.mockk.mockk
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.SimpleChapter
@@ -20,7 +20,7 @@ class ChapterItemSortTest {
     private lateinit var mangaDetailsPreferences: MangaDetailsPreferences
     private lateinit var chapterItemSort: ChapterItemSort
 
-    @Before
+    @BeforeEach
     fun setup() {
         chapterFilter = mockk()
         preferencesHelper = mockk()

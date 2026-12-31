@@ -6,10 +6,10 @@ import eu.kanade.tachiyomi.source.online.handlers.external.ComikeyHandler.Comike
 import eu.kanade.tachiyomi.source.online.handlers.external.ComikeyHandler.ComikeyPage
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 /**
  * Comikey serves each chapter as a manifest whose page links resolve against the manifest URL. A

@@ -2,8 +2,8 @@ package eu.kanade.tachiyomi.ui.source.latest
 
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import org.nekomanga.R
 import org.nekomanga.domain.browse.DisplayScreenType
 import org.nekomanga.presentation.components.UiText

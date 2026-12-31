@@ -29,19 +29,18 @@ import io.mockk.unmockkAll
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.constants.Constants
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.ArtworkRepository
@@ -58,6 +57,8 @@ import org.nekomanga.domain.storage.StorageManager
 import org.nekomanga.presentation.components.sheets.MergeSearchItemUiModel
 import org.nekomanga.presentation.components.sheets.MergeSheetSearchResult
 import org.nekomanga.presentation.components.sheets.MergedItemUiModel
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.chapters.ChapterUseCases
 import org.nekomanga.usecases.manga.MangaUseCases
@@ -65,13 +66,12 @@ import org.nekomanga.usecases.preferences.GetDateFormatUseCase
 import org.nekomanga.usecases.tracking.TrackUseCases
 import tachiyomi.core.preference.InMemoryPreferenceStore
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class MangaViewModelMergeSheetTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private val mangaFlow = MutableStateFlow<Manga?>(null)
     private val mergedListFlow = MutableStateFlow<List<MergeMangaImpl>>(emptyList())
@@ -87,12 +87,11 @@ class MangaViewModelMergeSheetTest {
     private val kagane: Kagane = mockk()
     private val invalidMergeSource: InvalidHttpSource = mockk()
 
-    @Before
+    @BeforeEach
     fun setup() {
         mockkStatic(Dispatchers::class)
-        every { Dispatchers.IO } returns testDispatcher
-        every { Dispatchers.Default } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
+        every { Dispatchers.IO } returns mainDispatcherExtension.testDispatcher
+        every { Dispatchers.Default } returns mainDispatcherExtension.testDispatcher
 
         coEvery { mangaRepository.getMangaById(MANGA_ID) } answers { mangaFlow.value }
         every { mangaRepository.observeMangaById(MANGA_ID) } returns mangaFlow
@@ -117,7 +116,6 @@ class MangaViewModelMergeSheetTest {
         val trackManager: TrackManager = mockk(relaxed = true)
         every { trackManager.services } returns hashMapOf()
 
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(mockk<PreferencesHelper>(relaxed = true))
         Injekt.addSingleton(mockk<GetDateFormatUseCase>(relaxed = true))
         Injekt.addSingleton(MangaDexPreferences(InMemoryPreferenceStore()))
@@ -148,16 +146,14 @@ class MangaViewModelMergeSheetTest {
         Injekt.addSingleton(mockk<MangaMappings>(relaxed = true))
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
     fun `given unmerged manga with userTitle originalTitle and altTitles when page opens then mergeSheetUiState maps titles and configured sources`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val manga =
                 createManga(
@@ -191,7 +187,7 @@ class MangaViewModelMergeSheetTest {
 
     @Test
     fun `given merged manga with WeebCentral and Komga when merge list updates then mergeSheetUiState resolves webUrls and updates multiMerge availability`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             every { weebCentral.getMangaUrl("/series/wc-1") } returns
                 "https://weebcentral.com/series/wc-1"
@@ -236,7 +232,7 @@ class MangaViewModelMergeSheetTest {
 
     @Test
     fun `given all single-merge sources merged and Komga and Suwayomi unconfigured when page opens then all single-merge sources in mergeSheetUiState are unavailable`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             every { komga.isConfigured() } returns false
             every { suwayomi.isConfigured() } returns false
@@ -268,7 +264,7 @@ class MangaViewModelMergeSheetTest {
 
     @Test
     fun `given remote search candidates and one already-merged url when searchMergedManga runs then Loading transitions to Success excluding existing url with resolved webUrls`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             every { kagane.getMangaUrl("/series/existing") } returns
                 "https://kagane.org/series/existing"
@@ -335,7 +331,7 @@ class MangaViewModelMergeSheetTest {
 
     @Test
     fun `given remote search returns only already-merged urls when searchMergedManga runs then searchResults transitions to NoResult`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             every { komga.getMangaUrl("/series/1") } returns "https://komga.local/series/1"
             mergedListFlow.value =
@@ -365,7 +361,7 @@ class MangaViewModelMergeSheetTest {
 
     @Test
     fun `given source throws exception when searchMergedManga runs then searchResults transitions to Error`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             coEvery { weebCentral.searchManga("Query") } throws IllegalStateException("HTTP 503")
             val viewModel = openPage(createManga())
@@ -383,7 +379,7 @@ class MangaViewModelMergeSheetTest {
 
     @Test
     fun `given completed search when clearMergeSearch is called then searchResults resets to Initial`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             coEvery { weebCentral.searchManga("Empty") } returns emptyList()
             val viewModel = openPage(createManga())
@@ -407,7 +403,7 @@ class MangaViewModelMergeSheetTest {
 
     @Test
     fun `given selected MergeSearchItemUiModel when addMergedManga is called then searchResults resets to Initial and MergeMangaImpl is inserted`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             coEvery { weebCentral.searchManga("Empty") } returns emptyList()
             val viewModel = openPage(createManga())
@@ -448,7 +444,7 @@ class MangaViewModelMergeSheetTest {
 
     @Test
     fun `given existing MergedItemUiModel when removeMergedManga is called then matching MergeMangaImpl is deleted`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             every { comix.getMangaUrl("/99-comix") } returns "https://comix.to/title/99-comix"
             val storedEntry =

@@ -21,31 +21,31 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.HistoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class UpdateTrackScoreTest {
 
     private lateinit var trackRepository: TrackRepository
     private lateinit var mangaDex: MangaDex
     private lateinit var useCase: UpdateTrackScore
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         trackRepository = mockk(relaxed = true)
         mangaDex = mockk(relaxed = true)
         val sourceManager = mockk<SourceManager>(relaxed = true)
@@ -77,10 +77,9 @@ class UpdateTrackScoreTest {
             )
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkStatic(TextUtils::class)
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
@@ -104,7 +103,7 @@ class UpdateTrackScoreTest {
 
             val result = useCase.await(7, trackAndService(UUID_URL))
 
-            assertTrue("Expected TrackingUpdate.Error, got $result", result is TrackingUpdate.Error)
+            assertTrue(result is TrackingUpdate.Error, "Expected TrackingUpdate.Error, got $result")
             assertTrue((result as TrackingUpdate.Error).exception is MdListScoreUpdateFailed)
             coVerify(exactly = 0) { trackRepository.insertTrack(any()) }
         }
@@ -120,7 +119,7 @@ class UpdateTrackScoreTest {
             }
                 .exceptionOrNull()
 
-            assertTrue("Expected a cancellation, got $thrown", thrown is CancellationException)
+            assertTrue(thrown is CancellationException, "Expected a cancellation, got $thrown")
         }
 
     @Test

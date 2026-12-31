@@ -3,7 +3,7 @@ package eu.kanade.tachiyomi.source.online.merged.atsumaru
 import eu.kanade.tachiyomi.source.online.merged.atsumaru.Atsumaru.Companion.pageImageUrl
 import eu.kanade.tachiyomi.source.online.merged.atsumaru.dto.ChapterDto
 import io.kotest.matchers.shouldBe
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class AtsumaruTest {
 

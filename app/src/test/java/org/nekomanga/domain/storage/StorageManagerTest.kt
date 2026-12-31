@@ -20,10 +20,10 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Assert.assertNotNull
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import tachiyomi.core.preference.Preference
 
 class StorageManagerTest {
@@ -32,7 +32,7 @@ class StorageManagerTest {
     private lateinit var directoryPreference: FakeStringPreference
     private lateinit var storagePreferences: StoragePreferences
 
-    @Before
+    @BeforeEach
     fun setUp() {
         mockkStatic(Uri::class)
         every { Uri.parse(any()) } answers { mockk(relaxed = true) }
@@ -42,7 +42,7 @@ class StorageManagerTest {
         every { storagePreferences.baseStorageDirectory() } returns directoryPreference
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkStatic(UniFile::class)
         unmockkStatic(Uri::class)

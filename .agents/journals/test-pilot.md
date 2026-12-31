@@ -20,7 +20,7 @@
 
 ## 2026-05-18 - DeepLinkViewModel Testing DI
 **Learning:** Since `Injekt` is a global registry, registering dependencies via `Injekt.addSingleton` without resetting it will cause `DoubleRegistrationException` when multiple tests are run in the same suite.
-**Action:** Next time setting up tests involving `Injekt`, reinitialize the global `Injekt` variable with a new `KotlinInjektRegistrar()` at the start of each test setup.
+**Action:** Use `@ExtendWith(InjektResetExtension::class)` from `org.nekomanga.testing` to reset `Injekt` registrations between tests.
 
 ## 2026-06-22 - AppUpdateChecker Testing in ViewModels
 **Learning:** `AboutViewModel` instantiates `AppUpdateChecker` internally via a lazy delegate rather than constructor dependency injection. To mock its behavior without refactoring production code, `mockkConstructor(AppUpdateChecker::class)` must be used alongside `anyConstructed<AppUpdateChecker>()` in MockK to stub the `checkForUpdate` method.
@@ -28,7 +28,7 @@
 
 ## 2026-06-22 - Injekt DI Resetting via Delegation
 **Learning:** `Injekt` uses Kotlin interface delegation (`object Injekt : InjektRegistry by KotlinInjektRegistrar()`). Direct reflection over `Injekt::class.java` fields will miss the delegated fields (which are located inside `KotlinInjektRegistrar`), causing `DoubleRegistrationException` in subsequent tests.
-**Action:** When resetting `Injekt` registry via reflection in `tearDown`, search not only for the `registrars` field directly but also check fields containing the `"delegate"` substring to locate the delegate and clear its `registrars` map.
+**Action:** Do not write manual reflection teardown code in tests. Use `@ExtendWith(InjektResetExtension::class)` from `org.nekomanga.testing` to reset `Injekt` registrations safely.
 
 ## 2026-09-29 - Testing Compose PagerState and LazyListState Navigation
 **Learning:** `PagerState.scrollToPage` and `LazyListState.scrollToItem` are suspending functions, requiring `coVerify` rather than MockK's `verify` inside `runTest`. Furthermore, Compose extension functions such as `animateScrollBy` and `scrollBy` on `ScrollableState` cannot be intercepted by MockK on standard relaxed mocks without `mockkStatic`.

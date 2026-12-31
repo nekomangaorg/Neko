@@ -19,35 +19,35 @@ import io.mockk.verify
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.R
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class LibraryUpdateJobErrorLogTest {
 
-    @get:Rule val cacheDir = TemporaryFolder()
+    @JvmField
+    @RegisterExtension
+    val mainDispatcherExtension = MainDispatcherExtension(UnconfinedTestDispatcher())
+
+    @TempDir lateinit var cacheDir: File
 
     private lateinit var context: Context
     private lateinit var workerParams: WorkerParameters
     private lateinit var resolvedUri: Uri
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-
         val downloadNewPref = mockk<Preference<Boolean>> { every { get() } returns false }
         val deleteRemovedPref = mockk<Preference<Int>> { every { get() } returns 0 }
         Injekt.addSingleton(
@@ -58,8 +58,8 @@ class LibraryUpdateJobErrorLogTest {
         )
 
         context = mockk(relaxed = true)
-        every { context.externalCacheDir } returns cacheDir.root
-        every { context.cacheDir } returns cacheDir.root
+        every { context.externalCacheDir } returns cacheDir
+        every { context.cacheDir } returns cacheDir
         every { context.getString(R.string.unknown_error) } returns "Unknown error"
 
         workerParams =
@@ -73,11 +73,9 @@ class LibraryUpdateJobErrorLogTest {
         every { any<File>().getUriCompat(any()) } returns resolvedUri
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Dispatchers.resetMain()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
@@ -91,7 +89,7 @@ class LibraryUpdateJobErrorLogTest {
 
         // Then
         result shouldBe null
-        cacheDir.root.listFiles().orEmpty().size shouldBe 0
+        cacheDir.listFiles().orEmpty().size shouldBe 0
         verify(exactly = 0) { context.createFileInCacheDir(any()) }
         verify(exactly = 0) { any<File>().getUriCompat(any()) }
     }
@@ -111,7 +109,7 @@ class LibraryUpdateJobErrorLogTest {
 
         // Then
         result shouldBe resolvedUri
-        val logFile = File(cacheDir.root, "neko_update_errors.txt")
+        val logFile = File(cacheDir, "neko_update_errors.txt")
         logFile.exists() shouldBe true
         logFile.readText() shouldBe
             """
@@ -140,7 +138,7 @@ class LibraryUpdateJobErrorLogTest {
 
         // Then
         result shouldBe resolvedUri
-        val logFile = File(cacheDir.root, "neko_update_skipped.txt")
+        val logFile = File(cacheDir, "neko_update_skipped.txt")
         logFile.exists() shouldBe true
         logFile.readText() shouldBe
             """
@@ -167,7 +165,7 @@ class LibraryUpdateJobErrorLogTest {
         // Then
         result shouldBe resolvedUri
         verify(exactly = 1) { context.getString(R.string.unknown_error) }
-        val logFile = File(cacheDir.root, "neko_update_errors.txt")
+        val logFile = File(cacheDir, "neko_update_errors.txt")
         logFile.exists() shouldBe true
         logFile.readText() shouldBe
             """
@@ -206,7 +204,7 @@ class LibraryUpdateJobErrorLogTest {
 
         // Then
         result shouldBe null
-        File(cacheDir.root, "neko_update_errors.txt").exists() shouldBe true
+        File(cacheDir, "neko_update_errors.txt").exists() shouldBe true
     }
 
     @Test

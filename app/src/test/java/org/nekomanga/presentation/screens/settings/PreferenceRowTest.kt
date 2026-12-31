@@ -1,7 +1,7 @@
 package org.nekomanga.presentation.screens.settings
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import org.nekomanga.presentation.components.listcard.ListCardType
 import org.nekomanga.presentation.screens.settings.Preference.PreferenceGroup
 import org.nekomanga.presentation.screens.settings.Preference.PreferenceItem.InfoPreference

@@ -32,15 +32,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.manga.MangaItem
@@ -48,6 +46,7 @@ import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
 import org.nekomanga.presentation.components.sheets.TrackingDialogUiState
 import org.nekomanga.presentation.components.sheets.TrackingUiAction
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.preferences.GetDateFormatUseCase
 import org.nekomanga.usecases.tracking.AutoAddTrackers
 import org.nekomanga.usecases.tracking.RefreshTrackingUseCase
@@ -62,7 +61,7 @@ import org.nekomanga.usecases.tracking.UpdateTrackStatus
 
 class MangaTrackingControllerTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private val mangaFlow = MutableStateFlow(MangaItem(id = MANGA_ID, initialized = true))
     private val tracksFlow = MutableStateFlow<List<TrackItem>>(emptyList())
@@ -89,12 +88,11 @@ class MangaTrackingControllerTest {
 
     private val dateFormat: DateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
-    @Before
+    @BeforeEach
     fun setUp() {
         mockkStatic(Dispatchers::class)
-        every { Dispatchers.IO } returns testDispatcher
-        every { Dispatchers.Default } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
+        every { Dispatchers.IO } returns mainDispatcherExtension.testDispatcher
+        every { Dispatchers.Default } returns mainDispatcherExtension.testDispatcher
 
         every { getDateFormatUseCase.invoke() } returns dateFormat
         every { trackManager.services } returns hashMapOf()
@@ -110,16 +108,15 @@ class MangaTrackingControllerTest {
         every { trackUseCases.autoAddTrackers } returns autoAddTrackers
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         controllerScopes.forEach { it.cancel() }
         controllerScopes.clear()
-        Dispatchers.resetMain()
         unmockkAll()
     }
 
     private fun createController(): MangaTrackingControllerImpl {
-        val scope = CoroutineScope(SupervisorJob() + testDispatcher)
+        val scope = CoroutineScope(SupervisorJob() + mainDispatcherExtension.testDispatcher)
         controllerScopes += scope
         return MangaTrackingControllerImpl(
             mangaId = MANGA_ID,
@@ -186,7 +183,7 @@ class MangaTrackingControllerTest {
 
     @Test
     fun `given history with zero and positive last_read when state updates then trackingSuggestedDates uses min and max positive timestamps`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             historyFlow.value =
                 listOf(
@@ -234,7 +231,7 @@ class MangaTrackingControllerTest {
 
     @Test
     fun `given uninitialized manga when state emits then loggedInTrackService is preserved while tracks remain empty`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val service = mockLoggedInTrackService(serviceId = 2)
             every { trackManager.services } returns hashMapOf(2 to service)
@@ -254,7 +251,7 @@ class MangaTrackingControllerTest {
 
     @Test
     fun `given null services and tracks when autoAddTrackers is called then fresh services and tracks are resolved`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val service = mockLoggedInTrackService(serviceId = 2)
             every { trackManager.services } returns hashMapOf(2 to service)
@@ -289,7 +286,7 @@ class MangaTrackingControllerTest {
 
     @Test
     fun `given overlapping tracker searches when searchTracker is called then Loading resets and stale search is cancelled`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val dbManga = Manga.create("/manga/1", "Test", 1L).apply { id = MANGA_ID }
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns dbManga
@@ -332,7 +329,7 @@ class MangaTrackingControllerTest {
 
     @Test
     fun `given missing manga when searchTracker is called then searchTracker use case is skipped`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns null
             val controller = createController()
@@ -348,7 +345,7 @@ class MangaTrackingControllerTest {
 
     @Test
     fun `given tracking actions when register remove and updateTrack methods are called then use cases execute and errors show snackbar`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val serviceItem = sampleServiceItem(id = 2)
             val trackItem = sampleTrackItem(serviceId = 2)
@@ -396,7 +393,7 @@ class MangaTrackingControllerTest {
 
     @Test
     fun `given dialog actions when onTrackingUiAction is called then dialog state updates and actions dispatch`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val service = mockLoggedInTrackService(serviceId = 2)
             every { trackManager.services } returns hashMapOf(2 to service)

@@ -8,10 +8,10 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkConstructor
 import io.mockk.unmockkAll
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class DiskUtilTest {
 
@@ -19,7 +19,7 @@ class DiskUtilTest {
         "/tree/primary:Documents/document/primary:Documents/Neko/downloads/Manga"
     private val filePath = "/storage/emulated/0/Documents/Neko/downloads/Manga"
 
-    @Before
+    @BeforeEach
     fun setup() {
         mockkConstructor(StatFs::class)
         every { constructedWith<StatFs>(EqMatcher(filePath)).availableBlocksLong } returns 10135L
@@ -27,7 +27,7 @@ class DiskUtilTest {
         every { constructedWith<StatFs>(EqMatcher(filePath)).blockCountLong } returns 1500000L
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }

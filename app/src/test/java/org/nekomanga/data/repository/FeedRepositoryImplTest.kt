@@ -22,9 +22,10 @@ import io.mockk.slot
 import io.mockk.unmockkStatic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.nekomanga.data.database.AppDatabase
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.HistoryRepository
@@ -64,7 +65,7 @@ class FeedRepositoryImplTest {
             chapterItemSort = chapterItemSort,
         )
 
-    @Before
+    @BeforeEach
     fun setup() {
         mockkStatic("androidx.room.RoomDatabaseKt")
         val transaction = slot<suspend () -> Unit>()
@@ -74,7 +75,7 @@ class FeedRepositoryImplTest {
             }
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkStatic("androidx.room.RoomDatabaseKt")
     }
@@ -341,12 +342,14 @@ class FeedRepositoryImplTest {
         result shouldBe emptyList()
     }
 
-    @Test(expected = CancellationException::class)
+    @Test
     fun `getHistoryPage rethrows CancellationException`() = runTest {
         coEvery { readingHistoryStatRepository.getFeedRecentMangaUrls(any(), any(), any()) } throws
             CancellationException("Job was cancelled")
 
-        repository.getHistoryPage(offset = 0, limit = 25, group = FeedHistoryGroup.Series)
+        assertThrows<CancellationException> {
+            repository.getHistoryPage(offset = 0, limit = 25, group = FeedHistoryGroup.Series)
+        }
     }
 
     @Test
@@ -556,7 +559,7 @@ class FeedRepositoryImplTest {
             page.items.first().mangaId shouldBe 1L
         }
 
-    @Test(expected = CancellationException::class)
+    @Test
     fun `getUpdatesPage rethrows CancellationException`() = runTest {
         val blockedGroupsPref =
             mockk<Preference<Set<String>>> { every { get() } returns emptySet() }
@@ -568,10 +571,12 @@ class FeedRepositoryImplTest {
         coEvery { chapterRepository.getRecentChapters(any(), any(), any(), any()) } throws
             CancellationException("Cancelled")
 
-        repository.getUpdatesPage(offset = 0, limit = 25, uploadsFetchSort = false)
+        assertThrows<CancellationException> {
+            repository.getUpdatesPage(offset = 0, limit = 25, uploadsFetchSort = false)
+        }
     }
 
-    @Test(expected = CancellationException::class)
+    @Test
     fun `getSummaryUpdatesList rethrows CancellationException`() = runTest {
         val blockedGroupsPref =
             mockk<Preference<Set<String>>> { every { get() } returns emptySet() }
@@ -583,10 +588,10 @@ class FeedRepositoryImplTest {
         coEvery { chapterRepository.getRecentChapters(any(), any(), any(), any()) } throws
             CancellationException("Cancelled")
 
-        repository.getSummaryUpdatesList()
+        assertThrows<CancellationException> { repository.getSummaryUpdatesList() }
     }
 
-    @Test(expected = CancellationException::class)
+    @Test
     fun `getSummaryContinueReadingList rethrows CancellationException`() = runTest {
         val blockedGroupsPref =
             mockk<Preference<Set<String>>> { every { get() } returns emptySet() }
@@ -598,10 +603,10 @@ class FeedRepositoryImplTest {
         coEvery { historyRepository.getRecentMangaLimit(any(), any(), any()) } throws
             CancellationException("Cancelled")
 
-        repository.getSummaryContinueReadingList()
+        assertThrows<CancellationException> { repository.getSummaryContinueReadingList() }
     }
 
-    @Test(expected = CancellationException::class)
+    @Test
     fun `getSummaryNewlyAddedList rethrows CancellationException`() = runTest {
         val blockedGroupsPref =
             mockk<Preference<Set<String>>> { every { get() } returns emptySet() }
@@ -612,7 +617,7 @@ class FeedRepositoryImplTest {
 
         coEvery { mangaRepository.getFavoriteMangaList() } throws CancellationException("Cancelled")
 
-        repository.getSummaryNewlyAddedList()
+        assertThrows<CancellationException> { repository.getSummaryNewlyAddedList() }
     }
 
     @Test

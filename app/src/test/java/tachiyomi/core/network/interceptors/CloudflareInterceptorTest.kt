@@ -8,19 +8,21 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.core.R
 import org.nekomanga.core.network.GET
 import tachiyomi.core.util.system.EndedPageProcessRule
 
 class CloudflareInterceptorTest {
 
-    @get:Rule val pageProcess = EndedPageProcessRule()
+    @RegisterExtension val pageProcess = EndedPageProcessRule()
 
     /** Answers every request with a Cloudflare check */
     private val server = Interceptor { chain ->
@@ -35,7 +37,8 @@ class CloudflareInterceptorTest {
     }
 
     // The Cloudflare step waits up to 30 seconds for its page
-    @Test(timeout = 20_000)
+    @Test
+    @Timeout(value = 20_000, unit = TimeUnit.MILLISECONDS)
     fun `a Cloudflare check fails at once when its page process ends`() {
         // Given
         val context = mockk<Context>()

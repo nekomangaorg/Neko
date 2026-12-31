@@ -4,21 +4,21 @@ import android.content.Context
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import java.io.File
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 class CoverCacheTest {
 
-    @get:Rule val tempFolder = TemporaryFolder()
+    @TempDir lateinit var tempFolder: File
 
     private lateinit var coverCache: CoverCache
 
-    @Before
+    @BeforeEach
     fun setup() {
-        val cacheDir = tempFolder.newFolder("cache")
-        val filesDir = tempFolder.newFolder("files")
+        val cacheDir = tempFolder.resolve("cache").apply { mkdirs() }
+        val filesDir = tempFolder.resolve("files").apply { mkdirs() }
         val context =
             mockk<Context> {
                 every { getCacheDir() } returns cacheDir

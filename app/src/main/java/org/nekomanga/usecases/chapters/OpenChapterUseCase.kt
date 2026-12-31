@@ -3,6 +3,7 @@ package org.nekomanga.usecases.chapters
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.tachiyomi.source.model.isMergedChapter
 import eu.kanade.tachiyomi.util.chapter.ChapterUtil
 import eu.kanade.tachiyomi.util.chapter.isAvailable
 import kotlinx.coroutines.CoroutineDispatcher
@@ -44,8 +45,12 @@ class OpenChapterUseCase(
             }
 
             val unsupportedScanlator =
-                ChapterUtil.getScanlators(chapter.scanlator).firstOrNull { scanlator ->
-                    MdConstants.UnsupportedOfficialGroupList.contains(scanlator)
+                if (chapter.isMergedChapter()) {
+                    null
+                } else {
+                    ChapterUtil.getScanlators(chapter.scanlator).firstOrNull { scanlator ->
+                        MdConstants.UnsupportedOfficialGroupList.contains(scanlator)
+                    }
                 }
             if (unsupportedScanlator != null) {
                 return@withContext OpenResult.UnsupportedScanlator(unsupportedScanlator)

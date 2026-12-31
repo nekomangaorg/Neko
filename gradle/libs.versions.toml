@@ -1,14 +1,14 @@
 [versions]
 aboutlibVersion = "15.3.0"
-asmVersion = "9.9"
+asmVersion = "9.11.1"
 cascadeComposeVersion = "2.3.0"
-cascadeVersion = "2.3.0"
 coilVersion = "3.7.0"
 fastAdapterVersion = "5.7.0"
 firebaseBomVersion = "35.3.0"
 firebasePluginVersion = "3.0.8"
 googleServicesPluginVersion = "4.6.0"
 injektCoreVersion = "1.16.1"
+junit5Version = "5.12.2"
 kotlinResultVersion = "2.3.1"
 detektVersion = "1.23.8"
 ktfmtVersion = "0.29.0"
@@ -16,7 +16,7 @@ okhttpVersion = "5.5.1"
 retrofitVersion = "3.0.0"
 sandwichVersion = "2.4.0"
 sqliteVersion = "2.7.1"
-kspVersion = "2.3.15"
+kspVersion = "2.3.16"
 telephotoVersion = "0.19.0"
 
 
@@ -25,7 +25,6 @@ telephoto-zoomable = { module = "me.saket.telephoto:zoomable", version.ref = "te
 telephoto-zoomable-image-coil = { module = "me.saket.telephoto:zoomable-image-coil3", version.ref = "telephotoVersion" }
 telephoto-subsampling = { module = "me.saket.telephoto:sub-sampling-image", version.ref = "telephotoVersion" }
 cascade-compose = { module = "me.saket.cascade:cascade-compose", version.ref = "cascadeComposeVersion" }
-cascade = { module = "me.saket.cascade:cascade", version.ref = "cascadeVersion" }
 injekt-core = { module = "uy.kohesive.injekt:injekt-core", version.ref = "injektCoreVersion" }
 material = "com.google.android.material:material:1.14.0"
 desugaring = "com.android.tools:desugar_jdk_libs:2.1.5"
@@ -94,6 +93,12 @@ retrofit-scalars = { module = "com.squareup.retrofit2:converter-scalars", versio
 
 #test libs
 junit = "junit:junit:4.13.2"
+junit5-bom = { group = "org.junit", name = "junit-bom", version.ref = "junit5Version" }
+junit5-jupiter-api = { group = "org.junit.jupiter", name = "junit-jupiter-api" }
+junit5-jupiter-params = { group = "org.junit.jupiter", name = "junit-jupiter-params" }
+junit5-jupiter-engine = { group = "org.junit.jupiter", name = "junit-jupiter-engine" }
+junit5-vintage-engine = { group = "org.junit.vintage", name = "junit-vintage-engine" }
+junit5-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher" }
 mockk = "io.mockk:mockk:1.14.13"
 kotest-assertions = "io.kotest:kotest-assertions-core-jvm:6.3.0"
 robolectric = "org.robolectric:robolectric:4.14.1"
@@ -121,6 +126,5 @@ google = ["material", "guava-fix", "play-services", "flex-box"]
 ok = ["okhttp", "okhttp-logging-interceptor", "okhttp-dnsoverhttps", "okio"]
 sandwich = ["sandwich", "sandwich-retrofit", "sandwich-retrofit-serialization"]
 tachiyomi = ["tachi-image-decoder", "tachi-source-api", "tachi-directional-view-pager", "tachi-unifile"]
-tests = ["junit", "mockk", "kotest-assertions"]
 retrofit = ["retrofit-core", "retrofit-serialization", "retrofit-scalars"]
 results = ["kotlin-result", "kotlin-result-coroutines"]

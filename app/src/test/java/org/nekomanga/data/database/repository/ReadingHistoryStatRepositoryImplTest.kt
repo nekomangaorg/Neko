@@ -7,9 +7,9 @@ import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 import org.nekomanga.data.database.dao.DailyReadingStatSummaryTuple
 import org.nekomanga.data.database.dao.MangaReadDateBoundsTuple
 import org.nekomanga.data.database.dao.MangaReadingStatSummaryTuple

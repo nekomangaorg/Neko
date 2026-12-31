@@ -7,35 +7,31 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.library.LibrarySort
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.Preference
 
+@ExtendWith(MainDispatcherExtension::class)
 class ToggleMangaFavoriteTest {
 
-    private val testDispatcher = StandardTestDispatcher()
     private lateinit var mangaRepository: MangaRepository
     private lateinit var categoryRepository: CategoryRepository
     private lateinit var libraryPreferences: LibraryPreferences
     private lateinit var updateMangaAggregate: UpdateMangaAggregate
     private lateinit var toggleMangaFavorite: ToggleMangaFavorite
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
         mangaRepository = mockk()
         categoryRepository = mockk()
         libraryPreferences = mockk()
@@ -51,11 +47,6 @@ class ToggleMangaFavoriteTest {
                 libraryPreferences = libraryPreferences,
                 updateMangaAggregate = updateMangaAggregate,
             )
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
     }
 
     @Test

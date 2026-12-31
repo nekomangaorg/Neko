@@ -26,21 +26,22 @@ import io.mockk.mockkClass
 import io.mockk.verify
 import java.lang.reflect.Type
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.domain.reader.ReaderPreferences
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.InMemoryPreferenceStore
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.InjektScope
@@ -52,7 +53,12 @@ import uy.kohesive.injekt.registry.default.DefaultRegistrar
  * transformations.
  */
 @OptIn(DelicateCoilApi::class)
+@ExtendWith(InjektResetExtension::class)
 class ReaderViewModelPreloadTest {
+
+    @JvmField
+    @RegisterExtension
+    val mainDispatcherExtension = MainDispatcherExtension(UnconfinedTestDispatcher())
 
     private val readerPreferences = ReaderPreferences(InMemoryPreferenceStore())
     private val preferences = mockk<PreferencesHelper>(relaxed = true)
@@ -64,9 +70,8 @@ class ReaderViewModelPreloadTest {
     private val pages =
         List(6) { index -> ReaderPage(index = index).apply { status = Page.State.READY } }
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
         Injekt = InjektScope(RelaxedRegistrar())
         Injekt.addSingleton(readerPreferences)
         Injekt.addSingleton(preferences)
@@ -79,7 +84,7 @@ class ReaderViewModelPreloadTest {
         SingletonImageLoader.setUnsafe(imageLoader)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         // The preload runs on Dispatchers.IO. If it still runs after the test, it uses the mocks of
         // the next test, and its exception fails a test in another class.
@@ -87,8 +92,6 @@ class ReaderViewModelPreloadTest {
             viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
         }
         SingletonImageLoader.reset()
-        Dispatchers.resetMain()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

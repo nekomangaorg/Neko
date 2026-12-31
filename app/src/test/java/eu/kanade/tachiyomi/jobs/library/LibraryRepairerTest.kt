@@ -23,9 +23,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.data.database.AppDatabase
 import org.nekomanga.data.database.dao.ArtworkDao
 import org.nekomanga.data.database.dao.ChapterDao
@@ -255,7 +255,7 @@ class LibraryRepairerTest {
 
     private fun coverCall(name: String) = if (inTransaction) "$name in transaction" else name
 
-    @Before
+    @BeforeEach
     fun setup() {
         every { store.getItems() } returns emptyList()
         // A transaction runs the block, and an exception puts every table back the way it was
@@ -276,7 +276,7 @@ class LibraryRepairerTest {
             }
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }

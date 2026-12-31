@@ -11,31 +11,31 @@ import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import kotlinx.serialization.json.JsonObject
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.domain.manga.Stats
 import org.nekomanga.domain.site.MangaDexPreferences
+import org.nekomanga.testing.InjektResetExtension
 import tachiyomi.core.preference.InMemoryPreferenceStore
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class ApiMangaParserTest {
 
     private val json = MdUtil.jsonParser
     private lateinit var parser: ApiMangaParser
 
-    @Before
+    @BeforeEach
     fun setUp() {
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(mockk<NetworkHelper>(relaxed = true))
         Injekt.addSingleton(MangaDexPreferences(InMemoryPreferenceStore()))
         parser = ApiMangaParser()
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }

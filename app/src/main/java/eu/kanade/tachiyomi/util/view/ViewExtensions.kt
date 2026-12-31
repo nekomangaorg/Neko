@@ -2,27 +2,15 @@
 
 package eu.kanade.tachiyomi.util.view
 
-import android.annotation.SuppressLint
-import android.view.Gravity
-import android.view.MenuItem
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.appcompat.view.menu.MenuBuilder
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionContext
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.forEach
 import com.google.android.material.snackbar.Snackbar
-import eu.kanade.tachiyomi.util.lang.tintText
-import eu.kanade.tachiyomi.util.system.getResourceColor
-import eu.kanade.tachiyomi.widget.cascadeMenuStyler
-import me.saket.cascade.CascadePopupMenu
-import org.nekomanga.R
 import org.nekomanga.presentation.theme.NekoTheme
 
 inline fun ComponentActivity.setComposeContent(
@@ -103,46 +91,3 @@ data class ViewPaddingState(
     val start: Int,
     val end: Int,
 )
-
-@SuppressLint("RestrictedApi")
-inline fun View.popupMenu(
-    items: List<Pair<Int, Int>>,
-    selectedItemId: Int? = null,
-    noinline onMenuItemClick: MenuItem.() -> Unit,
-): CascadePopupMenu {
-    val popup =
-        CascadePopupMenu(context, this, Gravity.NO_GRAVITY, styler = cascadeMenuStyler(context))
-    items.forEach { (id, stringRes) -> popup.menu.add(0, id, 0, stringRes) }
-
-    if (selectedItemId != null) {
-        val blendedAccent =
-            ColorUtils.blendARGB(
-                context.getResourceColor(R.attr.colorSecondary),
-                context.getResourceColor(R.attr.colorOnBackground),
-                0.5f,
-            )
-        (popup.menu as? MenuBuilder)?.setOptionalIconsVisible(true)
-        val emptyIcon = ContextCompat.getDrawable(context, R.drawable.ic_blank_24dp)
-        popup.menu.forEach { item ->
-            item.icon =
-                when (item.itemId) {
-                    selectedItemId ->
-                        ContextCompat.getDrawable(context, R.drawable.ic_check_24dp)
-                            ?.mutate()
-                            ?.apply { setTint(blendedAccent) }
-                    else -> emptyIcon
-                }
-            if (item.itemId == selectedItemId) {
-                item.title = item.title?.tintText(blendedAccent)
-            }
-        }
-    }
-
-    popup.setOnMenuItemClickListener {
-        it.onMenuItemClick()
-        true
-    }
-
-    popup.show()
-    return popup
-}

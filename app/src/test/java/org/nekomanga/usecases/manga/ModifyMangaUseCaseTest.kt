@@ -15,35 +15,30 @@ import io.mockk.mockkConstructor
 import io.mockk.runs
 import io.mockk.unmockkConstructor
 import io.mockk.verify
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertNotNull
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.storage.StorageManager
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(MainDispatcherExtension::class, InjektResetExtension::class)
 class ModifyMangaUseCaseTest {
 
-    private val testDispatcher = StandardTestDispatcher()
     private lateinit var mockMangaRepository: MangaRepository
     private lateinit var preferences: PreferencesHelper
     private lateinit var downloadManager: DownloadManager
     private lateinit var storageManager: StorageManager
     private lateinit var modifyMangaUseCase: ModifyMangaUseCase
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
-        Dispatchers.setMain(testDispatcher)
         mockMangaRepository = mockk()
         preferences = mockk()
         downloadManager = mockk()
@@ -62,14 +57,9 @@ class ModifyMangaUseCaseTest {
         Injekt.addSingleton<SourceManager>(mockSourceManager)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        try {
-            unmockkConstructor(DownloadProvider::class)
-        } finally {
-            Dispatchers.resetMain()
-            Injekt = InjektScope(DefaultRegistrar())
-        }
+        unmockkConstructor(DownloadProvider::class)
     }
 
     @Test

@@ -8,11 +8,11 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import timber.log.Timber
 
 class CrashReportingTreeTest {
@@ -20,7 +20,7 @@ class CrashReportingTreeTest {
     private val mockCrashlytics = mockk<FirebaseCrashlytics>(relaxed = true)
     private val printed = mutableListOf<String>()
 
-    @Before
+    @BeforeEach
     fun setUp() {
         MockKAnnotations.init(this)
         mockkStatic(FirebaseCrashlytics::class)
@@ -30,7 +30,7 @@ class CrashReportingTreeTest {
         every { Log.println(any(), any(), capture(printed)) } returns 0
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         Timber.uprootAll()
         unmockkStatic(FirebaseCrashlytics::class)
