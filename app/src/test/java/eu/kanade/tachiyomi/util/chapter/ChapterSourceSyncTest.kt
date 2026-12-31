@@ -309,10 +309,8 @@ class ChapterSourceSyncTest {
             listOf("Ch.3", "Ch.2", "Ch.1").map { sourceChapter(it) },
             mergedSourceFailed = true,
         )
-        assertEquals(
-            listOf("1 - One", "2 - Two", "3 - Three"),
-            storedChapters(Manga.CHAPTER_SORTING_SMART).filter { it.contains(" - ") },
-        )
+        storedChapters(Manga.CHAPTER_SORTING_SMART).filter { it.contains(" - ") } shouldBe
+            listOf("1 - One", "2 - Two", "3 - Three")
     }
 
     @Test
@@ -333,10 +331,8 @@ class ChapterSourceSyncTest {
 
         syncChapters(newestFirst)
 
-        assertEquals(
-            mapOf("Ch.3" to 2, "Ch.1" to 0),
-            updatedBatches.flatten().associate { it.name to it.source_order },
-        )
+        updatedBatches.flatten().associate { it.name to it.source_order } shouldBe
+            mapOf("Ch.3" to 2, "Ch.1" to 0)
     }
 
     private suspend fun syncChapters(
