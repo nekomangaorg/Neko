@@ -5,7 +5,6 @@ serializationVersion = "1.13.0"
 
 [libraries]
 stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlinVersion" }
-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlinVersion" }
 gradle = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlinVersion" }
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutinesVersion" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutinesVersion" }
@@ -18,7 +17,7 @@ serialization-okio = { module = "org.jetbrains.kotlinx:kotlinx-serialization-jso
 
 [bundles]
 
-kotlin = ["stdlib", "reflect", "coroutines-core", "coroutines-android", "serialization-json", "serialization-protobuf", "serialization-okio"]
+kotlin = ["stdlib", "coroutines-core", "coroutines-android", "serialization-json", "serialization-protobuf", "serialization-okio"]
 
 [plugins]
 
