@@ -81,6 +81,9 @@ object MdConstants {
         const val latest = 100
         const val user = 100
         const val latestSmaller = 50
+
+        /** MangaDex rejects a request if its offset plus its limit is more than this. */
+        const val maxResults = 10_000
     }
 
     object Sort {
