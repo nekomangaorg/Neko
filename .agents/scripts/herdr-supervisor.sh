@@ -18,7 +18,7 @@ Commands:
 
 Roles:
   Read-only (--agent passed): critic, bug-investigator, migration-guardian
-  Write-capable / research:   self, builder, fixer, research, test-pilot, build-foreman, docs-steward, pr-reviewer
+  Write-capable / research:   self, builder, fixer, research, test-pilot, detekt-guard, build-foreman, docs-steward, pr-reviewer
 EOF
 }
 
@@ -159,7 +159,7 @@ default_tier_for_role() {
       DEFAULT_MODEL="gemini-helium-low"
       DEFAULT_EFFORT="low"
       ;;
-    build-foreman)
+    build-foreman|detekt-guard)
       DEFAULT_MODEL="gemini-4-hydrogen-low"
       DEFAULT_EFFORT="low"
       ;;

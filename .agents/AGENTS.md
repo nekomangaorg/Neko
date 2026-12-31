@@ -3,7 +3,7 @@
 ## Project & Build Commands
 
 - **Layout**: Android/Kotlin MangaDex reader in `app/`, Macrobenchmark/Baseline Profiles in `:baselineprofile`, and documentation in `docs/` (`docs/README.md`).
-- **Verify Commands**: Format Kotlin with `./gradlew ktfmtFormat`, run unit tests with `./gradlew testDebugUnitTest`, capture `@Preview` screenshots with `./gradlew capturePreviewScreenshots -PpreviewFilter=<Name> -PpreviewPhase=<before|after>`, run lint with `./gradlew lintDebug`, and compile with `./gradlew assembleDebug`.
+- **Verify Commands**: Format Kotlin with `./gradlew ktfmtFormat`, run Detekt with `./gradlew detekt`, run unit tests with `./gradlew testDebugUnitTest`, capture `@Preview` screenshots with `./gradlew capturePreviewScreenshots -PpreviewFilter=<Name> -PpreviewPhase=<before|after>`, run lint with `./gradlew lintDebug`, and compile with `./gradlew assembleDebug`.
 
 ## Workflow & Git
 
