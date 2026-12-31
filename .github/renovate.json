@@ -5,5 +5,16 @@
     "config:base",
     ":semanticCommitTypeAll(chore)",
     ":semanticCommitScopeDisabled"
+  ],
+  "packageRules": [
+    {
+      "matchPackageNames": ["/^org\\.robolectric:/"],
+      "groupName": "Robolectric",
+      "prTitle": "chore: update {{groupName}}"
+    },
+    {
+      "matchPackageNames": ["org.robolectric:android-all-instrumented"],
+      "allowedVersions": "/^15-robolectric-/"
+    }
   ]
 }
