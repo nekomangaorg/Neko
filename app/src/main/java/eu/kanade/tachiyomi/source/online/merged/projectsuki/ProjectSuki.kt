@@ -213,7 +213,7 @@ class ProjectSuki : ReducedHttpSource() {
         val chapters = mutableListOf<SChapter>()
         val tables = document.select("table")
 
-        val regex = Regex("""Chapter\s*(\d+)\s*[-_]?\s*(.*)""", RegexOption.IGNORE_CASE)
+        val regex = Regex("""Chapter\s*(\d+(?:\.\d+)?)\s*[-_]?\s*(.*)""", RegexOption.IGNORE_CASE)
 
         for (table in tables) {
             val headers =
