@@ -8,32 +8,28 @@ import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.unmockkAll
 import io.mockk.verify
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.reader.ReaderPreferences
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.Preference
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class DownloadSettingsViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private lateinit var readerPreferences: ReaderPreferences
     private lateinit var preferences: PreferencesHelper
@@ -49,10 +45,8 @@ class DownloadSettingsViewModelTest {
     private lateinit var autoDownloadWhileReadingPref: Preference<Int>
     private lateinit var deleteRemovedChaptersPref: Preference<Int>
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
-
         readerPreferences = mockk(relaxed = true)
         preferences = mockk()
         categoryRepository = mockk()
@@ -81,15 +75,14 @@ class DownloadSettingsViewModelTest {
         every { categoryRepository.observeCategories() } returns emptyFlow()
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
     }
 
     @Test
     fun `given custom preferences when initialized then uiState maps all initial values and exposes readerPreferences`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             every { downloadOnlyOverUnmeteredPref.get() } returns false
             every { saveChaptersAsCBZPref.get() } returns false
@@ -124,7 +117,7 @@ class DownloadSettingsViewModelTest {
 
     @Test
     fun `given preference changes flows when new values emit then uiState updates reactively`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val unmeteredChanges = MutableSharedFlow<Boolean>()
             val cbzChanges = MutableSharedFlow<Boolean>()
@@ -180,7 +173,7 @@ class DownloadSettingsViewModelTest {
 
     @Test
     fun `given viewModel when calling scalar preference setters then delegates to corresponding preferences`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val viewModel = createViewModel()
 
@@ -205,7 +198,7 @@ class DownloadSettingsViewModelTest {
 
     @Test
     fun `given included and excluded category sets when setDownloadNewChapterCategories then updates both preferences`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val viewModel = createViewModel()
             val included = setOf("0", "2")
@@ -221,7 +214,7 @@ class DownloadSettingsViewModelTest {
 
     @Test
     fun `given empty category sets when setDownloadNewChapterCategories then clears both preferences`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val viewModel = createViewModel()
 
@@ -238,7 +231,7 @@ class DownloadSettingsViewModelTest {
 
     @Test
     fun `given categories flow has not emitted when initialized then allCategories is empty`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             every { categoryRepository.observeCategories() } returns emptyFlow()
 
@@ -252,7 +245,7 @@ class DownloadSettingsViewModelTest {
 
     @Test
     fun `given unsorted categories from repository when collected then prepends system category and sorts by order`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val categoryB =
                 Category.create("Action").apply {

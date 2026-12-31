@@ -34,17 +34,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.R
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.core.security.SecurityPreferences
@@ -66,19 +65,24 @@ import org.nekomanga.domain.manga.MangaContentRating
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.filter.CalculateDexFilterUseCase
 import org.nekomanga.usecases.manga.MangaUseCases
 import tachiyomi.core.preference.Preference
 import timber.log.Timber
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class BrowseViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
+
+    private val testDispatcher
+        get() = mainDispatcherExtension.testDispatcher
+
     private val online = NetworkState(isConnected = true, isValidated = true, isUnmetered = true)
     private val offline =
         NetworkState(isConnected = false, isValidated = false, isUnmetered = false)
@@ -201,19 +205,23 @@ class BrowseViewModelTest {
     private val BrowseViewModel.shownTitles: List<Long>
         get() = browseScreenState.value.displayMangaHolder.filteredDisplayManga.map { it.mangaId }
 
-    @Before
+    @BeforeEach
     fun setup() {
         Timber.uprootAll()
         mockkStatic(Dispatchers::class)
         every { Dispatchers.IO } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
 
         mockkStatic(Context::activeNetworkState)
         every { any<Context>().activeNetworkState() } returns online
 
-        Injekt = InjektScope(DefaultRegistrar())
         savedFilterStore.clear()
+        initMocks()
+        stubPreferences()
+        stubRepositories()
+        registerInjektDependencies()
+    }
 
+    private fun initMocks() {
         mockContext = mockk(relaxed = true)
         mockBrowseRepository = mockk()
         mockPreferences = mockk()
@@ -226,7 +234,9 @@ class BrowseViewModelTest {
         mockCategoryRepository = mockk()
         mockMangaUseCases = mockk(relaxed = true)
         calculateDexFilterUseCase = CalculateDexFilterUseCase()
+    }
 
+    private fun stubPreferences() {
         every { mockPreferences.context } returns mockContext
         every { mockPreferences.browseAsList() } returns mockPreference(false)
         every { mockPreferences.browseDisplayMode() } returns mockPreference(0)
@@ -245,7 +255,9 @@ class BrowseViewModelTest {
         every { mockMangaDexPreferences.showContentRatingFilter() } returns mockPreference(true)
 
         every { mockSecurityPreferences.incognitoMode() } returns mockPreference(false)
+    }
 
+    private fun stubRepositories() {
         every { mockBrowseRepository.isLoggedInFlow() } returns flowOf(false)
         // A homepage that loaded always has sections
         coEvery { mockBrowseRepository.getHomePage() } returns
@@ -276,7 +288,9 @@ class BrowseViewModelTest {
                 val targetName = firstArg<String>()
                 savedFilterStore.removeAll { it.name == targetName }
             }
+    }
 
+    private fun registerInjektDependencies() {
         val categoryUseCases =
             CategoryUseCases(
                 mangaRepository = mockMangaRepository,
@@ -297,13 +311,11 @@ class BrowseViewModelTest {
         Injekt.addSingleton(calculateDexFilterUseCase)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         Timber.uprootAll()
-        Dispatchers.resetMain()
         unmockkAll()
         unmockkStatic(Dispatchers::class)
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

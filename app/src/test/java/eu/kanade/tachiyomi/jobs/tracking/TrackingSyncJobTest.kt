@@ -35,16 +35,17 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class TrackingSyncJobTest {
 
     private val context = mockk<Context>(relaxed = true)
@@ -52,9 +53,8 @@ class TrackingSyncJobTest {
     private val trackSyncProcessor = mockk<TrackSyncProcessor>(relaxed = true)
     private val gate = LibraryRepairGate(context, showToast = {})
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(gate)
         Injekt.addSingleton(trackSyncProcessor)
 
@@ -68,10 +68,9 @@ class TrackingSyncJobTest {
         every { any<Context>().notificationManager } returns mockk(relaxed = true)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

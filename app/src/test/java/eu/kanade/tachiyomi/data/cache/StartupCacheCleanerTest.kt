@@ -5,15 +5,14 @@ import io.mockk.every
 import io.mockk.mockk
 import java.io.File
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 class StartupCacheCleanerTest {
 
-    @get:Rule val tempFolder = TemporaryFolder()
+    @TempDir lateinit var tempFolder: File
 
     private val startedAt = 1_800_000_000_000L
 
@@ -21,7 +20,7 @@ class StartupCacheCleanerTest {
 
     @Test
     fun `deletes tmp files that an earlier run left in the cache folder`() = runTest {
-        val cacheDir = tempFolder.newFolder("cache")
+        val cacheDir = tempFolder.resolve("cache").apply { mkdirs() }
         val leftover =
             File(cacheDir, "Ch.1 - A Useless Guy123.tmp").apply {
                 writeText("zip")
@@ -35,7 +34,7 @@ class StartupCacheCleanerTest {
 
     @Test
     fun `keeps tmp files created after the app started`() = runTest {
-        val cacheDir = tempFolder.newFolder("cache")
+        val cacheDir = tempFolder.resolve("cache").apply { mkdirs() }
         val inUse =
             File(cacheDir, "Ch.2456.tmp").apply {
                 writeText("zip")
@@ -49,7 +48,7 @@ class StartupCacheCleanerTest {
 
     @Test
     fun `keeps other files and anything inside folders`() = runTest {
-        val cacheDir = tempFolder.newFolder("cache")
+        val cacheDir = tempFolder.resolve("cache").apply { mkdirs() }
         val otherFile =
             File(cacheDir, "cover.jpg").apply {
                 writeText("jpg")
@@ -72,8 +71,8 @@ class StartupCacheCleanerTest {
 
     @Test
     fun `trims online covers to the size limit, oldest first`() = runTest {
-        val cacheDir = tempFolder.newFolder("cache")
-        val filesDir = tempFolder.newFolder("files")
+        val cacheDir = tempFolder.resolve("cache").apply { mkdirs() }
+        val filesDir = tempFolder.resolve("files").apply { mkdirs() }
         val context =
             mockk<Context> {
                 every { getCacheDir() } returns cacheDir

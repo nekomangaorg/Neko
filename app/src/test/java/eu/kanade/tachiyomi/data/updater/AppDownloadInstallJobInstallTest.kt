@@ -23,28 +23,30 @@ import io.mockk.runs
 import io.mockk.unmockkAll
 import io.mockk.verify
 import io.mockk.verifyOrder
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertFalse
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
  * The install commit in [AppDownloadInstallJob] and the wait after it, against the result that
  * [AppUpdateBroadcast] receives for a PackageInstaller session. A failed session is kept in the
  * job's companion, so each test uses session ids of its own.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
+@ExtendWith(InjektResetExtension::class)
 class AppDownloadInstallJobInstallTest {
+
+    @JvmField
+    @RegisterExtension
+    val mainDispatcherExtension = MainDispatcherExtension(UnconfinedTestDispatcher())
 
     private val context = mockk<Context>(relaxed = true)
     // The ints the job and the receiver keep in preferences, which outlive Neko's process
@@ -52,10 +54,8 @@ class AppDownloadInstallJobInstallTest {
     private val editor = mockk<SharedPreferences.Editor>(relaxed = true)
     private val confirm = mockk<Intent>(relaxed = true)
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(mockk<PreferencesHelper>(relaxed = true))
 
         // The update did not install, so the app still has the version it had at the commit
@@ -95,11 +95,9 @@ class AppDownloadInstallJobInstallTest {
         every { anyConstructed<AppUpdateNotifier>().onInstallNeedsConfirm(any(), any()) } just runs
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Dispatchers.resetMain()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

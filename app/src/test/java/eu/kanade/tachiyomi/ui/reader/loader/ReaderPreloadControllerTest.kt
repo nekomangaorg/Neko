@@ -14,39 +14,36 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.nekomanga.testing.MainDispatcherExtension
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class ReaderPreloadControllerTest {
 
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
+
     private val context = mockk<Context>(relaxed = true)
-    private val testDispatcher = StandardTestDispatcher()
-    private val testScope = TestScope(testDispatcher)
+    private lateinit var testScope: TestScope
     private val checkTallPage = mockk<CheckTallPageUseCase>(relaxed = true)
     private val memoryWarmManager = mockk<MemoryCacheWarmManager>(relaxed = true)
     private val onPreloadChapter = mockk<(ReaderChapter) -> Unit>(relaxed = true)
 
     private lateinit var controller: ReaderPreloadControllerImpl
 
-    @Before
+    @BeforeEach
     fun setUp() {
-        Dispatchers.setMain(testDispatcher)
+        testScope = TestScope(mainDispatcherExtension.testDispatcher)
         controller =
             ReaderPreloadControllerImpl(
                 context = context,
@@ -55,14 +52,13 @@ class ReaderPreloadControllerTest {
                 checkTallPage = checkTallPage,
                 onRequestPreloadChapter = onPreloadChapter,
                 getScreenHeight = { 2000 },
-                ioDispatcher = testDispatcher,
+                ioDispatcher = mainDispatcherExtension.testDispatcher,
             )
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         controller.release()
-        Dispatchers.resetMain()
     }
 
     private fun createChapter(id: Long, pageCount: Int): ReaderChapter {
@@ -484,7 +480,7 @@ class ReaderPreloadControllerTest {
 
         val errorKey = controller.itemDomainKey(item)
         val status = controller.state.value.pageStatuses[errorKey]
-        assertTrue("Expected Error status but got $status", status is PreloadPageStatus.Error)
+        assertTrue(status is PreloadPageStatus.Error, "Expected Error status but got $status")
 
         // Now retry
         failingPage.status = Page.State.READY
@@ -524,7 +520,7 @@ class ReaderPreloadControllerTest {
                 isSplitTallPagesEnabled = { true },
                 onPageSplit = { _, _ -> splitInvoked = true },
                 getScreenHeight = { 2000 },
-                ioDispatcher = testDispatcher,
+                ioDispatcher = mainDispatcherExtension.testDispatcher,
             )
 
         val items = listOf(ReaderUiItem.Page(page))
@@ -570,7 +566,7 @@ class ReaderPreloadControllerTest {
                     isSplitTallPagesEnabled = { splitEnabled },
                     onPageSplit = { _, _ -> splitInvoked = true },
                     getScreenHeight = { 2000 },
-                    ioDispatcher = testDispatcher,
+                    ioDispatcher = mainDispatcherExtension.testDispatcher,
                 )
 
             controller.onPositionChanged(
@@ -659,9 +655,9 @@ class ReaderPreloadControllerTest {
             val key1 = controller.itemDomainKey(items[1])
             val statusBefore = controller.state.value.pageStatuses[key1]
             assertTrue(
-                "Expected DiskDownloading or DiskQueued but got $statusBefore",
                 statusBefore is PreloadPageStatus.DiskDownloading ||
                     statusBefore is PreloadPageStatus.DiskQueued,
+                "Expected DiskDownloading or DiskQueued but got $statusBefore",
             )
 
             controller.onPositionChanged(
@@ -679,10 +675,10 @@ class ReaderPreloadControllerTest {
 
             val statusAfter = controller.state.value.pageStatuses[key1]
             assertTrue(
-                "Expected DiskReady or MemoryReady after surviving re-scroll but got $statusAfter",
                 statusAfter is PreloadPageStatus.DiskReady ||
                     statusAfter is PreloadPageStatus.MemoryReady ||
                     statusAfter is PreloadPageStatus.MemoryDecoding,
+                "Expected DiskReady or MemoryReady after surviving re-scroll but got $statusAfter",
             )
         }
 
@@ -760,8 +756,8 @@ class ReaderPreloadControllerTest {
         val key = controller.itemDomainKey(item)
         val status = controller.state.value.pageStatuses[key]
         assertTrue(
-            "Expected Error on timeout but got $status",
             status is PreloadPageStatus.Error,
+            "Expected Error on timeout but got $status",
         )
     }
 
@@ -789,9 +785,9 @@ class ReaderPreloadControllerTest {
             val key = controller.itemDomainKey(item)
             val downloadingStatus = controller.state.value.pageStatuses[key]
             assertTrue(
-                "Expected DiskDownloading but got $downloadingStatus",
                 downloadingStatus is PreloadPageStatus.DiskDownloading ||
                     downloadingStatus is PreloadPageStatus.DiskQueued,
+                "Expected DiskDownloading but got $downloadingStatus",
             )
 
             // Simulate download finishing in background
@@ -801,10 +797,10 @@ class ReaderPreloadControllerTest {
             // Verify status transitioned to DiskReady or MemoryReady and memory cache was warmed
             val finalStatus = controller.state.value.pageStatuses[key]
             assertTrue(
-                "Expected DiskReady or MemoryReady but got $finalStatus",
                 finalStatus is PreloadPageStatus.DiskReady ||
                     finalStatus is PreloadPageStatus.MemoryReady ||
                     finalStatus is PreloadPageStatus.MemoryDecoding,
+                "Expected DiskReady or MemoryReady but got $finalStatus",
             )
             verify(atLeast = 1) {
                 memoryWarmManager.warmMemoryCache(

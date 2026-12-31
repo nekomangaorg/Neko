@@ -3,9 +3,9 @@ package org.nekomanga.presentation.screens.reader.viewer
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.viewer.PagePixels
 import eu.kanade.tachiyomi.ui.reader.viewer.SmartBackground
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
 class PagerSmartBackgroundTest {
 

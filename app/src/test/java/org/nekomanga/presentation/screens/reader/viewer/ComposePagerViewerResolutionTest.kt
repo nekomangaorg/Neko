@@ -19,11 +19,11 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class ComposePagerViewerResolutionTest {
 
@@ -269,7 +269,7 @@ class ComposePagerViewerResolutionTest {
                     config = config,
                 )
 
-            assertTrue("Interrupted scroll animation must return true and not throw", result)
+            assertTrue(result, "Interrupted scroll animation must return true and not throw")
         }
 
     @Test
@@ -297,8 +297,8 @@ class ComposePagerViewerResolutionTest {
                 )
 
             assertFalse(
-                "Unresolved chapter target must return false to allow pending queueing",
                 result,
+                "Unresolved chapter target must return false to allow pending queueing",
             )
         }
 
@@ -516,7 +516,7 @@ class ComposePagerViewerResolutionTest {
                     config = config,
                 )
 
-            assertTrue("StepPage interruption must not escape or return false", result)
+            assertTrue(result, "StepPage interruption must not escape or return false")
         }
 
     @Test
@@ -568,8 +568,8 @@ class ComposePagerViewerResolutionTest {
                 )
 
             assertFalse(
-                "Must return false so pending command is preserved until chapter loads",
                 result,
+                "Must return false so pending command is preserved until chapter loads",
             )
             coVerify { mockPagerState.scrollToPage(2) }
         }

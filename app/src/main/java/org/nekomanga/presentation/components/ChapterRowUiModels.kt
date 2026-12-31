@@ -129,9 +129,9 @@ fun ChapterItem.toChapterRowUiModel(): ChapterRowUiModel {
     }
 
     val scanlators = ChapterUtil.getScanlators(chapter.scanlator)
-    val isUnsupportedGroup = scanlators.any {
-        MdConstants.UnsupportedOfficialGroupList.contains(it)
-    }
+    // The unsupported official groups list only applies to MangaDex chapters.
+    val isUnsupportedGroup =
+        !isMerged && scanlators.any { MdConstants.UnsupportedOfficialGroupList.contains(it) }
 
     val blockableScanlators = scanlators.mapNotNull { rawName ->
         if (rawName == Constants.NO_GROUP) {

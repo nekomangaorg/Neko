@@ -7,24 +7,26 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.util.concurrent.TimeUnit
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.core.network.GET
+import org.nekomanga.testing.InjektResetExtension
 import tachiyomi.core.util.system.EndedPageProcessRule
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class MangaUpHandlerTest {
 
-    @get:Rule val pageProcess = EndedPageProcessRule()
+    @RegisterExtension val pageProcess = EndedPageProcessRule()
 
     /** Every secret that the server got. It accepts only a request without one. */
     private val secrets = mutableListOf<String?>()
@@ -40,23 +42,18 @@ class MangaUpHandlerTest {
             .build()
     }
 
-    @Before
+    @BeforeEach
     fun setup() {
         val networkHelper = mockk<NetworkHelper>()
         every { networkHelper.client } returns OkHttpClient()
 
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(networkHelper)
         Injekt.addSingleton(mockk<Application>())
     }
 
-    @After
-    fun tearDown() {
-        Injekt = InjektScope(DefaultRegistrar())
-    }
-
     // The handler waits up to 10 seconds for the page that has the new secret
-    @Test(timeout = 8_000)
+    @Test
+    @Timeout(8_000, unit = TimeUnit.MILLISECONDS)
     fun `a request goes on at once without a secret when both page processes end`() {
         // Given
         val client = MangaUpHandler().client.newBuilder().addInterceptor(server).build()

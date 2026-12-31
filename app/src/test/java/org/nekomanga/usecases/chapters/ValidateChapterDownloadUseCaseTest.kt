@@ -1,7 +1,7 @@
 package org.nekomanga.usecases.chapters
 
 import io.kotest.matchers.shouldBe
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.usecases.chapters.ValidateChapterDownloadUseCase.DownloadEligibility
 

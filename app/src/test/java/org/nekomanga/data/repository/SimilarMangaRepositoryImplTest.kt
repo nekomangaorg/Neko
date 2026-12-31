@@ -11,24 +11,22 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.SimilarRepository
 import org.nekomanga.domain.manga.SourceManga
 import org.nekomanga.domain.similar.SimilarMangaGroupType
+import org.nekomanga.testing.MainDispatcherExtension
 
+@ExtendWith(MainDispatcherExtension::class)
 class SimilarMangaRepositoryImplTest {
 
-    private val testDispatcher = StandardTestDispatcher()
     private lateinit var similarHandler: SimilarHandler
     private lateinit var mangaRepository: MangaRepository
     private lateinit var similarRepository: SimilarRepository
@@ -39,9 +37,8 @@ class SimilarMangaRepositoryImplTest {
     private val dexId = "test-uuid-1234"
     private val sourceId = 1L
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
         similarHandler = mockk()
         mangaRepository = mockk()
         similarRepository = mockk()
@@ -58,11 +55,6 @@ class SimilarMangaRepositoryImplTest {
                 similarRepository = similarRepository,
                 sourceManager = sourceManager,
             )
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
     }
 
     @Test
@@ -376,7 +368,7 @@ class SimilarMangaRepositoryImplTest {
             assertEquals(301L, result[0].manga[0].mangaId)
         }
 
-    @Test(expected = CancellationException::class)
+    @Test
     fun `given a source throws CancellationException when fetchSimilar called then rethrows CancellationException`() =
         runTest {
             // Arrange
@@ -392,8 +384,10 @@ class SimilarMangaRepositoryImplTest {
             coEvery { similarHandler.fetchSimilarExternalMalManga(dexId, false) } returns
                 emptyList()
 
-            // Act
-            similarRepo.fetchSimilar(dexId, forceRefresh = false)
+            // Act & Assert
+            assertThrows<CancellationException> {
+                similarRepo.fetchSimilar(dexId, forceRefresh = false)
+            }
         }
 
     @Test

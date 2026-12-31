@@ -7,26 +7,26 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import io.mockk.unmockkAll
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.entity.MangaEntity
 import org.nekomanga.domain.manga.toManga
 import org.nekomanga.domain.manga.toMangaItem
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class MangaMappersTest {
 
-    @Before
+    @BeforeEach
     fun setUp() {
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(mockk<MangaMappings>(relaxed = true))
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }

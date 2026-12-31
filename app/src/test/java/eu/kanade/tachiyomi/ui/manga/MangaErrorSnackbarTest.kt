@@ -2,8 +2,8 @@ package eu.kanade.tachiyomi.ui.manga
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import org.nekomanga.R
 import org.nekomanga.domain.snackbar.SnackbarColor
 import org.nekomanga.domain.snackbar.SnackbarDuration

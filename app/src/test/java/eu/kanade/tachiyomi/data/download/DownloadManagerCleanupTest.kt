@@ -19,30 +19,30 @@ import java.io.File
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
-import org.junit.After
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.chapter.toSimpleChapter
 import org.nekomanga.domain.manga.SimpleManga
 import org.nekomanga.domain.storage.StorageManager
+import org.nekomanga.testing.InjektResetExtension
 import tachiyomi.core.util.storage.DiskUtil
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
  * Cleaning up downloads deletes leftover temp folders, but not the one a queued chapter is still
  * downloading into.
  */
+@ExtendWith(InjektResetExtension::class)
 class DownloadManagerCleanupTest {
 
-    @get:Rule val folder = TemporaryFolder()
+    @TempDir lateinit var folder: File
 
     private val manga = Manga.create("/title/1", "Manga").apply { id = 1L }
     private val source = mockk<MangaDex> { every { this@mockk.toString() } returns "MangaDex" }
@@ -51,7 +51,7 @@ class DownloadManagerCleanupTest {
     private lateinit var mangaDir: File
     private lateinit var downloadManager: DownloadManager
 
-    @Before
+    @BeforeEach
     fun setup() {
         // UniFile's RawFile and the chapter folder lookup call TextUtils, which the android.jar
         // stub does not run.
@@ -62,13 +62,12 @@ class DownloadManagerCleanupTest {
                 firstArg<CharSequence>().all { it.isDigit() }
             }
 
-        val downloadsDir = folder.newFolder("downloads")
+        val downloadsDir = folder.resolve("downloads").apply { mkdirs() }
         // Without it, getMangaDir creates one and asks the media scanner, which the stub does not
         // run.
         File(downloadsDir, DiskUtil.NOMEDIA_FILE).writeBytes(byteArrayOf())
         mangaDir = File(downloadsDir, "MangaDex (EN)/Manga").apply { mkdirs() }
 
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(mockk<SourceManager> { every { mangaDex } returns source })
         Injekt.addSingleton(
             mockk<StorageManager> {
@@ -98,10 +97,9 @@ class DownloadManagerCleanupTest {
         downloadManager = DownloadManager(context, StandardTestDispatcher())
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

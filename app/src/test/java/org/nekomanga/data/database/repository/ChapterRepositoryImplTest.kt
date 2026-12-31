@@ -6,7 +6,7 @@ import io.kotest.matchers.collections.shouldHaveAtMostSize
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.nekomanga.data.database.dao.ChapterDao
 import org.nekomanga.data.database.mapper.toEntity
 

@@ -28,17 +28,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okhttp3.Request
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.manga.Artwork
 
 class PrepareMangaSharePayloadUseCaseTest {
 
-    @get:Rule val tempFolder = TemporaryFolder()
+    @TempDir lateinit var tempFolder: File
 
     private val testDispatcher = StandardTestDispatcher()
 
@@ -48,7 +47,7 @@ class PrepareMangaSharePayloadUseCaseTest {
     private lateinit var coverCache: CoverCache
     private lateinit var context: Context
 
-    @Before
+    @BeforeEach
     fun setUp() {
         mangaRepository = mockk()
         sourceManager = mockk()
@@ -62,7 +61,7 @@ class PrepareMangaSharePayloadUseCaseTest {
         mockkObject(ImageUtil)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }
@@ -140,9 +139,8 @@ class PrepareMangaSharePayloadUseCaseTest {
                     favorite = true,
                 )
             val artwork = Artwork(mangaId = MANGA_ID, cover = "")
-            val coverFile =
-                tempFolder.newFile("cached_cover.img").apply { writeBytes(expectedBytes) }
-            val missingCustomFile = File(tempFolder.root, "no_custom.img")
+            val coverFile = File(tempFolder, "cached_cover.img").apply { writeBytes(expectedBytes) }
+            val missingCustomFile = File(tempFolder, "no_custom.img")
 
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
             every { mangaDex.mangaDetailsRequest(manga) } returns
@@ -195,8 +193,7 @@ class PrepareMangaSharePayloadUseCaseTest {
             val manga =
                 createManga(title = "Dandadan", thumbnailUrl = thumbnailUrl, favorite = true)
             val artwork = Artwork(mangaId = MANGA_ID, cover = thumbnailUrl)
-            val customFile =
-                tempFolder.newFile("custom_cover.img").apply { writeBytes(customBytes) }
+            val customFile = File(tempFolder, "custom_cover.img").apply { writeBytes(customBytes) }
 
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
             every { mangaDex.mangaDetailsRequest(manga) } returns
@@ -245,7 +242,7 @@ class PrepareMangaSharePayloadUseCaseTest {
                     thumbnailUrl = "https://uploads.mangadex.org/covers/vol1.webp",
                 )
             val artwork = Artwork(mangaId = MANGA_ID, cover = altUrl, volume = "Vol. 2")
-            val altFile = tempFolder.newFile("alt_cover.img").apply { writeBytes(altBytes) }
+            val altFile = File(tempFolder, "alt_cover.img").apply { writeBytes(altBytes) }
 
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
             every { coverCache.getCoverFile(altUrl) } returns altFile
@@ -314,7 +311,7 @@ class PrepareMangaSharePayloadUseCaseTest {
             // Given
             val manga = createManga(title = "Vagabond")
             val artwork = Artwork(mangaId = MANGA_ID, cover = "https://uploads.mangadex.org/v.jpg")
-            val coverFile = tempFolder.newFile("vagabond.img").apply { writeBytes(byteArrayOf(1)) }
+            val coverFile = File(tempFolder, "vagabond.img").apply { writeBytes(byteArrayOf(1)) }
 
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
             every { mangaDex.mangaDetailsRequest(manga) } returns
@@ -380,7 +377,7 @@ class PrepareMangaSharePayloadUseCaseTest {
             // Given
             val manga = createManga(title = "Pluto")
             val artwork = Artwork(mangaId = MANGA_ID, cover = "https://uploads.mangadex.org/p.jpg")
-            val missingFile = File(tempFolder.root, "does_not_exist.jpg")
+            val missingFile = File(tempFolder, "does_not_exist.jpg")
 
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
             every { mangaDex.mangaDetailsRequest(manga) } returns
@@ -407,7 +404,7 @@ class PrepareMangaSharePayloadUseCaseTest {
             // Given
             val manga = createManga(title = "Claymore")
             val artwork = Artwork(mangaId = MANGA_ID, cover = "https://uploads.mangadex.org/c.jpg")
-            val corruptFile = tempFolder.newFile("corrupt.bin").apply { writeBytes(byteArrayOf(0)) }
+            val corruptFile = File(tempFolder, "corrupt.bin").apply { writeBytes(byteArrayOf(0)) }
 
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
             every { mangaDex.mangaDetailsRequest(manga) } returns
@@ -474,7 +471,7 @@ class PrepareMangaSharePayloadUseCaseTest {
             // Given
             val manga = createManga(title = "Real")
             val artwork = Artwork(mangaId = MANGA_ID, cover = "https://uploads.mangadex.org/r.jpg")
-            val directoryInsteadOfFile = tempFolder.newFolder("not_a_file")
+            val directoryInsteadOfFile = File(tempFolder, "not_a_file").apply { mkdirs() }
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
             every { coverCache.getCoverFile(artwork.cover) } returns directoryInsteadOfFile
             val useCase = createUseCase(sharedCacheDirProvider = { mockk() })
@@ -493,7 +490,7 @@ class PrepareMangaSharePayloadUseCaseTest {
             // Given
             val manga = createManga(title = "Slam Dunk")
             val artwork = Artwork(mangaId = MANGA_ID, cover = "https://uploads.mangadex.org/sd.jpg")
-            val coverFile = tempFolder.newFile("sd.img").apply { writeBytes(byteArrayOf(1, 2)) }
+            val coverFile = File(tempFolder, "sd.img").apply { writeBytes(byteArrayOf(1, 2)) }
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
             every { coverCache.getCoverFile(artwork.cover) } returns coverFile
             every { ImageUtil.findImageType(any<InputStream>()) } returns ImageUtil.ImageType.JPEG
@@ -514,7 +511,7 @@ class PrepareMangaSharePayloadUseCaseTest {
             // Given
             val manga = createManga(title = "Akira")
             val artwork = Artwork(mangaId = MANGA_ID, cover = "https://uploads.mangadex.org/a.jpg")
-            val coverFile = tempFolder.newFile("akira.img").apply { writeBytes(byteArrayOf(1, 2)) }
+            val coverFile = File(tempFolder, "akira.img").apply { writeBytes(byteArrayOf(1, 2)) }
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
             every { coverCache.getCoverFile(artwork.cover) } returns coverFile
             every { ImageUtil.findImageType(any<InputStream>()) } returns ImageUtil.ImageType.PNG

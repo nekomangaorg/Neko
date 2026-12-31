@@ -5,9 +5,9 @@ import androidx.compose.ui.state.ToggleableState
 import eu.kanade.tachiyomi.ui.manga.MangaConstants
 import io.mockk.every
 import io.mockk.mockk
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.R
 
 class GetChapterFilterTextTest {
@@ -15,7 +15,7 @@ class GetChapterFilterTextTest {
     private lateinit var context: Context
     private lateinit var getChapterFilterText: GetChapterFilterText
 
-    @Before
+    @BeforeEach
     fun setUp() {
         context = mockk()
         getChapterFilterText = GetChapterFilterText(context)

@@ -29,22 +29,20 @@ import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.R
 import org.nekomanga.core.network.NetworkPreferences
 import org.nekomanga.data.database.repository.CategoryRepository
@@ -54,17 +52,17 @@ import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.Preference
 import timber.log.Timber
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@ExtendWith(InjektResetExtension::class)
 class AdvancedSettingsViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private lateinit var preferences: PreferencesHelper
     private lateinit var readerPreferences: ReaderPreferences
@@ -89,11 +87,8 @@ class AdvancedSettingsViewModelTest {
             skipped = emptyList(),
         )
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
-        Dispatchers.setMain(testDispatcher)
-
         preferences = mockk(relaxed = true)
         sendCrashReportsPref = mockk(relaxed = true)
         every { sendCrashReportsPref.get() } returns true
@@ -129,16 +124,14 @@ class AdvancedSettingsViewModelTest {
         justRun { LibraryRepairJob.start(any()) }
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
     fun `reindexDownloads calls downloadManager and emits progress and complete toasts`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             every { downloadManager.isReindexing } returns false
             coEvery { downloadManager.reindexDownloads() } returns true
 
@@ -166,7 +159,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `reindexDownloads when already running emits in progress toast and skips reindexing`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             every { downloadManager.isReindexing } returns true
 
             val viewModel = AdvancedSettingsViewModel()
@@ -190,7 +183,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `reindexDownloads when downloadManager returns false does not emit complete toast`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             every { downloadManager.isReindexing } returns false
             coEvery { downloadManager.reindexDownloads() } returns false
 
@@ -215,7 +208,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given a folder with no manga when cleanupDownloads then it deletes and counts the folder`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             val orphan = downloadFolder("Orphan", files = 1)
             coEvery { mangaRepository.getMangaList() } returns emptyList()
             every { downloadManager.getMangaFolders() } returns listOf(orphan)
@@ -238,7 +231,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given the manga list can't be read when cleanupDownloads then a failure toast and no delete`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             val orphan = downloadFolder("Orphan", files = 1)
             coEvery { mangaRepository.getMangaList() } throws IllegalStateException("disk")
             every { downloadManager.getMangaFolders() } returns listOf(orphan)
@@ -261,7 +254,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given the chapters can't be read when cleanupDownloads then a failure toast and no cleanup`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             val manga = Manga.create(pathUrl = "/manga/1", title = "Title").apply { id = 1L }
             coEvery { mangaRepository.getMangaList() } returns listOf(manga)
             every { downloadManager.getMangaDirName(manga) } returns "Title"
@@ -288,7 +281,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given keepRead when clearDatabase then it deletes the unread manga and shows the done toast`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             val viewModel = AdvancedSettingsViewModel()
 
             val toasts = toastsDuring(viewModel) { viewModel.clearDatabase(keepRead = true).join() }
@@ -304,7 +297,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given the delete fails when clearDatabase then only a failure toast`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             coEvery { mangaRepository.deleteAllNotInLibrary() } throws IllegalStateException("disk")
             val viewModel = AdvancedSettingsViewModel()
 
@@ -318,7 +311,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given the delete fails when clearDatabase then the exception is logged`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             val logs = mutableListOf<Pair<String, String?>>()
             val tree =
                 object : Timber.Tree() {
@@ -344,7 +337,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given the delete is cancelled when clearDatabase then it ends cancelled with no toast`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             coEvery { mangaRepository.deleteAllNotInLibrary() } throws
                 CancellationException("left the screen")
             val viewModel = AdvancedSettingsViewModel()
@@ -363,7 +356,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given two categories with one name when dedupeCategories then the newer one moves into the older`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             val older = category(1, "Reading")
             val newer = category(2, "Reading")
             val inNewer =
@@ -392,7 +385,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given the categories can't be read when dedupeCategories then a failure toast`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             coEvery { categoryRepository.getCategories() } throws IllegalStateException("disk")
             val viewModel = AdvancedSettingsViewModel()
 
@@ -403,7 +396,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given nothing to repair when checkLibraryRepair then a toast and no confirmation`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             coEvery { libraryRepairer.check(libraryRepairGate) } returns RepairCheck.NothingToRepair
             val viewModel = AdvancedSettingsViewModel()
 
@@ -415,7 +408,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given a doubled title when checkLibraryRepair then the confirmation holds the inventory`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             coEvery { libraryRepairer.check(libraryRepairGate) } returns
                 RepairCheck.Confirm(doubledTitle)
             val viewModel = AdvancedSettingsViewModel()
@@ -428,7 +421,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given titles to repair when checkLibraryRepair then the counts are logged`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             val logs = mutableListOf<String>()
             val tree =
                 object : Timber.Tree() {
@@ -464,7 +457,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given a confirmation when startLibraryRepair then the job starts and the confirmation clears`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             coEvery { libraryRepairer.check(libraryRepairGate) } returns
                 RepairCheck.Confirm(doubledTitle)
             val viewModel = AdvancedSettingsViewModel()
@@ -478,7 +471,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given a confirmation when dismissLibraryRepair then it clears and no job starts`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             coEvery { libraryRepairer.check(libraryRepairGate) } returns
                 RepairCheck.Confirm(doubledTitle)
             val viewModel = AdvancedSettingsViewModel()
@@ -492,7 +485,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given the repair is running when checkLibraryRepair then the running toast shows`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             coEvery { libraryRepairer.check(libraryRepairGate) } returns RepairCheck.Running
             val viewModel = AdvancedSettingsViewModel()
 
@@ -504,7 +497,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given a check still counting when checkLibraryRepair runs again then one check runs and one toast shows`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             val counting = CompletableDeferred<RepairCheck>()
             coEvery { libraryRepairer.check(libraryRepairGate) } coAnswers { counting.await() }
             val viewModel = AdvancedSettingsViewModel()
@@ -525,7 +518,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given the last check ended when checkLibraryRepair runs again then a new check runs`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             coEvery { libraryRepairer.check(libraryRepairGate) } returns RepairCheck.NothingToRepair
             val viewModel = AdvancedSettingsViewModel()
 
@@ -537,7 +530,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given the last check failed when checkLibraryRepair runs again then a new check runs`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             coEvery { libraryRepairer.check(libraryRepairGate) } throws
                 IllegalStateException("disk")
             val viewModel = AdvancedSettingsViewModel()
@@ -554,7 +547,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given running work when checkLibraryRepair then the toast names each kind of work once`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             every { application.getString(R.string.library_repair_work_tracking) } returns
                 "tracking sync"
             every { application.getString(R.string.library_repair_work_restore) } returns "restore"
@@ -584,7 +577,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given the check fails when checkLibraryRepair then an error toast and no confirmation`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             coEvery { libraryRepairer.check(libraryRepairGate) } throws
                 IllegalStateException("disk")
             val viewModel = AdvancedSettingsViewModel()
@@ -597,7 +590,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given the check is cancelled when checkLibraryRepair then it ends cancelled with no toast`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             coEvery { libraryRepairer.check(libraryRepairGate) } throws
                 CancellationException("left the screen")
             val viewModel = AdvancedSettingsViewModel()
@@ -634,7 +627,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `when dumpCrashLogs then executes dumpCrashLogsAction on ioDispatcher`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             var capturedApp: Application? = null
@@ -659,7 +652,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given dumpCrashLogsAction throws exception when dumpCrashLogs then catches gracefully without crashing`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             val errorLogs = mutableListOf<String>()
@@ -694,7 +687,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given dumpCrashLogsAction throws CancellationException when dumpCrashLogs then job ends cancelled`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             val viewModel =
@@ -714,7 +707,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given deleteWebViewDataDir returns true when clearWebViewData then emits success toast`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             var capturedApp: Application? = null
@@ -738,7 +731,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given deleteWebViewDataDir returns false when clearWebViewData then emits error toast`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             val viewModel =
@@ -757,7 +750,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given deleteWebViewDataDir throws exception when clearWebViewData then catches and emits error toast`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val ioDispatcher = StandardTestDispatcher(testScheduler)
             val viewModel =
@@ -776,7 +769,7 @@ class AdvancedSettingsViewModelTest {
 
     @Test
     fun `given enabled flag when setSendCrashReports then updates preference and Crashlytics`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             var capturedCrashlyticsEnabled: Boolean? = null
             val viewModel =

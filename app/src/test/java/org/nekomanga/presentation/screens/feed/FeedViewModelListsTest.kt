@@ -18,16 +18,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.repository.FeedRepository
 import org.nekomanga.domain.chapter.ChapterItem
@@ -43,16 +42,21 @@ import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.SimpleManga
 import org.nekomanga.domain.network.ResultError
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.InMemoryPreference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /** The entries that the Feed shows, with a repository that keeps its chapters in memory. */
+@ExtendWith(InjektResetExtension::class)
 class FeedViewModelListsTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
+
+    private val testDispatcher
+        get() = mainDispatcherExtension.testDispatcher
+
     private val repository = FakeFeedRepository()
 
     private val feedViewType = InMemoryPreference("feed_view_type", FeedScreenType.Updates)
@@ -60,12 +64,11 @@ class FeedViewModelListsTest {
     private val sortFetchedTime = InMemoryPreference("sort_fetched_time", false)
     private val downloadStatus = MutableSharedFlow<Download>()
 
-    @Before
+    @BeforeEach
     fun setup() {
         mockkStatic(Dispatchers::class)
         every { Dispatchers.IO } returns testDispatcher
         every { Dispatchers.Default } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
         FeedViewModel.onLowMemory()
 
         val preferences = mockk<PreferencesHelper>()
@@ -93,7 +96,6 @@ class FeedViewModelListsTest {
         every { downloadManager.statusFlow() } returns downloadStatus
         every { downloadManager.progressFlow() } returns MutableSharedFlow()
 
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(preferences)
         Injekt.addSingleton(libraryPreferences)
         Injekt.addSingleton(mangaDetailsPreferences)
@@ -102,12 +104,10 @@ class FeedViewModelListsTest {
         Injekt.addSingleton<FeedRepository>(repository)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         FeedViewModel.onLowMemory()
-        Dispatchers.resetMain()
         unmockkStatic(Dispatchers::class)
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

@@ -1,9 +1,12 @@
 package org.nekomanga.presentation.components
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import com.mikepenz.markdown.annotator.AnnotatorSettings
 import com.mikepenz.markdown.annotator.DefaultAnnotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
@@ -13,9 +16,11 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.ast.ASTNode
+import org.intellij.markdown.flavours.MarkdownFlavourDescriptor
+import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
 import org.intellij.markdown.parser.CancellationToken
 import org.intellij.markdown.parser.MarkdownParser
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class MarkdownRenderTest {
 
@@ -74,12 +79,119 @@ class MarkdownRenderTest {
         text shouldContain "[Please pick a date.]"
     }
 
-    private fun parse(content: CharSequence): ASTNode =
+    @Test
+    fun equalsTokensArePreservedLiterallyUnderSimpleMarkdownFlavour() {
+        // Given
+        val content = "x = 1, a == b, and ==="
+
+        // When
+        val rendered = renderText(content)
+
+        // Then
+        rendered shouldBe "x = 1, a == b, and ==="
+    }
+
+    @Test
+    fun gfmHighlightAppliesHighlightSpanStyle() {
+        // Given
+        val highlightStyle = SpanStyle(color = Color.Yellow, background = Color.DarkGray)
+        val content = "before ==highlighted== after"
+
+        // When
+        val annotated =
+            renderParagraph(
+                content = content,
+                flavour = GFMFlavourDescriptor(),
+                highlightSpanStyle = highlightStyle,
+            )
+
+        // Then
+        annotated.text shouldBe "before highlighted after"
+        annotated.spanStyles.any {
+            it.item == highlightStyle && annotated.text.substring(it.start, it.end) == "highlighted"
+        } shouldBe true
+    }
+
+    @Test
+    fun gfmNestedBoldInsideHighlightPreservesTextAndStyles() {
+        // Given
+        val highlightStyle = SpanStyle(color = Color.Yellow, background = Color.DarkGray)
+        val content = "==**bold** highlight=="
+
+        // When
+        val annotated =
+            renderParagraph(
+                content = content,
+                flavour = GFMFlavourDescriptor(),
+                highlightSpanStyle = highlightStyle,
+            )
+
+        // Then
+        annotated.text shouldBe "bold highlight"
+        annotated.spanStyles.any {
+            it.item == highlightStyle &&
+                annotated.text.substring(it.start, it.end) == "bold highlight"
+        } shouldBe true
+        annotated.spanStyles.any {
+            it.item.fontWeight == FontWeight.Bold &&
+                annotated.text.substring(it.start, it.end) == "bold"
+        } shouldBe true
+    }
+
+    @Test
+    fun gfmHighlightWithInlineHtmlPreservesNekoAnnotatorBehavior() {
+        // Given
+        val highlightStyle = SpanStyle(color = Color.Yellow, background = Color.DarkGray)
+
+        // When
+        val lineBreakAnnotated =
+            renderParagraph(
+                content = "==text <br> more==",
+                flavour = GFMFlavourDescriptor(),
+                highlightSpanStyle = highlightStyle,
+            )
+        val tagAnnotated =
+            renderParagraph(
+                content = "==<tag>==",
+                flavour = GFMFlavourDescriptor(),
+                highlightSpanStyle = highlightStyle,
+            )
+
+        // Then
+        lineBreakAnnotated.text shouldBe "text \n more"
+        lineBreakAnnotated.spanStyles.any {
+            it.item == highlightStyle &&
+                lineBreakAnnotated.text.substring(it.start, it.end) == "text \n more"
+        } shouldBe true
+
+        tagAnnotated.text shouldBe "<tag>"
+        tagAnnotated.spanStyles.any {
+            it.item == highlightStyle && tagAnnotated.text.substring(it.start, it.end) == "<tag>"
+        } shouldBe true
+    }
+
+    private fun parse(
+        content: CharSequence,
+        flavour: MarkdownFlavourDescriptor = SimpleMarkdownFlavourDescriptor,
+    ): ASTNode =
         MarkdownParser(
-                SimpleMarkdownFlavourDescriptor,
+                flavour,
                 cancellationToken = CancellationToken.NonCancellable,
             )
             .buildMarkdownTreeFromString(content)
+
+    private fun renderParagraph(
+        content: String,
+        flavour: MarkdownFlavourDescriptor = SimpleMarkdownFlavourDescriptor,
+        highlightSpanStyle: SpanStyle = SpanStyle(),
+    ): AnnotatedString {
+        val paragraph = collectParagraphs(parse(content, flavour)).single()
+        return content.buildMarkdownAnnotatedString(
+            paragraph,
+            TextStyle.Default,
+            settings(highlightSpanStyle),
+        )
+    }
 
     private fun renderText(content: String): String =
         collectParagraphs(parse(content)).joinToString("\n") { paragraph ->
@@ -100,12 +212,13 @@ class MarkdownRenderTest {
         }
     }
 
-    private fun settings(): AnnotatorSettings =
+    private fun settings(highlightSpanStyle: SpanStyle = SpanStyle()): AnnotatorSettings =
         DefaultAnnotatorSettings(
             linkTextSpanStyle = TextLinkStyles(),
             codeSpanStyle = SpanStyle(),
             annotator = NekoMarkdownAnnotator,
             referenceLinkHandler = ReferenceLinkHandlerImpl(),
+            highlightSpanStyle = highlightSpanStyle,
         )
 
     private fun collectParagraphs(node: ASTNode): List<ASTNode> =

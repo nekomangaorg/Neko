@@ -2,9 +2,9 @@ package org.nekomanga.usecases.chapters
 
 import androidx.compose.ui.state.ToggleableState
 import eu.kanade.tachiyomi.ui.manga.MangaConstants
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class CalculateChapterFilterUseCaseTest {
 

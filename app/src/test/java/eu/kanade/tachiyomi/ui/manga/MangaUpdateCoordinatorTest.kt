@@ -15,26 +15,26 @@ import io.mockk.mockk
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MergeMangaRepository
 import org.nekomanga.domain.manga.toMangaItem
 import org.nekomanga.domain.network.ResultError
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class MangaUpdateCoordinatorTest {
 
     private val mangaDex: MangaDex = mockk()
     private val komga: Komga = mockk()
 
-    @Before
+    @BeforeEach
     fun setup() {
         val sourceManager: SourceManager = mockk()
         every { sourceManager.mangaDex } returns mangaDex
@@ -45,7 +45,6 @@ class MangaUpdateCoordinatorTest {
                 MergeMangaImpl(mangaId = MANGA_ID, url = KOMGA_URL, mergeType = MergeType.Komga),
             )
 
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(sourceManager)
         Injekt.addSingleton(mergeMangaRepository)
         Injekt.addSingleton(mockk<ChapterRepository>())
@@ -55,11 +54,6 @@ class MangaUpdateCoordinatorTest {
         coEvery { mangaDex.checkIfUp() } returns true
         coEvery { mangaDex.getMangaDetails(any(), any()) } coAnswers { awaitCancellation() }
         every { komga.name } returns "Komga"
-    }
-
-    @After
-    fun tearDown() {
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

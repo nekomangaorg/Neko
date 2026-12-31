@@ -34,19 +34,16 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.R
 import org.nekomanga.data.database.repository.MangaAggregateRepository
 import org.nekomanga.data.database.repository.MangaRepository
@@ -57,6 +54,7 @@ import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.manga.MangaItem
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.domain.storage.StorageManager
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.manga.MangaSharePayload
 import org.nekomanga.usecases.manga.MangaUseCases
 import org.nekomanga.usecases.manga.PrepareMangaSharePayloadUseCase
@@ -65,9 +63,9 @@ import tachiyomi.core.util.storage.DiskUtil
 
 class MangaArtworkControllerTest {
 
-    @get:Rule val tempFolder = TemporaryFolder()
+    @TempDir lateinit var tempDir: File
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private val mangaFlow =
         MutableStateFlow(
@@ -97,30 +95,28 @@ class MangaArtworkControllerTest {
 
     private val controllerScopes = mutableListOf<CoroutineScope>()
 
-    @Before
+    @BeforeEach
     fun setUp() {
         MangaCoverMetadata.remove(MANGA_ID)
         mockkStatic(Dispatchers::class)
-        every { Dispatchers.IO } returns testDispatcher
-        every { Dispatchers.Default } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
+        every { Dispatchers.IO } returns mainDispatcherExtension.testDispatcher
+        every { Dispatchers.Default } returns mainDispatcherExtension.testDispatcher
 
         every { mangaUseCases.prepareMangaSharePayload } returns prepareMangaSharePayload
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         controllerScopes.forEach { it.cancel() }
         controllerScopes.clear()
         MangaCoverMetadata.remove(MANGA_ID)
-        Dispatchers.resetMain()
         unmockkAll()
     }
 
     private fun createController(
         initialManga: MangaItem? = mangaFlow.value,
     ): MangaArtworkControllerImpl {
-        val scope = CoroutineScope(SupervisorJob() + testDispatcher)
+        val scope = CoroutineScope(SupervisorJob() + mainDispatcherExtension.testDispatcher)
         controllerScopes += scope
         return MangaArtworkControllerImpl(
             mangaId = MANGA_ID,
@@ -185,7 +181,7 @@ class MangaArtworkControllerTest {
 
     @Test
     fun `given alternative artwork when selectArtwork is called then artworkSheetUiModel reflects selection`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             artworkFlow.value =
                 listOf(sampleArtwork("vol1.jpg", "Vol.1"), sampleArtwork("vol2.jpg", "Vol.2"))
@@ -205,7 +201,7 @@ class MangaArtworkControllerTest {
 
     @Test
     fun `given vibrantColor updates when updateMangaColor and resetCover are called then state vibrantColor reacts`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             mangaDetailsPreferences.dynamicCovers().set(false)
             val dbManga = Manga.create("/manga/uuid-123", "Test Manga", 1L).apply { id = MANGA_ID }
@@ -231,7 +227,7 @@ class MangaArtworkControllerTest {
 
     @Test
     fun `given dynamic cover enabled when input changes rapidly then debounce cancels prior update and runs latest after 1000ms`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             mangaDetailsPreferences.dynamicCovers().set(true)
             val dbManga = Manga.create("/manga/uuid-123", "Test Manga", 1L).apply { id = MANGA_ID }
@@ -286,7 +282,7 @@ class MangaArtworkControllerTest {
 
     @Test
     fun `given missing manga in db when dynamic cover updates then updateManga is not called`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             mangaDetailsPreferences.dynamicCovers().set(true)
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns null
@@ -303,7 +299,7 @@ class MangaArtworkControllerTest {
 
     @Test
     fun `given in-flight shareManga when shareManga is called again then single-flight guard ignores duplicate`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val controller = createController()
             advanceUntilIdle()
@@ -339,7 +335,7 @@ class MangaArtworkControllerTest {
 
     @Test
     fun `given unknown or in-flight shareCover when shareCover is called then error or single-flight guard applies`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             artworkFlow.value = listOf(sampleArtwork("vol1.jpg", "Vol.1"))
             val controller = createController()
@@ -384,7 +380,7 @@ class MangaArtworkControllerTest {
 
     @Test
     fun `given failing shareManga when prepareMangaSharePayload fails then ShowError event is emitted`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val controller = createController()
             advanceUntilIdle()
@@ -408,7 +404,7 @@ class MangaArtworkControllerTest {
 
     @Test
     fun `given valid artwork and destDir when saveCover is called then file is written, media scanned, and snackbar shown`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             mangaDetailsPreferences.dynamicCovers().set(false)
             val dbManga =
@@ -418,7 +414,7 @@ class MangaArtworkControllerTest {
                 }
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns dbManga
 
-            val coverFile: File = tempFolder.newFile("cover.jpg")
+            val coverFile: File = File(tempDir, "cover.jpg").apply { createNewFile() }
             coverFile.writeBytes(byteArrayOf(1, 2, 3, 4))
             every { coverCache.getCoverFile("https://cdn.test/alt.jpg") } returns coverFile
 
@@ -457,7 +453,7 @@ class MangaArtworkControllerTest {
 
     @Test
     fun `given missing cover directory when saveCover is called then error snackbar is shown`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             every { storageManager.getCoverDirectory() } returns null
             val controller = createController()
@@ -477,7 +473,7 @@ class MangaArtworkControllerTest {
 
     @Test
     fun `given dbManga when setCoverById and resetCover are called then coverCache and mangaRepository update`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             mangaDetailsPreferences.dynamicCovers().set(false)
             val dbManga =

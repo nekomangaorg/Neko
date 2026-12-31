@@ -9,33 +9,30 @@ import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPageSplit
 import eu.kanade.tachiyomi.ui.reader.model.ReaderUiItem
 import io.mockk.mockk
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
+import org.nekomanga.testing.MainDispatcherExtension
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class ReaderPreloadEngineTest {
 
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
+
     private val context = mockk<Context>(relaxed = true)
-    private val testDispatcher = StandardTestDispatcher()
-    private val testScope = TestScope(testDispatcher)
+    private lateinit var testScope: TestScope
     private val checkTallPage = mockk<CheckTallPageUseCase>(relaxed = true)
 
     private lateinit var engine: ReaderPreloadEngine
 
-    @Before
+    @BeforeEach
     fun setUp() {
-        Dispatchers.setMain(testDispatcher)
+        testScope = TestScope(mainDispatcherExtension.testDispatcher)
         engine =
             ReaderPreloadEngine(
                 context = context,
@@ -45,10 +42,9 @@ class ReaderPreloadEngineTest {
             )
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         engine.clear()
-        Dispatchers.resetMain()
     }
 
     private fun createChapter(id: Long, pageCount: Int): ReaderChapter {

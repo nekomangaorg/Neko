@@ -3,11 +3,11 @@ package org.nekomanga.presentation.screens.reader
 import eu.kanade.tachiyomi.ui.reader.settings.PageLayout
 import eu.kanade.tachiyomi.ui.reader.settings.ReaderSliderPosition
 import eu.kanade.tachiyomi.ui.reader.viewer.ViewerNavigation
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import org.nekomanga.domain.reader.OrientationType
 import org.nekomanga.domain.reader.ReadingModeType
 
@@ -242,13 +242,13 @@ class ReaderSettingsSheetUiStateTest {
         // cutout and keepScreenOn
         listOf(1, 3, 5, 7).forEach { scaleType ->
             assertFalse(
-                "ScaleType $scaleType should not show cutout behavior",
                 ReaderSettingsUiState(
                         imageScaleType = scaleType,
                         hasCutout = true,
                         keepScreenOn = true,
                     )
                     .isCutoutVisible,
+                "ScaleType $scaleType should not show cutout behavior",
             )
         }
 
@@ -256,35 +256,35 @@ class ReaderSettingsSheetUiStateTest {
         // and keepScreenOn are true
         listOf(2, 4, 6).forEach { scaleType ->
             assertTrue(
-                "ScaleType $scaleType should show cutout behavior when cutout and keepScreenOn are present",
                 ReaderSettingsUiState(
                         imageScaleType = scaleType,
                         hasCutout = true,
                         keepScreenOn = true,
                     )
                     .isCutoutVisible,
+                "ScaleType $scaleType should show cutout behavior when cutout and keepScreenOn are present",
             )
 
             // When hasCutout is false -> false
             assertFalse(
-                "ScaleType $scaleType should not show cutout behavior when hasCutout is false",
                 ReaderSettingsUiState(
                         imageScaleType = scaleType,
                         hasCutout = false,
                         keepScreenOn = true,
                     )
                     .isCutoutVisible,
+                "ScaleType $scaleType should not show cutout behavior when hasCutout is false",
             )
 
             // When keepScreenOn is false -> false
             assertFalse(
-                "ScaleType $scaleType should not show cutout behavior when keepScreenOn is false",
                 ReaderSettingsUiState(
                         imageScaleType = scaleType,
                         hasCutout = true,
                         keepScreenOn = false,
                     )
                     .isCutoutVisible,
+                "ScaleType $scaleType should not show cutout behavior when keepScreenOn is false",
             )
         }
     }

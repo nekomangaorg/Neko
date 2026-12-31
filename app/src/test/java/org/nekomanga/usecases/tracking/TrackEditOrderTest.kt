@@ -19,10 +19,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
@@ -56,7 +56,7 @@ class TrackEditOrderTest {
     /** Every track sent to a tracker, in order. */
     private val sent = mutableListOf<TrackItem>()
 
-    @Before
+    @BeforeEach
     fun setup() {
         coEvery { trackRepository.getTrackByMangaIdAndTrackServiceId(any(), any()) } answers
             {
@@ -202,7 +202,7 @@ class TrackEditOrderTest {
                 trackAndService = TrackAndService(original, trackerItem),
             )
 
-        assertTrue("Expected an error, got $result", result is TrackingUpdate.Error)
+        assertTrue(result is TrackingUpdate.Error, "Expected an error, got $result")
         assertEquals(failure, (result as TrackingUpdate.Error).exception)
         assertEquals(emptyList<TrackItem>(), sent)
     }

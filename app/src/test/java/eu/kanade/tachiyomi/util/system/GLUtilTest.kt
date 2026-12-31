@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.util.system
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class GLUtilTest {
 
@@ -35,8 +35,8 @@ class GLUtilTest {
         val maxDim = GLUtil.maxCanvasTextureSize.toLong()
         val maxBytes = maxDim * maxDim * 4L
         assertTrue(
-            "Max canvas bitmap bytes ($maxBytes) must not exceed MAX_CANVAS_BITMAP_BYTES (${GLUtil.MAX_CANVAS_BITMAP_BYTES})",
             maxBytes <= GLUtil.MAX_CANVAS_BITMAP_BYTES,
+            "Max canvas bitmap bytes ($maxBytes) must not exceed MAX_CANVAS_BITMAP_BYTES (${GLUtil.MAX_CANVAS_BITMAP_BYTES})",
         )
     }
 }

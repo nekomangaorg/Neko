@@ -5,10 +5,10 @@ import eu.kanade.tachiyomi.data.track.TrackService
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.domain.track.TrackServiceItem
 
 class LoginToTrackServiceTest {
@@ -18,7 +18,7 @@ class LoginToTrackServiceTest {
     private lateinit var trackService: TrackService
     private lateinit var trackServiceItem: TrackServiceItem
 
-    @Before
+    @BeforeEach
     fun setUp() {
         trackManager = mockk()
         trackService = mockk()

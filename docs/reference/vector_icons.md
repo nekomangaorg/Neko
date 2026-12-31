@@ -2,7 +2,7 @@
 
 This document lists all active Android Vector Drawables (`res/drawable*/*.xml`) used in Neko.
 
-Total referenced vector icons: **82**
+Total referenced vector icons: **80**
 
 ---
 
@@ -14,14 +14,12 @@ Vector icons used only in Jetpack Compose (not in Android Views, XML menus, noti
 
 ---
 
-## Android Framework, View & System Icons (22)
+## Android Framework, View & System Icons (20)
 
-Icons used in Android notifications, launcher or splash XML, app shortcuts, XML menus, or legacy View popups (Compose usages are noted):
+Icons used in Android notifications, launcher or splash XML, app shortcuts, or XML menus (Compose usages are noted):
 
-- `ic_blank_24dp` *(legacy `View.popupMenu`)*
 - `ic_book_24dp`
 - `ic_bug_report_24dp`
-- `ic_check_24dp` *(legacy `View.popupMenu`)*
 - `ic_close_24dp`
 - `ic_delete_24dp`
 - `ic_error_24dp` *(also used in Compose `ReaderPageOverlay`)*

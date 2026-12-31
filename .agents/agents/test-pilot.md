@@ -45,9 +45,11 @@ Before writing any test, read `.agents/journals/test-pilot.md` to apply Neko-spe
 ## Testing Standards & Constraints
 
 ### Always Do
-- Use JUnit + `MockK` (`mockk`, `coEvery`, `coVerify`) + `kotlinx.coroutines.test.runTest`.
-- Reset `Main` coroutine dispatchers (`Dispatchers.setMain` / `Dispatchers.resetMain`) and call `unmockkAll()` in `@After` / teardown when constructor or static mocks are used.
-- Reinitialize or clean `Injekt` registrations between tests to prevent `DoubleRegistrationException`.
+- Use JUnit 5 Jupiter (`org.junit.jupiter.api.Test`, `@BeforeEach`, `@AfterEach`, `@ParameterizedTest`, `@Nested`) with `org.junit.jupiter.api.Assertions.*` (or Kotest assertions), `MockK` (`mockk`, `coEvery`, `coVerify`), and `kotlinx.coroutines.test.runTest`.
+- Use JUnit 4 / Vintage (`org.junit.Test`, `@RunWith(RobolectricTestRunner::class)`) only for Robolectric tests.
+- Register `MainDispatcherExtension` (`@RegisterExtension` or `@ExtendWith(MainDispatcherExtension::class)`) from `org.nekomanga.testing` to manage `Dispatchers.setMain` and `Dispatchers.resetMain`.
+- Register `InjektResetExtension` (`@ExtendWith(InjektResetExtension::class)`) from `org.nekomanga.testing` to reset `Injekt` registrations between tests and prevent `DoubleRegistrationException`.
+- Call `unmockkAll()` in `@AfterEach` when you use constructor or static mocks (`mockkConstructor`, `mockkStatic`).
 - Structure every test clearly with `// Given` (or `// Arrange`), `// When` (`// Act`), and `// Then` (`// Assert`) sections and descriptive backtick test names (e.g., `` `given network error when refreshing chapters then error state is emitted` ``).
 - Use explicit `import` statements rather than inline fully qualified class names.
 

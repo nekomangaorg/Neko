@@ -9,11 +9,11 @@ import coil3.size.Size
 import eu.kanade.tachiyomi.util.system.GLUtil
 import io.mockk.mockk
 import kotlin.math.ceil
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class MaxBitmapBytesTest {
 
@@ -71,7 +71,7 @@ class MaxBitmapBytesTest {
                     val scale = minOf(boxWidth.toDouble() / w, boxHeight.toDouble() / h)
                     val pixels = ceil(w * scale).toLong() * ceil(h * scale).toLong()
                     val bytes = pixels * bytesPerPixel
-                    assertTrue("${w}x$h in $box takes $bytes bytes", bytes <= maxBytes)
+                    assertTrue(bytes <= maxBytes, "${w}x$h in $box takes $bytes bytes")
                 }
             }
         }
@@ -95,7 +95,7 @@ class MaxBitmapBytesTest {
                             ceil(h * scale).toInt(),
                             bytesPerPixel,
                         )
-                    assertTrue("${w}x$h in $box takes $bytes bytes", bytes <= maxBytes)
+                    assertTrue(bytes <= maxBytes, "${w}x$h in $box takes $bytes bytes")
                 }
             }
         }

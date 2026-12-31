@@ -18,13 +18,13 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.dao.LibraryDao
 import org.nekomanga.data.database.dao.MangaDao
 import org.nekomanga.data.database.entity.MangaEntity
@@ -37,11 +37,11 @@ import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.manga.SourceManga
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class FollowsSyncProcessorTest {
 
     /** The manga table. The dao answers from it the way its queries would. */
@@ -108,10 +108,8 @@ class FollowsSyncProcessorTest {
 
     private val followsHandler: FollowsHandler = mockk()
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
-
         coEvery { categoryRepository.getCategories() } returns
             listOf(Category.create("Default").apply { id = DEFAULT_CATEGORY })
 
@@ -146,11 +144,6 @@ class FollowsSyncProcessorTest {
                 ioDispatcher = UnconfinedTestDispatcher(),
             ),
         )
-    }
-
-    @After
-    fun tearDown() {
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

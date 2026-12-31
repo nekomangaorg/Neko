@@ -3,8 +3,8 @@ package org.nekomanga.domain.snackbar
 import androidx.compose.material3.SnackbarDuration as MaterialSnackbarDuration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import org.nekomanga.presentation.components.snackbar.toMaterialDuration
 
 class SnackbarMappingTest {

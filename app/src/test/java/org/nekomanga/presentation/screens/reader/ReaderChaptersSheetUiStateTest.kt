@@ -11,12 +11,12 @@ import eu.kanade.tachiyomi.ui.reader.chapter.ReaderChapterItem
 import eu.kanade.tachiyomi.ui.reader.settings.icon
 import io.mockk.every
 import io.mockk.mockk
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import org.nekomanga.R
 import org.nekomanga.presentation.components.icons.BookOpenSplit
 import org.nekomanga.presentation.components.icons.BookOpenVariant
@@ -467,7 +467,7 @@ class ReaderChaptersSheetUiStateTest {
                     bookmarkColor = Color.Yellow,
                 )
 
-            assertNull("Expected language '$lang' to be filtered to null", rowModel.language)
+            assertNull(rowModel.language, "Expected language '$lang' to be filtered to null")
         }
     }
 
