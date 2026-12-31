@@ -97,7 +97,10 @@ class DownloadProvider(
             .asSequence()
             .mapNotNull { mangaDir?.findFile(it) ?: mangaDir?.findFile("$it.cbz") }
             .firstOrNull()
+            // Only the file name of a MangaDex chapter has an id. The url of a merged chapter can
+            // end in a page number, and the names of other files contain that number too.
             ?: mangaDir
+                ?.takeUnless { chapter.isMergedChapter() }
                 ?.listFiles { _, filename ->
                     filename.contains(chapter.uuid()) && !filename.endsWith(TMP_DIR_SUFFIX)
                 }
