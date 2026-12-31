@@ -410,10 +410,12 @@ class Comix : ReducedHttpSource() {
                     items: []
                 };
 
-                const submit = () => {
+                const submit = complete => {
                     if (state.submitted) return;
                     state.submitted = true;
-                    window.$interfaceName.passPayload(JSON.stringify(state.items));
+                    window.$interfaceName.passPayload(
+                        JSON.stringify({ items: state.items, complete })
+                    );
                 };
 
                 const findNextButton = page => {
@@ -460,13 +462,13 @@ class Comix : ReducedHttpSource() {
                                 if (button) {
                                     button.click();
                                     clearInterval(interval);
-                                } else if (++tries > 50) {
+                                } else if (++tries > 300) {
                                     clearInterval(interval);
-                                    submit();
+                                    submit(false);
                                 }
                             }, 100);
                         } else {
-                            submit();
+                            submit(true);
                         }
                         return true;
                     } catch (e) {
@@ -497,8 +499,13 @@ class Comix : ReducedHttpSource() {
                         .trimIndent()
                 }
 
-            val allChapters = json.decodeFromString<List<Chapter>>(payload)
-            return Ok(allChapters.map { it.toSChapter(mangaSlug) to false })
+            val captured = json.decodeFromString<CapturedChapters>(payload)
+            // The sync deletes the stored chapters that are missing from the list
+            return if (captured.complete) {
+                Ok(captured.items.map { it.toSChapter(mangaSlug) to false })
+            } else {
+                Err(ResultError.Generic(errorRes = R.string.chapter_list_incomplete))
+            }
         } catch (e: Exception) {
             TimberKt.e(e) { "Error fetching chapters for Comix" }
             return Err(ResultError.Generic(e.toDisplayMessage()))

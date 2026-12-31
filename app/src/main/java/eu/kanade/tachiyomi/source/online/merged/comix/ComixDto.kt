@@ -89,6 +89,10 @@ class Items<T>(
         }
 }
 
+/** The chapters that the script read. [complete] is false if it did not reach the last page. */
+@Serializable
+class CapturedChapters(val items: List<Chapter> = emptyList(), val complete: Boolean = false)
+
 @Serializable
 class Chapter(
     private val id: Int,
