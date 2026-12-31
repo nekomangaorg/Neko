@@ -15,6 +15,7 @@ import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.isMergedChapter
 import eu.kanade.tachiyomi.source.online.fetchMergedChapters
+import eu.kanade.tachiyomi.util.chapter.addEndMark
 import eu.kanade.tachiyomi.util.chapter.getChapterNum
 import eu.kanade.tachiyomi.util.chapter.syncChaptersWithSource
 import eu.kanade.tachiyomi.util.manga.MangaShortcutManager
@@ -248,11 +249,7 @@ class MangaUpdateCoordinator {
         val readFromMerged =
             mergedChapterPairs.mapNotNull { if (it.second) it.first.url else null }.toSet()
         val mergedChapters = mergedChapterPairs.map { (sChapter, _) ->
-            val lastChapterNum = manga.last_chapter_number?.toFloat()
-            if (lastChapterNum != null && sChapter.chapter_number == lastChapterNum) {
-                sChapter.name += " [END]"
-            }
-            sChapter
+            sChapter.apply { addEndMark(manga) }
         }
 
         val allChapters = (dexChapters + mergedChapters).sortedWith(compareBy { getChapterNum(it) })
