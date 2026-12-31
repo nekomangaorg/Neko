@@ -650,10 +650,12 @@ class MangaChapterControllerTest {
     @CsvSource(
         "'13', 'Ch.69', 'Vol. 13 Ch.69'",
         "'Vol.13', 'Ch.69', 'Vol. 13 Ch.69'",
+        "'Vol. 13', 'Ch.69', 'Vol. 13 Ch.69'",
         "'', 'Ch.5', 'Ch.5'",
         "'1', '', 'Vol. 1'",
         "'2', 'Vol. 2', 'Vol. 2'",
         "'3', 'Special  3', 'Special  3'",
+        "'2', 'Christmas Special', 'Christmas Special'",
     )
     fun `given the volume and chapter text of a source when the next unread chapter is set then the button names the volume once`(
         volume: String,
