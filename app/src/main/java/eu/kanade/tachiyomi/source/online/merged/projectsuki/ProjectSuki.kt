@@ -213,8 +213,6 @@ class ProjectSuki : ReducedHttpSource() {
         val chapters = mutableListOf<SChapter>()
         val tables = document.select("table")
 
-        val regex = Regex("""Chapter\s*(\d+)\s*[-_]?\s*(.*)""", RegexOption.IGNORE_CASE)
-
         for (table in tables) {
             val headers =
                 table.select("thead tr th, thead tr td").map { it.text().lowercase(Locale.US) }
@@ -234,7 +232,7 @@ class ProjectSuki : ReducedHttpSource() {
                 val url = link.attr("abs:href")
 
                 val (chpText, chpName) =
-                    regex.find(link.text())?.destructured?.let { (num, desc) ->
+                    CHAPTER_TITLE_REGEX.find(link.text())?.destructured?.let { (num, desc) ->
                         val short = "Ch.$num"
                         val full = if (desc.isNotBlank()) "$short - ${desc.trim()}" else short
                         short to full
@@ -292,5 +290,8 @@ class ProjectSuki : ReducedHttpSource() {
     companion object {
         const val name = "Project Suki"
         const val baseUrl = "https://projectsuki.com"
+
+        private val CHAPTER_TITLE_REGEX =
+            Regex("""Chapter\s*(\d+(?:\.\d+)?)\s*[-_]?\s*(.*)""", RegexOption.IGNORE_CASE)
     }
 }
