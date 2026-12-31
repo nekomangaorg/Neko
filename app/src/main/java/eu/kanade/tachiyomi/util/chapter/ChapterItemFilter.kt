@@ -175,8 +175,8 @@ class ChapterItemFilter(
     fun filterChaptersByScanlatorsAndLanguage(
         chapters: List<ChapterItem>,
         manga: Manga,
-        mangaDexPreferences: MangaDexPreferences,
-        libraryPreferences: LibraryPreferences,
+        mangaDexPreferences: MangaDexPreferences = this.mangaDexPreferences,
+        libraryPreferences: LibraryPreferences = this.libraryPreferences,
     ): List<ChapterItem> {
 
         val blockedGroups = mangaDexPreferences.blockedGroups().get().toSet()

@@ -153,25 +153,29 @@ class ResolveShortcutChapterUseCaseTest {
     fun `given chapters of hidden groups and languages when resolving then returns the first one shown`() =
         runTest(testDispatcher) {
             // Given
-            mangaDexPreferences.blockedGroups().set(setOf("Blocked Scans"))
-            val manga =
-                createManga().apply {
-                    filtered_scanlators = "Filtered Scans"
-                    filtered_language = "es"
-                }
-            val blocked = createChapter(id = 101L, smartOrder = 4, scanlator = "Blocked Scans")
-            val filtered = createChapter(id = 102L, smartOrder = 3, scanlator = "Filtered Scans")
-            val spanish = createChapter(id = 103L, smartOrder = 2).apply { language = "es" }
+            val hidden = givenHiddenChapters()
             val shown = createChapter(id = 104L, smartOrder = 1)
-            coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
-            coEvery { chapterRepository.getChaptersForManga(MANGA_ID) } returns
-                listOf(blocked, filtered, spanish, shown)
+            coEvery { chapterRepository.getChaptersForManga(MANGA_ID) } returns hidden + shown
 
             // When
             val result = useCase(MANGA_ID)
 
             // Then
             result?.chapter?.id shouldBe shown.id
+        }
+
+    @Test
+    fun `given only chapters of hidden groups and languages when resolving then returns null`() =
+        runTest(testDispatcher) {
+            // Given
+            val hidden = givenHiddenChapters()
+            coEvery { chapterRepository.getChaptersForManga(MANGA_ID) } returns hidden
+
+            // When
+            val result = useCase(MANGA_ID)
+
+            // Then
+            result shouldBe null
         }
 
     @Test
@@ -193,6 +197,23 @@ class ResolveShortcutChapterUseCaseTest {
             // Then
             result?.chapter?.id shouldBe unreadChapter.id
         }
+
+    /** Hides two groups and a language, and returns an unread chapter of each. */
+    private fun givenHiddenChapters(): List<Chapter> {
+        mangaDexPreferences.blockedGroups().set(setOf("Blocked Scans"))
+        val manga =
+            createManga().apply {
+                filtered_scanlators = "Filtered Scans"
+                filtered_language = "es"
+            }
+        coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
+
+        return listOf(
+            createChapter(id = 101L, smartOrder = 4, scanlator = "Blocked Scans"),
+            createChapter(id = 102L, smartOrder = 3, scanlator = "Filtered Scans"),
+            createChapter(id = 103L, smartOrder = 2).apply { language = "es" },
+        )
+    }
 
     private fun createManga(id: Long = MANGA_ID): Manga =
         Manga.create("/title/$MANGA_UUID", "Test Manga").apply { this.id = id }

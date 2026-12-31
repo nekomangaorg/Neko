@@ -11,6 +11,7 @@ import org.junit.Test
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.domain.chapter.ChapterItem
 import org.nekomanga.domain.chapter.SimpleChapter
+import org.nekomanga.domain.chapter.toChapterItem
 import org.nekomanga.domain.details.MangaDetailsPreferences
 
 class ChapterItemSortTest {
@@ -174,4 +175,35 @@ class ChapterItemSortTest {
         // Assert
         assertEquals(4L, result?.chapter?.id)
     }
+
+    @Test
+    fun `given andFiltered is false when getNextUnreadChapter then leaves out only hidden and unsupported groups`() {
+        // Arrange
+        val manga = MangaImpl().apply { chapter_flags = Manga.CHAPTER_SORTING_SOURCE }
+        every { mangaDetailsPreferences.sortChapterOrder().get() } returns
+            Manga.CHAPTER_SORTING_SOURCE
+        val hidden = createUnreadChapter(id = 1, scanlator = "HiddenGroup")
+        val unsupported =
+            createUnreadChapter(
+                id = 2,
+                scanlator = MdConstants.UnsupportedOfficialGroupList.first(),
+            )
+        val next = createUnreadChapter(id = 3, scanlator = "ValidGroup")
+        val chapters = listOf(hidden, unsupported, next)
+        // filterChapters() has no answer here, so a call to it fails the test
+        every {
+            chapterFilter.filterChaptersByScanlatorsAndLanguage(chapters, manga, any(), any())
+        } returns listOf(unsupported, next)
+
+        // Act
+        val result = chapterItemSort.getNextUnreadChapter(manga, chapters, andFiltered = false)
+
+        // Assert
+        assertEquals(3L, result?.chapter?.id)
+    }
+
+    private fun createUnreadChapter(id: Long, scanlator: String): ChapterItem =
+        SimpleChapter.create()
+            .copy(id = id, sourceOrder = id.toInt(), scanlator = scanlator)
+            .toChapterItem()
 }
