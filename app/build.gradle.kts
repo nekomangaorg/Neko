@@ -240,7 +240,6 @@ dependencies {
     // UI
     implementation(libs.bundles.fastadapter)
 
-    implementation(libs.cascade)
     implementation(libs.cascade.compose)
 
     // Compose
