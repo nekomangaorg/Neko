@@ -55,13 +55,13 @@ Route tasks to the narrowest subagent `TypeName` and the **smallest capable mode
 
 **Default to Herdr whenever running inside a Herdr-managed terminal.** Use `.agents/scripts/herdr-supervisor.sh` for pane lifecycle operations instead of running multi-step `herdr` JSON commands directly. This section explicitly authorizes Herdr usage for `supervisor` subagent delegation even when the user prompt does not mention Herdr.
 
-1. **Initialize Herdr & Rename Tab + Agent**:
-   - At the start of Phase 1 — and **again whenever given a new user prompt/task** in the same session — run (without `--force-cleanup`):
+1. **Initialize Herdr, Close Previous Panes & Rename Tab + Agent**:
+   - At the start of Phase 1 — and **again whenever given a new user prompt/task** in the same session — run:
      ```bash
      bash .agents/scripts/herdr-supervisor.sh init <short-task-slug>
      ```
-   - This single command checks `HERDR_ENV=1` and server connectivity, renames the current tab (`supervisor: <short-task-slug>`) and pane agent (`supervisor-<short-task-slug>`), and skips closing sibling panes (`cleanup=skipped`) so unattended auto mode does not trigger safety prompts on pane closure.
-   - To clear stale supervisor-owned panes before starting a supervisor session, run `bash .agents/scripts/herdr-supervisor.sh cleanup` from the host/outer launcher shell.
+   - This single command checks `HERDR_ENV=1` and server connectivity, closes all other open panes in the current tab (leaving only the current supervisor pane), and renames the current tab (`supervisor: <short-task-slug>`) and pane agent (`supervisor-<short-task-slug>`). Pass `--no-cleanup` only if the user explicitly asks to keep existing sibling panes open.
+   - To close all sibling panes in the current tab without renaming, run `bash .agents/scripts/herdr-supervisor.sh cleanup`.
    - Because `run_command` runs sandboxed by default, the sandbox may block Herdr's Unix socket. If the sandboxed call fails with a socket error, retry once as a standalone command with `BypassSandbox: true`.
    - **If Herdr is available**: **MUST** spawn all subagents as sibling Herdr panes via `bash .agents/scripts/herdr-supervisor.sh spawn` + `herdr agent prompt` + `herdr agent read` **instead of** built-in `invoke_subagent`.
    - **If not inside Herdr (or Herdr server is unreachable)**: Briefly tell the user you are falling back to built-in `invoke_subagent` / `run_workflow` (do not fail silently if `HERDR_ENV=1` was set but the socket failed).
@@ -80,7 +80,7 @@ Route tasks to the narrowest subagent `TypeName` and the **smallest capable mode
    - If `herdr agent prompt` / `herdr agent wait` reports `blocked`, inspect `herdr agent get` and `herdr agent read` and surface any approval/question prompt to the user.
    - Send follow-up fixes (e.g., `critic` blockers) to the existing builder agent via `herdr agent prompt <builder-name> ... --wait` instead of `send_message`.
 
-4. **Keep Layout Clean & Safe**: `init` skips closing sibling panes by default; clear stale supervisor-owned panes from the host/outer shell with `bash .agents/scripts/herdr-supervisor.sh cleanup` when needed. Never close other tabs, workspaces, or unrelated user panes unless the user explicitly asks. Leave panes created during the current run open for visibility (or reuse them for subsequent phases if the layout would otherwise become too cramped).
+4. **Keep Layout Clean & Safe**: `init` closes all previous sibling panes in the current tab before starting a new supervisor task. Never close other tabs or workspaces unless the user explicitly asks. Leave panes created during the current run open for visibility (or reuse them for subsequent phases if the layout would otherwise become too cramped).
 
 ---
 
@@ -105,7 +105,7 @@ When delegating production code changes to a `self` builder subagent, instruct i
 Track multi-step execution (3+ steps) live with `update_steps`.
 
 ### Phase 1: Triage & Alignment
-- **Initialize Herdr Tab & Agent**: Run `bash .agents/scripts/herdr-supervisor.sh init <short-task-slug>` (without `--force-cleanup`; retrying once with `BypassSandbox: true` if sandboxed socket access fails) at the start of Phase 1 — and again on every new user prompt/task in the session. This verifies Herdr, renames both the tab and pane agent, and skips pane cleanup by default (`cleanup=skipped`). Run `bash .agents/scripts/herdr-supervisor.sh cleanup` from the host/outer shell before starting a session if stale panes need to be cleared. Then use `bash .agents/scripts/herdr-supervisor.sh spawn` for all subagents in Phases 2–5.
+- **Initialize Herdr Tab & Agent**: Run `bash .agents/scripts/herdr-supervisor.sh init <short-task-slug>` (retrying once with `BypassSandbox: true` if sandboxed socket access fails) at the start of Phase 1 — and again on every new user prompt/task in the session. This verifies Herdr, closes all previous sibling panes in the current tab, and renames both the tab and pane agent. Then use `bash .agents/scripts/herdr-supervisor.sh spawn` for all subagents in Phases 2–5.
 - **Branch Selection Prompt (For New Code-Modifying Requests)**:
   - Check the active branch (`git branch --show-current`).
   - Ask the user in plain text whether this request should be done on the **current branch** (`<current-branch>`) or on a **new branch** from `main`, and start a 10-second one-shot timer using `schedule` (`DurationSeconds: 10`, `TimerCondition: "any"`), then end your turn to wait (do not use `ask_question`, which has no timeout, and never use shell `sleep`).
