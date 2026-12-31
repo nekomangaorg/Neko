@@ -92,6 +92,9 @@ fun SearchOutlineTopAppBar(
             searchEnabled = true
             onSearch(initialSearch)
             onSearchLoaded()
+        } else if (searchText.isNotEmpty()) {
+            // Android restores the text when it ended Neko in the background, but not the search
+            onSearch(searchText)
         }
     }
 

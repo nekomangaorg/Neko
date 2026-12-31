@@ -10,7 +10,11 @@ object Screens {
 
     @Serializable data object Onboarding : Screen
 
-    @Serializable data class Library(val initialSearch: String = "") : Screen
+    /**
+     * The library starts [initialSearch] once. Each new search gets a new [visit], because
+     * NavDisplay keeps the state of equal keys, and the same search again would not start.
+     */
+    @Serializable data class Library(val initialSearch: String = "", val visit: Int = 0) : Screen
 
     @Serializable data object Feed : Screen
 

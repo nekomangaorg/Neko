@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
@@ -147,7 +148,9 @@ fun MainScreen(
 
                     entry<Screens.Library> { screen ->
                         val libraryViewModel: LibraryViewModel = viewModel()
-                        remember(screen.initialSearch) {
+                        // Saved, because this code runs again each time the library comes back. A
+                        // search that the user cleared must not start again then.
+                        rememberSaveable(screen.initialSearch) {
                             if (screen.initialSearch.isNotEmpty()) {
                                 libraryViewModel.deepLinkSearch(screen.initialSearch)
                             }
@@ -208,10 +211,7 @@ fun MainScreen(
                             windowSizeClass = windowSizeClass,
                             onBackPressed = { goBack(screen) },
                             onNavigate = { openScreen(backStack, screen, it) },
-                            onSearchLibrary = { tag ->
-                                backStack.clear()
-                                backStack.add(Screens.Library(initialSearch = tag))
-                            },
+                            onSearchLibrary = { tag -> openLibrarySearch(backStack, tag) },
                             onSearchMangaDex = { displayType ->
                                 openScreen(
                                     backStack,
@@ -337,6 +337,13 @@ internal fun openScreen(backStack: MutableList<NavKey>, from: NavKey, screen: Na
     if (backStack.lastOrNull() == from) {
         backStack.add(screen)
     }
+}
+
+/** Opens the library with a search for [tag]. It replaces all open screens. */
+internal fun openLibrarySearch(backStack: MutableList<NavKey>, tag: String) {
+    val openLibrary = backStack.filterIsInstance<Screens.Library>().lastOrNull()
+    backStack.clear()
+    backStack.add(Screens.Library(initialSearch = tag, visit = (openLibrary?.visit ?: 0) + 1))
 }
 
 /**
