@@ -228,6 +228,17 @@ class SourceChapterSorterTest {
     }
 
     @Test
+    fun `comparableChapterNum counts only the parts of a chapter that has a tenth part`() {
+        // The same name gives them the same url, so they are equal to each other.
+        val chapters =
+            listOf("Ch.5", "Ch.5.1", "Ch. 5.10 - Title", "Ch.6.25", "Title").map {
+                createChapter("Name", chapterTxt = it)
+            }
+
+        chapters.map(comparableChapterNum(chapters)) shouldBe listOf(5f, 5.001f, 5.01f, 6.25f, null)
+    }
+
+    @Test
     fun `reorderChapters counts the parts of a chapter that has a tenth part`() {
         val newestFirst =
             listOf("85", "84.11", "84.10", "84.9", "84.2", "84.1", "84", "83.5", "83.25", "83")

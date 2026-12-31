@@ -250,10 +250,17 @@ class ChapterSourceSyncTest {
     @Test
     fun `the source order counts the parts of a chapter that has a tenth part`() = runTest {
         assertSourceOrder(
-            listOf("Ch.5", "Ch.5.1", "Ch.5.2", "Ch.5.9", "Ch.5.10", "Ch.6"),
-            listOf("Ch.6", "Ch.5.10", "Ch.5.9", "Ch.5.2", "Ch.5.1", "Ch.5").map {
-                sourceChapter(it)
-            },
+            listOf(
+                "Ch.5",
+                "Ch.5.1",
+                "Ch.5.2 Toonily",
+                "Ch.5.9",
+                "Ch.5.10",
+                "Ch.5.10 Toonily",
+                "Ch.6",
+            ),
+            listOf("Ch.6", "Ch.5.10", "Ch.5.9", "Ch.5.1", "Ch.5").map { sourceChapter(it) },
+            listOf("Ch.5.10 Toonily", "Ch.5.2 Toonily").map { sourceChapter(it, "Toonily") },
         )
     }
 
@@ -268,6 +275,30 @@ class ChapterSourceSyncTest {
             listOf("Ch.2 Toonily", "Ch.1 Toonily").map { sourceChapter(it, "Toonily") },
             listOf(sourceChapter("Ch.1 Comix", "Comix")),
         )
+    }
+
+    @Test
+    fun `the smart order puts MangaDex first for the same number and volume`() = runTest {
+        val sources =
+            listOf(
+                listOf("Ch.5.10", "Ch.5.9", "Ch.5.1").map { sourceChapter(it) },
+                listOf(sourceChapter("Ch.5.10 Comikey", "Suwayomi & Comikey")),
+                listOf("Ch.5.10 Tapas", "Ch.5.9 Tapas").map {
+                    sourceChapter(it, "Suwayomi & Tapas")
+                },
+            )
+
+        syncAsBothCallers(sources) {
+            storedChapters(Manga.CHAPTER_SORTING_SMART) shouldBe
+                listOf(
+                    "Ch.5.1",
+                    "Ch.5.9",
+                    "Ch.5.9 Tapas",
+                    "Ch.5.10",
+                    "Ch.5.10 Comikey",
+                    "Ch.5.10 Tapas",
+                )
+        }
     }
 
     @Test
@@ -290,6 +321,24 @@ class ChapterSourceSyncTest {
                 listOf("3 - Three", "2 - Two", "1 - One").map { komgaChapter(it) },
             )
         }
+
+    @Test
+    fun `chapters without a number keep the order of their source in both orders`() = runTest {
+        val sources =
+            listOf(
+                listOf("Ch.1", "Notice").map { sourceChapter(it) },
+                listOf("Epilogue" to "Group A", "Prologue" to "Group B").map { (name, group) ->
+                    sourceChapter(name, "Project Suki & $group")
+                },
+            )
+
+        syncAsBothCallers(sources) {
+            storedChapters(Manga.CHAPTER_SORTING_SOURCE) shouldBe
+                listOf("Notice", "Prologue", "Epilogue", "Ch.1")
+            storedChapters(Manga.CHAPTER_SORTING_SMART) shouldBe
+                listOf("Ch.1", "Notice", "Prologue", "Epilogue")
+        }
+    }
 
     @Test
     fun `both orders keep the place of the chapters of a merged source that failed`() = runTest {
@@ -370,31 +419,36 @@ class ChapterSourceSyncTest {
     private fun komgaChapter(name: String): SChapter =
         sourceChapter(name, "Komga").apply { chapter_txt = "" }
 
-    /**
-     * Checks the source order after a library update and after a refresh of the manga page, which
-     * put the lists of the [sources] together in different ways.
-     */
     private suspend fun assertSourceOrder(
         expected: List<String>,
         vararg sources: List<SChapter>,
         mergedSourceFailed: Boolean = false,
+    ) =
+        syncAsBothCallers(sources.toList(), mergedSourceFailed) {
+            storedChapters(Manga.CHAPTER_SORTING_SOURCE) shouldBe expected
+        }
+
+    /**
+     * Runs the [check] after a library update and after a refresh of the manga page, which put the
+     * lists of the [sources] together in different ways.
+     */
+    private suspend fun syncAsBothCallers(
+        sources: List<List<SChapter>>,
+        mergedSourceFailed: Boolean = false,
+        check: () -> Unit,
     ) {
         val libraryUpdate =
-            sources
-                .toList()
-                .mergeSorted(
-                    compareBy<SChapter> { getChapterNum(it) != null }.thenBy { getChapterNum(it) },
-                )
-        val mangaPage = sources.toList().flatten().sortedWith(compareBy { getChapterNum(it) })
+            sources.mergeSorted(
+                compareBy<SChapter> { getChapterNum(it) != null }.thenBy { getChapterNum(it) },
+            )
+        val mangaPage = sources.flatten().sortedWith(compareBy { getChapterNum(it) })
 
         mapOf("library update" to libraryUpdate, "manga page" to mangaPage).forEach {
             (caller, sourceChapters) ->
             insertedBatches.clear()
             updatedBatches.clear()
             syncChapters(sourceChapters, mergedSourceFailed)
-            withClue(caller) {
-                storedChapters(Manga.CHAPTER_SORTING_SOURCE) shouldBe expected
-            }
+            withClue(caller) { check() }
         }
     }
 

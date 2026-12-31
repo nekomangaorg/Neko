@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.util.chapter
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.isMergedChapter
+import java.util.IdentityHashMap
 import kotlin.math.floor
 import org.nekomanga.domain.chapter.ChapterItem
 
@@ -105,11 +106,12 @@ fun getChapterNum(chapter: SChapter): Float? {
 }
 
 /**
- * Returns a function that gives the number to compare the chapters of a manga by.
+ * Returns a function that gives the number to compare the chapters of a manga by. It knows only the
+ * objects in [chapters].
  *
  * Chapter 5.10 is the tenth part of chapter 5 and comes after 5.9, but as a decimal it is 5.1. So
  * the parts of a chapter that has a tenth part are counted. 5.1 gives 5.001 and 5.10 gives 5.010.
- * Other numbers stay decimal, because 5.25 comes before 5.5.
+ * This works for up to 999 parts. Other numbers stay decimal, because 5.25 comes before 5.5.
  */
 fun comparableChapterNum(chapters: List<SChapter>): (SChapter) -> Float? {
     val countedChapters =
@@ -118,7 +120,10 @@ fun comparableChapterNum(chapters: List<SChapter>): (SChapter) -> Float? {
             .filter { it.endsWith(".10") }
             .mapTo(HashSet()) { it.toFloat().toInt() }
 
-    return { chapter ->
+    // A sort asks for each number many times. The map compares by identity, because equals() of a
+    // chapter compares the MangaDex id, which merged chapters do not have.
+    val numbers = IdentityHashMap<SChapter, Float?>()
+    chapters.associateWithTo(numbers) { chapter ->
         getChapterNumText(chapter)?.let { text ->
             val number = text.toFloat()
             val whole = number.toInt()
@@ -129,6 +134,7 @@ fun comparableChapterNum(chapters: List<SChapter>): (SChapter) -> Float? {
             }
         }
     }
+    return numbers::get
 }
 
 /** Returns the number of a chapter as it is written, or null if it has none. */
