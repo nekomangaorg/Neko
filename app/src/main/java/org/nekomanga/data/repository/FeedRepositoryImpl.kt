@@ -509,6 +509,9 @@ class FeedRepositoryImpl(
         val blockedUploaders = mangaDexPreferences.blockedUploaders().get()
 
         return runCatchingCancelSafe {
+            if (limit <= 0) {
+                return@runCatchingCancelSafe FeedPage(hasNextPage = false, items = emptyList())
+            }
             val rawRows =
                 chapterRepository.getRecentChapters(
                     search = searchQuery,

@@ -767,6 +767,25 @@ class FeedViewModelListsTest {
     }
 
     @Test
+    fun `given three loaded pages when most updates are gone then a refresh stops at the last page`() =
+        runTest {
+            repository.chapters += updates(650)
+            val viewModel = openFeed(FeedScreenType.Updates)
+            repeat(2) {
+                viewModel.loadNextPage()
+                advanceUntilIdle()
+            }
+
+            repository.chapters.removeAll { it.id > 250 }
+            repository.updatesRequests = 0
+            viewModel.updateMangaForChanges()
+            advanceUntilIdle()
+
+            viewModel.updates() shouldContainExactly (1L..250L).toList()
+            repository.updatesRequests shouldBe 2
+        }
+
+    @Test
     fun `given all chapters are blocked when Updates opens then it stops at the last page`() =
         runTest {
             repository.chapters += updates(250)

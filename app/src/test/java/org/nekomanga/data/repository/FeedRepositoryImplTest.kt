@@ -609,6 +609,25 @@ class FeedRepositoryImplTest {
         }
 
     @Test
+    fun `getUpdatesPage with non-positive limit returns empty FeedPage without querying repository`() =
+        runTest {
+            every { mangaDexPreferences.blockedGroups() } returns
+                InMemoryPreference("blocked_groups", emptySet())
+            every { mangaDexPreferences.blockedUploaders() } returns
+                InMemoryPreference("blocked_uploaders", emptySet())
+
+            listOf(0, -5).forEach { limit ->
+                repository
+                    .getUpdatesPage(offset = 0, limit = limit, uploadsFetchSort = false)
+                    .get() shouldBe FeedPage(hasNextPage = false, items = emptyList())
+            }
+
+            coVerify(exactly = 0) {
+                chapterRepository.getRecentChapters(any(), any(), any(), any())
+            }
+        }
+
+    @Test
     fun `getUpdatesPage rethrows CancellationException`() = runTest {
         val blockedGroupsPref =
             mockk<Preference<Set<String>>> { every { get() } returns emptySet() }

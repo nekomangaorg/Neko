@@ -852,7 +852,7 @@ constructor(
                         TimberKt.e { "Failed to refresh updates page at offset $offset: $error" }
                         fetchFailed = true
                     }
-            } while (!fetchFailed && offset < currentState.offset)
+            } while (!fetchFailed && lastHasNextPage && offset < currentState.offset)
 
             if (!fetchFailed) {
                 _updatesScreenPagingState.update { state ->
