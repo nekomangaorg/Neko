@@ -1,14 +1,14 @@
 package org.nekomanga.usecases.category
 
 import io.kotest.matchers.shouldBe
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class ValidateCategoryNameUseCaseTest {
 
     private lateinit var useCase: ValidateCategoryNameUseCase
 
-    @Before
+    @BeforeEach
     fun setup() {
         useCase = ValidateCategoryNameUseCase()
     }

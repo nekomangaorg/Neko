@@ -4,40 +4,35 @@ import androidx.lifecycle.SavedStateHandle
 import eu.kanade.tachiyomi.ui.reader.settings.PageLayout
 import io.mockk.mockkClass
 import java.lang.reflect.Type
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.presentation.screens.reader.ReaderSettingsAction
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.InMemoryPreferenceStore
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class ReaderViewModelWebtoonSplitTest {
+
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private val readerPreferences = ReaderPreferences(InMemoryPreferenceStore())
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(StandardTestDispatcher())
         Injekt = InjektScope(RelaxedRegistrar())
         Injekt.addSingleton(readerPreferences)
-    }
-
-    @After
-    fun tearDown() {
-        Dispatchers.resetMain()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

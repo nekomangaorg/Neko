@@ -2,8 +2,8 @@ package org.nekomanga.data.database
 
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import org.w3c.dom.Element
 
 /** Android's cloud backup copies only the files that backup_rules.xml includes. */

@@ -11,8 +11,8 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
-import org.junit.After
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.R
 import org.nekomanga.constants.Constants
 import org.nekomanga.constants.MdConstants
@@ -21,7 +21,7 @@ import org.nekomanga.domain.chapter.SimpleChapter
 
 class ChapterRowUiModelMapperTest {
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }
@@ -91,6 +91,22 @@ class ChapterRowUiModelMapperTest {
         // Then
         model.isUnsupportedGroup shouldBe true
         model.isLocked shouldBe true
+    }
+
+    @Test
+    fun `given merged chapter with unsupported official group segment when mapped then isUnsupportedGroup and isLocked are false`() {
+        // Given
+        val mergedScanlator =
+            "${MergeType.Suwayomi.scanlatorName}${Constants.SCANLATOR_SEPARATOR}Tapas"
+        val item = createChapterItem(scanlator = mergedScanlator, isUnavailable = false)
+
+        // When
+        val model = ChapterRowUiModelMapper.map(item)
+
+        // Then
+        model.isMerged shouldBe true
+        model.isUnsupportedGroup shouldBe false
+        model.isLocked shouldBe false
     }
 
     @Test

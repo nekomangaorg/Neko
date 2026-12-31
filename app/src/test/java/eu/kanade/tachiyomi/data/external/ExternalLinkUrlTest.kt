@@ -4,14 +4,14 @@ import android.text.TextUtils
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class ExternalLinkUrlTest {
 
-    @Before
+    @BeforeEach
     fun setup() {
         mockkStatic(TextUtils::class)
         every { TextUtils.isDigitsOnly(any()) } answers
@@ -21,7 +21,7 @@ class ExternalLinkUrlTest {
             }
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkStatic(TextUtils::class)
     }

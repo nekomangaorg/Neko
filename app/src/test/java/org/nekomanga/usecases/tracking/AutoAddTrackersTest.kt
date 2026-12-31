@@ -15,9 +15,9 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.manga.MangaItem
 import org.nekomanga.domain.manga.toManga
@@ -36,7 +36,7 @@ class AutoAddTrackersTest {
     private val searchTracker: SearchTracker = mockk()
     private val registerTracking: RegisterTracking = mockk()
 
-    @Before
+    @BeforeEach
     fun setUp() {
         mockkStatic("org.nekomanga.domain.manga.MangaItemKt")
         mockkStatic("eu.kanade.tachiyomi.data.track.TrackServiceKt")

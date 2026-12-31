@@ -16,36 +16,39 @@ import io.mockk.unmockkAll
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.data.database.repository.MangaReadingStatSummary
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.MergeMangaRepository
 import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.category.GetCategoriesUseCase
 import org.nekomanga.usecases.library.ShouldUpdateMangaUseCase
 import org.nekomanga.usecases.stats.AggregateDetailedStatsUseCase
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class StatsViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
+
+    private val testDispatcher
+        get() = mainDispatcherExtension.testDispatcher
 
     private lateinit var mangaRepository: MangaRepository
     private lateinit var readingHistoryStatRepository: ReadingHistoryStatRepository
@@ -59,9 +62,8 @@ class StatsViewModelTest {
     private lateinit var downloadManager: DownloadManager
     private lateinit var shouldUpdateMangaUseCase: ShouldUpdateMangaUseCase
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
         mockkStatic(Dispatchers::class)
         every { Dispatchers.IO } returns testDispatcher
         mockkStatic(NumberFormat::class)
@@ -78,8 +80,6 @@ class StatsViewModelTest {
                 val ms = firstArg<Long>()
                 if (ms <= 0L) secondArg() else "${ms / 3_600_000L}h"
             }
-
-        Injekt = InjektScope(DefaultRegistrar())
 
         val context: Context = mockk(relaxed = true)
         every { context.getString(any()) } returns "str"
@@ -127,11 +127,9 @@ class StatsViewModelTest {
         Injekt.addSingleton(AggregateDetailedStatsUseCase(defaultDispatcher = testDispatcher))
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Dispatchers.resetMain()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

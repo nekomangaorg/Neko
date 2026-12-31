@@ -28,20 +28,19 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.ArtworkRepository
 import org.nekomanga.data.database.repository.ChapterRepository
@@ -60,6 +59,8 @@ import org.nekomanga.domain.manga.Artwork
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.domain.snackbar.SnackbarState
 import org.nekomanga.domain.storage.StorageManager
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.chapters.ChapterUseCases
 import org.nekomanga.usecases.manga.MangaUseCases
@@ -68,17 +69,16 @@ import org.nekomanga.usecases.tracking.TrackUseCases
 import tachiyomi.core.preference.InMemoryPreferenceStore
 import timber.log.Timber
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
  * The manga page when the database has no row for its manga. An exception in an action fails the
  * test, because runTest reports what the view model's coroutines leave uncaught.
  */
+@ExtendWith(InjektResetExtension::class)
 class MangaViewModelDeletedMangaTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     /** The manga's row in the database. */
     private val row = MutableStateFlow<Manga?>(null)
@@ -95,16 +95,15 @@ class MangaViewModelDeletedMangaTest {
     private val snackbarManager = AppSnackbarManager()
     private val warnings = mutableListOf<String>()
 
-    @Before
+    @BeforeEach
     fun setup() {
         mockkStatic(Dispatchers::class)
-        every { Dispatchers.IO } returns testDispatcher
-        every { Dispatchers.Default } returns testDispatcher
-        Dispatchers.setMain(testDispatcher)
+        every { Dispatchers.IO } returns mainDispatcherExtension.testDispatcher
+        every { Dispatchers.Default } returns mainDispatcherExtension.testDispatcher
         mockkStatic(::launchConfirmed)
         every { launchConfirmed(any()) } answers
             {
-                CoroutineScope(testDispatcher).launch(block = firstArg())
+                CoroutineScope(mainDispatcherExtension.testDispatcher).launch(block = firstArg())
             }
 
         coEvery { mangaRepository.getMangaById(MANGA_ID) } answers { row.value }
@@ -112,7 +111,6 @@ class MangaViewModelDeletedMangaTest {
         val trackManager: TrackManager = mockk(relaxed = true)
         every { trackManager.services } returns hashMapOf()
 
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(mockk<PreferencesHelper>(relaxed = true))
         Injekt.addSingleton(mockk<GetDateFormatUseCase>(relaxed = true))
         Injekt.addSingleton(mangaDexPreferences)
@@ -151,30 +149,28 @@ class MangaViewModelDeletedMangaTest {
         )
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         Timber.uprootAll()
-        Dispatchers.resetMain()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
     fun `given the manga is missing when the page opens then it says so and does not refresh`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             setOnline()
 
             val viewModel = MangaViewModel(MANGA_ID)
-            assertTrue("in the first state", viewModel.saysNotFound())
+            assertTrue(viewModel.saysNotFound(), "in the first state")
 
             advanceUntilIdle()
-            assertTrue("once its work is done", viewModel.saysNotFound())
+            assertTrue(viewModel.saysNotFound(), "once its work is done")
             verify(exactly = 0) { mangaUpdateCoordinator.update(any(), any()) }
         }
 
     @Test
     fun `given a manga with no details when the page opens then it refreshes`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             setOnline()
 
             val viewModel = openPage(manga(initialized = false))
@@ -185,7 +181,7 @@ class MangaViewModelDeletedMangaTest {
 
     @Test
     fun `given an open page when its manga is deleted then the page says so`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             val viewModel = openPage(manga())
             assertFalse(viewModel.saysNotFound())
 
@@ -197,14 +193,14 @@ class MangaViewModelDeletedMangaTest {
 
     @Test
     fun `given a deleted manga when getManga then null`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             assertNull(openThenDelete().getManga())
             assertEquals(listOf(NOT_FOUND_LOG), warnings)
         }
 
     @Test
     fun `given a deleted manga when onRefresh then no update and no spinner`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             setOnline()
             val viewModel = openThenDelete()
 
@@ -218,7 +214,7 @@ class MangaViewModelDeletedMangaTest {
 
     @Test
     fun `given the manga is deleted during a refresh when it succeeds then no trackers, sync or error`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             val snackbars = mutableListOf<SnackbarState>()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
                 snackbarManager.events.toList(snackbars)
@@ -246,7 +242,7 @@ class MangaViewModelDeletedMangaTest {
 
     @Test
     fun `given the manga is deleted before a new sort is saved then nothing is written`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             val viewModel = openPage(manga())
 
             viewModel.changeSortOption(null)
@@ -260,7 +256,7 @@ class MangaViewModelDeletedMangaTest {
 
     @Test
     fun `given a deleted manga when an action needs it then it writes nothing and logs one line`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             val viewModel = openThenDelete()
             val chapters = listOf(SimpleChapter.create().toChapterItem())
             val cover = Artwork(mangaId = MANGA_ID, cover = "https://example.org/cover.jpg")

@@ -2,6 +2,7 @@ package org.nekomanga.usecases.chapters
 
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
+import eu.kanade.tachiyomi.data.database.models.MergeType
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -11,8 +12,8 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.constants.Constants
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.data.database.repository.ChapterRepository
@@ -27,7 +28,7 @@ class OpenChapterUseCaseTest {
     private lateinit var downloadManager: DownloadManager
     private lateinit var useCase: OpenChapterUseCase
 
-    @Before
+    @BeforeEach
     fun setUp() {
         mangaRepository = mockk()
         chapterRepository = mockk()
@@ -185,6 +186,25 @@ class OpenChapterUseCaseTest {
             // Given
             val manga = createManga()
             val chapter = createChapter(scanlator = "Fan Scans", isUnavailable = false)
+            coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
+            coEvery { chapterRepository.getChapterById(CHAPTER_ID) } returns chapter
+
+            // When
+            val result = useCase(mangaId = MANGA_ID, chapterId = CHAPTER_ID)
+
+            // Then
+            result shouldBe OpenResult.Success(manga = manga, chapter = chapter)
+            verify(exactly = 0) { downloadManager.isChapterDownloaded(any(), any()) }
+        }
+
+    @Test
+    fun `given merged chapter with unsupported official group segment when opening chapter then returns Success`() =
+        runTest(testDispatcher) {
+            // Given
+            val manga = createManga()
+            val mergedScanlator =
+                "${MergeType.Suwayomi.scanlatorName}${Constants.SCANLATOR_SEPARATOR}Tapas"
+            val chapter = createChapter(scanlator = mergedScanlator, isUnavailable = false)
             coEvery { mangaRepository.getMangaById(MANGA_ID) } returns manga
             coEvery { chapterRepository.getChapterById(CHAPTER_ID) } returns chapter
 

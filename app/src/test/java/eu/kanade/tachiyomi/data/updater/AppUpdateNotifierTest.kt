@@ -20,10 +20,10 @@ import io.mockk.runs
 import io.mockk.unmockkAll
 import io.mockk.verify
 import java.util.IdentityHashMap
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 /**
  * `NotificationCompat.Builder.build()` needs the Android framework, so the test stubs it and
@@ -34,7 +34,7 @@ class AppUpdateNotifierTest {
     private val context = mockk<Context>(relaxed = true)
     private val ongoingWhenPosted = mutableMapOf<Int, Boolean>()
 
-    @Before
+    @BeforeEach
     fun setup() {
         AppUpdateNotifier.releasePageUrl = null
         // Kept per builder, so a notification from a fresh builder starts out not ongoing
@@ -70,7 +70,7 @@ class AppUpdateNotifierTest {
         every { NotificationHandler.installApkPendingActivity(any(), any()) } returns mockk()
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }

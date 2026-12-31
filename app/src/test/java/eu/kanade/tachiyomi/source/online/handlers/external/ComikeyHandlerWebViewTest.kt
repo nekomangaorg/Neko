@@ -7,33 +7,27 @@ import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.R
+import org.nekomanga.testing.InjektResetExtension
 import tachiyomi.core.util.system.EndedPageProcessRule
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class ComikeyHandlerWebViewTest {
 
-    @get:Rule val pageProcess = EndedPageProcessRule()
+    @RegisterExtension val pageProcess = EndedPageProcessRule()
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         val application = mockk<Application>()
         every { application.getString(R.string.information_webview_crashed) } returns
             "WebView stopped working"
         Injekt.addSingleton(application)
-    }
-
-    @After
-    fun tearDown() {
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

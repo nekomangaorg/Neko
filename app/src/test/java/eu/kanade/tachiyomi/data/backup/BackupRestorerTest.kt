@@ -34,11 +34,12 @@ import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.AppDatabase
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.ChapterRepository
@@ -48,15 +49,15 @@ import org.nekomanga.data.database.repository.MergeMangaRepository
 import org.nekomanga.data.database.repository.ReadingHistoryStat
 import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.data.database.repository.TrackRepository
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /**
  * Library rows can hold source -1, the value a manga has before anything sets it. Backups list
  * those rows like any other, and Pull follows adds a second row for the same title next to them.
  */
+@ExtendWith(InjektResetExtension::class)
 class BackupRestorerTest {
 
     private val context = mockk<Context>(relaxed = true)
@@ -82,10 +83,15 @@ class BackupRestorerTest {
     private var databaseRows = emptyList<Manga>()
     private var storedMerges = emptyList<MergeMangaImpl>()
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
+        stubRestoreHelpersAndTransaction()
+        stubRepositories()
+        stubTrackers()
+        registerInjektSingletons()
+    }
 
+    private fun stubRestoreHelpersAndTransaction() {
         mockkObject(BackupUtil)
         mockkStatic("eu.kanade.tachiyomi.util.system.ContextExtensionsKt")
         every { any<Context>().notificationManager } returns mockk(relaxed = true)
@@ -115,7 +121,9 @@ class BackupRestorerTest {
             {
                 transaction.captured.invoke()
             }
+    }
 
+    private fun stubRepositories() {
         every { sourceManager.isMangadex(any()) } answers { callOriginal() }
         every { sourceManager.isMangadexOrUnset(any(), any()) } answers { callOriginal() }
         coEvery { categoryRepository.getCategories() } returns emptyList()
@@ -142,12 +150,17 @@ class BackupRestorerTest {
         coEvery { mergeMangaRepository.insertMergeManga(capture(insertedMerges)) } returns 1L
         coEvery { trackRepository.insertTracks(capture(insertedTracks)) } just runs
         coEvery { historyRepository.upsertHistoryList(capture(upsertedHistory)) } just runs
+    }
+
+    private fun stubTrackers() {
         // MDList's values, since every track in these tests is an MDList track
         every { trackService.completedStatus() } returns FollowStatus.COMPLETED.int
         every { trackService.readingStatus() } returns FollowStatus.READING.int
         every { trackService.rereadingStatus() } returns FollowStatus.RE_READING.int
         every { trackManager.getService(any()) } returns trackService
+    }
 
+    private fun registerInjektSingletons() {
         Injekt.addSingleton(appDatabase)
         Injekt.addSingleton(categoryRepository)
         Injekt.addSingleton(chapterRepository)
@@ -160,10 +173,9 @@ class BackupRestorerTest {
         Injekt.addSingleton(sourceManager)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

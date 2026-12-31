@@ -16,17 +16,15 @@ import io.mockk.mockkObject
 import io.mockk.runs
 import io.mockk.unmockkAll
 import java.lang.reflect.Type
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
@@ -35,13 +33,18 @@ import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.presentation.screens.reader.ReaderSettingsAction
+import org.nekomanga.testing.InjektResetExtension
+import org.nekomanga.testing.MainDispatcherExtension
 import tachiyomi.core.preference.InMemoryPreferenceStore
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class ReaderViewModelSettingsSheetTest {
+
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private val store = InMemoryPreferenceStore()
     private val readerPreferences = ReaderPreferences(store)
@@ -51,9 +54,8 @@ class ReaderViewModelSettingsSheetTest {
         every { filterChaptersForReader(any(), any(), any(), any()) } answers { firstArg() }
     }
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(StandardTestDispatcher())
         Injekt = InjektScope(RelaxedRegistrar())
         Injekt.addSingleton(readerPreferences)
         Injekt.addSingleton(SecurityPreferences(store))
@@ -81,11 +83,9 @@ class ReaderViewModelSettingsSheetTest {
         coEvery { anyConstructed<ChapterLoader>().loadChapter(any()) } just runs
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Dispatchers.resetMain()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
@@ -128,7 +128,7 @@ class ReaderViewModelSettingsSheetTest {
             assertTrue(viewModel.init(MANGA_ID, CHAPTER_ID).getOrThrow())
             advanceUntilIdle()
 
-            assertEquals(tags, isLongStrip, viewModel.readerSettingsUiState.value.isLongStrip)
+            assertEquals(isLongStrip, viewModel.readerSettingsUiState.value.isLongStrip, tags)
         }
     }
 

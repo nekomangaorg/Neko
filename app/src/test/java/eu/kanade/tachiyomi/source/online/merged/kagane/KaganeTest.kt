@@ -19,19 +19,19 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.After
-import org.junit.Assert.assertThrows
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.constants.Constants
 import org.nekomanga.core.network.GET
 import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class KaganeTest {
 
     /** Status code and body per request path. Any other path answers 404. */
@@ -68,9 +68,8 @@ class KaganeTest {
 
     private lateinit var kagane: Kagane
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         val client = OkHttpClient.Builder().addInterceptor(server).build()
         Injekt.addSingleton(
             mockk<NetworkHelper>(relaxed = true) { every { cloudFlareClient } returns client },
@@ -94,11 +93,6 @@ class KaganeTest {
             .addInterceptor(kagane::refreshTokenInterceptor)
             .addInterceptor(server)
             .build()
-
-    @After
-    fun tearDown() {
-        Injekt = InjektScope(DefaultRegistrar())
-    }
 
     private fun scanlators(vararg names: String) = names.joinToString(Constants.SCANLATOR_SEPARATOR)
 

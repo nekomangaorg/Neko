@@ -1,8 +1,10 @@
 package eu.kanade.tachiyomi.ui.main
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.nekomanga.presentation.screens.Screens
 
 class StartingTabTest {
@@ -50,13 +52,14 @@ class StartingTabTest {
         assertEquals(Screens.Feed, startingTabScreen(startingTab = 0, FEED))
     }
 
-    @Test
-    fun `given a fixed tab when Neko starts then the last used tab does not matter`() {
-        for (lastUsedTab in listOf(LIBRARY, FEED)) {
-            assertEquals(Screens.Library(), startingTabScreen(startingTab = -1, lastUsedTab))
-            assertEquals(Screens.Feed, startingTabScreen(startingTab = -2, lastUsedTab))
-            assertEquals(Screens.Browse(), startingTabScreen(startingTab = -3, lastUsedTab))
-        }
+    @ParameterizedTest
+    @ValueSource(ints = [LIBRARY, FEED])
+    fun `given a fixed tab when Neko starts then the last used tab does not matter`(
+        lastUsedTab: Int,
+    ) {
+        assertEquals(Screens.Library(), startingTabScreen(startingTab = -1, lastUsedTab))
+        assertEquals(Screens.Feed, startingTabScreen(startingTab = -2, lastUsedTab))
+        assertEquals(Screens.Browse(), startingTabScreen(startingTab = -3, lastUsedTab))
     }
 
     @Test

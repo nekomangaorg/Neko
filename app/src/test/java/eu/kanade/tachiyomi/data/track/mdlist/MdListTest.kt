@@ -20,20 +20,21 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.HistoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.TrackRepository
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class MdListTest {
 
     private lateinit var context: Context
@@ -48,9 +49,8 @@ class MdListTest {
     private lateinit var mangaDex: MangaDex
     private lateinit var mdList: MdList
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Injekt = InjektScope(DefaultRegistrar())
         context = mockk(relaxed = true)
         preferences = mockk(relaxed = true)
         networkService = mockk(relaxed = true)
@@ -83,10 +83,9 @@ class MdListTest {
         mdList = MdList(context, 1)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkStatic(TextUtils::class)
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
@@ -110,7 +109,7 @@ class MdListTest {
                 caught = true
                 assertEquals("Network error", e.message)
             }
-            assertTrue("Expected IOException to be thrown", caught)
+            assertTrue(caught, "Expected IOException to be thrown")
         }
 
     @Test
@@ -141,7 +140,7 @@ class MdListTest {
                 caught = true
             }
 
-            assertTrue("Expected MdListStatusUpdateFailed to be thrown", caught)
+            assertTrue(caught, "Expected MdListStatusUpdateFailed to be thrown")
             coVerify(exactly = 0) { mangaRepository.updateManga(any()) }
             coVerify(exactly = 0) { trackRepository.insertTrack(any()) }
         }
@@ -229,7 +228,7 @@ class MdListTest {
                 caught = true
             }
 
-            assertTrue("Expected MdListStatusUpdateFailed to be thrown", caught)
+            assertTrue(caught, "Expected MdListStatusUpdateFailed to be thrown")
             coVerify(exactly = 0) { trackRepository.insertTrack(any()) }
             coVerify(exactly = 0) { mangaRepository.updateManga(any()) }
         }

@@ -9,9 +9,9 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import tachiyomi.core.util.system.WebViewUtil
 
 class UserAgentInterceptorTest {
@@ -34,12 +34,12 @@ class UserAgentInterceptorTest {
             }
             .build()
 
-    @Before
+    @BeforeEach
     fun setup() {
         mockkObject(WebViewUtil)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkObject(WebViewUtil)
     }

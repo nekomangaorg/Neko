@@ -1,9 +1,11 @@
 package eu.kanade.tachiyomi
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.nekomanga.core.network.NetworkPreferences
 import tachiyomi.core.network.PREF_DOH_360
 import tachiyomi.core.network.PREF_DOH_ADGUARD
@@ -41,11 +43,10 @@ class MigrationsTest {
         assertEquals(0, dohProvider.deleteCallCount)
     }
 
-    @Test
-    fun `given valid DoH provider IDs when migrateRetiredDohProvider then preference values remain set and unchanged`() {
-        // Given
-        val validProviderIds =
-            listOf(
+    @ParameterizedTest(name = "providerId={0}")
+    @ValueSource(
+        ints =
+            [
                 PREF_DOH_CLOUDFLARE,
                 PREF_DOH_GOOGLE,
                 PREF_DOH_ADGUARD,
@@ -57,23 +58,25 @@ class MigrationsTest {
                 PREF_DOH_CONTROLD,
                 PREF_DOH_NJALLA,
                 PREF_DOH_SHECAN,
-            )
+            ],
+    )
+    fun `given valid DoH provider IDs when migrateRetiredDohProvider then preference values remain set and unchanged`(
+        providerId: Int,
+    ) {
+        // Given
+        val preferenceStore = InMemoryPreferenceStore()
+        val dohProvider =
+            NetworkPreferences(preferenceStore).dohProvider() as InMemoryPreference<Int>
+        dohProvider.set(providerId)
 
-        for (providerId in validProviderIds) {
-            val preferenceStore = InMemoryPreferenceStore()
-            val dohProvider =
-                NetworkPreferences(preferenceStore).dohProvider() as InMemoryPreference<Int>
-            dohProvider.set(providerId)
+        // When
+        Migrations.migrateRetiredDohProvider(preferenceStore)
 
-            // When
-            Migrations.migrateRetiredDohProvider(preferenceStore)
-
-            // Then
-            assertTrue("Expected provider ID $providerId to remain set", dohProvider.isSet())
-            assertEquals(providerId, dohProvider.get())
-            assertEquals(1, dohProvider.setCallCount)
-            assertEquals(0, dohProvider.deleteCallCount)
-        }
+        // Then
+        assertTrue(dohProvider.isSet(), "Expected provider ID $providerId to remain set")
+        assertEquals(providerId, dohProvider.get())
+        assertEquals(1, dohProvider.setCallCount)
+        assertEquals(0, dohProvider.deleteCallCount)
     }
 
     @Test

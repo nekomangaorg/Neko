@@ -1,7 +1,10 @@
 package org.nekomanga.presentation.screens.manga
 
 import io.kotest.matchers.shouldBe
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.nekomanga.constants.Constants
 
 class InformationBlockStatusLineTest {
@@ -157,20 +160,18 @@ class InformationBlockStatusLineTest {
         result shouldBe "Ongoing"
     }
 
-    @Test
-    fun `given no status, non-positive or null year, and no final volume or chapter when formatStatusLine then empty string is returned`() {
-        // Given
-        val inputs = listOf(null, 0, -1)
-
-        // When / Then
-        inputs.forEach { year ->
-            formatStatusLine(
-                statusString = "  ",
-                year = year,
-                lastVolume = null,
-                lastChapter = null,
-            ) shouldBe ""
-        }
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(ints = [0, -1])
+    fun `given no status, non-positive or null year, and no final volume or chapter when formatStatusLine then empty string is returned`(
+        year: Int?,
+    ) {
+        formatStatusLine(
+            statusString = "  ",
+            year = year,
+            lastVolume = null,
+            lastChapter = null,
+        ) shouldBe ""
     }
 
     @Test

@@ -28,8 +28,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
-import org.junit.Rule
-import org.junit.Test
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.core.R
 import org.nekomanga.core.network.GET
 import org.nekomanga.core.network.POST
@@ -37,11 +38,10 @@ import tachiyomi.core.network.AndroidCookieJar
 import tachiyomi.core.util.system.EndedPageProcessRule
 
 // The Cloudflare step waits up to 30 seconds for its page
-private const val TIMEOUT = 20_000L
-
+@Timeout(value = 20_000, unit = TimeUnit.MILLISECONDS)
 class CloudflareInterceptorTest {
 
-    @get:Rule val pageProcess = EndedPageProcessRule()
+    @RegisterExtension val pageProcess = EndedPageProcessRule()
 
     private val context =
         mockk<Context>(relaxed = true) {
@@ -95,7 +95,7 @@ class CloudflareInterceptorTest {
             .build()
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test
     fun `a Cloudflare check fails at once when its page process ends`() {
         // When
         val error = shouldThrow<IOException> { request("https://example.com/") }
@@ -107,7 +107,7 @@ class CloudflareInterceptorTest {
         verify(exactly = 0) { anyConstructed<WebView>().stopLoading() }
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test
     fun `a passed check counts when the page behind it is an error`() {
         // Given an address that only takes POST requests, so the WebView gets an error from it
         onLoad {
@@ -123,7 +123,7 @@ class CloudflareInterceptorTest {
         response.code shouldBe 200
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test
     fun `requests that meet the check at the same time share one WebView`() {
         // Given
         val refusals = CountDownLatch(4)
@@ -143,7 +143,7 @@ class CloudflareInterceptorTest {
         verify(exactly = 1) { anyConstructed<WebView>().loadUrl(any(), any()) }
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test
     fun `requests that wait for a check fail with it`() {
         // Given
         onLoad {
@@ -160,7 +160,7 @@ class CloudflareInterceptorTest {
         verify(exactly = 1) { anyConstructed<WebView>().loadUrl(any(), any()) }
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test
     fun `a request after a failed check gets its own check`() {
         // Given
         onLoad { receiveError() }
@@ -179,7 +179,7 @@ class CloudflareInterceptorTest {
         verify(exactly = 2) { anyConstructed<WebView>().loadUrl(any(), any()) }
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test
     fun `a request tries again when the check was passed while it was on its way`() {
         // Given
         onRefusal = { clearances["example.com"] = "passed" }
@@ -193,7 +193,7 @@ class CloudflareInterceptorTest {
         verify(exactly = 0) { anyConstructed<WebView>().loadUrl(any(), any()) }
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test
     fun `a clearance that the site refuses leads to a new check`() {
         // Given
         clearances["example.com"] = "expired"
@@ -211,7 +211,7 @@ class CloudflareInterceptorTest {
         verify(exactly = 1) { anyConstructed<WebView>().loadUrl(any(), any()) }
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test
     fun `a check fails when it leaves the refused clearance in place`() {
         // Given
         clearances["example.com"] = "expired"
@@ -224,7 +224,7 @@ class CloudflareInterceptorTest {
         error.message shouldBe "Failed to bypass Cloudflare"
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test
     fun `a check does not hold up requests to another site`() {
         // Given
         val otherIsDone = CountDownLatch(1)
@@ -249,7 +249,7 @@ class CloudflareInterceptorTest {
         wasOtherFirst shouldBe true
     }
 
-    @Test(timeout = TIMEOUT)
+    @Test
     fun `only a failed check in an old WebView asks for an update`() {
         // When
         val toasts =

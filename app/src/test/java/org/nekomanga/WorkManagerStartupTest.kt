@@ -9,16 +9,16 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Test
 import org.w3c.dom.Element
 
 /** WorkManager has to start after App.onCreate, since a worker it resumes reads Injekt. */
 class WorkManagerStartupTest {
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }

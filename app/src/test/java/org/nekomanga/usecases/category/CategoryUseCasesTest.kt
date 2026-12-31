@@ -2,7 +2,7 @@ package org.nekomanga.usecases.category
 
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.mockk.mockk
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.library.LibraryPreferences

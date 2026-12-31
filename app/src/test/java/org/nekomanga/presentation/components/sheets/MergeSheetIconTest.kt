@@ -2,9 +2,9 @@ package org.nekomanga.presentation.components.sheets
 
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.data.database.models.MergeType
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import org.nekomanga.R
 import org.nekomanga.presentation.components.icons.AtsumaruLogo
 import org.nekomanga.presentation.components.icons.ComixLogo
@@ -41,20 +41,20 @@ class MergeSheetIconTest {
         assertEquals(activeMergeTypes.size, expectedVectors.size)
         activeMergeTypes.forEach { mergeType ->
             val icon = mergeType.toIcon()
-            assertTrue("Expected Vector icon for $mergeType", icon is MergeSourceIcon.Vector)
+            assertTrue(icon is MergeSourceIcon.Vector, "Expected Vector icon for $mergeType")
             val vectorIcon = icon as MergeSourceIcon.Vector
             assertEquals(
-                "Unexpected ImageVector for $mergeType",
                 expectedVectors[mergeType],
                 vectorIcon.imageVector,
+                "Unexpected ImageVector for $mergeType",
             )
             assertTrue(
-                "Expected defaultWidth <= 64.dp for $mergeType but was ${vectorIcon.imageVector.defaultWidth}",
                 vectorIcon.imageVector.defaultWidth <= maxDimension,
+                "Expected defaultWidth <= 64.dp for $mergeType but was ${vectorIcon.imageVector.defaultWidth}",
             )
             assertTrue(
-                "Expected defaultHeight <= 64.dp for $mergeType but was ${vectorIcon.imageVector.defaultHeight}",
                 vectorIcon.imageVector.defaultHeight <= maxDimension,
+                "Expected defaultHeight <= 64.dp for $mergeType but was ${vectorIcon.imageVector.defaultHeight}",
             )
         }
     }

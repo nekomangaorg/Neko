@@ -40,26 +40,26 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.constants.Constants.TMP_DIR_SUFFIX
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.reader.ReaderPreferences
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
 /** Downloads with the setting "Split tall images while downloading". */
+@ExtendWith(InjektResetExtension::class)
 class DownloaderSplitTallImagesTest {
 
-    @get:Rule val folder = TemporaryFolder()
+    @TempDir lateinit var folder: File
 
     private lateinit var downloader: Downloader
     private val downloaderThreads = DownloaderThreads()
@@ -72,13 +72,19 @@ class DownloaderSplitTallImagesTest {
     private var splitTallImages = true
     private var pages = emptyList<Page>()
 
-    @Before
+    @BeforeEach
     fun setup() {
-        val mangaDir = folder.newFolder("manga")
+        val mangaDir = folder.resolve("manga").apply { mkdirs() }
         chapterDir = File(mangaDir, CHAPTER_DIR)
         tmpDir = File(mangaDir, CHAPTER_DIR + TMP_DIR_SUFFIX).apply { mkdir() }
 
-        Injekt = InjektScope(DefaultRegistrar())
+        registerInjektSingletons()
+        stubJobsAndNotifier()
+        stubAndroidAndImageStatics()
+        downloader = createDownloader()
+    }
+
+    private fun registerInjektSingletons() {
         Injekt.addSingleton(LibraryRepairGate(mockk(relaxed = true), showToast = {}))
         Injekt.addSingleton<Json>(Json)
         Injekt.addSingleton(mockk<ChapterItemFilter>())
@@ -100,7 +106,9 @@ class DownloaderSplitTallImagesTest {
                 every { sortChapterOrder().get() } returns Manga.CHAPTER_SORTING_SOURCE
             },
         )
+    }
 
+    private fun stubJobsAndNotifier() {
         mockkObject(DownloadJob.Companion)
         every { DownloadJob.start(any()) } just runs
         every { DownloadJob.stop(any()) } just runs
@@ -111,7 +119,9 @@ class DownloaderSplitTallImagesTest {
         every { anyConstructed<DownloadNotifier>().onPaused() } just runs
         every { anyConstructed<DownloadNotifier>().onComplete() } just runs
         every { anyConstructed<DownloadNotifier>().onError(any(), any(), any()) } just runs
+    }
 
+    private fun stubAndroidAndImageStatics() {
         // UniFile's RawFile checks names with TextUtils and builds its uri with Uri.fromFile, and
         // the android.jar stubs run neither.
         mockkStatic(TextUtils::class)
@@ -138,7 +148,9 @@ class DownloaderSplitTallImagesTest {
                 }
                 image.delete()
             }
+    }
 
+    private fun createDownloader(): Downloader {
         // Storage lists files in any order. Here the parts of a page come before its whole image.
         val chapterTmpDir = spyk(UniFile.fromFile(tmpDir)!!)
         every { chapterTmpDir.listFiles() } answers
@@ -169,22 +181,20 @@ class DownloaderSplitTallImagesTest {
                         every { all } returns emptyMap<String, Any>()
                     }
             }
-        downloader =
-            Downloader(
-                context,
-                provider,
-                mockk { every { addChapter(any(), any()) } just runs },
-                mockk<SourceManager> { every { mangaDex } returns source },
-                downloaderThreads.dispatcher,
-            )
+        return Downloader(
+            context,
+            provider,
+            mockk { every { addChapter(any(), any()) } just runs },
+            mockk<SourceManager> { every { mangaDex } returns source },
+            downloaderThreads.dispatcher,
+        )
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         downloader.pause()
         downloaderThreads.awaitEnd()
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

@@ -20,16 +20,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.nekomanga.R
 import org.nekomanga.presentation.components.UiText
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class LibraryRepairGateTest {
 
     private val toasts = mutableListOf<UiText>()
@@ -39,9 +41,8 @@ class LibraryRepairGateTest {
     private val workByTag = mutableMapOf<String, List<WorkInfo.State>>()
     private val queue = MutableStateFlow<List<Download>>(emptyList())
 
-    @Before
+    @BeforeEach
     fun setUp() {
-        Injekt = InjektScope(DefaultRegistrar())
         Injekt.addSingleton(
             mockk<WorkManager> {
                 every { getWorkInfosByTagFlow(any()) } answers
@@ -51,11 +52,6 @@ class LibraryRepairGateTest {
             },
         )
         Injekt.addSingleton(mockk<DownloadManager> { every { queueState } returns queue })
-    }
-
-    @After
-    fun tearDown() {
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test

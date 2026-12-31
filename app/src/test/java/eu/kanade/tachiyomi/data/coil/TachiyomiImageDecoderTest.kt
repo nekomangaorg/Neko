@@ -3,10 +3,10 @@ package eu.kanade.tachiyomi.data.coil
 import coil3.size.Precision
 import coil3.size.Scale
 import coil3.size.Size
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class TachiyomiImageDecoderTest {
 
@@ -129,7 +129,7 @@ class TachiyomiImageDecoderTest {
             )
         val (width, height) = target.outputSize(2000, 20_000)
         assertEquals(1, target.sampleSize)
-        assertTrue("${width}x$height", width.toLong() * height * 4 <= canvasBytes)
+        assertTrue(width.toLong() * height * 4 <= canvasBytes, "${width}x$height")
     }
 
     @Test

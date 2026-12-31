@@ -7,18 +7,18 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage:
-  herdr-supervisor.sh init <task-slug> [--force-cleanup]
+  herdr-supervisor.sh init <task-slug> [--no-cleanup]
   herdr-supervisor.sh cleanup
   herdr-supervisor.sh spawn <role> <agent-name> [--model <id>] [--effort <low|medium|high|xhigh>] [--cwd <dir>]
 
 Commands:
-  init     Verify Herdr and rename the current tab and pane agent. Skips closing sibling panes unless --force-cleanup is passed.
-  cleanup  Close supervisor-owned sibling panes in the current tab without renaming.
+  init     Verify Herdr, close all other open panes in the current tab, and rename the current tab and pane agent. Pass --no-cleanup to keep sibling panes open.
+  cleanup  Close all other open panes in the current tab without renaming.
   spawn    Split a sibling pane with readable layout and start a right-sized agy subagent.
 
 Roles:
   Read-only (--agent passed): critic, bug-investigator, migration-guardian
-  Write-capable / research:   self, builder, fixer, research, test-pilot, build-foreman, docs-steward, pr-reviewer
+  Write-capable / research:   self, builder, fixer, research, test-pilot, detekt-guard, build-foreman, docs-steward, pr-reviewer
 EOF
 }
 
@@ -82,60 +82,27 @@ unique_agent_name() {
   printf '%s' "$candidate"
 }
 
-pane_state_file() {
-  local state_dir="${XDG_RUNTIME_DIR:-/tmp}/herdr-supervisor"
-  mkdir -p "$state_dir"
-  printf '%s/panes-%s-%s.list' "$state_dir" "$CUR_WS_ID" "$CUR_TAB_ID"
-}
-
-record_owned_pane() {
-  local pane_id="$1"
-  local state_file
-  state_file="$(pane_state_file)"
-  if [[ ! -f "$state_file" ]] || ! grep -Fxq "$pane_id" "$state_file"; then
-    printf '%s\n' "$pane_id" >>"$state_file"
-  fi
-}
-
-close_leftover_panes() {
-  local state_file
-  state_file="$(pane_state_file)"
-  if [[ ! -f "$state_file" ]]; then
-    printf 'closed=[] skipped=[]'
-    return
-  fi
-
+close_sibling_panes() {
   local panes_json
   panes_json="$(herdr pane list --workspace "$CUR_WS_ID")"
 
   local closed=()
   local skipped=()
-  local remaining=()
 
-  while IFS= read -r owned_pane; do
-    [[ -n "$owned_pane" ]] || continue
-    [[ "$owned_pane" != "$CUR_PANE_ID" ]] || continue
+  while IFS= read -r sib_pane; do
+    [[ -n "$sib_pane" ]] || continue
+    [[ "$sib_pane" != "$CUR_PANE_ID" ]] || continue
 
-    if ! jq -e --arg tab "$CUR_TAB_ID" --arg p "$owned_pane" '
-      (.result.panes // [])
-      | any(.tab_id == $tab and .pane_id == $p)
-    ' <<<"$panes_json" >/dev/null; then
-      continue
-    fi
-
-    if herdr pane close "$owned_pane" >/dev/null 2>&1; then
-      closed+=("$owned_pane")
+    if herdr pane close "$sib_pane" >/dev/null 2>&1; then
+      closed+=("$sib_pane")
     else
-      skipped+=("$owned_pane")
-      remaining+=("$owned_pane")
+      skipped+=("$sib_pane")
     fi
-  done <"$state_file"
-
-  if [[ ${#remaining[@]} -gt 0 ]]; then
-    printf '%s\n' "${remaining[@]}" >"$state_file"
-  else
-    rm -f "$state_file"
-  fi
+  done < <(jq -r --arg tab "$CUR_TAB_ID" --arg self "$CUR_PANE_ID" '
+    (.result.panes // [])
+    | map(select(.tab_id == $tab and .pane_id != $self))
+    | .[].pane_id
+  ' <<<"$panes_json")
 
   local closed_str skipped_str
   closed_str="$(IFS=,; printf '%s' "${closed[*]:-}")"
@@ -144,10 +111,11 @@ close_leftover_panes() {
 }
 
 cmd_init() {
-  local do_cleanup=false
+  local do_cleanup=true
   local args=()
   for arg in "$@"; do
     case "$arg" in
+      --no-cleanup) do_cleanup=false ;;
       --force-cleanup) do_cleanup=true ;;
       *) args+=("$arg") ;;
     esac
@@ -160,6 +128,11 @@ cmd_init() {
   require_deps
   load_current_context
 
+  local cleanup_summary="cleanup=skipped"
+  if [[ "$do_cleanup" == true ]]; then
+    cleanup_summary="$(close_sibling_panes)"
+  fi
+
   local agents_json agent_name
   agents_json="$(herdr agent list)"
   agent_name="$(unique_agent_name "supervisor-${slug}" "$CUR_PANE_ID" "$agents_json")"
@@ -167,13 +140,7 @@ cmd_init() {
   herdr tab rename "$CUR_TAB_ID" "supervisor: ${slug}" >/dev/null
   herdr agent rename "$CUR_PANE_ID" "$agent_name" >/dev/null
 
-  if [[ "$do_cleanup" == true ]]; then
-    local cleanup_summary
-    cleanup_summary="$(close_leftover_panes)"
-    printf 'herdr=ok tab=%s pane=%s agent=%s %s\n' "$CUR_TAB_ID" "$CUR_PANE_ID" "$agent_name" "$cleanup_summary"
-  else
-    printf 'herdr=ok tab=%s pane=%s agent=%s cleanup=skipped\n' "$CUR_TAB_ID" "$CUR_PANE_ID" "$agent_name"
-  fi
+  printf 'herdr=ok tab=%s pane=%s agent=%s %s\n' "$CUR_TAB_ID" "$CUR_PANE_ID" "$agent_name" "$cleanup_summary"
 }
 
 cmd_cleanup() {
@@ -181,7 +148,7 @@ cmd_cleanup() {
   load_current_context
 
   local cleanup_summary
-  cleanup_summary="$(close_leftover_panes)"
+  cleanup_summary="$(close_sibling_panes)"
   printf 'herdr=ok tab=%s pane=%s %s\n' "$CUR_TAB_ID" "$CUR_PANE_ID" "$cleanup_summary"
 }
 
@@ -192,7 +159,7 @@ default_tier_for_role() {
       DEFAULT_MODEL="gemini-helium-low"
       DEFAULT_EFFORT="low"
       ;;
-    build-foreman)
+    build-foreman|detekt-guard)
       DEFAULT_MODEL="gemini-4-hydrogen-low"
       DEFAULT_EFFORT="low"
       ;;
@@ -321,7 +288,6 @@ cmd_spawn() {
   split_json="$(herdr pane split "$SPLIT_TARGET" --direction "$SPLIT_DIR" --cwd "$cwd" --no-focus)"
   new_pane_id="$(jq -r '.result.pane.pane_id // empty' <<<"$split_json")"
   [[ -n "$new_pane_id" ]] || die "failed to read pane_id from herdr pane split"
-  record_owned_pane "$new_pane_id"
 
   local start_args=(--model "$model" --effort "$effort")
   if is_readonly_agent_role "$role"; then

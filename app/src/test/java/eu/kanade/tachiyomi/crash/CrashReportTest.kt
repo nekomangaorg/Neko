@@ -2,22 +2,21 @@ package eu.kanade.tachiyomi.crash
 
 import java.io.File
 import java.io.IOException
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 class CrashReportTest {
 
-    @get:Rule val tempFolder = TemporaryFolder()
+    @TempDir lateinit var tempFolder: File
 
     private var now = 1_800_000_000_000L
 
     private val crashDir: File
-        get() = File(tempFolder.root, CrashReport.DIR_NAME)
+        get() = File(tempFolder, CrashReport.DIR_NAME)
 
     private fun crashReport(
         dir: File = crashDir,
@@ -150,7 +149,7 @@ class CrashReportTest {
 
     @Test
     fun `a folder that cannot be created saves nothing`() {
-        val blocked = tempFolder.newFile(CrashReport.DIR_NAME)
+        val blocked = tempFolder.resolve(CrashReport.DIR_NAME).apply { createNewFile() }
         val crashReport = crashReport(dir = blocked)
 
         assertNull(crashReport.saveCrash("head\n"))

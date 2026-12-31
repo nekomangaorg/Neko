@@ -7,18 +7,21 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullAndEmptySource
+import org.junit.jupiter.params.provider.ValueSource
 
 class WebViewUtilTest {
 
-    @Before
+    @BeforeEach
     fun setup() {
         mockkStatic(WebView::class)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkStatic(WebView::class)
     }
@@ -47,14 +50,14 @@ class WebViewUtilTest {
             userAgent(WebViewUtil.MINIMUM_USER_AGENT_CHROME_VERSION)
     }
 
-    @Test
-    fun `a WebView version that is not a number gets the minimum Chrome version`() {
-        for (version in listOf(null, "", "beta", "v175.0")) {
-            installWebView(version)
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = ["beta", "v175.0"])
+    fun `a WebView version that is not a number gets the minimum Chrome version`(version: String?) {
+        installWebView(version)
 
-            WebViewUtil.getDefaultUserAgent() shouldBe
-                userAgent(WebViewUtil.MINIMUM_USER_AGENT_CHROME_VERSION)
-        }
+        WebViewUtil.getDefaultUserAgent() shouldBe
+            userAgent(WebViewUtil.MINIMUM_USER_AGENT_CHROME_VERSION)
     }
 
     @Test

@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.util.chapter
 
 import io.kotest.matchers.shouldBe
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.nekomanga.constants.Constants
 
 class ChapterUtilTest {

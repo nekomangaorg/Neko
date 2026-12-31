@@ -31,20 +31,20 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.domain.track.store.DelayedTrackingStore
+import org.nekomanga.testing.InjektResetExtension
 import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.InjektScope
 import uy.kohesive.injekt.api.addSingleton
-import uy.kohesive.injekt.registry.default.DefaultRegistrar
 
+@ExtendWith(InjektResetExtension::class)
 class LibraryRepairJobTest {
 
-    @get:Rule val cacheDir = TemporaryFolder()
+    @TempDir lateinit var cacheDir: File
 
     private val context = mockk<Context>(relaxed = true)
     private val gate = LibraryRepairGate(mockk(relaxed = true), showToast = {})
@@ -60,9 +60,8 @@ class LibraryRepairJobTest {
     /** Tags whose work WorkManager reports as running. */
     private val runningTags = mutableSetOf<String>()
 
-    @Before
+    @BeforeEach
     fun setUp() {
-        Injekt = InjektScope(DefaultRegistrar())
         every { workManager.getWorkInfosByTagFlow(any()) } answers
             {
                 flowOf(if (firstArg<String>() in runningTags) listOf(running()) else emptyList())
@@ -78,7 +77,7 @@ class LibraryRepairJobTest {
         Injekt.addSingleton(store)
         Injekt.addSingleton(trackManager)
         every { store.getItems() } returns emptyList()
-        every { context.externalCacheDir } returns cacheDir.root
+        every { context.externalCacheDir } returns cacheDir
         every { context.getString(MAL_NAME) } returns "MyAnimeList"
         mockkObject(DelayedTrackingUpdateJob.Companion)
         justRun { DelayedTrackingUpdateJob.setupTask(any()) }
@@ -97,10 +96,9 @@ class LibraryRepairJobTest {
         justRun { anyConstructed<LibraryRepairNotifier>().showError(any(), any()) }
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
-        Injekt = InjektScope(DefaultRegistrar())
     }
 
     @Test
@@ -178,7 +176,7 @@ class LibraryRepairJobTest {
 
             val result = job().doWork()
 
-            val log = File(cacheDir.root, "neko_repair.log")
+            val log = File(cacheDir, "neko_repair.log")
             verify { anyConstructed<LibraryRepairNotifier>().showError("database closed", log) }
             log.readLines() shouldBe
                 listOf(
@@ -244,7 +242,7 @@ class LibraryRepairJobTest {
 
             job().doWork()
 
-            val log = File(cacheDir.root, "neko_repair.log")
+            val log = File(cacheDir, "neko_repair.log")
             log.readLines() shouldBe
                 listOf(
                     "Skipped",
@@ -269,7 +267,7 @@ class LibraryRepairJobTest {
 
         job().doWork()
 
-        val log = File(cacheDir.root, "neko_repair.log")
+        val log = File(cacheDir, "neko_repair.log")
         verify { anyConstructed<LibraryRepairNotifier>().showComplete(any(), log) }
         log.readLines() shouldBe listOf("Custom titles removed", "Ours (now: Old)")
     }

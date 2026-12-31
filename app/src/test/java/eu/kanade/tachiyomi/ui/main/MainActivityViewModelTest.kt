@@ -14,32 +14,28 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.domain.navigation.SideNavAlignment
 import org.nekomanga.domain.navigation.SideNavMode
+import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.chapters.ResolveShortcutChapterUseCase
 import tachiyomi.core.preference.Preference
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class MainActivityViewModelTest {
 
-    private val testDispatcher = StandardTestDispatcher()
+    @JvmField @RegisterExtension val mainDispatcherExtension = MainDispatcherExtension()
 
     private lateinit var application: Application
     private lateinit var securityPreferences: SecurityPreferences
@@ -50,10 +46,8 @@ class MainActivityViewModelTest {
     private lateinit var updateChecker: AppUpdateChecker
     private lateinit var crashReport: CrashReport
 
-    @Before
+    @BeforeEach
     fun setup() {
-        Dispatchers.setMain(testDispatcher)
-
         application = mockk(relaxed = true)
         securityPreferences = mockk(relaxed = true)
         preferences = mockk(relaxed = true)
@@ -76,15 +70,14 @@ class MainActivityViewModelTest {
         coEvery { crashReport.pendingReport() } returns null
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
-        Dispatchers.resetMain()
         unmockkAll()
     }
 
     @Test
     fun `given zero or negative mangaId when openShortcutChapter then emits no event`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val viewModel = createViewModel()
             val events = mutableListOf<ResolveShortcutChapterUseCase.ShortcutChapter>()
@@ -106,7 +99,7 @@ class MainActivityViewModelTest {
 
     @Test
     fun `given openReaderEvent emitted before collection when collected then delivers buffered event to first collector`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             val expected =
                 ResolveShortcutChapterUseCase.ShortcutChapter(
@@ -127,7 +120,7 @@ class MainActivityViewModelTest {
 
     @Test
     fun `given null result from use case when openShortcutChapter then emits no event`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             coEvery { resolveShortcutChapter(42L) } returns null
             val viewModel = createViewModel()
@@ -149,7 +142,7 @@ class MainActivityViewModelTest {
 
     @Test
     fun `given exception from use case when openShortcutChapter then catches safely without crashing or emitting`() =
-        runTest(testDispatcher) {
+        runTest(mainDispatcherExtension.testDispatcher) {
             // Given
             coEvery { resolveShortcutChapter(42L) } throws IllegalStateException("db failure")
             val viewModel = createViewModel()

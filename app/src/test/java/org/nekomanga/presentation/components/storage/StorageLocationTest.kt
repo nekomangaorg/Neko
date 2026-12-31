@@ -3,9 +3,9 @@ package org.nekomanga.presentation.components.storage
 import com.hippo.unifile.UniFile
 import io.mockk.every
 import io.mockk.mockk
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import org.nekomanga.domain.storage.StoragePreferences
 
 class StorageLocationTest {

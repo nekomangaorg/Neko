@@ -1,8 +1,8 @@
 package org.nekomanga.usecases.category
 
 import io.kotest.matchers.shouldBe
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class CalculateCategoryDiffUseCaseTest {
 
@@ -16,7 +16,7 @@ class CalculateCategoryDiffUseCaseTest {
             4 to "Romance",
         )
 
-    @Before
+    @BeforeEach
     fun setup() {
         useCase = CalculateCategoryDiffUseCase()
     }

@@ -18,12 +18,12 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import io.mockk.verify
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Before
-import org.junit.Test
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.nekomanga.presentation.components.sheets.MergeSearchItemUiModel
 import org.nekomanga.presentation.components.sheets.MergeSheetSearchResult
 import org.nekomanga.presentation.components.sheets.MergeSheetUiState
@@ -46,7 +46,7 @@ class GetAvailableMergeSourcesUseCaseTest {
     private lateinit var invalidMergeSource: InvalidHttpSource
     private lateinit var useCase: GetAvailableMergeSourcesUseCase
 
-    @Before
+    @BeforeEach
     fun setup() {
         sourceManager = mockk()
         komga = mockk()
@@ -74,7 +74,7 @@ class GetAvailableMergeSourcesUseCaseTest {
         useCase = GetAvailableMergeSourcesUseCase(sourceManager)
     }
 
-    @After
+    @AfterEach
     fun tearDown() {
         unmockkAll()
     }
@@ -123,7 +123,7 @@ class GetAvailableMergeSourcesUseCaseTest {
         // Then
         assertEquals(3, result.size)
         result.forEach { item ->
-            assertTrue("Expected ${item.mergeType} to remain available", item.isAvailable)
+            assertTrue(item.isAvailable, "Expected ${item.mergeType} to remain available")
         }
     }
 

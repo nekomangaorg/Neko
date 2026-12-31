@@ -2,7 +2,7 @@ package eu.kanade.tachiyomi.source.model
 
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
-import org.junit.Test
+import org.junit.jupiter.api.Test
 
 class PageTest {
 

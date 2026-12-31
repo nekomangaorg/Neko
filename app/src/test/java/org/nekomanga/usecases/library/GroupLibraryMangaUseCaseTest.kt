@@ -2,8 +2,8 @@ package org.nekomanga.usecases.library
 
 import io.mockk.every
 import io.mockk.mockk
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import org.nekomanga.domain.category.CategoryItem
 import org.nekomanga.domain.library.LibraryGroup
 import org.nekomanga.domain.library.LibrarySort
