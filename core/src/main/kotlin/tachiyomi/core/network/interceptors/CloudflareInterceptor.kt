@@ -76,8 +76,11 @@ class CloudflareInterceptor(
         val check = FutureTask { hasNewClearance(refusal) || resolveWithWebView(request) }
         val runningCheck = runningChecks.putIfAbsent(host, check)
         if (runningCheck == null) {
-            check.run()
-            runningChecks.remove(host)
+            try {
+                check.run()
+            } finally {
+                runningChecks.remove(host, check)
+            }
         }
 
         return (runningCheck ?: check).get()
