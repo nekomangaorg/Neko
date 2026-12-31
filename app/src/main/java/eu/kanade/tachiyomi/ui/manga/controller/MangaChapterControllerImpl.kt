@@ -1616,17 +1616,24 @@ class MangaChapterControllerImpl(
                     R.string.start_reading_
                 }
 
-            val chapterText =
-                when {
-                    chapter.volume.isNotEmpty() -> "Vol. ${chapter.volume} ${chapter.chapterText}"
-                    else -> chapter.chapterText
-                }
-
             NextUnreadChapter(
-                text = UiText.StringResource(id, chapterText),
+                text = UiText.StringResource(id, chapterTextWithVolume(chapter)),
                 simpleChapter = chapter,
             )
         } ?: NextUnreadChapter()
+    }
+
+    private fun chapterTextWithVolume(chapter: SimpleChapter): String {
+        // MangaBall stores "Vol.13" as the volume. The other sources store "13".
+        val volume = chapter.volume.removePrefix("Vol.").trim()
+        // Only a text like "Ch.69" needs the volume in front. The texts "Vol. 2" and "Special 3" of
+        // Weeb Central and the file name of a local chapter are complete.
+        val needsVolume = chapter.chapterText.isEmpty() || chapter.chapterText.startsWith("Ch.")
+        return if (volume.isNotEmpty() && needsVolume) {
+            "Vol. $volume ${chapter.chapterText}".trim()
+        } else {
+            chapter.chapterText
+        }
     }
 
     private fun mangaSortMatchesDefault(manga: Manga): Boolean {

@@ -56,6 +56,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.RegisterExtension
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.nekomanga.R
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.data.database.repository.ChapterRepository
@@ -70,6 +72,7 @@ import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.presentation.components.ChapterDownloadState
+import org.nekomanga.presentation.components.UiText
 import org.nekomanga.testing.InjektResetExtension
 import org.nekomanga.testing.MainDispatcherExtension
 import org.nekomanga.usecases.chapters.CalculateChapterFilterUseCase
@@ -641,6 +644,41 @@ class MangaChapterControllerTest {
                     },
                 )
             }
+        }
+
+    @ParameterizedTest(name = "volume={0}, chapterText={1} -> {2}")
+    @CsvSource(
+        "'13', 'Ch.69', 'Vol. 13 Ch.69'",
+        "'Vol.13', 'Ch.69', 'Vol. 13 Ch.69'",
+        "'Vol. 13', 'Ch.69', 'Vol. 13 Ch.69'",
+        "'', 'Ch.5', 'Ch.5'",
+        "'1', '', 'Vol. 1'",
+        "'2', 'Vol. 2', 'Vol. 2'",
+        "'3', 'Special  3', 'Special  3'",
+        "'2', 'Christmas Special', 'Christmas Special'",
+    )
+    fun `given the volume and chapter text of a source when the next unread chapter is set then the button names the volume once`(
+        volume: String,
+        chapterText: String,
+        expected: String,
+    ) =
+        runTest(mainDispatcherExtension.testDispatcher) {
+            // Given
+            dbChaptersFlow.value =
+                listOf(
+                    createDbChapter(1L, "Chapter name", 1f).apply {
+                        vol = volume
+                        chapter_txt = chapterText
+                    },
+                )
+
+            // When
+            val controller = createController()
+            advanceUntilIdle()
+
+            // Then
+            val text = controller.state.value.chapterState.nextUnreadChapter.text
+            (text as UiText.StringResource).args.toList() shouldBe listOf(expected)
         }
 
     companion object {
