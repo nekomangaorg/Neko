@@ -262,9 +262,15 @@ class StatusSyncJob(val context: Context, params: WorkerParameters) :
         tryToSetForeground()
     }
 
-    private fun showLoggedOut() {
+    private suspend fun showLoggedOut() {
         val notification = errorNotification(R.string.not_logged_into_mangadex_cannot_sync).build()
         context.notificationManager.notify(Notifications.Id.Status.LoggedOut, notification)
+        withUIContext {
+            applicationContext.toast(
+                applicationContext.getString(R.string.not_logged_into_mangadex_cannot_sync),
+                Toast.LENGTH_LONG,
+            )
+        }
     }
 
     /** Has no Cancel action, because that would stop the next sync */

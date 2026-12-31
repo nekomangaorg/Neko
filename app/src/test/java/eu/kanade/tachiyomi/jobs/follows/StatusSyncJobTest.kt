@@ -635,6 +635,8 @@ class StatusSyncJobTest {
             ),
             screen.notifications,
         )
+        // The only sign when the user has turned the notifications off
+        assertEquals(listOf("Not logged into MangaDex cannot sync"), screen.toasts)
         runJob(pull)
 
         assertEquals(emptyMap<Int, Posted>(), screen.notifications)
