@@ -39,7 +39,8 @@
 
     <application
         android:name="org.nekomanga.App"
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         tools:targetApi="31"
         android:hardwareAccelerated="true"
