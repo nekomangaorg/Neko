@@ -509,45 +509,47 @@ class FeedRepositoryImpl(
         val blockedUploaders = mangaDexPreferences.blockedUploaders().get()
 
         return runCatchingCancelSafe {
-            val chapters =
-                chapterRepository
-                    .getRecentChapters(
-                        search = searchQuery,
-                        offset = offset,
-                        limit = limit,
-                        sortByFetched = uploadsFetchSort,
-                    )
-                    .mapNotNull {
-                        val simpleChapter = it.chapter.toSimpleChapter() ?: return@mapNotNull null
-                        val chapterItem = getChapterItem(it.manga, simpleChapter)
-                        val date =
-                            when (uploadsFetchSort) {
-                                true -> it.chapter.date_fetch
-                                false -> it.chapter.date_upload
-                            }
-
-                        if (blockedGroups.isNotEmpty() || blockedUploaders.isNotEmpty()) {
-                            if (
-                                !chapterUseCases.validateChapterNotBlocked(
-                                    chapterItem.chapter.scanlatorList(),
-                                    chapterItem.chapter.uploader,
-                                    blockedGroups,
-                                    blockedUploaders,
-                                )
-                            ) {
-                                return@mapNotNull null
-                            }
-                        }
-
-                        FeedItem(
-                            mangaId = chapterItem.chapter.mangaId,
-                            mangaTitle = it.manga.displayTitle(),
-                            date = date,
-                            artwork = it.manga.toDisplayManga().currentArtwork,
-                            chapters = listOf(chapterItem),
-                        )
+            if (limit <= 0) {
+                return@runCatchingCancelSafe FeedPage(hasNextPage = false, items = emptyList())
+            }
+            val rawRows =
+                chapterRepository.getRecentChapters(
+                    search = searchQuery,
+                    offset = offset,
+                    limit = limit,
+                    sortByFetched = uploadsFetchSort,
+                )
+            val chapters = rawRows.mapNotNull {
+                val simpleChapter = it.chapter.toSimpleChapter() ?: return@mapNotNull null
+                val chapterItem = getChapterItem(it.manga, simpleChapter)
+                val date =
+                    when (uploadsFetchSort) {
+                        true -> it.chapter.date_fetch
+                        false -> it.chapter.date_upload
                     }
-            FeedPage(hasNextPage = chapters.isNotEmpty(), items = chapters)
+
+                if (blockedGroups.isNotEmpty() || blockedUploaders.isNotEmpty()) {
+                    if (
+                        !chapterUseCases.validateChapterNotBlocked(
+                            chapterItem.chapter.scanlatorList(),
+                            chapterItem.chapter.uploader,
+                            blockedGroups,
+                            blockedUploaders,
+                        )
+                    ) {
+                        return@mapNotNull null
+                    }
+                }
+
+                FeedItem(
+                    mangaId = chapterItem.chapter.mangaId,
+                    mangaTitle = it.manga.displayTitle(),
+                    date = date,
+                    artwork = it.manga.toDisplayManga().currentArtwork,
+                    chapters = listOf(chapterItem),
+                )
+            }
+            FeedPage(hasNextPage = rawRows.size >= limit, items = chapters)
         }
     }
 

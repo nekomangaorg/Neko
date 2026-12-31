@@ -36,8 +36,10 @@ import org.nekomanga.data.database.repository.ReadingHistoryStatRepository
 import org.nekomanga.domain.chapter.toChapterItem
 import org.nekomanga.domain.chapter.toSimpleChapter
 import org.nekomanga.domain.feed.FeedHistoryGroup
+import org.nekomanga.domain.feed.FeedPage
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.usecases.chapters.ChapterUseCases
+import tachiyomi.core.preference.InMemoryPreference
 import tachiyomi.core.preference.Preference
 
 class FeedRepositoryImplTest {
@@ -557,6 +559,72 @@ class FeedRepositoryImplTest {
             page shouldNotBe null
             page!!.items.size shouldBe 1
             page.items.first().mangaId shouldBe 1L
+            page.hasNextPage shouldBe false
+        }
+
+    @Test
+    fun `getUpdatesPage computes hasNextPage from raw result size when every chapter is blocked`() =
+        runTest {
+            every { mangaDexPreferences.blockedGroups() } returns
+                InMemoryPreference("blocked_groups", setOf("Blocked Group"))
+            every { mangaDexPreferences.blockedUploaders() } returns
+                InMemoryPreference("blocked_uploaders", emptySet())
+            every { chapterUseCases.validateChapterNotBlocked(any(), any(), any(), any()) } returns
+                false
+            every { downloadManager.isChapterDownloaded(any(), any()) } returns false
+            every { downloadManager.getQueuedDownloadOrNull(any()) } returns null
+
+            val manga =
+                Manga.create(1L).apply {
+                    id = 1L
+                    title = "Manga 1"
+                    url = "/title/1"
+                }
+            val rows =
+                (101L..102L).map { chapterId ->
+                    val chapter =
+                        Chapter.create().apply {
+                            id = chapterId
+                            manga_id = 1L
+                            name = "Ch $chapterId"
+                            url = "/ch/$chapterId"
+                            scanlator = "Blocked Group"
+                        }
+                    MangaChapter(manga, chapter)
+                }
+            coEvery { chapterRepository.getRecentChapters(any(), any(), any(), any()) } returns rows
+
+            val pages =
+                listOf(2, 3).map { limit ->
+                    repository
+                        .getUpdatesPage(offset = 0, limit = limit, uploadsFetchSort = false)
+                        .get()
+                }
+
+            pages shouldBe
+                listOf(
+                    FeedPage(hasNextPage = true, items = emptyList()),
+                    FeedPage(hasNextPage = false, items = emptyList()),
+                )
+        }
+
+    @Test
+    fun `getUpdatesPage with non-positive limit returns empty FeedPage without querying repository`() =
+        runTest {
+            every { mangaDexPreferences.blockedGroups() } returns
+                InMemoryPreference("blocked_groups", emptySet())
+            every { mangaDexPreferences.blockedUploaders() } returns
+                InMemoryPreference("blocked_uploaders", emptySet())
+
+            listOf(0, -5).forEach { limit ->
+                repository
+                    .getUpdatesPage(offset = 0, limit = limit, uploadsFetchSort = false)
+                    .get() shouldBe FeedPage(hasNextPage = false, items = emptyList())
+            }
+
+            coVerify(exactly = 0) {
+                chapterRepository.getRecentChapters(any(), any(), any(), any())
+            }
         }
 
     @Test
