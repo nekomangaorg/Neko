@@ -14,7 +14,7 @@ import org.w3c.dom.Element
 class BackupRulesTest {
 
     @Test
-    fun `given manifest when checking application attributes then backup is disabled and data extraction rules are set`() {
+    fun `given manifest when checking application then backup is disabled and extraction rules are set`() {
         // Given
         val manifest = parseXml("src/main/AndroidManifest.xml")
 
