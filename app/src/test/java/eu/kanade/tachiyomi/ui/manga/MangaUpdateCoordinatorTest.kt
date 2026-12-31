@@ -18,8 +18,11 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -89,6 +92,34 @@ class MangaUpdateCoordinatorTest {
         }
 
     @Test
+    fun `given the MangaDex chapter fetch fails when it stops the Komga fetch then Komga has no error`() =
+        runTest {
+            val komgaStarted = CompletableDeferred<Unit>()
+            coEvery { komga.fetchChapters(KOMGA_URL) } coAnswers
+                {
+                    // A source can report its own cancellation as an error
+                    try {
+                        komgaStarted.complete(Unit)
+                        awaitCancellation()
+                    } catch (e: CancellationException) {
+                        Err(ResultError.Generic(e.message.orEmpty()))
+                    }
+                }
+            coEvery { mangaDex.fetchChapterList(any()) } coAnswers
+                {
+                    komgaStarted.await()
+                    Err(ResultError.Generic("timeout"))
+                }
+
+            val results = MangaUpdateCoordinator().update(mangaItem(), isMerging = false).toList()
+
+            assertEquals(
+                listOf("MangaDex chapter fetch failed: timeout"),
+                results.map { (it as MangaResult.Error).text },
+            )
+        }
+
+    @Test
     fun `given a chapter 5 in each volume when the manga updates then only the last one gets the end mark`() =
         runTest {
             coEvery { mangaDex.fetchChapterList(any()) } returns Ok(emptyList())
@@ -101,12 +132,11 @@ class MangaUpdateCoordinatorTest {
         }
 
     /** The first result of an update. The other requests never finish, so it is the error. */
-    private suspend fun firstError(): MangaResult.Error {
-        val manga =
-            Manga.create("/title/$MANGA_UUID", "Title").apply { id = MANGA_ID }.toMangaItem()
-        return MangaUpdateCoordinator().update(manga, isMerging = false).first()
-            as MangaResult.Error
-    }
+    private suspend fun firstError(): MangaResult.Error =
+        MangaUpdateCoordinator().update(mangaItem(), isMerging = false).first() as MangaResult.Error
+
+    private fun mangaItem() =
+        Manga.create("/title/$MANGA_UUID", "Title").apply { id = MANGA_ID }.toMangaItem()
 
     /** The names of the chapters that an update hands to the sync. */
     private suspend fun syncedNames(lastVolume: Int, lastChapter: Int): List<String> {

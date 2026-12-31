@@ -17,6 +17,10 @@ import io.mockk.every
 import io.mockk.mockk
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
@@ -94,6 +98,31 @@ class ReducedHttpSourceTest {
 
         assertSame(cancellation, thrown)
     }
+
+    @Test
+    fun `fetchMergedChapters returns no error when the source reports its cancellation as one`() =
+        runTest {
+            // Given
+            coEvery { source.fetchChapters(MANGA_URL) } coAnswers
+                {
+                    try {
+                        awaitCancellation()
+                    } catch (e: CancellationException) {
+                        Err(ResultError.Generic(e.message.orEmpty()))
+                    }
+                }
+            var error: ResultError? = null
+            val fetch = launch {
+                error = source.fetchMergedChapters(mergeManga, chapterRepository).getError()
+            }
+            runCurrent()
+
+            // When
+            fetch.cancelAndJoin()
+
+            // Then
+            error shouldBe null
+        }
 
     @Test
     fun `fetchMergedChapters returns an empty list as an error when that source has stored chapters`() =
