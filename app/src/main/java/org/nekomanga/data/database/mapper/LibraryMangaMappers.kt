@@ -170,10 +170,12 @@ private fun parseChapterCount(
                 if (!isFilteredOut) {
                     val groupBlocked =
                         blockedGroups.isNotEmpty() && scanlators.any { it in blockedGroups }
+                    // As in ValidateChapterNotBlockedUseCase, only chapters without a group
                     val uploaderBlocked =
                         blockedUploaders.isNotEmpty() &&
                             uploader.isNotEmpty() &&
-                            uploader in blockedUploaders
+                            uploader in blockedUploaders &&
+                            Constants.NO_GROUP in scanlators
                     if (groupBlocked || uploaderBlocked) {
                         isFilteredOut = true
                     }
