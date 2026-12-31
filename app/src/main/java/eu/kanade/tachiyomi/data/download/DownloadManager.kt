@@ -459,19 +459,27 @@ class DownloadManager(
      * @param newChapter the target chapter with the new name.
      */
     fun renameChapter(manga: Manga, oldChapter: Chapter, newChapter: Chapter) {
-        val oldName = provider.getChapterDirName(oldChapter)
         var newName = provider.getChapterDirName(newChapter)
         val mangaDir = provider.getMangaDir(manga)
 
-        val oldDownload = mangaDir.findFile(oldName) ?: return
+        val oldDownload =
+            provider.getValidChapterDirOrFileNames(oldChapter).firstNotNullOfOrNull {
+                mangaDir.findFile(it)
+            } ?: return
+        val oldName = oldDownload.name
 
-        if (oldDownload.isFile && oldDownload.name?.endsWith(".cbz") == true) {
+        if (oldDownload.isFile && oldName?.endsWith(".cbz") == true) {
             newName += ".cbz"
         }
 
-        if (oldDownload.name == newName) return
+        if (oldName == newName) return
 
-        if (oldDownload.renameTo(newName)) {
+        // A rename can replace the download of another chapter that has the new name. Storage that
+        // ignores the letter case also finds the old file for a new name that differs in case only.
+        val isNameTaken =
+            !newName.equals(oldName, ignoreCase = true) && mangaDir.findFile(newName) != null
+
+        if (!isNameTaken && oldDownload.renameTo(newName)) {
             cache.removeChapters(listOf(oldChapter), manga)
             cache.addChapter(newName, manga)
         } else {

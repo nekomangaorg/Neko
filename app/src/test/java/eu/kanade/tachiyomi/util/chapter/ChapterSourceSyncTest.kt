@@ -26,6 +26,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.nekomanga.constants.Constants
 import org.nekomanga.constants.MdConstants
 import org.nekomanga.data.database.AppDatabase
@@ -63,6 +65,9 @@ class ChapterSourceSyncTest {
     private val insertedBatches = mutableListOf<List<Chapter>>()
     private val updatedBatches = mutableListOf<List<Chapter>>()
 
+    /** The old and the new file name of each download that the sync renames. */
+    private val renamedDownloads = mutableListOf<Pair<String, String>>()
+
     @BeforeEach
     fun setup() {
         val libraryPreferences: LibraryPreferences = mockk()
@@ -99,7 +104,16 @@ class ChapterSourceSyncTest {
         coEvery { chapterRepository.deleteChapters(any()) } just Runs
         coEvery { chapterRepository.updateChapters(capture(updatedBatches)) } just Runs
 
+        // The answers of the download cache stay false, as before its first scan ends.
         every { downloadManager.getAllDownloads(manga) } returns emptyList()
+        every { downloadManager.downloadedChapterName(any()) } answers
+            {
+                setOf(downloadName(firstArg()))
+            }
+        every { downloadManager.renameChapter(manga, any(), any()) } answers
+            {
+                renamedDownloads += downloadName(secondArg()) to downloadName(thirdArg())
+            }
     }
 
     @AfterEach
@@ -198,6 +212,60 @@ class ChapterSourceSyncTest {
 
         verify { file.renameTo("Local_Ch.3 - $ORPHAN_UUID.cbz") }
         assertEquals(listOf("Ch.3 - $ORPHAN_UUID"), localChaptersInserted())
+    }
+
+    @Test
+    fun `sync leaves the download of a merged chapter alone while the cache is empty`() = runTest {
+        val chapter = storedChapter("Ch.5", "Toonily")
+        val file = download("Toonily_Ch.5.cbz")
+        every { downloadManager.getAllDownloads(manga) } returns listOf(file)
+
+        syncChapters(listOf(chapter))
+
+        verify(exactly = 0) { file.renameTo(any()) }
+        localChaptersInserted() shouldBe emptyList()
+    }
+
+    @Test
+    fun `sync gives a local chapter its place while the cache is empty`() = runTest {
+        storedChapter("Ch.2", Constants.LOCAL_SOURCE)
+        every { downloadManager.getAllDownloads(manga) } returns listOf(download("Local_Ch.2.cbz"))
+        every { downloadManager.isChapterDownloaded(any(), manga, true) } returns true
+
+        syncChapters(listOf("Ch.3", "Ch.1").map { sourceChapter(it) })
+
+        storedChapters(Manga.CHAPTER_SORTING_SOURCE) shouldBe listOf("Ch.1", "Ch.2", "Ch.3")
+    }
+
+    @ParameterizedTest
+    @CsvSource("Ch.5 - Coffee, Comix & Old", "Ch.5, Comix & New")
+    fun `the download of a merged chapter gets its new name or scanlator`(
+        newName: String,
+        newScanlator: String,
+    ) = runTest {
+        val chapter = storedChapter("Ch.5", "Comix & Old")
+        every { downloadManager.getAllDownloads(manga) } returns
+            listOf(download("Comix & Old_Ch.5.cbz"))
+
+        syncChapters(
+            listOf(
+                chapter.apply {
+                    name = newName
+                    scanlator = newScanlator
+                },
+            ),
+        )
+
+        renamedDownloads shouldBe listOf("Comix & Old_Ch.5.cbz" to "${newScanlator}_$newName.cbz")
+    }
+
+    @Test
+    fun `sync renames nothing for a chapter that is not downloaded`() = runTest {
+        val chapter = storedChapter("Ch.5", "Toonily")
+
+        syncChapters(listOf(chapter.apply { name = "Ch.5 - Coffee" }))
+
+        renamedDownloads shouldBe emptyList()
     }
 
     @Test
@@ -356,6 +424,19 @@ class ChapterSourceSyncTest {
             this.scanlator = scanlator
         }
 
+    /** Puts a chapter in the database and returns it as the source gives it. */
+    private fun storedChapter(name: String, scanlator: String): SChapter =
+        sourceChapter(name, scanlator).also { chapter ->
+            chapter.isUnavailable = scanlator == Constants.LOCAL_SOURCE
+            chaptersInDatabase.add(
+                Chapter.create().apply {
+                    copyFrom(chapter)
+                    id = 30L
+                    manga_id = 1L
+                },
+            )
+        }
+
     /** Komga gives no chapter text, so its chapters have no number to sort by. */
     private fun komgaChapter(name: String): SChapter =
         sourceChapter(name, "Komga").apply { chapter_txt = "" }
@@ -402,6 +483,8 @@ class ChapterSourceSyncTest {
 
     private fun localChaptersInserted(): List<String> =
         insertedBatches.flatten().filter { it.isLocalSource() }.map { it.name }
+
+    private fun downloadName(chapter: Chapter): String = "${chapter.scanlator}_${chapter.name}.cbz"
 
     private fun download(fileName: String): UniFile =
         mockk(relaxed = true) { every { this@mockk.name } returns fileName }
