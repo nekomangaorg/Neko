@@ -229,16 +229,16 @@ class ChapterItemFilter(
     fun List<ChapterItem>.partitionByChapterNumber(): List<List<ChapterItem>> {
         val result = mutableListOf<List<ChapterItem>>()
         var currentList = mutableListOf<ChapterItem>()
+        val dbChapters = this.map { it.chapter.toDbChapter() }
+        val chapterNums = dbChapters.map(comparableChapterNum(dbChapters))
         this.forEachIndexed { i, ch ->
             currentList.add(ch)
-            if (
-                i + 1 >= this.size ||
-                    getChapterNum(ch) == null ||
-                    getChapterNum(ch) != getChapterNum(this[i + 1]) ||
-                    (getVolumeNum(ch) != getVolumeNum(this[i + 1]) &&
-                        getVolumeNum(ch) != null &&
-                        getVolumeNum(this[i + 1]) != null)
-            ) {
+            val sameNumber =
+                chapterNums[i] != null && chapterNums[i] == chapterNums.getOrNull(i + 1)
+            // A chapter without a volume can be in any volume
+            val volumes =
+                setOfNotNull(getVolumeNum(ch), this.getOrNull(i + 1)?.let { getVolumeNum(it) })
+            if (!sameNumber || volumes.size > 1) {
                 result.add(currentList.toList())
                 currentList = mutableListOf()
             }

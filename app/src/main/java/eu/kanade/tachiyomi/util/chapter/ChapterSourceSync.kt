@@ -211,17 +211,24 @@ suspend fun syncChaptersWithSource(
                 .sortedBy { it.smart_order }
     // A library update passes the newest chapter first, the manga page the oldest one. The chapter
     // list and the reader expect the oldest chapter at 0, and MangaDex first for the same number.
-    // Chapters without a number, such as Komga's, are newest first in both lists.
-    allChapters
-        .sortedWith(
-            compareByDescending<Chapter> { getChapterNum(it) }
+    // Chapters without a number, such as Komga's, are newest first in both lists. Their groups do
+    // not count, so that they keep the order of their source.
+    val chapterNum = comparableChapterNum(allChapters)
+    val newestFirst =
+        allChapters.sortedWith(
+            compareByDescending<Chapter> { chapterNum(it) }
                 .thenByDescending {
-                    if (it.isMergedChapter() || it.isLocalSource()) it.scanlator else null
+                    when {
+                        !it.isMergedChapter() && !it.isLocalSource() -> null
+                        chapterNum(it) == null ->
+                            it.scanlator?.substringBefore(Constants.SCANLATOR_SEPARATOR)
+                        else -> it.scanlator
+                    }
                 },
         )
-        .asReversed()
-        .forEachIndexed { i, chapter -> chapter.source_order = i }
-    val sortedChapters = reorderChapters(allChapters)
+    newestFirst.asReversed().forEachIndexed { i, chapter -> chapter.source_order = i }
+    // The smart order keeps the order of this list for the same number and volume.
+    val sortedChapters = reorderChapters(newestFirst)
     val (mergeErrorDbChapters, finalChapters) =
         sortedChapters
             .mapIndexed { i, chapter ->
