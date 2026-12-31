@@ -2,6 +2,10 @@ package org.nekomanga.presentation.screens.feed
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.michaelbull.result.Err
+import com.github.michaelbull.result.Ok
+import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.getOrElse
 import com.github.michaelbull.result.map
 import com.github.michaelbull.result.onErr
 import com.github.michaelbull.result.onOk
@@ -51,8 +55,10 @@ import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.download.DownloadItem
 import org.nekomanga.domain.feed.FeedHistoryGroup
+import org.nekomanga.domain.feed.FeedPage
 import org.nekomanga.domain.feed.FeedScreenType
 import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.domain.network.ResultError
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.presentation.components.UiText
 import org.nekomanga.presentation.screens.download.DownloadRowAction
@@ -135,19 +141,17 @@ constructor(
                 _updatesScreenPagingState.update { state -> state.copy(pageLoading = it) }
             },
             onRequest = {
-                feedRepository
-                    .getUpdatesPage(
-                        offset = _updatesScreenPagingState.value.offset,
-                        limit = UPDATES_ENDLESS_LIMIT,
-                        uploadsFetchSort = _updatesScreenPagingState.value.updatesSortedByFetch,
-                    )
-                    .map { page -> Pair(page.hasNextPage, page.items.toFeedMangaList()) }
+                val state = _updatesScreenPagingState.value
+                readUpdates(state.offset, state.updatesSortedByFetch).map { page ->
+                    Pair(page.hasNextPage, listOf(page))
+                }
             },
-            getNextKey = { _updatesScreenPagingState.value.offset + UPDATES_ENDLESS_LIMIT },
+            getNextKey = { pages -> pages.first().nextOffset },
             onError = {
                 _updatesScreenPagingState.update { state -> state.copy(pageLoading = false) }
             },
-            onSuccess = { hasNextPage, items, newKey ->
+            onSuccess = { hasNextPage, pages, newKey ->
+                val items = pages.first().items
                 _updatesScreenPagingState.update { state ->
                     state.copy(
                         offset = newKey,
@@ -631,18 +635,18 @@ constructor(
                             }
                     }
                     FeedScreenType.Updates -> {
-                        feedRepository
-                            .getUpdatesPage(
-                                searchQuery,
+                        readUpdates(
                                 offset = 0,
+                                sortedByFetch =
+                                    _updatesScreenPagingState.value.updatesSortedByFetch,
+                                searchQuery = searchQuery,
                                 limit = 100,
-                                _updatesScreenPagingState.value.updatesSortedByFetch,
                             )
                             .onOk { page ->
                                 _updatesScreenPagingState.update {
                                     it.copy(
                                         searchQuery = searchQuery,
-                                        searchUpdatesFeedMangaList = page.items.toFeedMangaList(),
+                                        searchUpdatesFeedMangaList = page.items,
                                     )
                                 }
                             }
@@ -777,6 +781,31 @@ constructor(
         refreshHistoryJob = viewModelScope.launchIO { reloadHistoryPages() }
     }
 
+    /**
+     * Reads the page of Updates at [offset], and the pages after it while there is no chapter to
+     * show. All chapters of a page can be from blocked groups, and the screen asks for the next
+     * page only when the user scrolls to the end of the list.
+     */
+    private suspend fun readUpdates(
+        offset: Int,
+        sortedByFetch: Boolean,
+        searchQuery: String = "",
+        limit: Int = UPDATES_ENDLESS_LIMIT,
+    ): Result<UpdatesPage, ResultError.Generic> {
+        var nextOffset = offset
+        var page: FeedPage
+        do {
+            page =
+                feedRepository
+                    .getUpdatesPage(searchQuery, nextOffset, limit, sortedByFetch)
+                    .getOrElse { error ->
+                        return Err(error)
+                    }
+            nextOffset += limit
+        } while (page.items.isEmpty() && page.hasNextPage)
+        return Ok(UpdatesPage(page.items.toFeedMangaList(), page.hasNextPage, nextOffset))
+    }
+
     /** Empties Updates and loads its first page. */
     private fun restartUpdatesFeed() {
         viewModelScope.launchIO {
@@ -808,35 +837,29 @@ constructor(
         updatesMutex.withLock {
             val currentState = _updatesScreenPagingState.value
             val mutableFeedManga = mutableListOf<FeedManga>()
-            val limit = UPDATES_ENDLESS_LIMIT
-            val targetOffset = maxOf(limit, currentState.offset)
+            var offset = 0
             var fetchFailed = false
             var lastHasNextPage = true
 
-            for (i in 0 until targetOffset step limit) {
-                feedRepository
-                    .getUpdatesPage(
-                        offset = i,
-                        limit = limit,
-                        uploadsFetchSort = currentState.updatesSortedByFetch,
-                    )
+            do {
+                readUpdates(offset, currentState.updatesSortedByFetch)
                     .onOk { page ->
-                        mutableFeedManga.addAll(page.items.toFeedMangaList())
+                        mutableFeedManga.addAll(page.items)
                         lastHasNextPage = page.hasNextPage
+                        offset = page.nextOffset
                     }
                     .onErr { error ->
-                        TimberKt.e { "Failed to refresh updates page at offset $i: $error" }
+                        TimberKt.e { "Failed to refresh updates page at offset $offset: $error" }
                         fetchFailed = true
                     }
-                if (fetchFailed) break
-            }
+            } while (!fetchFailed && offset < currentState.offset)
 
             if (!fetchFailed) {
                 _updatesScreenPagingState.update { state ->
                     state.copy(
                         updatesFeedMangaList = mutableFeedManga.toList(),
                         hasMoreResults = lastHasNextPage,
-                        offset = targetOffset,
+                        offset = offset,
                     )
                 }
             }
@@ -1119,6 +1142,13 @@ constructor(
 
         loadSummaryPage()
     }
+
+    /** Chapters of Updates, and the offset of the chapters after them. */
+    private class UpdatesPage(
+        val items: List<FeedManga>,
+        val hasNextPage: Boolean,
+        val nextOffset: Int,
+    )
 
     companion object {
 

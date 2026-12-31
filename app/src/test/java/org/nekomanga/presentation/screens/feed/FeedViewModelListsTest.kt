@@ -1,5 +1,6 @@
 package org.nekomanga.presentation.screens.feed
 
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -712,6 +713,86 @@ class FeedViewModelListsTest {
         }
 
     @Test
+    fun `given the first page has only blocked chapters when Updates opens then the next page shows`() =
+        runTest {
+            repository.chapters += updates(250)
+            repository.block(1L..200L)
+
+            val viewModel = openFeed(FeedScreenType.Updates)
+
+            viewModel.updates() shouldContainExactly (201L..250L).toList()
+        }
+
+    @Test
+    fun `given the second page has only blocked chapters when it is asked for then the third shows`() =
+        runTest {
+            repository.chapters += updates(650)
+            repository.block(201L..400L)
+            val viewModel = openFeed(FeedScreenType.Updates)
+
+            viewModel.loadNextPage()
+            advanceUntilIdle()
+            viewModel.updates() shouldContainExactly (1L..200L) + (401L..600L)
+
+            viewModel.loadNextPage()
+            advanceUntilIdle()
+            viewModel.updates() shouldContainExactly (1L..200L) + (401L..650L)
+        }
+
+    @Test
+    fun `given the loaded chapters get blocked when Updates refreshes then the next page shows`() =
+        runTest {
+            repository.chapters += updates(250)
+            val viewModel = openFeed(FeedScreenType.Updates)
+
+            repository.block(1L..200L)
+            viewModel.updateMangaForChanges()
+            advanceUntilIdle()
+
+            viewModel.updates() shouldContainExactly (201L..250L).toList()
+        }
+
+    @Test
+    fun `given the second page fails when Updates refreshes then both pages stay`() = runTest {
+        repository.chapters += updates(450)
+        val viewModel = openFeed(FeedScreenType.Updates)
+        viewModel.loadNextPage()
+        advanceUntilIdle()
+
+        repository.failingOffset = 200
+        viewModel.updateMangaForChanges()
+        advanceUntilIdle()
+
+        viewModel.updates() shouldContainExactly (1L..400L).toList()
+    }
+
+    @Test
+    fun `given all chapters are blocked when Updates opens then it stops at the last page`() =
+        runTest {
+            repository.chapters += updates(250)
+            repository.block(1L..250L)
+
+            val viewModel = openFeed(FeedScreenType.Updates)
+
+            viewModel.updates().shouldBeEmpty()
+            viewModel.updatesScreenPagingState.value.hasMoreResults shouldBe false
+            repository.updatesRequests shouldBe 2
+        }
+
+    @Test
+    fun `given the first matches are blocked when Updates is searched then the matches after them show`() =
+        runTest {
+            repository.chapters += updates(150)
+            repository.block(1L..100L)
+            val viewModel = openFeed(FeedScreenType.Updates)
+
+            viewModel.search("Manga")
+            advanceUntilIdle()
+
+            viewModel.shownUpdates() shouldContainExactly (101L..150L).toList()
+        }
+
+    @Test
     fun `given updates when the sort order changes then the old order is gone while it loads`() =
         runTest {
             repository.chapters += updates(3)
@@ -901,6 +982,7 @@ class FeedViewModelListsTest {
         val fetched: Long = 0,
         val lastRead: Long = 0,
         val read: Boolean = false,
+        val blocked: Boolean = false,
     ) {
         fun toChapterItem(lastRead: Long = 0): ChapterItem =
             SimpleChapter.create()
@@ -921,6 +1003,7 @@ class FeedViewModelListsTest {
     private class FakeFeedRepository : FeedRepository by mockk<FeedRepository>(relaxed = true) {
         val chapters = mutableListOf<StoredChapter>()
         var updatesRequests = 0
+        var failingOffset: Int? = null
         var summaryLoadTime = LOAD_TIME
 
         override suspend fun getUpdatesPage(
@@ -930,13 +1013,18 @@ class FeedViewModelListsTest {
             uploadsFetchSort: Boolean,
         ): Result<FeedPage, ResultError.Generic> {
             updatesRequests++
+            if (offset == failingOffset) return Err(ResultError.Generic("Error"))
             val rows =
                 chapters
                     .filter { it.title.contains(searchQuery) }
                     .sortedByDescending { if (uploadsFetchSort) it.fetched else it.uploaded }
                     .drop(offset)
                     .take(limit)
-            return page(rows.map { row -> feedItem(listOf(row)) { it.toChapterItem() } })
+            val shownRows = rows.filterNot { it.blocked }
+            return page(
+                items = shownRows.map { row -> feedItem(listOf(row)) { it.toChapterItem() } },
+                hasNextPage = rows.size >= limit,
+            )
         }
 
         override suspend fun getHistoryPage(
@@ -1012,6 +1100,9 @@ class FeedViewModelListsTest {
 
         override suspend fun deleteAllHistory() = change({ true }) { it.copy(lastRead = 0) }
 
+        fun block(chapterIds: LongRange) =
+            change({ it.id in chapterIds }) { it.copy(blocked = true) }
+
         private fun change(
             matches: (StoredChapter) -> Boolean,
             transform: (StoredChapter) -> StoredChapter,
@@ -1029,9 +1120,12 @@ class FeedViewModelListsTest {
                 chapters = rows.map(toItem),
             )
 
-        private suspend fun page(items: List<FeedItem>): Result<FeedPage, ResultError.Generic> {
+        private suspend fun page(
+            items: List<FeedItem>,
+            hasNextPage: Boolean = items.isNotEmpty(),
+        ): Result<FeedPage, ResultError.Generic> {
             delay(LOAD_TIME)
-            return Ok(FeedPage(hasNextPage = items.isNotEmpty(), items = items))
+            return Ok(FeedPage(hasNextPage = hasNextPage, items = items))
         }
     }
 
