@@ -94,6 +94,22 @@ class ChapterRowUiModelMapperTest {
     }
 
     @Test
+    fun `given merged chapter with unsupported official group segment when mapped then isUnsupportedGroup and isLocked are false`() {
+        // Given
+        val mergedScanlator =
+            "${MergeType.Suwayomi.scanlatorName}${Constants.SCANLATOR_SEPARATOR}Tapas"
+        val item = createChapterItem(scanlator = mergedScanlator, isUnavailable = false)
+
+        // When
+        val model = ChapterRowUiModelMapper.map(item)
+
+        // Then
+        model.isMerged shouldBe true
+        model.isUnsupportedGroup shouldBe false
+        model.isLocked shouldBe false
+    }
+
+    @Test
     fun `given available chapter with supported scanlator when mapped then isLocked is false`() {
         // Given
         val item = createChapterItem(scanlator = "Community Scans", isUnavailable = false)
