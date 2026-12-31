@@ -36,8 +36,6 @@ reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reo
 
 gap = "jp.wasabeef:gap:1.1.0"
 
-number-picker = "com.chargemap.compose:numberpicker:1.0.3"
-
 lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycleViewmodel" }
 navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }
 navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
