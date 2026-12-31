@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.CleanupMode
 import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.R
 import org.nekomanga.constants.Constants.TMP_FILE_SUFFIX
@@ -41,7 +42,9 @@ import uy.kohesive.injekt.api.addSingleton
 @ExtendWith(InjektResetExtension::class)
 class DownloaderCopyImageFromCacheTest {
 
-    @TempDir lateinit var folder: File
+    // ChapterCache keeps its journal open, and Windows does not delete an open file. A folder that
+    // JUnit cannot delete fails the test, so tearDown deletes what it can.
+    @TempDir(cleanup = CleanupMode.NEVER) lateinit var folder: File
 
     private val context =
         mockk<Context> {
@@ -105,6 +108,7 @@ class DownloaderCopyImageFromCacheTest {
     @AfterEach
     fun tearDown() {
         unmockkAll()
+        folder.deleteRecursively()
     }
 
     @Test

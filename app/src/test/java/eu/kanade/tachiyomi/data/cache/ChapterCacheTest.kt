@@ -15,11 +15,13 @@ import okio.Buffer
 import okio.Source
 import okio.Timeout
 import okio.buffer
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.api.io.CleanupMode
 import org.junit.jupiter.api.io.TempDir
 import org.nekomanga.domain.reader.ReaderPreferences
 import org.nekomanga.testing.InjektResetExtension
@@ -30,7 +32,9 @@ import uy.kohesive.injekt.api.addSingleton
 @ExtendWith(InjektResetExtension::class)
 class ChapterCacheTest {
 
-    @TempDir lateinit var folder: File
+    // ChapterCache keeps its journal open, and Windows does not delete an open file. A folder that
+    // JUnit cannot delete fails the test, so tearDown deletes what it can.
+    @TempDir(cleanup = CleanupMode.NEVER) lateinit var folder: File
 
     private lateinit var chapterCache: ChapterCache
 
@@ -46,6 +50,11 @@ class ChapterCacheTest {
         )
         val cacheRoot = folder.resolve("cache").apply { mkdirs() }
         chapterCache = ChapterCache(mockk<Context> { every { cacheDir } returns cacheRoot })
+    }
+
+    @AfterEach
+    fun tearDown() {
+        folder.deleteRecursively()
     }
 
     @Test
