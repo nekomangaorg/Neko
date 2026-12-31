@@ -55,7 +55,19 @@ class ChapterExtensionsTest {
         nameWithEndMark(volume = "2", lastVolume = 2, lastChapter = null) shouldBe "Ch.5"
     }
 
-    private fun nameWithEndMark(volume: String, lastVolume: Int?, lastChapter: Int? = 5): String {
+    @Test
+    fun `Last chapter keeps the end mark that its source gave it`() {
+        nameWithEndMark(volume = "2", lastVolume = 2, name = "Ch.5 [END]") shouldBe "Ch.5 [END]"
+        nameWithEndMark(volume = "2", lastVolume = 2, name = "Ch.5 [End] v2") shouldBe
+            "Ch.5 [End] v2"
+    }
+
+    private fun nameWithEndMark(
+        volume: String,
+        lastVolume: Int?,
+        lastChapter: Int? = 5,
+        name: String = "Ch.5",
+    ): String {
         val manga =
             SManga.create().apply {
                 last_volume_number = lastVolume
@@ -63,7 +75,7 @@ class ChapterExtensionsTest {
             }
         val chapter =
             SChapter.create().apply {
-                name = "Ch.5"
+                this.name = name
                 vol = volume
                 chapter_number = 5f
             }

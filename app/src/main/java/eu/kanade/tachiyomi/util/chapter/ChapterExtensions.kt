@@ -65,14 +65,16 @@ fun List<ChapterItem>.getMissingChapters(): MissingChapterHolder {
 
 /**
  * Adds "[END]" to the name of the last chapter of [manga]. Some titles start their chapter numbers
- * again in each volume, so a chapter that has a volume must be in the last one.
+ * again in each volume, so a chapter that has a volume must be in the last one. A name that has the
+ * mark already stays the same.
  */
 fun SChapter.addEndMark(manga: SManga) {
     // MangaBall gives "Vol.3", the other sources give "3"
     val volume = vol.removePrefix("Vol.").toFloatOrNull()
     val lastVolume = manga.last_volume_number?.toFloat()
     val inLastVolume = volume == null || lastVolume == null || volume == lastVolume
-    if (inLastVolume && chapter_number == manga.last_chapter_number?.toFloat()) {
+    val isMarked = name.contains("[END]", ignoreCase = true)
+    if (!isMarked && inLastVolume && chapter_number == manga.last_chapter_number?.toFloat()) {
         name += " [END]"
     }
 }
