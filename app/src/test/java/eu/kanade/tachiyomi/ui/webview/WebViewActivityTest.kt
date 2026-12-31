@@ -2,7 +2,7 @@ package eu.kanade.tachiyomi.ui.webview
 
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.nekomanga.constants.MdConstants
 import tachiyomi.core.util.system.WebViewUtil
 
@@ -17,6 +17,14 @@ class WebViewActivityTest {
         for (url in listOf(MdConstants.baseUrl + "/chapter/1", MdConstants.forumUrl + "1")) {
             withClue(url) { userAgent(url) shouldBe nekoUserAgent }
         }
+    }
+
+    @Test
+    fun `a MangaDex page gets the shared user agent when the source has none`() {
+        val url = MdConstants.baseUrl + "/chapter/1"
+
+        WebViewActivity.userAgentFor(url, mangaDexUserAgent = null) shouldBe
+            WebViewUtil.getDefaultUserAgent()
     }
 
     @Test
