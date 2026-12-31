@@ -1,17 +1,29 @@
 package eu.kanade.tachiyomi.source.online.merged.suwayomi
 
+import com.github.michaelbull.result.get
+import eu.kanade.tachiyomi.data.database.models.ChapterImpl
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.util.chapter.reorderChapters
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import java.util.Locale
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.RequestBody
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.nekomanga.testing.InjektResetExtension
 import tachiyomi.core.preference.Preference
 import uy.kohesive.injekt.Injekt
@@ -22,15 +34,49 @@ class SuwayomiTest {
 
     private lateinit var suwayomi: Suwayomi
 
+    /** The chapters of the fake server, as name and number, oldest first. */
+    private var serverChapters = emptyList<Pair<String, Float>>()
+
+    private val server = Interceptor { chain ->
+        val chapters =
+            serverChapters.withIndex().joinToString { (index, chapter) ->
+                """{"id":$index,"name":"${chapter.first}","chapterNumber":${chapter.second},""" +
+                    """"uploadDate":1,"sourceOrder":$index,"isRead":false,"scanlator":null}"""
+            }
+        val body =
+            """{"data":{"fetchMangaAndChapters":{"manga":{"title":"A"},"chapters":[$chapters]}}}"""
+        Response.Builder()
+            .request(chain.request())
+            .protocol(Protocol.HTTP_1_1)
+            .code(200)
+            .message("OK")
+            .body(body.toResponseBody("application/json".toMediaType()))
+            .build()
+    }
+
     @BeforeEach
     fun setup() {
         val sourceUrl = mockk<Preference<String>> { every { get() } returns "http://localhost" }
+        val login = mockk<Preference<String>> { every { get() } returns "" }
+        val loginMode = mockk<Preference<LoginMode>> { every { get() } returns LoginMode.None }
         val preferences = mockk<PreferencesHelper>(relaxed = true)
         every { preferences.sourceUrl(any()) } returns sourceUrl
+        every { preferences.sourceUsername(any()) } returns login
+        every { preferences.sourcePassword(any()) } returns login
+        every { preferences.suwayomiLoginMode() } returns loginMode
         Injekt.addSingleton(preferences)
-        Injekt.addSingleton(mockk<NetworkHelper>(relaxed = true))
+        val client = OkHttpClient.Builder().addInterceptor(server).build()
+        val network = mockk<NetworkHelper>(relaxed = true)
+        every { network.client } returns client
+        Injekt.addSingleton(network)
+        Injekt.addSingleton(Json { ignoreUnknownKeys = true })
         suwayomi = Suwayomi()
     }
+
+    private suspend fun fetchedChapters() =
+        suwayomi.fetchChapters("1").get().orEmpty().map { (chapter) ->
+            ChapterImpl().apply { copyFrom(chapter) }
+        }
 
     private fun <T> withLocale(tag: String, block: () -> T): T {
         val previous = Locale.getDefault()
@@ -269,6 +315,86 @@ class SuwayomiTest {
             Previous(5f, volume = "1"),
             null,
         ) shouldBe Name.Sanitized("Vol.2 Ch.1 - Title", "2", 1f, "Ch.1", "Title")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = ["[Season 2] Ep. 4", "(Season 2) Ep. 4", "[season 2] ep. 4", "(season 2) ep. 4"],
+    )
+    fun `season written out in brackets becomes the volume field`(name: String) {
+        suwayomi.sanitizeName(name, 4f, Previous(3f, volume = "2"), 5f) shouldBe
+            Name.Sanitized("Vol.2 Ch.4", "2", 4f, "Ch.4", "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings =
+            [
+                "Volume 2: Chapter 4",
+                "Season 2: Ep. 4",
+                "[S2]: Ep. 4",
+                "Vol. 2 - Ch. 4",
+                "S2 - Episode 4",
+                "(S2) - Ep. 4",
+            ],
+    )
+    fun `colon or dash after the volume is skipped`(name: String) {
+        suwayomi.sanitizeName(name, 4f, Previous(3f, volume = "2"), 5f) shouldBe
+            Name.Sanitized("Vol.2 Ch.4", "2", 4f, "Ch.4", "")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings =
+            [
+                "[Side Story] Ep. 4",
+                "(Special) Ep. 4 (S2)",
+                "[Season Finale] Ep. 4",
+                "Seasonal 4",
+                "special 4",
+            ],
+    )
+    fun `season prefix without a number is not read as a volume`(name: String) {
+        suwayomi.sanitizeName(name, 4f, Previous(3f), 5f) shouldBe Name.NotSane
+    }
+
+    @Test
+    fun `season finale without a number stays in the previous volume`() {
+        suwayomi.sanitizeName("Season Finale", 0f, Previous(5f, volume = "1"), null) shouldBe
+            Name.Sanitized("Vol.1 Ch.6 - Season Finale", "1", 6f, "Ch.6", "Season Finale", false)
+    }
+
+    @Test
+    fun `seasons that start their numbers again keep their order`() = runTest {
+        serverChapters =
+            listOf(
+                "[Season 1] Ep. 1" to 1f,
+                "[Season 1] Ep. 2" to 2f,
+                "[Season 2] Ep. 1" to 1f,
+                "[Season 2] Ep. 2" to 2f,
+            )
+
+        reorderChapters(fetchedChapters()).map { it.name } shouldBe
+            listOf("Vol.2 Ch.2", "Vol.2 Ch.1 - [Season 2] Ep. 1", "Vol.1 Ch.2", "Vol.1 Ch.1")
+    }
+
+    @Test
+    fun `a name that is not sane has the plain chapter number as its text`() = runTest {
+        serverChapters =
+            listOf(
+                "Special 0" to 0f,
+                "Special 4" to 4f,
+                "Special 4.5" to 4.5f,
+                "Oneshot" to -1f,
+            )
+
+        fetchedChapters().associate { it.name to it.chapter_txt } shouldBe
+            mapOf(
+                "Special 0" to "Ch.0",
+                "Special 4" to "Ch.4",
+                "Special 4.5" to "Ch.4.5",
+                "Oneshot" to "",
+            )
     }
 
     @Test

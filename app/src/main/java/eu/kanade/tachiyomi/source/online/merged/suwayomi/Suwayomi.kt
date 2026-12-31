@@ -474,7 +474,11 @@ class Suwayomi : MergedServerSource() {
                                     } else {
                                         name = chapter.name
                                         chapter_number = chapter.chapterNumber
-                                        chapter_txt = "Ch.${chapter.chapterNumber}"
+                                        // Suwayomi gives -1 to a chapter without a number
+                                        if (chapter.chapterNumber >= 0f) {
+                                            chapter_txt =
+                                                "Ch.${chapter.chapterNumber.formatChapterNumber()}"
+                                        }
                                     }
 
                                     this.vol = vol
@@ -679,7 +683,9 @@ class Suwayomi : MergedServerSource() {
         var vol = ""
         volumePrefixes.any { prefix ->
             if (title.startsWith(prefix)) {
-                if (prefix == "S" && !Regex("[Ss]\\d+.*").matches(title)) return@any false
+                // "Special", "[Side Story]" and "Season Finale" start with one of these too
+                if (prefix in seasonPrefixes && !numberedSeasonRegex.matchesAt(title, 0))
+                    return@any false
                 if (prefix == "Ep" && title.startsWith("Epilogue")) return@any false
                 if (
                     prefix == "Season" &&
@@ -694,8 +700,9 @@ class Suwayomi : MergedServerSource() {
                         else -> " "
                     }
                 title = title.replaceFirst(prefix, "").trimStart()
-                vol = title.trimStart('0').substringBefore(delimiter).trimEnd(',', '.', ';')
-                title = title.substringAfter(delimiter).trimStart()
+                vol = title.trimStart('0').substringBefore(delimiter).trimEnd(',', '.', ';', ':')
+                title =
+                    title.substringAfter(delimiter).trimStart { it.isWhitespace() || it in ":-" }
                 return@any true
             }
             false
@@ -859,21 +866,24 @@ class Suwayomi : MergedServerSource() {
         }
 
         val aggregatorSources = arrayOf("Kagane")
-        val volumePrefixes =
+        // The long ones come first, because "[Season 2]" also starts with "[S"
+        val seasonPrefixes =
             arrayOf(
-                "Volume",
-                "Vol.",
-                "volume",
-                "vol.",
                 "Season",
+                "(Season",
+                "[Season",
                 "S",
                 "(S",
                 "[S",
                 "season",
+                "(season",
+                "[season",
                 "s",
                 "(s",
                 "[s",
             )
+        val numberedSeasonRegex = Regex("""[(\[]?s(eason)?\s*\d""", RegexOption.IGNORE_CASE)
+        val volumePrefixes = arrayOf("Volume", "Vol.", "volume", "vol.") + seasonPrefixes
         val chapterPrefixes =
             arrayOf(
                 "Chapter",
