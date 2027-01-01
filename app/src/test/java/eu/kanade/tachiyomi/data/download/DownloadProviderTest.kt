@@ -89,6 +89,20 @@ class DownloadProviderTest {
     }
 
     @Test
+    fun `findChapterDir finds no other chapter for a Project Suki chapter`() {
+        File(mangaDir, "Project Suki_Ch.11.cbz").writeBytes(byteArrayOf(0))
+        val projectSukiChapter =
+            Chapter.create().apply {
+                name = "Ch.5"
+                scanlator = "Project Suki"
+                // The last part is the page to start at.
+                url = "/read/12/34/1"
+            }
+
+        assertNull(provider.findChapterDir(projectSukiChapter, manga))
+    }
+
+    @Test
     fun `findChapterDir ignores the temp folder of a download in progress`() {
         File(mangaDir, "$CHAPTER_DIR$TMP_DIR_SUFFIX").mkdir()
 
