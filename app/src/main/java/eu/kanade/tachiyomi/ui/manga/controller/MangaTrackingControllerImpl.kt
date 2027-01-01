@@ -338,14 +338,25 @@ class MangaTrackingControllerImpl(
     }
 
     private suspend fun handleTrackingUpdate(trackingUpdate: TrackingUpdate) {
-        if (trackingUpdate is TrackingUpdate.Error) {
-            TimberKt.e(trackingUpdate.exception) { "handle tracking update had error" }
-            appSnackbarManager.showSnackbar(
-                SnackbarState(
-                    message = trackingUpdate.message,
-                    snackBarColor = getSnackbarColor(),
-                ),
-            )
+        when (trackingUpdate) {
+            is TrackingUpdate.Success -> Unit
+            is TrackingUpdate.Error -> {
+                TimberKt.e(trackingUpdate.exception) { "handle tracking update had error" }
+                appSnackbarManager.showSnackbar(
+                    SnackbarState(
+                        message = trackingUpdate.message,
+                        snackBarColor = getSnackbarColor(),
+                    ),
+                )
+            }
+            is TrackingUpdate.NotRemoved ->
+                appSnackbarManager.showSnackbar(
+                    SnackbarState(
+                        messageRes = R.string.could_not_remove_from_,
+                        fieldRes = trackingUpdate.trackerNameRes,
+                        snackBarColor = getSnackbarColor(),
+                    ),
+                )
         }
     }
 }

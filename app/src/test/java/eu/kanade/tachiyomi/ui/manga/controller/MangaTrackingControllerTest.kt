@@ -39,9 +39,11 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
+import org.nekomanga.R
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.manga.MangaItem
+import org.nekomanga.domain.snackbar.SnackbarState
 import org.nekomanga.domain.track.TrackItem
 import org.nekomanga.domain.track.TrackServiceItem
 import org.nekomanga.presentation.components.sheets.TrackingDialogUiState
@@ -388,6 +390,28 @@ class MangaTrackingControllerTest {
             coVerify(exactly = 1) { updateTrackDate.await(dateChange) }
             coVerify(exactly = 1) {
                 appSnackbarManager.showSnackbar(match { it.message == "Date error" })
+            }
+        }
+
+    @Test
+    fun `given the tracker keeps the title when tracking is removed then a snackbar names the tracker`() =
+        runTest(mainDispatcherExtension.testDispatcher) {
+            val serviceItem = sampleServiceItem(id = 2)
+            coEvery { removeTracking.await(true, serviceItem, MANGA_ID) } returns
+                TrackingUpdate.NotRemoved(R.string.mdlist)
+            val controller = createController()
+            advanceUntilIdle()
+
+            controller.removeTracking(alsoRemoveFromTracker = true, service = serviceItem)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) {
+                appSnackbarManager.showSnackbar(
+                    SnackbarState(
+                        messageRes = R.string.could_not_remove_from_,
+                        fieldRes = R.string.mdlist,
+                    ),
+                )
             }
         }
 

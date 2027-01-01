@@ -22,6 +22,7 @@ import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -231,6 +232,52 @@ class MdListTest {
             assertTrue(caught, "Expected MdListStatusUpdateFailed to be thrown")
             coVerify(exactly = 0) { trackRepository.insertTrack(any()) }
             coVerify(exactly = 0) { mangaRepository.updateManga(any()) }
+        }
+
+    @Test
+    fun `given MangaDex unfollows the title when it is removed from MDList then no track is saved`() =
+        runTest {
+            coEvery { mangaDex.updateFollowStatus(any(), any()) } returns true
+            val manga =
+                MangaImpl().apply {
+                    id = 1L
+                    follow_status = FollowStatus.READING
+                }
+            coEvery { mangaRepository.getMangaById(1L) } returns manga
+
+            assertTrue(mdList.canRemoveFromService())
+            assertTrue(mdList.removeFromService(mdListTrack(FollowStatus.READING)))
+
+            coVerify { mangaDex.updateFollowStatus(MANGA_UUID, FollowStatus.UNFOLLOWED) }
+            assertEquals(FollowStatus.UNFOLLOWED, manga.follow_status)
+            coVerify { mangaRepository.updateManga(manga) }
+            coVerify(exactly = 0) { trackRepository.insertTrack(any()) }
+        }
+
+    @Test
+    fun `given MangaDex refuses the unfollow when a title is removed from MDList then it throws`() =
+        runTest {
+            coEvery { mangaDex.updateFollowStatus(any(), any()) } returns false
+
+            var caught = false
+            try {
+                mdList.removeFromService(mdListTrack(FollowStatus.READING))
+            } catch (_: MdListStatusUpdateFailed) {
+                caught = true
+            }
+
+            assertTrue(caught, "Expected MdListStatusUpdateFailed to be thrown")
+            coVerify(exactly = 0) { mangaRepository.updateManga(any()) }
+        }
+
+    @Test
+    fun `given a v3 id when a title is removed from MDList then it counts as not removed`() =
+        runTest {
+            val track = mdListTrack(FollowStatus.READING).apply { tracking_url = V3_TRACKING_URL }
+
+            assertFalse(mdList.removeFromService(track))
+
+            coVerify(exactly = 0) { mangaDex.updateFollowStatus(any(), any()) }
         }
 
     @Test
