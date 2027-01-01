@@ -435,6 +435,167 @@ class DownloadCacheTest {
             cache.scope.cancel()
         }
 
+    @Test
+    fun `a download that finishes during a scan stays in the cache`() =
+        runTest(testDispatcher) {
+            mockDownloadsDir(mangaDirWithFiles("Ch. 1 - $FINISHED_UUID.cbz"))
+
+            val cache = scanWithChange { addChapter("Ch. 2 - $UNFINISHED_UUID", renamedManga) }
+
+            assertEquals(2, cache.getDownloadCount(renamedManga))
+            cache.scope.cancel()
+        }
+
+    @Test
+    fun `a chapter deleted during a scan does not come back`() =
+        runTest(testDispatcher) {
+            val deleted = chapter(FINISHED_UUID)
+            mockDownloadsDir(
+                mangaDirWithFiles("Ch. 1 - $FINISHED_UUID.cbz", "Ch. 2 - $UNFINISHED_UUID.cbz"),
+            )
+
+            val cache = scanWithChange { removeChapters(listOf(deleted), renamedManga) }
+
+            assertFalse(cache.isChapterDownloaded(deleted, renamedManga, skipCache = false))
+            assertEquals(1, cache.getDownloadCount(renamedManga))
+            cache.scope.cancel()
+        }
+
+    @Test
+    fun `a chapter deleted and downloaded again during a scan stays downloaded`() =
+        runTest(testDispatcher) {
+            val chapter = chapter(UNFINISHED_UUID)
+            mockDownloadsDir(mangaDirWithFiles("Ch. 1 - $FINISHED_UUID.cbz"))
+
+            val cache = scanWithChange {
+                removeChapters(listOf(chapter), renamedManga)
+                addChapter("Ch. 2 - $UNFINISHED_UUID", renamedManga)
+            }
+
+            assertTrue(cache.isChapterDownloaded(chapter, renamedManga, skipCache = false))
+            cache.scope.cancel()
+        }
+
+    @Test
+    fun `a merged chapter renamed during a scan stays downloaded`() =
+        runTest(testDispatcher) {
+            every { provider.getValidChapterDirNames(any()) } answers
+                {
+                    listOf("Toonily_${firstArg<Chapter>().name}")
+                }
+            val chapter =
+                Chapter.create().apply {
+                    name = "Ch. 1"
+                    scanlator = "Toonily"
+                    url = "/chapter-1"
+                }
+            mockDownloadsDir(mangaDirWithFiles("Toonily_Ch. 1.cbz"))
+
+            val cache = scanWithChange {
+                // DownloadManager.renameChapter, and then the sync gives the row its new name
+                removeChapters(listOf(chapter), renamedManga)
+                addChapter("Toonily_Ch. 1 - Coffee.cbz", renamedManga)
+                chapter.name = "Ch. 1 - Coffee"
+            }
+
+            assertTrue(cache.isChapterDownloaded(chapter, renamedManga, skipCache = false))
+            assertEquals(1, cache.getDownloadCount(renamedManga))
+            cache.scope.cancel()
+        }
+
+    @Test
+    fun `a manga deleted during a scan does not come back`() =
+        runTest(testDispatcher) {
+            mockDownloadsDir(mangaDirWithFiles("Ch. 1 - $FINISHED_UUID.cbz"))
+
+            val cache = scanWithChange { removeManga(renamedManga) }
+
+            assertEquals(0, cache.getDownloadCount(renamedManga))
+            cache.scope.cancel()
+        }
+
+    @Test
+    fun `a folder read again during a scan keeps its new files`() =
+        runTest(testDispatcher) {
+            mockDownloadsDir(mangaDirWithFiles("Ch. 1 - $FINISHED_UUID.cbz"))
+            every { provider.findMangaDir(renamedManga) } returns
+                mangaDirWithFiles("Ch. 1 - $FINISHED_UUID.cbz", "Ch. 2 - $UNFINISHED_UUID.cbz")
+
+            val cache = scanWithChange { updateManga(renamedManga) }
+
+            assertEquals(2, cache.getDownloadCount(renamedManga))
+            cache.scope.cancel()
+        }
+
+    @Test
+    fun `a scan removes the files of a manga whose folder is gone`() =
+        runTest(testDispatcher) {
+            mockDownloadsDir(mangaDirWithFiles("Ch. 1 - $FINISHED_UUID.cbz"))
+            val cache = scanWithChange {}
+            assertEquals(1, cache.getDownloadCount(renamedManga))
+            mockDownloadsDir(mockk(relaxed = true))
+
+            cache.renewCache()
+
+            assertEquals(0, cache.getDownloadCount(renamedManga))
+            cache.scope.cancel()
+        }
+
+    @Test
+    fun `a download that finishes during a reindex stays when a renew ran at its start`() =
+        runTest(testDispatcher) {
+            val renewStarted = CompletableDeferred<Unit>()
+            val releaseRenew = CompletableDeferred<Unit>()
+            titleChangesAfterFirstRead(releaseRenew, renewStarted)
+            mockDownloadsDir(mangaDirWithFiles("Ch. 1 - $FINISHED_UUID.cbz"))
+
+            val cache = DownloadCache(provider, sourceManager, storageManager)
+            val scansDone = Channel<Unit>(Channel.UNLIMITED)
+            val changesJob =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    cache.changes.collect { scansDone.trySend(Unit) }
+                }
+            awaitReal { renewStarted.await() }
+
+            launch(UnconfinedTestDispatcher(testScheduler)) {
+                cache.renewCache { progress, _, _ ->
+                    if (progress == 1) cache.addChapter("Ch. 2 - $UNFINISHED_UUID", renamedManga)
+                }
+            }
+            releaseRenew.complete(Unit)
+
+            assertNotNull(awaitReal { repeat(2) { scansDone.receive() } }, "A scan did not end")
+            assertEquals(2, cache.getDownloadCount(renamedManga))
+
+            changesJob.cancel()
+            cache.scope.cancel()
+        }
+
+    @Test
+    fun `removeChapters removes the file of a chapter renamed after the download`() {
+        every { provider.findMangaDir(renamedManga) } returns
+            mangaDirWithFiles("Old name - $FINISHED_UUID.cbz")
+        val cache = DownloadCache(provider, sourceManager, storageManager)
+        cache.updateManga(renamedManga)
+
+        cache.removeChapters(listOf(chapter(FINISHED_UUID)), renamedManga)
+
+        assertEquals(0, cache.getDownloadCount(renamedManga))
+        cache.scope.cancel()
+    }
+
+    /**
+     * Returns a cache after a scan. The [change] comes when the scan has read the folder of the
+     * manga and has not ended.
+     */
+    private suspend fun scanWithChange(change: DownloadCache.() -> Unit): DownloadCache {
+        coEvery { mangaRepository.getMangaList() } returns listOf(renamedManga)
+        val cache = DownloadCache(provider, sourceManager, storageManager)
+        cache.cancelRenewJob()
+        cache.renewCache { progress, _, _ -> if (progress == 1) cache.change() }
+        return cache
+    }
+
     /**
      * Makes the first read of the manga rows signal [started], wait for [release] and return the
      * row with its old title. Later reads return [renamedManga], whose title matches the folder of

@@ -139,6 +139,16 @@ class DownloadManagerCleanupTest {
         assertFalse(leftover.exists())
     }
 
+    @Test
+    fun `cleanup deletes the folder of a manga when it deletes the last cbz`() {
+        File(mangaDir, "Ch.2 - $CHAPTER_2_ID.cbz").writeBytes(PAGE)
+        downloadManager.updateDownloadCacheForManga(manga)
+
+        cleanup(chapter(1, CHAPTER_1_ID))
+
+        assertFalse(mangaDir.exists())
+    }
+
     private fun cleanup(vararg chapters: Chapter) {
         downloadManager.cleanupChapters(
             chapters.toList(),

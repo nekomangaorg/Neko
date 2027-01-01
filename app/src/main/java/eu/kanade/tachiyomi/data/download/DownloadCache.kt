@@ -3,7 +3,6 @@ package eu.kanade.tachiyomi.data.download
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
-import eu.kanade.tachiyomi.data.database.models.MergeType
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.model.isMergedChapter
 import eu.kanade.tachiyomi.util.lang.isUUID
@@ -29,6 +28,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.nekomanga.constants.Constants.TMP_DIR_SUFFIX
 import org.nekomanga.data.database.repository.MangaRepository
@@ -52,13 +53,18 @@ class DownloadCache(
     private var lastRenew = 0L
 
     // Optimization: Use ConcurrentHashMap for thread safety between UI reads and IO writes
-    private val mangaFiles: ConcurrentHashMap<Long, MangaFiles> = ConcurrentHashMap()
+    @Volatile private var mangaFiles: ConcurrentHashMap<Long, MangaFiles> = ConcurrentHashMap()
 
     // Optimization: Data class is lighter than Pair<MutableSet, MutableSet>
-    private data class MangaFiles(
-        val files: MutableSet<String>,
-        val mangadexIds: MutableSet<String>,
-    )
+    // The sets do not change, because reads take no lock
+    private data class MangaFiles(val files: Set<String>, val mangadexIds: Set<String>)
+
+    /**
+     * The changes since the start of the scan that runs now, or null when no scan runs. The scan
+     * can have read the folder of a manga before its change, so [useScan] makes the changes again.
+     */
+    private var changesDuringScan: MutableList<(MutableMap<Long, MangaFiles>) -> Unit>? = null
+    private val scanLock = Mutex()
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -115,12 +121,23 @@ class DownloadCache(
         val mangaDir = provider.findMangaDir(manga)
 
         if (mangaDir == null) {
-            mangaFiles.remove(id)
+            changeFiles(id) { emptySet() }
             return
         }
 
-        mangaFiles[id] = readMangaFiles(mangaDir)
+        val fileNames = readMangaFiles(mangaDir).files
+        changeFiles(id) { fileNames }
         _changes.tryEmit(Unit)
+    }
+
+    /** Applies [change] to the names of the downloaded chapters of a manga, without ".cbz". */
+    @Synchronized
+    private fun changeFiles(mangaId: Long, change: (Set<String>) -> Set<String>) {
+        val applyTo = { cache: MutableMap<Long, MangaFiles> ->
+            cache[mangaId] = mangaFilesOf(change(cache[mangaId]?.files.orEmpty()))
+        }
+        applyTo(mangaFiles)
+        changesDuringScan?.add(applyTo)
     }
 
     /**
@@ -133,13 +150,14 @@ class DownloadCache(
                 file.name?.takeUnless { it.endsWith(TMP_DIR_SUFFIX) }?.substringBeforeLast(".cbz")
             }
 
-        val mangadexIds =
-            fileNames.mapNotNullTo(mutableSetOf()) {
-                it.takeLast(36).takeIf { uuid -> uuid.isUUID() }
-            }
-
-        return MangaFiles(fileNames, mangadexIds)
+        return mangaFilesOf(fileNames)
     }
+
+    private fun mangaFilesOf(fileNames: Set<String>): MangaFiles =
+        MangaFiles(fileNames, fileNames.mapNotNullTo(mutableSetOf()) { mangadexIdOf(it) })
+
+    private fun mangadexIdOf(fileName: String): String? =
+        fileName.takeLast(36).takeIf { uuid -> uuid.isUUID() }
 
     fun getDownloadCount(manga: Manga): Int {
         checkRenew()
@@ -219,6 +237,31 @@ class DownloadCache(
     ) {
         TimberKt.d { "Renewing cache" }
 
+        // A reindex can start while a renew runs
+        scanLock.withLock {
+            synchronized(this) { changesDuringScan = mutableListOf() }
+            try {
+                scanDownloads(onProgress)?.let { useScan(it) }
+            } finally {
+                synchronized(this) { changesDuringScan = null }
+            }
+        }
+    }
+
+    /** Puts the result of a scan in the cache, with the changes that came while the scan ran. */
+    @Synchronized
+    private fun useScan(scannedFiles: ConcurrentHashMap<Long, MangaFiles>) {
+        changesDuringScan?.forEach { applyTo -> applyTo(scannedFiles) }
+        mangaFiles = scannedFiles
+
+        lastRenew = System.currentTimeMillis()
+        _changes.tryEmit(Unit)
+    }
+
+    /** Reads the download folders of all manga. Returns null when there is no downloads folder. */
+    private suspend fun scanDownloads(
+        onProgress: ((progress: Int, total: Int, currentTitle: String?) -> Unit)?,
+    ): ConcurrentHashMap<Long, MangaFiles>? {
         // Map Source ID to the directory on disk
         val sourceDir =
             storageManager.getDownloadsDirectory()?.listFiles()?.find {
@@ -226,7 +269,7 @@ class DownloadCache(
             }
         if (sourceDir == null) {
             onProgress?.invoke(0, 0, null)
-            return
+            return null
         }
 
         val mangaRepository: MangaRepository = Injekt.get()
@@ -264,11 +307,7 @@ class DownloadCache(
                             val dirFiles = readMangaFiles(mangaDir)
                             mangaList.forEach { manga ->
                                 val id = manga.id ?: return@forEach
-                                newMangaFiles[id] =
-                                    MangaFiles(
-                                        dirFiles.files.toMutableSet(),
-                                        dirFiles.mangadexIds.toMutableSet(),
-                                    )
+                                newMangaFiles[id] = dirFiles
                             }
                         } finally {
                             val current = progressCounter.incrementAndGet()
@@ -278,59 +317,41 @@ class DownloadCache(
                 }
                 .awaitAll()
         }
-        mangaFiles.clear()
-        mangaFiles.putAll(newMangaFiles)
-
-        lastRenew = System.currentTimeMillis()
-        _changes.tryEmit(Unit)
+        return newMangaFiles
     }
 
-    @Synchronized
     fun addChapter(chapterDirName: String, manga: Manga) {
         val id = manga.id ?: return
         val cleanName = chapterDirName.substringBeforeLast(".cbz")
-        val mangadexId = cleanName.substringAfterLast("- ")
 
-        // Utilize computeIfAbsent for atomic initialization if needed,
-        // though we are in a Synchronized block so standard get/put is fine.
-        val entry = mangaFiles.getOrPut(id) { MangaFiles(mutableSetOf(), mutableSetOf()) }
-        entry.files.add(cleanName)
-        if (!MergeType.containsMergeSourceName(chapterDirName)) {
-            entry.mangadexIds.add(mangadexId)
-        }
+        changeFiles(id) { fileNames -> fileNames + cleanName }
     }
 
-    @Synchronized
     fun removeChapters(chapters: List<Chapter>, manga: Manga) {
         val id = manga.id ?: return
-        val cache = mangaFiles[id] ?: return
+        // A rename changes the chapter after this call, so the names are not read in the change
+        val validNames = chapters.flatMapTo(mutableSetOf()) { provider.getValidChapterDirNames(it) }
+        val mangadexIds =
+            chapters
+                .filterNot { it.isMergedChapter() }
+                .mapTo(mutableSetOf()) { it.mangadex_chapter_id }
 
-        for (chapter in chapters) {
-            if (!chapter.isMergedChapter()) {
-                cache.mangadexIds.remove(chapter.mangadex_chapter_id)
+        // The file of a chapter with a new name can have the old one
+        changeFiles(id) { fileNames ->
+            fileNames.filterNotTo(mutableSetOf()) {
+                it in validNames || mangadexIdOf(it) in mangadexIds
             }
-
-            val validNames = provider.getValidChapterDirNames(chapter)
-            validNames.forEach { cache.files.remove(it) }
         }
     }
 
-    @Synchronized
     fun removeFolders(folders: List<String>, manga: Manga) {
         val id = manga.id ?: return
-        val cache = mangaFiles[id] ?: return
+        val cleanNames = folders.mapTo(mutableSetOf()) { it.substringBeforeLast(".cbz") }
 
-        for (folder in folders) {
-            cache.files.remove(folder)
-            if (!MergeType.containsMergeSourceName(folder)) {
-                val mangadexId = folder.substringAfterLast("- ")
-                cache.mangadexIds.remove(mangadexId)
-            }
-        }
+        changeFiles(id) { fileNames -> fileNames - cleanNames }
     }
 
-    @Synchronized
     fun removeManga(manga: Manga) {
-        manga.id?.let { mangaFiles.remove(it) }
+        manga.id?.let { id -> changeFiles(id) { emptySet() } }
     }
 }
