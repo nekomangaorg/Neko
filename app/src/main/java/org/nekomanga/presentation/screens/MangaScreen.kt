@@ -434,19 +434,22 @@ private fun MangaScreenContent(
             onDismissRequest = { scope.launch { currentBottomSheet = null } },
             sheetState = sheetState,
             content = {
-                DetailsBottomSheet(
-                    currentScreen = currentBottomSheet!!,
-                    themeColorState = themeColorState,
-                    mangaDetailScreenState = screenState,
-                    addNewCategory = categoryActions.addNew,
-                    dateFormat = dateFormat,
-                    trackActions = trackActions,
-                    coverActions = coverActions,
-                    mergeActions = mergeActions,
-                    chapterFilterActions = chapterFilterActions,
-                    openInWebView = { url, title -> openWebView(url, title) },
-                    onNavigate = { newSheet -> scope.launch { currentBottomSheet = newSheet } },
-                )
+                Box {
+                    DetailsBottomSheet(
+                        currentScreen = currentBottomSheet!!,
+                        themeColorState = themeColorState,
+                        mangaDetailScreenState = screenState,
+                        addNewCategory = categoryActions.addNew,
+                        dateFormat = dateFormat,
+                        trackActions = trackActions,
+                        coverActions = coverActions,
+                        mergeActions = mergeActions,
+                        chapterFilterActions = chapterFilterActions,
+                        openInWebView = { url, title -> openWebView(url, title) },
+                        onNavigate = { newSheet -> scope.launch { currentBottomSheet = newSheet } },
+                    )
+                    Box(modifier = Modifier.align(Alignment.BottomCenter)) { snackbarHost() }
+                }
             },
         )
     }
@@ -508,7 +511,8 @@ private fun MangaScreenContent(
     ChildScreenScaffold(
         refreshState = refreshState,
         scrollBehavior = scrollBehavior,
-        snackbarHost = snackbarHost,
+        // An open sheet covers the bottom of the page, so the sheet shows the messages.
+        snackbarHost = { if (currentBottomSheet == null) snackbarHost() },
         topBar = {
             MangaScreenTopBar(
                 screenState = screenState,
