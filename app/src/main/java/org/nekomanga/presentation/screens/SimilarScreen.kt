@@ -58,8 +58,8 @@ import org.nekomanga.presentation.theme.Size
  * SimilarScreen displays manga recommendations similar to a given manga.
  *
  * This screen-level Composable is responsive to [WindowSizeClass]. On expanded screens
- * (tablets/foldables), the layout limits the maximum width of the recommendations list/grid to
- * 800.dp and centers it, preventing content from stretching uncomfortably wide.
+ * (tablets/foldables), the recommendations list is at most 800.dp wide and centered, so that its
+ * rows do not stretch uncomfortably wide. The cover grid uses the full width.
  *
  * @param viewModel The ViewModel orchestrating the state of similar manga recommendations.
  * @param windowSizeClass The screen's window size class constraints used to determine adaptive
@@ -197,7 +197,10 @@ private fun SimilarWrapper(
             contentAlignment = Alignment.TopCenter,
         ) {
             SimilarContent(
-                modifier = if (isTablet) Modifier.widthIn(max = 800.dp) else Modifier.fillMaxSize(),
+                modifier =
+                    if (isTablet && similarScreenState.isList)
+                        Modifier.widthIn(max = 800.dp).fillMaxSize()
+                    else Modifier.fillMaxSize(),
                 contentPadding = contentPadding,
                 similarScreenState = similarScreenState,
                 onRefresh = onRefresh,

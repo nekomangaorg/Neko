@@ -66,8 +66,8 @@ import org.nekomanga.presentation.theme.Size
  * DisplayScreen displays search results, listings, or other manga lists.
  *
  * This screen-level Composable is responsive to [WindowSizeClass]. On expanded screens
- * (tablets/foldables), the layout limits the maximum width of the content to 800.dp and centers it,
- * preventing text, lists, and grids from stretching uncomfortably wide.
+ * (tablets/foldables), a list is at most 800.dp wide and centered, so that its rows do not stretch
+ * uncomfortably wide. A cover grid uses the full width.
  *
  * @param viewModel The ViewModel orchestrating the display screen state.
  * @param windowSizeClass The screen's window size class constraints used to determine adaptive
@@ -224,7 +224,8 @@ private fun DisplayWrapper(
             contentAlignment = Alignment.TopCenter,
         ) {
             val contentModifier =
-                if (isTablet) Modifier.widthIn(max = 800.dp) else Modifier.fillMaxSize()
+                if (isTablet && displayScreenState.showsRows) Modifier.widthIn(max = 800.dp)
+                else Modifier.fillMaxSize()
             Box(modifier = contentModifier) {
                 if (displayScreenState.initialLoading) {
                     Box(modifier = Modifier.fillMaxSize()) {
