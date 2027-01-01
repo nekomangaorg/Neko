@@ -76,6 +76,12 @@ suspend fun syncChaptersWithSource(
         dbChapter
     }
 
+    // Read from the disk, because the download cache is empty until its first scan after the start
+    // of the app ends.
+    val downloads by lazy { downloadManager.getAllDownloads(manga).associateBy { it.name } }
+    fun isDownloaded(chapter: Chapter) =
+        downloadManager.downloadedChapterName(chapter).any { it in downloads }
+
     val localChapterLookupEnabled = libraryPreferences.enableLocalChapters().get()
     var finalRawSourceChapters = rawSourceChapters
 
@@ -84,17 +90,14 @@ suspend fun syncChaptersWithSource(
 
         TimberKt.d { "local chapter enabled, checking for orphans" }
 
-        val allDownloadsMap =
-            downloadManager.getAllDownloads(manga).associateBy { it.name }.toMutableMap()
+        val allDownloadsMap = downloads.toMutableMap()
 
         if (allDownloadsMap.isNotEmpty()) {
             dbChapters.forEach { dbChapter ->
                 if (allDownloadsMap.isNotEmpty()) {
                     if (
-                        (!dbChapter.isLocalSource() &&
-                            downloadManager.isChapterDownloaded(dbChapter, manga)) ||
-                            (dbChapter.isLocalSource() &&
-                                downloadManager.isChapterDownloaded(dbChapter, manga, true))
+                        !dbChapter.isLocalSource() ||
+                            downloadManager.isChapterDownloaded(dbChapter, manga, true)
                     ) { // Don't re-add the chapter if it's already in the db
                         val validName =
                             downloadManager.downloadedChapterName(dbChapter).firstOrNull {
@@ -103,7 +106,7 @@ suspend fun syncChaptersWithSource(
                         if (validName != null) {
                             allDownloadsMap.remove(validName)
                         }
-                    } else if (dbChapter.isLocalSource()) { // means its not downloaded currently
+                    } else { // means its not downloaded currently
                         chapterRepository.deleteChapter(dbChapter)
                     }
                 }
@@ -175,9 +178,7 @@ suspend fun syncChaptersWithSource(
             } else {
                 val localSourceChapters =
                     dbChapters
-                        .filter {
-                            it.isLocalSource() && downloadManager.isChapterDownloaded(it, manga)
-                        }
+                        .filter { it.isLocalSource() && isDownloaded(it) }
                         .sortedWith(
                             compareByDescending<Chapter> { getChapterNum(it) == null }
                                 .thenByDescending { getChapterNum(it) },
@@ -278,10 +279,12 @@ suspend fun syncChaptersWithSource(
             if (
                 shouldUpdateDbChapter(dbChapter, sourceChapter) || (!dbChapter.read && isMergedRead)
             ) {
-                if (
-                    dbChapter.name != sourceChapter.name &&
-                        downloadManager.isChapterDownloaded(dbChapter, manga)
-                ) {
+                // The file name of a merged chapter has the scanlator too.
+                val isRenamed =
+                    dbChapter.name != sourceChapter.name ||
+                        (dbChapter.isMergedChapter() &&
+                            dbChapter.scanlator != sourceChapter.scanlator)
+                if (isRenamed && isDownloaded(dbChapter)) {
                     downloadManager.renameChapter(manga, dbChapter, sourceChapter)
                 }
                 dbChapter.scanlator = sourceChapter.scanlator
