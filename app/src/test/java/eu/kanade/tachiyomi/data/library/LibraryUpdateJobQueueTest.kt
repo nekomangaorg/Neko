@@ -8,11 +8,14 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.google.common.util.concurrent.ListenableFuture
 import eu.kanade.tachiyomi.data.database.models.Category
 import eu.kanade.tachiyomi.data.database.models.LibraryManga
 import eu.kanade.tachiyomi.data.database.models.Manga
+import eu.kanade.tachiyomi.data.database.models.MergeMangaImpl
+import eu.kanade.tachiyomi.data.database.models.MergeType
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.data.track.TrackManager
@@ -22,6 +25,7 @@ import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.MangaDex
 import eu.kanade.tachiyomi.source.online.MangaDexLoginHelper
+import eu.kanade.tachiyomi.source.online.merged.projectsuki.ProjectSuki
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
 import eu.kanade.tachiyomi.util.system.tryToSetForeground
 import io.mockk.coEvery
@@ -37,9 +41,13 @@ import io.mockk.slot
 import io.mockk.unmockkAll
 import io.mockk.verify
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.withTimeout
@@ -52,10 +60,12 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.RegisterExtension
 import org.nekomanga.data.database.repository.CategoryRepository
+import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.MergeMangaRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.library.LibraryPreferences
+import org.nekomanga.domain.network.ResultError
 import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.testing.InjektResetExtension
 import org.nekomanga.testing.MainDispatcherExtension
@@ -86,7 +96,9 @@ class LibraryUpdateJobQueueTest {
 
     private val mangaRepository = mockk<MangaRepository>(relaxed = true)
     private val trackRepository = mockk<TrackRepository>(relaxed = true)
+    private val mergeMangaRepository = mockk<MergeMangaRepository>()
     private val mangaDex = mockk<MangaDex>()
+    private val sourceManager = mockk<SourceManager>()
     private val libraryPreferences = mockk<LibraryPreferences>(relaxed = true)
     private val gate = LibraryRepairGate(context, showToast = {})
 
@@ -135,6 +147,8 @@ class LibraryUpdateJobQueueTest {
     private fun stubRepositoriesAndSource() {
         coEvery { trackRepository.getAllTracks() } returns emptyList()
         coEvery { trackRepository.getTracksForManga(any()) } returns emptyList()
+        coEvery { mergeMangaRepository.getMergeMangaList(any<Long>()) } returns emptyList()
+        every { sourceManager.mangaDex } returns mangaDex
         coEvery { mangaDex.fetchMangaAndChapterDetails(any(), any()) } returns
             Ok(
                 MangaDetailChapterInformation(
@@ -169,14 +183,6 @@ class LibraryUpdateJobQueueTest {
             mockk<PreferencesHelper>(relaxed = true) {
                 every { downloadNewChapters().get() } returns false
             }
-        val sourceManager =
-            mockk<SourceManager> {
-                every { mangaDex } returns this@LibraryUpdateJobQueueTest.mangaDex
-            }
-        val mergeMangaRepository =
-            mockk<MergeMangaRepository> {
-                coEvery { getMergeMangaList(any<Long>()) } returns emptyList()
-            }
         val trackManager = mockk<TrackManager>(relaxed = true)
 
         Injekt.addSingleton(mangaRepository)
@@ -188,6 +194,7 @@ class LibraryUpdateJobQueueTest {
         Injekt.addSingleton(mergeMangaRepository)
         Injekt.addSingleton(trackManager)
         Injekt.addSingleton(mockk<CategoryRepository>(relaxed = true))
+        Injekt.addSingleton(mockk<ChapterRepository>())
         Injekt.addSingleton(mockk<MangaUseCases>(relaxed = true))
         Injekt.addSingleton(mockk<MangaDexLoginHelper>(relaxed = true))
         Injekt.addSingleton(ShouldUpdateMangaUseCase(trackManager))
@@ -316,6 +323,43 @@ class LibraryUpdateJobQueueTest {
 
             assertEquals(ListenableWorker.Result.success(), result)
             coVerify(exactly = 0) { mangaRepository.updateManga(any()) }
+        }
+
+    @Test
+    fun `a cancelled update does not report the title it was loading as failed`() =
+        runBlocking<Unit> {
+            // Given
+            val row = libraryRow(2)
+            coEvery { mangaRepository.getLibraryList() } returns listOf(row)
+            coEvery { mergeMangaRepository.getMergeMangaList(any<Long>()) } returns
+                listOf(MergeMangaImpl(mangaId = 2, url = "/1", mergeType = MergeType.ProjectSuki))
+            val projectSuki = mockk<ProjectSuki>()
+            every { sourceManager.projectSuki } returns projectSuki
+            val loading = CompletableDeferred<Unit>()
+            coEvery { projectSuki.fetchChapters(any()) } coAnswers
+                {
+                    // Project Suki reports its own cancellation as an error
+                    try {
+                        loading.complete(Unit)
+                        awaitCancellation()
+                    } catch (e: CancellationException) {
+                        Err(ResultError.Generic(e.message.orEmpty()))
+                    }
+                }
+            every { Notifications.isNotificationChannelEnabled(any(), any()) } returns true
+            every {
+                anyConstructed<LibraryUpdateNotifier>().showUpdateErrorNotification(any(), any())
+            } just runs
+
+            // When
+            val update = launch(Dispatchers.IO) { LibraryUpdateJob(context, workerParams).doWork() }
+            withTimeout(WAIT_MILLIS) { loading.await() }
+            withTimeout(WAIT_MILLIS) { update.cancelAndJoin() }
+
+            // Then
+            verify(exactly = 0) {
+                anyConstructed<LibraryUpdateNotifier>().showUpdateErrorNotification(any(), any())
+            }
         }
 
     @Test

@@ -11,6 +11,8 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.isMergedChapterOfType
 import eu.kanade.tachiyomi.util.lang.toDisplayMessage
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import okhttp3.Response
 import org.nekomanga.R
 import org.nekomanga.data.database.repository.ChapterRepository
@@ -59,6 +61,10 @@ suspend fun ReducedHttpSource.fetchMergedChapters(
         if (e is CancellationException) throw e
         TimberKt.e(e) { "Failed to fetch chapters for merged source: $name" }
         Err(ResultError.Generic(e.toDisplayMessage()))
+    }
+    .also {
+        // A source can report its own cancellation as an error
+        currentCoroutineContext().ensureActive()
     }
     .andThen { chapters ->
         val wouldDeleteStoredChapters =
