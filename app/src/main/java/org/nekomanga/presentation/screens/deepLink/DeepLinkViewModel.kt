@@ -35,17 +35,19 @@ import org.nekomanga.presentation.screens.deepLink.DeepLinkState.Success
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class DeepLinkViewModel() : ViewModel() {
-
-    private val mangaMappings: MangaMappings = Injekt.get()
-    private val mangaDex: MangaDex = Injekt.get<SourceManager>().mangaDex
-    private val mangaRepository: MangaRepository = Injekt.get()
+class DeepLinkViewModel
+@JvmOverloads
+constructor(
+    private val mangaMappings: MangaMappings = Injekt.get(),
+    private val mangaDex: MangaDex = Injekt.get<SourceManager>().mangaDex,
+    private val mangaRepository: MangaRepository = Injekt.get(),
+) : ViewModel() {
 
     private val _deepLinkState = MutableStateFlow<DeepLinkState>(DeepLinkState.Loading)
     val deepLinkState = _deepLinkState.asStateFlow()
 
     fun handleDeepLink(host: String, path: String, id: String) {
-        TimberKt.d { "CESCO parseUri: $host, $path, $id" }
+        TimberKt.d { "parseUri: $host, $path, $id" }
 
         viewModelScope.launch {
             parseUri(host, path, id)
@@ -78,8 +80,10 @@ class DeepLinkViewModel() : ViewModel() {
 
     suspend fun getDeepLinkManga(uuid: String): Result<DisplayManga, ResultError> {
         return mangaDex.searchForManga(uuid).andThen { mangaListPage ->
-            val displayManga =
-                mangaListPage.sourceManga.first().toDisplayManga(mangaRepository, mangaDex.id)
+            val sourceManga =
+                mangaListPage.sourceManga.firstOrNull()
+                    ?: return@andThen Err(ResultError.Generic("Manga not found"))
+            val displayManga = sourceManga.toDisplayManga(mangaRepository, mangaDex.id)
             Ok(displayManga)
         }
     }
@@ -119,7 +123,9 @@ class DeepLinkViewModel() : ViewModel() {
 
             // Combine the Base36 logic
             host.contains("mangaupdates", true) -> {
-                val convertedId = BigInteger(id, 36).toString()
+                val convertedId =
+                    runCatching { BigInteger(id, 36).toString() }.getOrNull()
+                        ?: return Err(ResultError.Generic("Invalid MangaUpdates ID: $id"))
                 resolveMapping(convertedId, "mu_new", "MangaUpdates")
             }
             host.contains("mangabaka", true) -> resolveMapping(id, "mb", "MangaBaka")

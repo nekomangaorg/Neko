@@ -31,24 +31,27 @@ import org.nekomanga.usecases.category.CategoryUseCases
 import org.nekomanga.usecases.manga.MangaUseCases
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import uy.kohesive.injekt.injectLazy
 
-class SimilarViewModel(val mangaUUID: String) : ViewModel() {
+class SimilarViewModel
+@Suppress("LongParameterList")
+constructor(
+    val mangaUUID: String,
+    private val repo: SimilarMangaRepository = Injekt.get(),
+    private val categoryUseCases: CategoryUseCases = Injekt.get(),
+    private val mangaRepository: MangaRepository = Injekt.get(),
+    private val preferences: PreferencesHelper = Injekt.get(),
+    private val libraryPreferences: LibraryPreferences = Injekt.get(),
+    private val mangaDetailsPreferences: MangaDetailsPreferences = Injekt.get(),
+    private val securityPreferences: SecurityPreferences = Injekt.get(),
+    private val mangaUseCases: MangaUseCases = Injekt.get(),
+) : ViewModel() {
 
     class Factory(private val mangaUUID: String) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return SimilarViewModel(mangaUUID) as T
         }
     }
-
-    private val repo: SimilarMangaRepository = Injekt.get()
-    private val categoryUseCases: CategoryUseCases by injectLazy()
-    private val mangaRepository: MangaRepository = Injekt.get()
-    private val preferences: PreferencesHelper = Injekt.get()
-    private val libraryPreferences: LibraryPreferences = Injekt.get()
-    private val mangaDetailsPreferences: MangaDetailsPreferences = Injekt.get()
-    private val securityPreferences: SecurityPreferences = Injekt.get()
-    private val mangaUseCases: MangaUseCases by injectLazy()
 
     private val _similarScreenState =
         MutableStateFlow(

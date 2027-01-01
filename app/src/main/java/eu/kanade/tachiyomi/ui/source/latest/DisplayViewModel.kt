@@ -37,28 +37,28 @@ import org.nekomanga.usecases.manga.MangaUseCases
 import org.nekomanga.util.paging.DefaultPaginator
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import uy.kohesive.injekt.injectLazy
 
-class DisplayViewModel(val displayScreenType: DisplayScreenType) : ViewModel() {
+class DisplayViewModel
+@Suppress("LongParameterList")
+constructor(
+    val displayScreenType: DisplayScreenType,
+    private val displayRepository: DisplayRepository = Injekt.get(),
+    private val preferences: PreferencesHelper = Injekt.get(),
+    private val libraryPreferences: LibraryPreferences = Injekt.get(),
+    private val mangaDetailsPreferences: MangaDetailsPreferences = Injekt.get(),
+    private val securityPreferences: SecurityPreferences = Injekt.get(),
+    private val categoryUseCases: CategoryUseCases = Injekt.get(),
+    private val mangaRepository: MangaRepository = Injekt.get(),
+    private val mangaUseCases: MangaUseCases = Injekt.get(),
+) : ViewModel() {
 
     class Factory(private val serializableDisplayScreenType: SerializableDisplayScreenType) :
         ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return DisplayViewModel(serializableDisplayScreenType.toDomain()) as T
         }
     }
-
-    private val displayRepository: DisplayRepository = Injekt.get()
-    private val preferences: PreferencesHelper = Injekt.get()
-    private val libraryPreferences: LibraryPreferences = Injekt.get()
-
-    private val mangaDetailsPreferences: MangaDetailsPreferences = Injekt.get()
-    private val securityPreferences: SecurityPreferences = Injekt.get()
-
-    private val categoryUseCases: CategoryUseCases by injectLazy()
-    private val mangaRepository: MangaRepository = Injekt.get()
-
-    private val mangaUseCases: MangaUseCases by injectLazy()
 
     private val _displayScreenState =
         MutableStateFlow(

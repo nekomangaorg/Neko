@@ -33,7 +33,9 @@ import org.nekomanga.usecases.chapters.ResolveShortcutChapterUseCase
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-class MainActivityViewModel(
+class MainActivityViewModel
+@JvmOverloads
+constructor(
     private val application: Application = Injekt.get(),
     val securityPreferences: SecurityPreferences = Injekt.get(),
     val preferences: PreferencesHelper = Injekt.get(),
@@ -108,6 +110,7 @@ class MainActivityViewModel(
                     version = release.version,
                 )
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 TimberKt.e(e) { "Failed to start update download" }
             }
         }
@@ -144,7 +147,10 @@ class MainActivityViewModel(
             val update = runCatching {
                 updateChecker.checkForUpdate()
             }
-                .getOrElse { error -> AppUpdateResult.CantCheckForUpdate(error.message ?: "Error") }
+                .getOrElse { error ->
+                    if (error is CancellationException) throw error
+                    AppUpdateResult.CantCheckForUpdate(error.message ?: "Error")
+                }
 
             if (update is AppUpdateResult.NewUpdate) {
                 _mainScreenState.update { it.copy(appUpdateResult = update) }
@@ -155,7 +161,10 @@ class MainActivityViewModel(
             val report = runCatching {
                 crashReport.pendingReport()
             }
-                .onFailure { TimberKt.e(it) { "Could not read the crash report" } }
+                .onFailure {
+                    if (it is CancellationException) throw it
+                    TimberKt.e(it) { "Could not read the crash report" }
+                }
                 .getOrNull()
             if (report != null) {
                 _mainScreenState.update { it.copy(pendingCrashReport = report) }
@@ -176,7 +185,7 @@ class MainActivityViewModel(
     }
 
     fun saveExtras() {
-        viewModelScope.launch {
+        viewModelScope.launchIO {
             mangaShortcutManager.updateShortcuts()
             MangaCoverMetadata.savePrefs()
         }

@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.data.updater.AppUpdateResult
 import eu.kanade.tachiyomi.data.updater.Release
 import eu.kanade.tachiyomi.ui.main.AppSnackbarManager
 import eu.kanade.tachiyomi.util.system.launchNonCancellable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,17 +23,19 @@ import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.domain.snackbar.SnackbarState
 import org.nekomanga.logging.TimberKt
 import org.nekomanga.usecases.preferences.GetFormattedBuildTimeUseCase
-import uy.kohesive.injekt.injectLazy
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
-class AboutViewModel : ViewModel() {
-    private val updateChecker by lazy { AppUpdateChecker() }
-    private val preferences: PreferencesHelper by injectLazy()
-    private val application: Application by injectLazy()
-
-    private val securityPreferences: SecurityPreferences by injectLazy()
-    private val getFormattedBuildTimeUseCase: GetFormattedBuildTimeUseCase by injectLazy()
-
-    val appSnackbarManager: AppSnackbarManager by injectLazy()
+class AboutViewModel
+@JvmOverloads
+constructor(
+    private val preferences: PreferencesHelper = Injekt.get(),
+    private val application: Application = Injekt.get(),
+    private val securityPreferences: SecurityPreferences = Injekt.get(),
+    private val getFormattedBuildTimeUseCase: GetFormattedBuildTimeUseCase = Injekt.get(),
+    val appSnackbarManager: AppSnackbarManager = Injekt.get(),
+    private val updateChecker: AppUpdateChecker = AppUpdateChecker(),
+) : ViewModel() {
 
     private val _aboutScreenState =
         MutableStateFlow(
@@ -69,7 +72,10 @@ class AboutViewModel : ViewModel() {
             val update = runCatching {
                 updateChecker.checkForUpdate(isUserPrompt = true)
             }
-                .getOrElse { error -> AppUpdateResult.CantCheckForUpdate(error.message ?: "Error") }
+                .getOrElse { error ->
+                    if (error is CancellationException) throw error
+                    AppUpdateResult.CantCheckForUpdate(error.message ?: "Error")
+                }
             when (update) {
                 is AppUpdateResult.CantCheckForUpdate -> {
                     appSnackbarManager.showSnackbar(SnackbarState(message = update.reason))
@@ -105,6 +111,7 @@ class AboutViewModel : ViewModel() {
                     version = release.version,
                 )
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 TimberKt.e(e) { "Failed to start update download" }
             }
         }
