@@ -8,96 +8,35 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.nekomanga.constants.Constants
 
+/** A series that the search page shows. */
 @Serializable
-class WafChallengeResponse(
-    @SerialName("captcha_id") val captchaId: String,
-    @SerialName("image_base64") val imageBase64: String,
-    @SerialName("thumb_base64") val thumbBase64: String,
-)
-
-@Serializable
-class WafVerifyRequest(
-    @SerialName("captcha_id") val captchaId: String,
-    val angle: Int,
-)
-
-@Serializable class WafVerifyResponse(val success: Boolean)
-
-@Serializable
-class Manga(
-    @SerialName("hid") private val hashId: String,
-    private val title: String,
-    private val poster: Poster? = null,
-    private val url: String? = null,
+class SearchResult(
+    @SerialName("url") private val url: String,
+    @SerialName("title") private val title: String,
+    @SerialName("cover") private val cover: String,
 ) {
-    @Serializable
-    class Poster(
-        private val small: String? = null,
-        private val medium: String? = null,
-        private val large: String? = null,
-    ) {
-        fun from(quality: String? = "large") =
-            when (quality) {
-                "large" -> large ?: medium ?: small ?: ""
-                "small" -> small ?: medium ?: large ?: ""
-                else -> medium ?: large ?: small ?: ""
-            }
-    }
-
     fun toSManga() =
         SManga.create().apply {
-            url = this@Manga.url?.substringAfter("/title") ?: "/$hashId"
-            title = this@Manga.title
-            thumbnail_url = this@Manga.poster?.from("large")
+            url = this@SearchResult.url.substringAfter("/title")
+            title = this@SearchResult.title
+            thumbnail_url = this@SearchResult.cover
         }
 }
 
+/** The chapters that the script read. [complete] is false if it did not reach the last page. */
 @Serializable
-class Meta(
-    val page: Int = 1,
-    private val lastPage: Int = 1,
-    @SerialName("last_page") private val lastPageOld: Int = 1,
-    val hasNext: Boolean = false,
-) {
-    val actualLastPage: Int
-        get() = maxOf(lastPage, lastPageOld)
-}
-
-@Serializable
-class Pagination(
-    val page: Int = 1,
-    private val lastPage: Int = 1,
-    @SerialName("last_page") private val lastPageOld: Int = 1,
-) {
-    val actualLastPage: Int
-        get() = maxOf(lastPage, lastPageOld)
-}
-
-@Serializable class SearchResponse(val result: Items<Manga>? = null)
-
-@Serializable
-class Items<T>(
-    val items: List<T> = emptyList(),
-    val meta: Meta? = null,
-    private val pagination: Pagination? = null,
-) {
-    fun hasNextPage(): Boolean =
-        when {
-            meta != null -> meta.page < meta.actualLastPage
-            pagination != null -> pagination.page < pagination.actualLastPage
-            else -> false
-        }
-}
+class CapturedChapters(
+    @SerialName("items") val items: List<Chapter> = emptyList(),
+    @SerialName("complete") val complete: Boolean = false,
+)
 
 @Serializable
 class Chapter(
-    private val id: Int,
-    val group: Group? = null,
-    val url: String = "",
-    val number: Double,
-    private val name: String = "",
-    val createdAtFormatted: String = "",
-    val isOfficial: Boolean = false,
+    @SerialName("url") private val url: String,
+    @SerialName("number") private val number: Double,
+    @SerialName("name") private val name: String = "",
+    @SerialName("createdAtFormatted") private val createdAtFormatted: String = "",
+    @SerialName("group") private val group: String = "",
 ) {
     val createdAt: Long
         get() {
@@ -136,16 +75,9 @@ class Chapter(
             return calendar.timeInMillis
         }
 
-    fun toSChapter(mangaSlug: String) =
+    fun toSChapter() =
         SChapter.create().apply {
-            url =
-                this@Chapter.url.indexOf("/title/").let { index ->
-                    if (index != -1) {
-                        this@Chapter.url.substring(index + 1)
-                    } else {
-                        "title/$mangaSlug/$id-chapter-${this@Chapter.number.toString().removeSuffix(".0")}"
-                    }
-                }
+            url = "title/" + this@Chapter.url.substringAfter("/title/")
             val chapterText = "Ch." + this@Chapter.number.toFloat().formatChapterNumber()
             chapter_txt = chapterText
             name = buildString {
@@ -155,21 +87,13 @@ class Chapter(
             date_upload = this@Chapter.createdAt
             chapter_number = this@Chapter.number.toFloat()
 
-            val scanlatorList = mutableListOf(Comix.name)
-            val scanGroup = this@Chapter.group
-            if (scanGroup != null) {
-                if (scanGroup.name == "Official?") {
-                    scanlatorList.add("Official")
-                } else {
-                    scanlatorList.add(scanGroup.name)
+            val scanGroup =
+                when (val group = this@Chapter.group) {
+                    "" -> "Unknown"
+                    "Official?" -> "Official"
+                    else -> group
                 }
-            } else if (this@Chapter.isOfficial) {
-                scanlatorList.add("Official")
-            } else {
-                scanlatorList.add("Unknown")
-            }
-
-            scanlator = scanlatorList.joinToString(Constants.SCANLATOR_SEPARATOR)
+            scanlator = listOf(Comix.name, scanGroup).joinToString(Constants.SCANLATOR_SEPARATOR)
         }
 
     companion object {
@@ -178,27 +102,4 @@ class Chapter(
                 """^(\d+)\s*(s|m|h|d|w|mo|mos|y|yr|yrs|min|mins|sec|secs|hr|hrs|day|days|week|weeks|month|months|year|years)$""",
             )
     }
-}
-
-@Serializable
-class Group(
-    val id: Int? = null,
-    val name: String = "",
-)
-
-@Serializable
-class ChapterResponse(val result: ChapterResult? = null) {
-    @Serializable class ChapterResult(val pages: Pages? = null)
-
-    @Serializable
-    class Pages(
-        val baseUrl: String = "",
-        val items: List<PageDto> = emptyList(),
-    )
-
-    @Serializable
-    class PageDto(
-        val url: String = "",
-        val s: Int = 0,
-    )
 }

@@ -78,6 +78,7 @@
     <string name="chapter_no_longer_available">This chapter is no longer available</string>
     <string name="manga_no_longer_available">This manga is no longer available</string>
     <string name="no_chapters_error">No chapters found</string>
+    <string name="chapter_list_incomplete">Could not load all chapters</string>
     <string name="no_pages_found">No pages found</string>
     <string name="remove_all_downloads">Remove all downloads?</string>
     <string name="remove_all_read_downloads">Remove all read downloads?</string>
