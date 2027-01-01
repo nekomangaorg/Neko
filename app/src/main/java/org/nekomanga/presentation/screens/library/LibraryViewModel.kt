@@ -1,32 +1,27 @@
 package org.nekomanga.presentation.screens.library
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.util.fastAny
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import eu.kanade.tachiyomi.data.cache.CoverCache
-import eu.kanade.tachiyomi.data.database.models.Category
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
-import eu.kanade.tachiyomi.data.database.models.uuid
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.library.LibraryUpdateJob
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.data.track.TrackManager
 import eu.kanade.tachiyomi.data.track.TrackService
-import eu.kanade.tachiyomi.jobs.follows.StatusSyncJob
 import eu.kanade.tachiyomi.util.chapter.ChapterItemFilter
 import eu.kanade.tachiyomi.util.chapter.ChapterItemSort
 import eu.kanade.tachiyomi.util.chapter.isAvailable
 import eu.kanade.tachiyomi.util.manga.toLibraryMangaItem
-import eu.kanade.tachiyomi.util.system.combine
 import eu.kanade.tachiyomi.util.system.launchIO
 import eu.kanade.tachiyomi.util.system.launchNonCancellable
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,51 +31,43 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import org.nekomanga.constants.Constants.SEARCH_DEBOUNCE_MILLIS
-import org.nekomanga.core.preferences.observeAndUpdate
-import org.nekomanga.core.preferences.toggle
-import org.nekomanga.core.security.SecurityPreferences
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.TrackRepository
 import org.nekomanga.domain.category.CategoryItem
-import org.nekomanga.domain.category.toCategoryItem
 import org.nekomanga.domain.chapter.ChapterMarkActions
 import org.nekomanga.domain.chapter.toSimpleChapter
 import org.nekomanga.domain.details.DownloadAction
 import org.nekomanga.domain.details.MangaDetailsPreferences
 import org.nekomanga.domain.library.LibraryDisplayMode
 import org.nekomanga.domain.library.LibraryGroup
-import org.nekomanga.domain.library.LibraryPreferences
 import org.nekomanga.domain.library.LibrarySort
-import org.nekomanga.domain.library.filter.FilterBookmarked
-import org.nekomanga.domain.library.filter.FilterCompleted
-import org.nekomanga.domain.library.filter.FilterDownloaded
-import org.nekomanga.domain.library.filter.FilterMangaType
-import org.nekomanga.domain.library.filter.FilterMerged
-import org.nekomanga.domain.library.filter.FilterMissingChapters
-import org.nekomanga.domain.library.filter.FilterTracked
-import org.nekomanga.domain.library.filter.FilterUnavailable
-import org.nekomanga.domain.library.filter.FilterUnread
 import org.nekomanga.domain.library.filter.LibraryFilterType
-import org.nekomanga.domain.library.filter.LibraryFilters
 import org.nekomanga.domain.manga.DisplayManga
 import org.nekomanga.domain.manga.LibraryMangaItem
-import org.nekomanga.domain.site.MangaDexPreferences
 import org.nekomanga.logging.TimberKt
+import org.nekomanga.presentation.screens.library.controller.LibraryCategoryController
+import org.nekomanga.presentation.screens.library.controller.LibraryCategoryControllerImpl
+import org.nekomanga.presentation.screens.library.controller.LibraryCategoryState
+import org.nekomanga.presentation.screens.library.controller.LibraryPreferencesController
+import org.nekomanga.presentation.screens.library.controller.LibraryPreferencesControllerImpl
+import org.nekomanga.presentation.screens.library.controller.LibraryPreferencesState
+import org.nekomanga.presentation.screens.library.controller.LibrarySearchController
+import org.nekomanga.presentation.screens.library.controller.LibrarySearchControllerImpl
+import org.nekomanga.presentation.screens.library.controller.LibrarySearchState
+import org.nekomanga.presentation.screens.library.controller.LibrarySelectionController
+import org.nekomanga.presentation.screens.library.controller.LibrarySelectionControllerImpl
+import org.nekomanga.presentation.screens.library.controller.LibrarySelectionState
 import org.nekomanga.usecases.category.CategoryUseCases
-import org.nekomanga.usecases.chapters.ChapterUseCases
 import org.nekomanga.usecases.library.FilterLibraryMangaUseCase
 import org.nekomanga.usecases.library.GroupLibraryMangaUseCase
 import org.nekomanga.usecases.library.UpdateLibraryUseCase
@@ -88,38 +75,93 @@ import org.nekomanga.util.system.mapAsync
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
+/** Coordinates library screen state across preferences, category, search, and selection domains. */
 class LibraryViewModel
 @JvmOverloads
-constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get()) : ViewModel() {
-    val libraryPreferences: LibraryPreferences = Injekt.get()
-    val securityPreferences: SecurityPreferences = Injekt.get()
-    val mangadexPreferences: MangaDexPreferences = Injekt.get()
-    val mangaDetailsPreferences: MangaDetailsPreferences = Injekt.get()
-    val preferences: PreferencesHelper = Injekt.get()
-    val coverCache: CoverCache = Injekt.get()
+@Suppress("LongParameterList")
+constructor(
+    private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(),
+    private val mangaDetailsPreferences: MangaDetailsPreferences = Injekt.get(),
+    private val preferences: PreferencesHelper = Injekt.get(),
+    private val chapterRepository: ChapterRepository = Injekt.get(),
+    private val mangaRepository: MangaRepository = Injekt.get(),
+    private val trackRepository: TrackRepository = Injekt.get(),
+    private val trackManager: TrackManager = Injekt.get(),
+    private val downloadManager: DownloadManager = Injekt.get(),
+    private val workManager: WorkManager = Injekt.get(),
+    private val chapterItemFilter: ChapterItemFilter = Injekt.get(),
+    private val filterLibraryManga: FilterLibraryMangaUseCase = Injekt.get(),
+    private val groupLibraryManga: GroupLibraryMangaUseCase = GroupLibraryMangaUseCase(),
+    private val categoryUseCases: CategoryUseCases = Injekt.get(),
+    preferencesController: LibraryPreferencesController? = null,
+    categoryController: LibraryCategoryController? = null,
+    searchController: LibrarySearchController? = null,
+    selectionController: LibrarySelectionController? = null,
+) : ViewModel() {
 
-    val chapterRepository: ChapterRepository = Injekt.get()
-    val mangaRepository: MangaRepository = Injekt.get()
-
-    val trackRepository: TrackRepository = Injekt.get()
-
-    val downloadManager: DownloadManager = Injekt.get()
-    val workManager: WorkManager = Injekt.get()
-    val chapterItemFilter: ChapterItemFilter = Injekt.get()
-    val chapterSort: ChapterItemSort =
+    private val chapterSort =
         ChapterItemSort(chapterItemFilter, preferences, mangaDetailsPreferences)
-    val chapterUseCases: ChapterUseCases = Injekt.get()
-    val filterLibraryManga: FilterLibraryMangaUseCase = Injekt.get()
-    val groupLibraryManga = GroupLibraryMangaUseCase()
-    val categoryUseCases: CategoryUseCases = Injekt.get()
 
-    private val _events = Channel<LibraryScreenEvent>(Channel.BUFFERED)
-    val events: Flow<LibraryScreenEvent> = _events.receiveAsFlow()
+    private val preferencesController: LibraryPreferencesController =
+        preferencesController
+            ?: LibraryPreferencesControllerImpl(
+                scope = viewModelScope,
+                mangaDetailsPreferences = mangaDetailsPreferences,
+                preferences = preferences,
+            )
+
+    private val searchController: LibrarySearchController =
+        searchController ?: LibrarySearchControllerImpl(scope = viewModelScope)
+
+    private val selectionController: LibrarySelectionController =
+        selectionController
+            ?: LibrarySelectionControllerImpl(
+                scope = viewModelScope,
+                mangaDetailsPreferences = mangaDetailsPreferences,
+                preferences = preferences,
+                chapterRepository = chapterRepository,
+                mangaRepository = mangaRepository,
+                downloadManager = downloadManager,
+                workManager = workManager,
+                chapterItemFilter = chapterItemFilter,
+                categoryUseCases = categoryUseCases,
+            )
+
+    private val categoryController: LibraryCategoryController =
+        categoryController
+            ?: LibraryCategoryControllerImpl(
+                scope = viewModelScope,
+                getLibraryItems = { libraryScreenState.value.items },
+                getAllCollapsed = { libraryScreenState.value.allCollapsed },
+                onClearSelectedManga = this.selectionController::clearSelectedManga,
+                categoryUseCases = categoryUseCases,
+                updateLibraryUseCase = updateLibraryUseCase,
+            )
+
+    /** One-shot events emitted by library selection actions. */
+    val events: Flow<LibraryScreenEvent> = this.selectionController.events
+
+    /** Emits collapsed standard category IDs and collapsed dynamic category keys. */
+    val collapsedStateFlow: Flow<Pair<Set<String>, Set<String>>> =
+        this.categoryController.collapsedStateFlow
+
+    private val _coordinatorState =
+        MutableStateFlow(
+            CoordinatorState(
+                pagerIndex = lastPagerIndex ?: 0,
+                scrollPositions = lastScrollPositions ?: emptyMap(),
+            ),
+        )
+
+    private val _downloadRefreshTrigger = MutableStateFlow(0)
+
+    private val _mangaRefreshingState = MutableStateFlow(emptySet<Long>())
 
     private val initialState = run {
         val cachedItems = lastLibraryCategoryItems
+        val prefsState = this.preferencesController.state.value
         LibraryScreenState(
-            items = cachedItems?.toList() ?: listOf(),
+            items = cachedItems?.toList() ?: emptyList(),
             emptyType =
                 if (cachedItems == null) LibraryEmptyType.Loading
                 else if (cachedItems.any { it.libraryItems.isNotEmpty() }) LibraryEmptyType.None
@@ -127,30 +169,26 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
             pagerIndex = lastPagerIndex ?: 0,
             scrollPositions = lastScrollPositions ?: emptyMap(),
             isFirstLoad = cachedItems == null,
-            rawColumnCount = libraryPreferences.gridSize().get(),
-            libraryDisplayMode = libraryPreferences.layout().get(),
-            outlineCovers = libraryPreferences.outlineOnCovers().get(),
-            dynamicCovers = mangaDetailsPreferences.dynamicCovers().get(),
-            showUnreadBadges = libraryPreferences.showUnreadBadge().get(),
-            showDownloadBadges = libraryPreferences.showDownloadBadge().get(),
-            showStartReadingButton = libraryPreferences.showStartReadingButton().get(),
-            horizontalCategories = libraryPreferences.libraryHorizontalCategories().get(),
-            showLibraryButtonBar = libraryPreferences.showLibraryButtonBar().get(),
-            incognitoMode = securityPreferences.incognitoMode().get(),
-            showUnavailableFilter = mangadexPreferences.includeUnavailableChapters().get(),
-            useVividColorHeaders = preferences.useVividColorHeaders().get(),
+            rawColumnCount = prefsState.rawColumnCount,
+            libraryDisplayMode = prefsState.libraryDisplayMode,
+            outlineCovers = prefsState.outlineCovers,
+            dynamicCovers = prefsState.dynamicCovers,
+            showUnreadBadges = prefsState.showUnreadBadges,
+            showDownloadBadges = prefsState.showDownloadBadges,
+            showStartReadingButton = prefsState.showStartReadingButton,
+            horizontalCategories = prefsState.horizontalCategories,
+            showLibraryButtonBar = prefsState.showLibraryButtonBar,
+            incognitoMode = prefsState.incognitoMode,
+            showUnavailableFilter = prefsState.showUnavailableFilter,
+            useVividColorHeaders = prefsState.useVividColorHeaders,
+            libraryFilters = prefsState.libraryFilters,
+            hasActiveFilters = prefsState.hasActiveFilters,
         )
     }
 
-    private val _internalLibraryScreenState = MutableStateFlow(initialState)
-
-    private val _downloadRefreshTrigger = MutableStateFlow(0)
-
-    private val _mangaRefreshingState = MutableStateFlow(emptySet<Long>())
-
     private val loggedServicesFlow: Flow<List<TrackService>> =
         combine(
-                Injekt.get<TrackManager>().services.values.map { service ->
+                trackManager.services.values.map { service ->
                     service.isLoggedInFlow().map { isLoggedIn -> service to isLoggedIn }
                 },
             ) { serviceStatusList ->
@@ -167,43 +205,13 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
             .distinctUntilChanged()
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
 
-    /** Save the current list to speed up loading later */
-    override fun onCleared() {
-        super.onCleared()
-        val state = libraryScreenState.value
-        // dont save state if it didnt actually load
-        if (!state.isFirstLoad) {
-            lastLibraryCategoryItems = state.items
-            lastPagerIndex = state.pagerIndex
-            lastScrollPositions = state.scrollPositions
-        }
-    }
-
-    val categoryListFlow: Flow<List<CategoryItem>> =
-        combine(
-                libraryPreferences.sortingMode().changes(),
-                libraryPreferences.sortAscending().changes(),
-                categoryUseCases.getCategories.observe(),
-            ) { sortingMode, sortAscending, categories ->
-                val librarySort = LibrarySort.valueOf(sortingMode)
-                val defaultCategory = Category.createSystemCategory().toCategoryItem()
-                val updatedDefaultCategory =
-                    defaultCategory.copy(sortOrder = librarySort, isAscending = sortAscending)
-                (listOf(updatedDefaultCategory) + categories).sortedBy { it.order }
-            }
-            .distinctUntilChanged()
-            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
-
-    val trackMapFlow: Flow<Map<Long, List<String>>> =
+    private val trackMapFlow: Flow<Map<Long, List<String>>> =
         combine(trackRepository.observeAllTracks(), loggedServicesFlow) { tracks, loggedServices ->
                 val serviceMap = loggedServices.associateBy { it.id }
 
                 tracks
                     .mapNotNull { track ->
-                        val trackService = serviceMap[track.sync_id]
-                        if (trackService == null) {
-                            return@mapNotNull null
-                        }
+                        val trackService = serviceMap[track.sync_id] ?: return@mapNotNull null
                         track.manga_id to trackService.getGlobalStatus(track.status)
                     }
                     .groupBy({ it.first }, { it.second })
@@ -211,7 +219,7 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
             .distinctUntilChanged()
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
 
-    val trackCountMapFlow: Flow<Map<Long, Int>> =
+    private val trackCountMapFlow: Flow<Map<Long, Int>> =
         combine(trackRepository.observeAllTracks(), loggedServicesFlow) { tracks, loggedServices ->
                 val serviceMap = loggedServices.associateBy { it.id }
 
@@ -239,13 +247,10 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
 
     /**
-     * Flow that tracks download counts for all manga in the library. By mapping only the manga IDs
-     * and using distinctUntilChanged(), we ensure that download counts are only re-queried when the
-     * actual library composition changes (e.g., adding/removing manga), or when a download
-     * explicitly triggers a refresh. This prevents redundant, heavy disk IO and DB lookups during
-     * normal state updates like reading a chapter.
+     * Tracks download counts for all library manga. Re-queries only when library IDs change or a
+     * download event triggers a refresh.
      */
-    val downloadCountMapFlow: Flow<Map<Long, Int>> =
+    private val downloadCountMapFlow: Flow<Map<Long, Int>> =
         combine(
                 rawLibraryMangaListFlow
                     .map { list -> list.asSequence().mapNotNull { it.id }.toList() }
@@ -258,25 +263,16 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
             .conflate()
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
 
-    /**
-     * Flow that performs the initial, expensive conversion from DB entities to UI models. This is
-     * shared to ensure the conversion only happens once when the DB emits.
-     */
     private val initialLibraryItemsFlow =
         rawLibraryMangaListFlow
             .map { dbMangaList -> dbMangaList.map { it.toLibraryMangaItem() } }
             .distinctUntilChanged()
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
 
-    /**
-     * The core data list flow. It combines the pre-converted UI models with dynamic data like track
-     * and download counts. This is much more efficient as the expensive conversion is decoupled
-     * from frequent updates of counts.
-     */
-    val libraryMangaListFlow: Flow<List<LibraryMangaItem>> =
+    private val libraryMangaListFlow: Flow<List<LibraryMangaItem>> =
         combine(initialLibraryItemsFlow, trackMapFlow, trackCountMapFlow, downloadCountMapFlow) {
                 items,
-                trackMap,
+                _,
                 trackCountMap,
                 downloadCountMap ->
                 items.map { item ->
@@ -296,74 +292,15 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
             .conflate()
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
 
-    /**
-     * MACRO-LEVEL PERFORMANCE OPTIMIZATION (Overclock):
-     *
-     * Why: Previously, this flow included `collapsedCategories()` and
-     * `collapsedDynamicCategories()`. These preferences are toggled at a high frequency when users
-     * simply expand or collapse a UI section. By including them in `libraryViewFlow`, every single
-     * toggle triggered the downstream `groupedMangaFlow` and `sortedMangaFlow` to completely
-     * regroup and re-sort (O(N log N)) the entire 1000+ item library, causing massive CPU spikes
-     * and stuttering.
-     *
-     * Architecture: We decoupled the structural sorting/grouping preferences (which require heavy
-     * recalculation) from the high-frequency UI toggle state (`collapsedCategories`). This
-     * `libraryViewFlow` now only emits when the user fundamentally changes *how* the list is sorted
-     * or grouped.
-     */
-    val libraryViewFlow: Flow<LibraryViewPreferences> =
-        combine(
-                libraryPreferences.sortingMode().changes(),
-                libraryPreferences.sortAscending().changes(),
-                libraryPreferences.groupBy().changes(),
-                libraryPreferences.showDownloadBadge().changes(),
-            ) { sortingMode, sortAscending, groupBy, showDownloadBadges ->
-                val librarySort = LibrarySort.valueOf(sortingMode)
-
-                LibraryViewPreferences(
-                    sortingMode = librarySort,
-                    sortAscending = sortAscending,
-                    groupBy = groupBy,
-                    showDownloadBadges = showDownloadBadges,
-                )
-            }
-            .distinctUntilChanged()
-            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
-
-    /**
-     * MACRO-LEVEL PERFORMANCE OPTIMIZATION (Overclock):
-     *
-     * Why: See `libraryViewFlow`. This isolates the high-frequency UI toggles into their own
-     * lightweight stream.
-     *
-     * Architecture: This flow is combined downstream in `itemsWithRefreshingFlow` so we can rapidly
-     * flip the `isHidden` boolean on categories without forcing the entire library to be regrouped
-     * and re-sorted.
-     */
-    val collapsedStateFlow =
-        combine(
-                libraryPreferences.collapsedCategories().changes(),
-                libraryPreferences.collapsedDynamicCategories().changes(),
-            ) { collapsedCategories, collapsedDynamicCategories ->
-                Pair(collapsedCategories, collapsedDynamicCategories)
-            }
-            .distinctUntilChanged()
-            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
-
-    /**
-     * Flow that tracks the last read manga to be used for sorting.
-     *
-     * Optimization: To prevent multi-second blocking operations on startup for large libraries
-     * (e.g. 1000+ items), we first check if the current global sorting mode or any individual
-     * category's sorting mode actually requires the "Last Read" data. If not needed, we emit an
-     * empty map via `flatMapLatest`, completely bypassing the expensive `db.getLastReadManga()`
-     * query (which scans `History` and `Chapter` tables).
-     */
+    /** Queries sort order IDs only when the active global or category sort requires them. */
     private fun getSortFlow(
         sortType: LibrarySort,
         queryFlow: () -> Flow<List<Long>>,
     ): Flow<Map<Long, Int>> {
-        return combine(libraryViewFlow, categoryListFlow) { viewPrefs, categories ->
+        return combine(
+                this.preferencesController.libraryViewFlow,
+                this.categoryController.categoryListFlow,
+            ) { viewPrefs, categories ->
                 if (viewPrefs.groupBy == LibraryGroup.ByCategory) {
                     categories.fastAny { it.sortOrder == sortType }
                 } else {
@@ -379,42 +316,23 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
                         }
                     }
                 } else {
-                    kotlinx.coroutines.flow.flowOf(emptyMap())
+                    flowOf(emptyMap())
                 }
             }
             .conflate()
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
     }
 
-    val lastReadMangaFlow =
+    private val lastReadMangaFlow =
         getSortFlow(LibrarySort.LastRead) { mangaRepository.observeLastReadMangaIds() }
 
-    /**
-     * Flow that tracks the last fetched manga to be used for sorting.
-     *
-     * Optimization: Similar to `lastReadMangaFlow`, this uses `flatMapLatest` to skip the expensive
-     * `db.getLastFetchedManga()` query if the "Date Fetched" sorting mode is not actively used
-     * globally or by any category. This prevents massive blocking DB reads during UI state updates.
-     */
-    val lastFetchMangaFlow =
+    private val lastFetchMangaFlow =
         getSortFlow(LibrarySort.DateFetched) { mangaRepository.observeLastFetchedMangaIds() }
 
-    val filteredMangaListFlow =
-        combine(
-                libraryMangaListFlow,
-                _internalLibraryScreenState
-                    .map { it.searchQuery to it.initialSearch }
-                    .distinctUntilChanged()
-                    .debounce { (query, initial) ->
-                        // If the query matches the deep link 'initialSearch', skip the delay (0ms).
-                        // Otherwise (manual typing), use the standard debounce (e.g., 500ms).
-                        if (!query.isNullOrBlank() && query == initial) 0L
-                        else SEARCH_DEBOUNCE_MILLIS
-                    }
-                    .map { it.first?.trim() } // Extract just the query string
-                    .distinctUntilChanged(), // Prevent re-emission when 'initialSearch' is cleared
-                // later
-            ) { mangaList, searchQuery ->
+    private val filteredMangaListFlow =
+        combine(libraryMangaListFlow, this.searchController.debouncedSearchQueryFlow) {
+                mangaList,
+                searchQuery ->
                 if (searchQuery.isNullOrBlank()) {
                     mangaList
                 } else {
@@ -427,52 +345,35 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
             .conflate()
             .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
 
-    val filterPreferencesFlow: Flow<LibraryFilters> =
-        combine(
-                libraryPreferences.filterBookmarked().changes(),
-                libraryPreferences.filterCompleted().changes(),
-                libraryPreferences.filterDownloaded().changes(),
-                libraryPreferences.filterMangaType().changes(),
-                libraryPreferences.filterMerged().changes(),
-                libraryPreferences.filterMissingChapters().changes(),
-                libraryPreferences.filterTracked().changes(),
-                libraryPreferences.filterUnavailable().changes(),
-                libraryPreferences.filterUnread().changes(),
-            ) {
-                LibraryFilters(
-                    filterBookmarked = it[0] as FilterBookmarked,
-                    filterCompleted = it[1] as FilterCompleted,
-                    filterDownloaded = it[2] as FilterDownloaded,
-                    filterMangaType = it[3] as FilterMangaType,
-                    filterMerged = it[4] as FilterMerged,
-                    filterMissingChapters = it[5] as FilterMissingChapters,
-                    filterTracked = it[6] as FilterTracked,
-                    filterUnavailable = it[7] as FilterUnavailable,
-                    filterUnread = it[8] as FilterUnread,
-                )
-            }
-            .distinctUntilChanged()
-            .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
-    // 1. FILTER FLOW: Applies filters and fetches necessary data (Download counts)
     private val activeMangaFlow =
-        combine(filteredMangaListFlow, filterPreferencesFlow) { mangaList, libraryFilters ->
+        combine(filteredMangaListFlow, this.preferencesController.filterPreferencesFlow) {
+                mangaList,
+                libraryFilters ->
                 withContext(Dispatchers.Default) {
                     mangaList.filter { filterLibraryManga(it, libraryFilters) }
                 }
             }
             .distinctUntilChanged()
 
-    // 2. GROUP FLOW: Groups the filtered items (By Category, Status, etc.)
+    private val isSearchingFlow =
+        this.searchController.debouncedSearchQueryFlow
+            .map { !it.isNullOrBlank() }
+            .distinctUntilChanged()
+
     private val groupedMangaFlow =
         combine(
                 activeMangaFlow,
-                libraryViewFlow,
-                categoryListFlow,
+                this.preferencesController.libraryViewFlow,
+                this.categoryController.categoryListFlow,
                 trackMapFlow,
-                libraryMangaListFlow,
-            ) { activeMangaList, libraryViewPreferences, categoryList, trackMap, rawLibraryList ->
+                combine(libraryMangaListFlow, isSearchingFlow, ::Pair),
+            ) {
+                activeMangaList,
+                libraryViewPreferences,
+                categoryList,
+                trackMap,
+                (rawLibraryList, isSearching) ->
                 withContext(Dispatchers.Default) {
-                    val isSearching = !_internalLibraryScreenState.value.searchQuery.isNullOrBlank()
                     val hasMangaInDefaultCategory = rawLibraryList.any { it.category == 0 }
                     val showEmptyCategories = rawLibraryList.isNotEmpty() && !isSearching
                     when (libraryViewPreferences.groupBy) {
@@ -511,20 +412,18 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
             }
             .distinctUntilChanged()
 
-    // 3. SORT FLOW: Sorts the items inside each group
     private val sortedMangaFlow =
         combine(
                 groupedMangaFlow,
-                libraryViewFlow,
+                this.preferencesController.libraryViewFlow,
                 lastReadMangaFlow,
                 lastFetchMangaFlow,
-                libraryPreferences.removeArticles().changes(),
+                this.preferencesController.removeArticlesFlow,
             ) { groupedItems, libraryViewPreferences, lastReadMap, lastFetchMap, removeArticles ->
                 withContext(Dispatchers.Default) {
                     val sortedItems =
                         groupedItems
                             .mapAsync { libraryCategoryItem ->
-                                // Create the comparator
                                 val comparator =
                                     libraryMangaItemComparator(
                                         categorySort = libraryCategoryItem.categoryItem.sortOrder,
@@ -536,7 +435,6 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
                                         lastFetchMap = lastFetchMap,
                                     )
 
-                                // Sort the items in this category
                                 val sortedList =
                                     libraryCategoryItem.libraryItems.sortedWith(comparator).toList()
 
@@ -549,21 +447,7 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
             }
             .distinctUntilChanged()
 
-    /**
-     * MACRO-LEVEL PERFORMANCE OPTIMIZATION (Overclock):
-     * 4. FINAL STATE FLOW: Applies high-frequency states like refreshing and collapsed categories.
-     *
-     * Why: See `libraryViewFlow`. By separating the high-frequency UI updates into this final,
-     * decoupled pipeline layer, the app no longer recalculates groupings or executes O(N log N)
-     * sorting just because a user toggled a category's visibility or a manga changed its refreshing
-     * state. The heavy lifting happens upstream and is cached, while these O(N) simple iterations
-     * happen quickly.
-     *
-     * Architecture: We combine the cached, sorted arrays with the `collapsedStateFlow`. We use
-     * `mapAsync` (with `Dispatchers.Default`) to quickly compute `isHidden` and `isRefreshing` on
-     * all categories. `allCollapsed` is evaluated functionally after the map operation completes to
-     * ensure thread-safety.
-     */
+    /** Applies high-frequency refresh and collapse state without re-grouping or re-sorting. */
     private val itemsWithRefreshingFlow =
         combine(sortedMangaFlow, _mangaRefreshingState.asStateFlow(), collapsedStateFlow) {
                 (sortedItems, libraryViewPreferences),
@@ -573,17 +457,16 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
                     val collapsedCategorySet =
                         collapsedCategories.mapNotNull { it.toIntOrNull() }.toSet()
 
-                    val groupTypeStr = libraryViewPreferences.groupBy.type.toString()
-
                     val updatedItems =
                         sortedItems
                             .mapAsync { libraryCategoryItem ->
                                 val isHidden =
                                     if (libraryCategoryItem.categoryItem.isDynamic) {
-                                        (groupTypeStr +
-                                            dynamicCategorySplitter +
-                                            libraryCategoryItem.categoryItem.name) in
-                                            collapsedDynamicCategories
+                                        this@LibraryViewModel.categoryController
+                                            .dynamicCategoryName(
+                                                libraryViewPreferences.groupBy.type,
+                                                libraryCategoryItem.categoryItem.name,
+                                            ) in collapsedDynamicCategories
                                     } else {
                                         libraryCategoryItem.categoryItem.id in collapsedCategorySet
                                     }
@@ -610,77 +493,84 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
             }
             .distinctUntilChanged()
 
-    private data class UiSettings(
-        val gridSize: Float,
-        val layout: LibraryDisplayMode,
-        val filters: LibraryFilters,
-        val recentSearches: List<String>,
-        val hasMangaInLibrary: Boolean,
-    )
-
-    private val uiSettingsFlow =
+    private val controllerStatesFlow =
         combine(
-                libraryPreferences.gridSize().changes(),
-                libraryPreferences.layout().changes(),
-                filterPreferencesFlow,
-                libraryPreferences
-                    .libraryRecentSearches()
-                    .changes()
-                    .map { searchesStr ->
-                        if (searchesStr.isBlank()) {
-                            emptyList<String>()
-                        } else {
-                            searchesStr.split("\n").filter { it.isNotBlank() }
-                        }
-                    }
-                    .distinctUntilChanged(),
-                hasMangaInLibraryFlow,
-            ) { gridSize, layout, filters, recentSearches, hasMangaInLibrary ->
-                UiSettings(gridSize, layout, filters, recentSearches, hasMangaInLibrary)
-            }
-            .distinctUntilChanged()
+            this.preferencesController.state,
+            this.searchController.state,
+            this.selectionController.state,
+            this.categoryController.state,
+            ::ControllerStates,
+        )
+
+    private val pipelineStateFlow =
+        combine(
+            itemsWithRefreshingFlow,
+            trackMapFlow,
+            this.preferencesController.libraryViewFlow,
+            hasMangaInLibraryFlow,
+            hasLoggedTrackersFlow,
+        ) {
+            (itemsWithRefreshing, allCollapsed),
+            trackMap,
+            viewPrefs,
+            hasMangaInLibrary,
+            hasLoggedTrackers ->
+            PipelineState(
+                items = itemsWithRefreshing,
+                allCollapsed = allCollapsed,
+                trackMap = trackMap,
+                currentGroupBy = viewPrefs.groupBy,
+                hasMangaInLibrary = hasMangaInLibrary,
+                hasLoggedTrackers = hasLoggedTrackers,
+            )
+        }
 
     val libraryScreenState: StateFlow<LibraryScreenState> =
-        combine(
-                _internalLibraryScreenState,
-                itemsWithRefreshingFlow,
-                trackMapFlow,
-                categoryListFlow,
-                libraryViewFlow,
-                uiSettingsFlow,
-                hasLoggedTrackersFlow,
-            ) {
-                state,
-                (itemsWithRefreshing, allCollapsed),
-                trackMap,
-                categories,
-                viewPrefs,
-                uiSettings,
-                hasLoggedTrackers ->
-                val hasVisibleItems = itemsWithRefreshing.any { it.libraryItems.isNotEmpty() }
+        combine(_coordinatorState, controllerStatesFlow, pipelineStateFlow) {
+                coordinator,
+                controllers,
+                pipeline ->
+                val hasVisibleItems = pipeline.items.any { it.libraryItems.isNotEmpty() }
                 val emptyType =
                     when {
                         hasVisibleItems -> LibraryEmptyType.None
-                        !state.searchQuery.isNullOrBlank() -> LibraryEmptyType.NoSearchMatches
-                        uiSettings.hasMangaInLibrary && uiSettings.filters.hasActiveFilter() ->
+                        !controllers.search.searchQuery.isNullOrBlank() ->
+                            LibraryEmptyType.NoSearchMatches
+                        pipeline.hasMangaInLibrary && controllers.preferences.hasActiveFilters ->
                             LibraryEmptyType.NoFilterMatches
                         else -> LibraryEmptyType.EmptyLibrary
                     }
 
-                state.copy(
-                    items = itemsWithRefreshing,
+                LibraryScreenState(
+                    searchQuery = controllers.search.searchQuery,
+                    initialSearch = controllers.search.initialSearch,
+                    libraryDisplayMode = controllers.preferences.libraryDisplayMode,
+                    hasActiveFilters = controllers.preferences.hasActiveFilters,
                     emptyType = emptyType,
-                    allCollapsed = allCollapsed,
-                    libraryDisplayMode = uiSettings.layout,
-                    rawColumnCount = uiSettings.gridSize,
-                    libraryFilters = uiSettings.filters,
-                    hasActiveFilters = uiSettings.filters.hasActiveFilter(),
-                    recentSearches = uiSettings.recentSearches.toList(),
-                    currentGroupBy = viewPrefs.groupBy,
-                    trackMap = trackMap.toMap(),
-                    showTrackedFilter = hasLoggedTrackers,
-                    userCategories = categories.filterNot { it.isSystemCategory }.toList(),
+                    useVividColorHeaders = controllers.preferences.useVividColorHeaders,
+                    libraryFilters = controllers.preferences.libraryFilters,
+                    rawColumnCount = controllers.preferences.rawColumnCount,
                     isFirstLoad = false,
+                    allCollapsed = pipeline.allCollapsed,
+                    outlineCovers = controllers.preferences.outlineCovers,
+                    dynamicCovers = controllers.preferences.dynamicCovers,
+                    showUnreadBadges = controllers.preferences.showUnreadBadges,
+                    showDownloadBadges = controllers.preferences.showDownloadBadges,
+                    incognitoMode = controllers.preferences.incognitoMode,
+                    groupByOptions = coordinator.groupByOptions,
+                    trackMap = pipeline.trackMap.toMap(),
+                    showTrackedFilter = pipeline.hasLoggedTrackers,
+                    showUnavailableFilter = controllers.preferences.showUnavailableFilter,
+                    showStartReadingButton = controllers.preferences.showStartReadingButton,
+                    currentGroupBy = pipeline.currentGroupBy,
+                    items = pipeline.items,
+                    selectedItems = controllers.selection.selectedItems,
+                    userCategories = controllers.category.userCategories,
+                    horizontalCategories = controllers.preferences.horizontalCategories,
+                    showLibraryButtonBar = controllers.preferences.showLibraryButtonBar,
+                    pagerIndex = coordinator.pagerIndex,
+                    scrollPositions = coordinator.scrollPositions,
+                    recentSearches = controllers.search.recentSearches,
                 )
             }
             .stateIn(
@@ -690,13 +580,11 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
             )
 
     init {
-
         lastLibraryCategoryItems = null
         lastPagerIndex = null
         lastScrollPositions = null
 
         observeLibraryUpdates()
-        preferenceUpdates()
 
         val hasLoggedServicesFlow =
             loggedServicesFlow.map { it.isNotEmpty() }.distinctUntilChanged()
@@ -719,204 +607,23 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
                         LibraryGroup.ByTrackStatus.takeIf { hasLoggedServices },
                         LibraryGroup.Ungrouped.takeIf { hasCategories },
                     )
-                _internalLibraryScreenState.update { it.copy(groupByOptions = groupItems.toList()) }
+                _coordinatorState.update { it.copy(groupByOptions = groupItems.toList()) }
             }
             .launchIn(viewModelScope)
     }
 
-    fun preferenceUpdates() {
-
-        preferences.useVividColorHeaders().changes().observeAndUpdate(viewModelScope) { value ->
-            _internalLibraryScreenState.update { state -> state.copy(useVividColorHeaders = value) }
-        }
-
-        libraryPreferences.showStartReadingButton().changes().observeAndUpdate(viewModelScope) {
-            value ->
-            _internalLibraryScreenState.update { state ->
-                state.copy(showStartReadingButton = value)
-            }
-        }
-
-        mangadexPreferences.includeUnavailableChapters().changes().observeAndUpdate(
-            viewModelScope,
-        ) { value ->
-            _internalLibraryScreenState.update { state ->
-                state.copy(showUnavailableFilter = value)
-            }
-        }
-
-        securityPreferences.incognitoMode().changes().observeAndUpdate(viewModelScope) { value ->
-            _internalLibraryScreenState.update { state -> state.copy(incognitoMode = value) }
-        }
-
-        mangaDetailsPreferences.dynamicCovers().changes().observeAndUpdate(viewModelScope) { value
-            ->
-            _internalLibraryScreenState.update { state -> state.copy(dynamicCovers = value) }
-        }
-
-        libraryPreferences.outlineOnCovers().changes().observeAndUpdate(viewModelScope) { value ->
-            _internalLibraryScreenState.update { state -> state.copy(outlineCovers = value) }
-        }
-
-        libraryPreferences.showDownloadBadge().changes().observeAndUpdate(viewModelScope) { value ->
-            _internalLibraryScreenState.update { state -> state.copy(showDownloadBadges = value) }
-        }
-
-        libraryPreferences.showUnreadBadge().changes().observeAndUpdate(viewModelScope) { value ->
-            _internalLibraryScreenState.update { state -> state.copy(showUnreadBadges = value) }
-        }
-
-        libraryPreferences.libraryHorizontalCategories().changes().observeAndUpdate(
-            viewModelScope,
-        ) { value ->
-            _internalLibraryScreenState.update { state -> state.copy(horizontalCategories = value) }
-        }
-
-        libraryPreferences.showLibraryButtonBar().changes().observeAndUpdate(viewModelScope) { value
-            ->
-            _internalLibraryScreenState.update { state -> state.copy(showLibraryButtonBar = value) }
+    /** Saves the current list and scroll positions to speed up the next load. */
+    override fun onCleared() {
+        super.onCleared()
+        val state = libraryScreenState.value
+        if (!state.isFirstLoad) {
+            lastLibraryCategoryItems = state.items
+            lastPagerIndex = state.pagerIndex
+            lastScrollPositions = state.scrollPositions
         }
     }
 
-    fun categoryItemClick(category: CategoryItem) {
-        viewModelScope.launchIO {
-            when (category.isDynamic) {
-                true -> {
-                    val collapsedDynamicCategorySet =
-                        libraryPreferences.collapsedDynamicCategories().get().toMutableSet()
-                    val dynamicName =
-                        dynamicCategoryName(libraryPreferences.groupBy().get().type, category.name)
-
-                    if (dynamicName in collapsedDynamicCategorySet) {
-                        collapsedDynamicCategorySet.remove(dynamicName)
-                    } else {
-                        collapsedDynamicCategorySet.add(dynamicName)
-                    }
-                    libraryPreferences
-                        .collapsedDynamicCategories()
-                        .set(collapsedDynamicCategorySet.toSet())
-                }
-                false -> {
-                    val collapsedCategory =
-                        libraryPreferences
-                            .collapsedCategories()
-                            .get()
-                            .mapNotNull { it.toIntOrNull() }
-                            .toMutableSet()
-
-                    if (category.id in collapsedCategory) {
-                        collapsedCategory.remove(category.id)
-                    } else {
-                        collapsedCategory.add(category.id)
-                    }
-                    libraryPreferences
-                        .collapsedCategories()
-                        .set(collapsedCategory.map { it.toString() }.toSet())
-                }
-            }
-        }
-    }
-
-    fun groupByClick(groupBy: LibraryGroup) {
-        viewModelScope.launchIO { libraryPreferences.groupBy().set(groupBy) }
-    }
-
-    fun libraryDisplayModeClick(libraryDisplayMode: LibraryDisplayMode) {
-        viewModelScope.launchIO { libraryPreferences.layout().set(libraryDisplayMode) }
-    }
-
-    fun rawColumnCountChanged(updatedColumnCount: Float) {
-        viewModelScope.launchIO { libraryPreferences.gridSize().set(updatedColumnCount) }
-    }
-
-    fun outlineCoversToggled() {
-        viewModelScope.launchIO { libraryPreferences.outlineOnCovers().toggle() }
-    }
-
-    fun downloadBadgesToggled() {
-        viewModelScope.launchIO { libraryPreferences.showDownloadBadge().toggle() }
-    }
-
-    fun unreadBadgesToggled() {
-        viewModelScope.launchIO { libraryPreferences.showUnreadBadge().toggle() }
-    }
-
-    fun startReadingButtonToggled() {
-        viewModelScope.launchIO { libraryPreferences.showStartReadingButton().toggle() }
-    }
-
-    fun horizontalCategoriesToggled() {
-        viewModelScope.launchIO { libraryPreferences.libraryHorizontalCategories().toggle() }
-    }
-
-    fun showLibraryButtonBarToggled() {
-        viewModelScope.launchIO { libraryPreferences.showLibraryButtonBar().toggle() }
-    }
-
-    fun clearActiveFilters() {
-        viewModelScope.launchIO {
-            libraryPreferences.filterUnread().delete()
-            libraryPreferences.filterDownloaded().delete()
-            libraryPreferences.filterCompleted().delete()
-            libraryPreferences.filterMangaType().delete()
-            libraryPreferences.filterBookmarked().delete()
-            libraryPreferences.filterMissingChapters().delete()
-            libraryPreferences.filterMerged().delete()
-            libraryPreferences.filterTracked().delete()
-            libraryPreferences.filterUnavailable().delete()
-        }
-    }
-
-    fun filterToggled(filter: LibraryFilterType) {
-        viewModelScope.launchIO {
-            when (filter) {
-                is FilterBookmarked -> libraryPreferences.filterBookmarked().set(filter)
-                is FilterCompleted -> libraryPreferences.filterCompleted().set(filter)
-                is FilterDownloaded -> libraryPreferences.filterDownloaded().set(filter)
-                is FilterMangaType -> libraryPreferences.filterMangaType().set(filter)
-                is FilterMerged -> libraryPreferences.filterMerged().set(filter)
-                is FilterMissingChapters -> libraryPreferences.filterMissingChapters().set(filter)
-                is FilterTracked -> libraryPreferences.filterTracked().set(filter)
-                is FilterUnavailable -> libraryPreferences.filterUnavailable().set(filter)
-                is FilterUnread -> libraryPreferences.filterUnread().set(filter)
-            }
-        }
-    }
-
-    /** Add New Category */
-    fun addNewCategory(newCategory: String) {
-        viewModelScope.launchIO { categoryUseCases.modifyCategory.addNewCategory(newCategory) }
-    }
-
-    fun editCategories(mangaList: List<DisplayManga>, categories: List<CategoryItem>) {
-        viewModelScope.launchIO {
-            categoryUseCases.modifyCategory.setMangaCategories(mangaList, categories)
-
-            clearSelectedManga()
-            if (libraryPreferences.groupBy().get() == LibraryGroup.ByCategory) {
-                libraryPreferences.groupBy().set(LibraryGroup.Ungrouped)
-                libraryPreferences.groupBy().set(LibraryGroup.ByCategory)
-            }
-        }
-    }
-
-    fun categoryAscendingClick(category: CategoryItem) {
-        viewModelScope.launchIO {
-            categoryUseCases.modifyCategory.updateCategorySortAscending(category)
-        }
-    }
-
-    fun categoryItemLibrarySortClick(category: CategoryItem, librarySort: LibrarySort) {
-        viewModelScope.launchIO {
-            categoryUseCases.modifyCategory.updateCategoryLibrarySort(category, librarySort)
-        }
-    }
-
-    private fun dynamicCategoryName(groupType: Int, categoryName: String): String {
-        return groupType.toString() + dynamicCategorySplitter + categoryName
-    }
-
-    fun observeLibraryUpdates() {
+    private fun observeLibraryUpdates() {
         viewModelScope.launchIO {
             val jobActiveFlow =
                 workManager
@@ -941,111 +648,74 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
                 .catch { error -> TimberKt.e(error) }
                 .collect { download ->
                     if (download.status == Download.State.DOWNLOADED) {
-                        updateDownloadBadges(download.mangaItem.id)
+                        updateDownloadBadges()
                     }
                 }
         }
 
         viewModelScope.launchIO {
-            downloadManager.removedChaptersFlow.collect { id -> updateDownloadBadges(id) }
+            downloadManager.removedChaptersFlow.collect { updateDownloadBadges() }
         }
 
         viewModelScope.launchIO {
-            downloadManager.downloadCacheUpdatedFlow.collect {
-                // Pass 0L as the mangaId is currently unused and we just need to trigger a global
-                // refresh
-                updateDownloadBadges(0L)
-            }
+            downloadManager.downloadCacheUpdatedFlow.collect { updateDownloadBadges() }
         }
     }
 
-    fun updateDownloadBadges(mangaId: Long) {
+    private fun updateDownloadBadges() {
         _downloadRefreshTrigger.update { it + 1 }
     }
 
-    fun collapseExpandAllCategories() {
-        viewModelScope.launchIO {
-            val updatedAllCollapsed = !libraryScreenState.value.allCollapsed
-            val categoryItems = libraryScreenState.value.items.map { it.categoryItem }
-            if (categoryItems.isEmpty()) {
-                return@launchIO
-            }
+    fun categoryItemClick(category: CategoryItem) = categoryController.categoryItemClick(category)
 
-            when (categoryItems[0].isDynamic) {
-                true -> {
+    fun groupByClick(groupBy: LibraryGroup) = preferencesController.groupByClick(groupBy)
 
-                    val collapsedDynamicCategorySet =
-                        if (!updatedAllCollapsed) {
-                            emptySet()
-                        } else {
-                            val libraryGroupBy = libraryPreferences.groupBy().get()
-                            categoryItems
-                                .map { dynamicCategoryName(libraryGroupBy.type, it.name) }
-                                .toSet()
-                        }
+    fun libraryDisplayModeClick(libraryDisplayMode: LibraryDisplayMode) =
+        preferencesController.libraryDisplayModeClick(libraryDisplayMode)
 
-                    libraryPreferences.collapsedDynamicCategories().set(collapsedDynamicCategorySet)
-                }
-                false -> {
-                    val collapsedCategorySet =
-                        if (!updatedAllCollapsed) {
-                            emptySet()
-                        } else {
-                            categoryItems.map { it.id.toString() }.toSet()
-                        }
-                    libraryPreferences.collapsedCategories().set(collapsedCategorySet)
-                }
-            }
-        }
-    }
+    fun rawColumnCountChanged(updatedColumnCount: Float) =
+        preferencesController.rawColumnCountChanged(updatedColumnCount)
 
-    fun search(searchQuery: String?) {
-        _internalLibraryScreenState.update { it.copy(searchQuery = searchQuery) }
-    }
+    fun outlineCoversToggled() = preferencesController.outlineCoversToggled()
 
-    fun saveSearch(query: String) {
-        val trimmed = query.trim()
-        if (trimmed.isBlank()) return
-        viewModelScope.launchIO {
-            val currentSearches =
-                libraryPreferences
-                    .libraryRecentSearches()
-                    .get()
-                    .split("\n")
-                    .filter { it.isNotBlank() }
-                    .toMutableList()
+    fun downloadBadgesToggled() = preferencesController.downloadBadgesToggled()
 
-            currentSearches.remove(trimmed)
-            currentSearches.add(0, trimmed)
-            val newSearches = currentSearches.take(10).joinToString("\n")
-            libraryPreferences.libraryRecentSearches().set(newSearches)
-        }
-    }
+    fun unreadBadgesToggled() = preferencesController.unreadBadgesToggled()
 
-    fun clearRecentSearches() {
-        viewModelScope.launchIO { libraryPreferences.libraryRecentSearches().set("") }
-    }
+    fun startReadingButtonToggled() = preferencesController.startReadingButtonToggled()
 
-    fun removeRecentSearch(query: String) {
-        val trimmed = query.trim()
-        if (trimmed.isBlank()) return
-        viewModelScope.launchIO {
-            val currentSearches =
-                libraryPreferences
-                    .libraryRecentSearches()
-                    .get()
-                    .split("\n")
-                    .filter { it.isNotBlank() && it.trim() != trimmed }
-                    .joinToString("\n")
-            libraryPreferences.libraryRecentSearches().set(currentSearches)
-        }
-    }
+    fun horizontalCategoriesToggled() = preferencesController.horizontalCategoriesToggled()
 
-    fun deepLinkSearch(searchQuery: String) {
-        _internalLibraryScreenState.update {
-            it.copy(searchQuery = searchQuery, initialSearch = searchQuery)
-        }
-    }
+    fun showLibraryButtonBarToggled() = preferencesController.showLibraryButtonBarToggled()
+
+    fun clearActiveFilters() = preferencesController.clearActiveFilters()
+
+    fun filterToggled(filter: LibraryFilterType) = preferencesController.filterToggled(filter)
+
+    fun addNewCategory(newCategory: String) = categoryController.addNewCategory(newCategory)
+
+    fun editCategories(mangaList: List<DisplayManga>, categories: List<CategoryItem>) =
+        categoryController.editCategories(mangaList, categories)
+
+    fun categoryAscendingClick(category: CategoryItem) =
+        categoryController.categoryAscendingClick(category)
+
+    fun categoryItemLibrarySortClick(category: CategoryItem, librarySort: LibrarySort) =
+        categoryController.categoryItemLibrarySortClick(category, librarySort)
+
+    fun collapseExpandAllCategories() = categoryController.collapseExpandAllCategories()
+
+    fun search(searchQuery: String?) = searchController.search(searchQuery)
+
+    fun saveSearch(query: String) = searchController.saveSearch(query)
+
+    fun clearRecentSearches() = searchController.clearRecentSearches()
+
+    fun removeRecentSearch(query: String) = searchController.removeRecentSearch(query)
+
+    fun deepLinkSearch(searchQuery: String) = searchController.deepLinkSearch(searchQuery)
+
+    fun clearInitialSearch() = searchController.clearInitialSearch()
 
     fun updateLibrary() {
         viewModelScope.launchNonCancellable {
@@ -1058,239 +728,33 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
         }
     }
 
-    fun refreshCategory(categoryItem: CategoryItem) {
-        viewModelScope.launchNonCancellable {
-            try {
-                val mangaIds =
-                    if (categoryItem.isDynamic) {
-                        val matchedCategory =
-                            libraryScreenState.value.items.firstOrNull {
-                                it.categoryItem.id == categoryItem.id &&
-                                    it.categoryItem.isDynamic == categoryItem.isDynamic &&
-                                    it.categoryItem.name == categoryItem.name
-                            } ?: return@launchNonCancellable
-                        matchedCategory.libraryItems.map { it.displayManga.mangaId }
-                    } else {
-                        null
-                    }
-                updateLibraryUseCase(categoryItem, mangaIds)
-            } catch (e: Exception) {
-                if (e is CancellationException) throw e
-                TimberKt.e(e) { "Failed to refresh category ${categoryItem.name}" }
-            }
-        }
-    }
+    fun refreshCategory(categoryItem: CategoryItem) =
+        categoryController.refreshCategory(categoryItem)
 
-    /** sync selected manga to mangadex follows */
-    fun syncMangaToDex() {
-        viewModelScope.launchIO {
-            val mangaIds =
-                libraryScreenState.value.selectedItems.map { it.displayManga.mangaId }.distinct()
-            StatusSyncJob.startSelectedNow(workManager, mangaIds)
-            _internalLibraryScreenState.update { it.copy(selectedItems = listOf()) }
-        }
-    }
+    fun syncMangaToDex() = selectionController.syncMangaToDex()
 
-    fun selectAllLibraryMangaItems(libraryMangaItems: List<LibraryMangaItem>) {
-        viewModelScope.launchIO {
-            val categoryItemIds = libraryMangaItems.map { it.displayManga.mangaId }.toSet()
-            _internalLibraryScreenState.update { state ->
-                val currentSelected = state.selectedItems
+    fun selectAllLibraryMangaItems(libraryMangaItems: List<LibraryMangaItem>) =
+        selectionController.selectAllLibraryMangaItems(libraryMangaItems)
 
-                val selectedItemIds = currentSelected.map { it.displayManga.mangaId }.toSet()
+    fun deleteSelectedLibraryMangaItems() = selectionController.deleteSelectedLibraryMangaItems()
 
-                val allSelected = selectedItemIds.containsAll(categoryItemIds)
+    fun libraryItemLongClick(libraryMangaItem: LibraryMangaItem) =
+        selectionController.libraryItemLongClick(libraryMangaItem)
 
-                val newSelectedItems = buildList {
-                    if (allSelected) {
-                        // Unselect all
-                        addAll(
-                            currentSelected.filterNot {
-                                it.displayManga.mangaId in categoryItemIds
-                            },
-                        )
-                    } else {
-                        // Select all
-                        addAll(currentSelected)
-                        addAll(
-                            libraryMangaItems.filter {
-                                it.displayManga.mangaId !in selectedItemIds
-                            },
-                        )
-                    }
-                }
+    fun markChapters(markAction: ChapterMarkActions) = selectionController.markChapters(markAction)
 
-                state.copy(selectedItems = newSelectedItems)
-            }
-        }
-    }
+    fun downloadChapters(downloadAction: DownloadAction) =
+        selectionController.downloadChapters(downloadAction)
 
-    fun deleteSelectedLibraryMangaItems() {
-        viewModelScope.launchNonCancellable {
-            val currentSelected = libraryScreenState.value.selectedItems
-            clearSelectedManga()
+    fun shareSelectedManga() = selectionController.shareSelectedManga()
 
-            val mangaIds = currentSelected.map { it.displayManga.mangaId }
-            val dbMangas = mangaRepository.getMangaByIds(mangaIds)
-
-            for (dbManga in dbMangas) {
-                try {
-                    coverCache.deleteFromCache(dbManga)
-                    downloadManager.deleteManga(dbManga)
-                } catch (e: Exception) {
-                    TimberKt.e(e)
-                }
-                dbManga.favorite = false
-            }
-
-            mangaRepository.updateMangaList(dbMangas)
-        }
-    }
-
-    fun libraryItemLongClick(libraryMangaItem: LibraryMangaItem) {
-        viewModelScope.launchIO {
-            val index =
-                libraryScreenState.value.selectedItems.indexOfFirst {
-                    it.displayManga.mangaId == libraryMangaItem.displayManga.mangaId
-                }
-            val selectedItems = libraryScreenState.value.selectedItems
-            val updatedSelectedItems = buildList {
-                if (index >= 0) {
-                    addAll(selectedItems.filterIndexed { i, _ -> i != index })
-                } else {
-                    addAll(selectedItems)
-                    val categoryItems =
-                        categoryUseCases.getCategories.getCategoriesForManga(
-                            libraryMangaItem.displayManga.mangaId,
-                        )
-                    val copy = libraryMangaItem.copy(allCategories = categoryItems)
-                    add(copy)
-                }
-            }
-
-            _internalLibraryScreenState.update {
-                it.copy(selectedItems = updatedSelectedItems.distinct().toList())
-            }
-        }
-    }
-
-    fun markChapters(markAction: ChapterMarkActions) {
-        viewModelScope.launchIO {
-            val selectedItems = libraryScreenState.value.selectedItems
-            _internalLibraryScreenState.update { it.copy(selectedItems = listOf()) }
-
-            val mangaIds = selectedItems.map { it.displayManga.mangaId }
-            val mangasMap = mangaRepository.getMangaByIds(mangaIds).associateBy { it.id }
-            val chaptersMap =
-                chapterRepository.getChaptersForMangaIds(mangaIds).groupBy { it.manga_id }
-
-            selectedItems.mapAsync { selectedItem ->
-                val mangaId = selectedItem.displayManga.mangaId
-                val dbManga = mangasMap[mangaId] ?: return@mapAsync
-                val chapterItems =
-                    chaptersMap[mangaId]?.mapNotNull { it.toSimpleChapter()?.toChapterItem() }
-                        ?: emptyList()
-
-                chapterUseCases.markChapters(markAction, chapterItems)
-                chapterUseCases.markChaptersRemote(markAction, dbManga.uuid(), chapterItems)
-            }
-        }
-    }
-
-    fun downloadChapters(downloadAction: DownloadAction) {
-        viewModelScope.launchIO {
-            val displayMangaList = libraryScreenState.value.selectedItems.map { it.displayManga }
-            clearSelectedManga()
-            if (
-                downloadAction == DownloadAction.Cancel ||
-                    downloadAction == DownloadAction.Download ||
-                    downloadAction == DownloadAction.Remove ||
-                    downloadAction == DownloadAction.ImmediateDownload
-            ) {
-                return@launchIO
-            }
-
-            val mangaIds = displayMangaList.map { it.mangaId }
-            val mangasMap = mangaRepository.getMangaByIds(mangaIds).associateBy { it.id }
-            val chaptersMap =
-                chapterRepository.getChaptersForMangaIds(mangaIds).groupBy { it.manga_id }
-
-            displayMangaList.mapAsync { displayManga ->
-                val dbManga = mangasMap[displayManga.mangaId] ?: return@mapAsync
-                val rawChapters =
-                    chaptersMap[displayManga.mangaId]?.mapNotNull {
-                        it.toSimpleChapter()?.toChapterItem()
-                    } ?: emptyList()
-                val chapterItems =
-                    chapterItemFilter
-                        .filterChaptersByScanlatorsAndLanguage(
-                            rawChapters,
-                            dbManga,
-                            mangadexPreferences,
-                            libraryPreferences,
-                        )
-                        .reversed()
-
-                when (downloadAction) {
-                    DownloadAction.DownloadAll -> {
-                        downloadManager.downloadChapters(
-                            dbManga,
-                            chapterItems.map { it.chapter.toDbChapter() },
-                        )
-                    }
-                    is DownloadAction.DownloadNextUnread -> {
-                        val amount = downloadAction.numberToDownload
-                        val unreadDbChapters =
-                            chapterItems
-                                .asSequence()
-                                .filter {
-                                    val dbChapter = it.chapter.toDbChapter()
-                                    !it.chapter.read &&
-                                        !it.chapter.isUnavailable &&
-                                        !downloadManager.isChapterDownloaded(dbChapter, dbManga) &&
-                                        downloadManager.queueState.value.none { queued ->
-                                            queued.chapterItem.id == it.chapter.id
-                                        }
-                                }
-                                .sortedWith(chapterSort.sortComparator(dbManga, true))
-                                .take(amount)
-                                .map { it.chapter.toDbChapter() }
-                                .toList()
-                        downloadManager.downloadChapters(dbManga, unreadDbChapters)
-                    }
-                    DownloadAction.DownloadUnread -> {
-                        val unreadDbChapters = chapterItems.mapNotNull { item ->
-                            item.chapter.takeIf { !it.read }?.toDbChapter()
-                        }
-
-                        downloadManager.downloadChapters(dbManga, unreadDbChapters)
-                    }
-                    DownloadAction.RemoveAll -> {
-                        downloadManager.deleteChapters(
-                            dbManga,
-                            chapterItems.map { it.chapter.toDbChapter() },
-                        )
-                    }
-                    DownloadAction.RemoveRead -> {
-                        val readDbChapters = chapterItems.mapNotNull { item ->
-                            item.chapter.takeIf { it.read }?.toDbChapter()
-                        }
-
-                        downloadManager.deleteChapters(dbManga, readDbChapters)
-                    }
-                    else -> Unit
-                }
-            }
-        }
-    }
+    fun clearSelectedManga() = selectionController.clearSelectedManga()
 
     fun openNextUnread(mangaId: Long, openChapter: (Manga, Chapter) -> Unit) {
         viewModelScope.launchIO {
             val manga = mangaRepository.getMangaById(mangaId) ?: return@launchIO
             val chapters = chapterRepository.getChaptersForManga(mangaId)
 
-            // to avoid allocating an intermediate list of available chapters,
-            // reducing GC overhead when the user quickly jumps to reading.
             val availableChapters = chapters.mapNotNull { chapter ->
                 if (chapter.isAvailable(downloadManager, manga)) {
                     chapter.toSimpleChapter()?.toChapterItem()
@@ -1299,49 +763,51 @@ constructor(private val updateLibraryUseCase: UpdateLibraryUseCase = Injekt.get(
                 }
             }
 
-            val chapter = ChapterItemSort().getNextUnreadChapter(manga, availableChapters)
+            val chapter = chapterSort.getNextUnreadChapter(manga, availableChapters)
             chapter ?: return@launchIO
             openChapter(manga, chapter.chapter.toDbChapter())
         }
     }
 
-    fun shareSelectedManga() {
-        val urls =
-            libraryScreenState.value.selectedItems
-                .map { it.url.trim() }
-                .filter { it.isNotBlank() }
-                .distinct()
-                .joinToString("\n")
-        if (urls.isEmpty()) return
-        clearSelectedManga()
-        _events.trySend(LibraryScreenEvent.ShareManga(urls))
-    }
-
-    fun clearSelectedManga() {
-        _internalLibraryScreenState.update { it.copy(selectedItems = listOf()) }
-    }
-
     fun pagerIndexChanged(index: Int) {
-        _internalLibraryScreenState.update { it.copy(pagerIndex = index) }
+        _coordinatorState.update { it.copy(pagerIndex = index) }
     }
 
     fun scrollPositionChanged(categoryIndex: Int, scrollPosition: Int) {
-        _internalLibraryScreenState.update { state ->
+        _coordinatorState.update { state ->
             val newScrollPositions = state.scrollPositions.toMutableMap()
             newScrollPositions[categoryIndex] = scrollPosition
             state.copy(scrollPositions = newScrollPositions)
         }
     }
 
-    fun clearInitialSearch() {
-        _internalLibraryScreenState.update { it.copy(initialSearch = "") }
-    }
+    @Immutable
+    private data class CoordinatorState(
+        val pagerIndex: Int = 0,
+        val scrollPositions: Map<Int, Int> = emptyMap(),
+        val groupByOptions: List<LibraryGroup> = emptyList(),
+    )
+
+    private data class ControllerStates(
+        val preferences: LibraryPreferencesState,
+        val search: LibrarySearchState,
+        val selection: LibrarySelectionState,
+        val category: LibraryCategoryState,
+    )
+
+    private data class PipelineState(
+        val items: List<LibraryCategoryItem>,
+        val allCollapsed: Boolean,
+        val trackMap: Map<Long, List<String>>,
+        val currentGroupBy: LibraryGroup,
+        val hasMangaInLibrary: Boolean,
+        val hasLoggedTrackers: Boolean,
+    )
 
     companion object {
         private var lastLibraryCategoryItems: List<LibraryCategoryItem>? = null
         private var lastPagerIndex: Int? = null
         private var lastScrollPositions: Map<Int, Int>? = null
-        private const val dynamicCategorySplitter = "??\t??\t?"
 
         fun onLowMemory() {
             lastLibraryCategoryItems = null
