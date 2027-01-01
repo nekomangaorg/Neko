@@ -42,22 +42,23 @@ import org.nekomanga.usecases.library.ShouldUpdateMangaUseCase
 import org.nekomanga.usecases.stats.AggregateDetailedStatsUseCase
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import uy.kohesive.injekt.injectLazy
 
-class StatsViewModel() : ViewModel() {
-    private val categoryUseCases: CategoryUseCases = Injekt.get()
-    private val readingHistoryStatRepository: ReadingHistoryStatRepository = Injekt.get()
-    private val mangaRepository: MangaRepository = Injekt.get()
-    private val mergeMangaRepository: MergeMangaRepository = Injekt.get()
-
-    private val trackRepository: TrackRepository = Injekt.get()
-
-    private val prefs: PreferencesHelper = Injekt.get()
-    private val libraryPreferences: LibraryPreferences = Injekt.get()
-    private val trackManager: TrackManager = Injekt.get()
-    private val downloadManager: DownloadManager = Injekt.get()
-    private val shouldUpdateMangaUseCase: ShouldUpdateMangaUseCase by injectLazy()
-    private val aggregateDetailedStatsUseCase: AggregateDetailedStatsUseCase by injectLazy()
+class StatsViewModel
+@JvmOverloads
+@Suppress("LongParameterList")
+constructor(
+    private val categoryUseCases: CategoryUseCases = Injekt.get(),
+    private val readingHistoryStatRepository: ReadingHistoryStatRepository = Injekt.get(),
+    private val mangaRepository: MangaRepository = Injekt.get(),
+    private val mergeMangaRepository: MergeMangaRepository = Injekt.get(),
+    private val trackRepository: TrackRepository = Injekt.get(),
+    private val prefs: PreferencesHelper = Injekt.get(),
+    private val libraryPreferences: LibraryPreferences = Injekt.get(),
+    private val trackManager: TrackManager = Injekt.get(),
+    private val downloadManager: DownloadManager = Injekt.get(),
+    private val shouldUpdateMangaUseCase: ShouldUpdateMangaUseCase = Injekt.get(),
+    private val aggregateDetailedStatsUseCase: AggregateDetailedStatsUseCase = Injekt.get(),
+) : ViewModel() {
 
     private val _simpleState = MutableStateFlow(StatsConstants.SimpleState())
     val simpleState: StateFlow<StatsConstants.SimpleState> = _simpleState.asStateFlow()

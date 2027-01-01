@@ -1,5 +1,6 @@
 package org.nekomanga.presentation.screens.about
 
+import android.app.Application
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.data.updater.AppUpdateChecker
 import eu.kanade.tachiyomi.data.updater.AppUpdateResult
@@ -35,6 +36,7 @@ import uy.kohesive.injekt.api.addSingleton
 class AboutViewModelTest {
 
     private lateinit var mockPreferences: PreferencesHelper
+    private lateinit var mockApplication: Application
     private lateinit var mockSecurityPreferences: SecurityPreferences
     private lateinit var mockGetFormattedBuildTimeUseCase: GetFormattedBuildTimeUseCase
     private lateinit var mockAppSnackbarManager: AppSnackbarManager
@@ -43,7 +45,9 @@ class AboutViewModelTest {
 
     @BeforeEach
     fun setup() {
+        mockkConstructor(AppUpdateChecker::class)
         mockPreferences = mockk()
+        mockApplication = mockk(relaxed = true)
         mockSecurityPreferences = mockk()
         mockGetFormattedBuildTimeUseCase = mockk()
         mockAppSnackbarManager = mockk()
@@ -54,6 +58,7 @@ class AboutViewModelTest {
         every { mockGetFormattedBuildTimeUseCase(any()) } returns "Jan 1, 2026"
 
         Injekt.addSingleton(mockPreferences)
+        Injekt.addSingleton(mockApplication)
         Injekt.addSingleton(mockSecurityPreferences)
         Injekt.addSingleton(mockGetFormattedBuildTimeUseCase)
         Injekt.addSingleton(mockAppSnackbarManager)
@@ -98,7 +103,6 @@ class AboutViewModelTest {
     fun `given checkForUpdate when update check is successful with a new update then state is updated`() =
         runTest {
             // Arrange
-            mockkConstructor(AppUpdateChecker::class)
             val mockRelease = mockk<Release>()
             val newUpdateResult = AppUpdateResult.NewUpdate(mockRelease)
             coEvery { anyConstructed<AppUpdateChecker>().checkForUpdate(any()) } returns
@@ -119,7 +123,6 @@ class AboutViewModelTest {
     @Test
     fun `given checkForUpdate when update check fails then error snackbar is shown`() = runTest {
         // Arrange
-        mockkConstructor(AppUpdateChecker::class)
         coEvery { anyConstructed<AppUpdateChecker>().checkForUpdate(any()) } returns
             AppUpdateResult.CantCheckForUpdate("Network timeout")
         coEvery { mockAppSnackbarManager.showSnackbar(any()) } returns Unit
@@ -143,7 +146,6 @@ class AboutViewModelTest {
     fun `given checkForUpdate when no new update is available then no new updates snackbar is shown`() =
         runTest {
             // Arrange
-            mockkConstructor(AppUpdateChecker::class)
             coEvery { anyConstructed<AppUpdateChecker>().checkForUpdate(any()) } returns
                 AppUpdateResult.NoNewUpdate
             coEvery { mockAppSnackbarManager.showSnackbar(any()) } returns Unit
@@ -166,7 +168,6 @@ class AboutViewModelTest {
     @Test
     fun `given checkForUpdate when already checking for updates then returns early`() = runTest {
         // Arrange
-        mockkConstructor(AppUpdateChecker::class)
         coEvery { anyConstructed<AppUpdateChecker>().checkForUpdate(any()) } coAnswers
             {
                 delay(100)
@@ -238,7 +239,6 @@ class AboutViewModelTest {
     fun `given hideUpdateDialog when called then state shouldShowUpdateDialog is false`() =
         runTest {
             // Arrange
-            mockkConstructor(AppUpdateChecker::class)
             val mockRelease = mockk<Release>()
             val newUpdateResult = AppUpdateResult.NewUpdate(mockRelease)
             coEvery { anyConstructed<AppUpdateChecker>().checkForUpdate(any()) } returns
