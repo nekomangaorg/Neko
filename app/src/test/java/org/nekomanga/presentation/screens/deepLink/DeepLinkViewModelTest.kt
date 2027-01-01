@@ -1,8 +1,11 @@
 package org.nekomanga.presentation.screens.deepLink
 
+import com.github.michaelbull.result.Ok
 import eu.kanade.tachiyomi.source.SourceManager
+import eu.kanade.tachiyomi.source.model.MangaListPage
 import eu.kanade.tachiyomi.source.online.MangaDex
 import eu.kanade.tachiyomi.util.manga.MangaMappings
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -63,6 +66,50 @@ class DeepLinkViewModelTest {
             assertTrue(state is DeepLinkState.Error)
             assertEquals(
                 "Unable to map MangaDex manga, no mapping entry found for AniList ID",
+                (state as DeepLinkState.Error).errorMessage,
+            )
+        }
+
+    @Test
+    fun `given malformed base36 mangaupdates ID when handling deep link then emits Error without throwing`() =
+        runTest {
+            // Arrange
+            val host = "mangaupdates.com"
+            val path = "series"
+            val id = "not-valid-base36!"
+
+            // Act
+            viewModel.handleDeepLink(host, path, id)
+            advanceUntilIdle()
+
+            // Assert
+            val state = viewModel.deepLinkState.value
+            assertTrue(state is DeepLinkState.Error)
+            assertEquals(
+                "Invalid MangaUpdates ID: $id",
+                (state as DeepLinkState.Error).errorMessage,
+            )
+        }
+
+    @Test
+    fun `given empty sourceManga list when handling manga deep link then emits Error safely without throwing`() =
+        runTest {
+            // Arrange
+            val host = "mangadex.org"
+            val path = "title"
+            val id = "00000000-0000-0000-0000-000000000000"
+            coEvery { mockMangaDex.searchForManga(id) } returns
+                Ok(MangaListPage(hasNextPage = false, sourceManga = emptyList()))
+
+            // Act
+            viewModel.handleDeepLink(host, path, id)
+            advanceUntilIdle()
+
+            // Assert
+            val state = viewModel.deepLinkState.value
+            assertTrue(state is DeepLinkState.Error)
+            assertEquals(
+                "Manga not found",
                 (state as DeepLinkState.Error).errorMessage,
             )
         }

@@ -55,24 +55,23 @@ import org.nekomanga.usecases.manga.MangaUseCases
 import org.nekomanga.util.paging.DefaultPaginator
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import uy.kohesive.injekt.injectLazy
 
-class BrowseViewModel : ViewModel() {
-    private val browseRepository: BrowseRepository = Injekt.get()
-    val preferences: PreferencesHelper = Injekt.get()
-    private val libraryPreferences: LibraryPreferences = Injekt.get()
-    private val mangaDetailsPreferences: MangaDetailsPreferences = Injekt.get()
-    private val mangaDexPreferences: MangaDexPreferences = Injekt.get()
-    val securityPreferences: SecurityPreferences = Injekt.get()
-
-    private val categoryUseCases: CategoryUseCases by injectLazy()
-
-    val browseFilterRepository: BrowseFilterRepository = Injekt.get()
-
-    private val mangaRepository: MangaRepository = Injekt.get()
-
-    private val mangaUseCases: MangaUseCases by injectLazy()
-    private val calculateDexFilter: CalculateDexFilterUseCase by injectLazy()
+class BrowseViewModel
+@JvmOverloads
+@Suppress("LongParameterList")
+constructor(
+    private val browseRepository: BrowseRepository = Injekt.get(),
+    val preferences: PreferencesHelper = Injekt.get(),
+    private val libraryPreferences: LibraryPreferences = Injekt.get(),
+    private val mangaDetailsPreferences: MangaDetailsPreferences = Injekt.get(),
+    private val mangaDexPreferences: MangaDexPreferences = Injekt.get(),
+    val securityPreferences: SecurityPreferences = Injekt.get(),
+    private val categoryUseCases: CategoryUseCases = Injekt.get(),
+    val browseFilterRepository: BrowseFilterRepository = Injekt.get(),
+    private val mangaRepository: MangaRepository = Injekt.get(),
+    private val mangaUseCases: MangaUseCases = Injekt.get(),
+    private val calculateDexFilter: CalculateDexFilterUseCase = Injekt.get(),
+) : ViewModel() {
 
     private val _browseScreenState =
         MutableStateFlow(
