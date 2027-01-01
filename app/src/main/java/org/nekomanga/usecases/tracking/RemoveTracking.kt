@@ -1,6 +1,8 @@
 package org.nekomanga.usecases.tracking
 
+import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.TrackManager
+import eu.kanade.tachiyomi.data.track.TrackService
 import eu.kanade.tachiyomi.ui.manga.TrackingUpdate
 import eu.kanade.tachiyomi.util.system.withNonCancellableContext
 import org.nekomanga.data.database.repository.TrackRepository
@@ -26,14 +28,23 @@ class RemoveTracking(
                 )
         val tracks = trackRepository.getTracksForManga(mangaId).filter { it.sync_id == service.id }
         trackRepository.deleteTrackByMangaIdAndTrackServiceId(mangaId, service.id)
-        if (alsoRemoveFromTracker && service.canRemoveFromService()) {
-            withNonCancellableContext {
-                tracks.forEach {
-                    runCatching { service.removeFromService(it) }
-                        .onFailure { TimberKt.e(it) { "Unable to remove from service" } }
-                }
+        val isAsked = alsoRemoveFromTracker && service.canRemoveFromService()
+        return if (isAsked && !removeFromTracker(service, tracks)) {
+            TrackingUpdate.NotRemoved(serviceItem.nameRes)
+        } else {
+            TrackingUpdate.Success
+        }
+    }
+
+    /** Returns false when the tracker did not remove all of the [tracks]. */
+    private suspend fun removeFromTracker(service: TrackService, tracks: List<Track>): Boolean {
+        val removed = withNonCancellableContext {
+            tracks.map { track ->
+                runCatching { service.removeFromService(track) }
+                    .onFailure { TimberKt.e(it) { "Unable to remove from service" } }
+                    .getOrDefault(false)
             }
         }
-        return TrackingUpdate.Success
+        return false !in removed
     }
 }

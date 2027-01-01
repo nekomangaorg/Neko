@@ -31,6 +31,8 @@ class MdList(private val context: Context, id: Int) : TrackService(id) {
 
     override fun nameRes() = R.string.mdlist
 
+    override fun canRemoveFromService() = true
+
     override fun isAutoAddTracker() = true
 
     override fun getLogoColor(): Int {
@@ -124,12 +126,29 @@ class MdList(private val context: Context, id: Int) : TrackService(id) {
             // update also clears last_chapter_read for an Unfollowed track
             track.last_chapter_read = 0f
             trackRepository.insertTrack(track)
-            val mangaDb = mangaRepository.getMangaById(track.manga_id)
-            if (mangaDb != null && mangaDb.follow_status != FollowStatus.UNFOLLOWED) {
-                mangaDb.follow_status = FollowStatus.UNFOLLOWED
-                mangaRepository.updateManga(mangaDb)
-            }
+            saveUnfollowed(track.manga_id)
             track
+        }
+    }
+
+    /**
+     * Unfollows the title on MangaDex and saves the manga as Unfollowed. It does not save [track],
+     * because the caller deletes it. A title still on a numeric v3 id counts as not removed,
+     * because MangaDex rejects those ids.
+     */
+    override suspend fun removeFromService(track: Track): Boolean {
+        return withContext(Dispatchers.IO) {
+            sendFollowStatus(track, FollowStatus.UNFOLLOWED)
+            saveUnfollowed(track.manga_id)
+            !isV3Id(track)
+        }
+    }
+
+    private suspend fun saveUnfollowed(mangaId: Long) {
+        val mangaDb = mangaRepository.getMangaById(mangaId)
+        if (mangaDb != null && mangaDb.follow_status != FollowStatus.UNFOLLOWED) {
+            mangaDb.follow_status = FollowStatus.UNFOLLOWED
+            mangaRepository.updateManga(mangaDb)
         }
     }
 
@@ -231,8 +250,8 @@ class MdList(private val context: Context, id: Int) : TrackService(id) {
 }
 
 /**
- * MangaDex did not save the status that [MdList.update] or [MdList.unfollow] sent, and the method
- * saved nothing.
+ * MangaDex did not save the status that [MdList.update], [MdList.unfollow] or
+ * [MdList.removeFromService] sent, and the method saved nothing.
  */
 class MdListStatusUpdateFailed : Exception("MangaDex did not save the reading status")
 
