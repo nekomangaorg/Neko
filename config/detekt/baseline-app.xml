@@ -9,7 +9,6 @@
     <ID>ComplexCondition:ChapterItemFilter.kt$ChapterItemFilter$readEnabled || unreadEnabled || downloadEnabled || notDownloadEnabled || bookmarkEnabled || notBookmarkEnabled || unavailableEnabled || availableEnabled</ID>
     <ID>ComplexCondition:ChapterSourceSync.kt$(!dbChapter.isLocalSource() &amp;&amp; downloadManager.isChapterDownloaded(dbChapter, manga)) || (dbChapter.isLocalSource() &amp;&amp; downloadManager.isChapterDownloaded(dbChapter, manga, true))</ID>
     <ID>ComplexCondition:ChapterTransition.kt$ChapterTransition$to == other.to &amp;&amp; to == null &amp;&amp; from == other.from &amp;&amp; other::class == this::class</ID>
-    <ID>ComplexCondition:ComixWafSolver.kt$ComixWafSolver$qx &lt; 0f || qx &gt;= size || qy &lt; 0f || qy &gt;= size</ID>
     <ID>ComplexCondition:CropBordersTransformation.kt$CropBordersTransformation$leftTrimmed &lt;= 2 &amp;&amp; topTrimmed &lt;= 2 &amp;&amp; rightTrimmed &lt;= 2 &amp;&amp; bottomTrimmed &lt;= 2</ID>
     <ID>ComplexCondition:CropBordersTransformationTest.kt$CropBordersTransformationTest$x &lt; 10 || x &gt;= 90 || y &lt; 10 || y &gt;= 90</ID>
     <ID>ComplexCondition:CropBordersTransformationTest.kt$CropBordersTransformationTest$x &lt; 10 || x &gt;= 90 || y &lt; 15 || y &gt;= 85</ID>
@@ -104,8 +103,6 @@
     <ID>CyclomaticComplexMethod:ChapterSourceSync.kt$suspend fun syncChaptersWithSource( appDatabase: AppDatabase, chapterRepository: ChapterRepository, mangaRepository: MangaRepository, rawSourceChapters: List&lt;SChapter&gt;, manga: Manga, preserveMissingMergedChapters: Boolean = false, readFromMerged: Set&lt;String&gt; = emptySet(), ): Pair&lt;List&lt;Chapter&gt;, List&lt;Chapter&gt;&gt;</ID>
     <ID>CyclomaticComplexMethod:ChapterUtil.kt$ChapterUtil.Companion$fun filterByScanlator( scanlators: List&lt;String&gt;, uploader: String, all: Boolean, filteredGroups: Set&lt;String&gt;, filteredUploaders: Set&lt;String&gt; = emptySet(), ): Boolean</ID>
     <ID>CyclomaticComplexMethod:Comix.kt$Comix$@SuppressLint("SetJavaScriptEnabled") private fun runInWebView( document: org.jsoup.nodes.Document, initializationScript: String? = null, buildScript: (interfaceName: String) -&gt; String, ): String</ID>
-    <ID>CyclomaticComplexMethod:ComixDescrambler.kt$ComixDescrambler$private fun ByteArray.hasImageSignature(): Boolean</ID>
-    <ID>CyclomaticComplexMethod:ComixWafSolver.kt$ComixWafSolver$fun estimateRotationAngle(original: Bitmap, rotatedCrop: Bitmap): Int</ID>
     <ID>CyclomaticComplexMethod:ComposePagerViewer.kt$@Composable fun ComposePagerViewer( items: List&lt;ReaderUiItem&gt;, config: PagerViewerConfigUiModel, onActiveItemChanged: (Int) -&gt; Unit, onPageSelected: (ReaderPage, Boolean) -&gt; Unit, onTransitionSelected: (ChapterTransition) -&gt; Unit, modifier: Modifier = Modifier, navCommands: Flow&lt;ReaderNavCommand&gt;? = null, isNavigating: Boolean = false, )</ID>
     <ID>CyclomaticComplexMethod:ComposePagerViewer.kt$@Composable private fun PagerItemContent( item: ReaderUiItem, config: PagerViewerConfigUiModel, isActive: Boolean, modifier: Modifier = Modifier, )</ID>
     <ID>CyclomaticComplexMethod:ComposePagerViewer.kt$internal fun calculateDefaultPagerIndex( items: List&lt;ReaderUiItem&gt;, currentChapterId: Long?, requestedPage: Int?, ): Int</ID>
@@ -262,7 +259,6 @@
     <ID>InvalidPackageDeclaration:NekoColors.kt$package org.nekomanga.presentation.components</ID>
     <ID>LargeClass:BrowseViewModel.kt$BrowseViewModel : ViewModel</ID>
     <ID>LargeClass:BrowseViewModelTest.kt$BrowseViewModelTest</ID>
-    <ID>LargeClass:Comix.kt$Comix : ReducedHttpSource</ID>
     <ID>LargeClass:ComposePagerViewerResolutionTest.kt$ComposePagerViewerResolutionTest</ID>
     <ID>LargeClass:ComposeWebtoonViewerTest.kt$ComposeWebtoonViewerTest</ID>
     <ID>LargeClass:DatabaseMigrationsTest.kt$DatabaseMigrationsTest</ID>
@@ -326,9 +322,6 @@
     <ID>LongMethod:ChapterSourceSync.kt$suspend fun syncChaptersWithSource( appDatabase: AppDatabase, chapterRepository: ChapterRepository, mangaRepository: MangaRepository, rawSourceChapters: List&lt;SChapter&gt;, manga: Manga, preserveMissingMergedChapters: Boolean = false, readFromMerged: Set&lt;String&gt; = emptySet(), ): Pair&lt;List&lt;Chapter&gt;, List&lt;Chapter&gt;&gt;</ID>
     <ID>LongMethod:ColumnFooter.kt$@OptIn(ExperimentalComposeUiApi::class) @Composable fun ColumnScope.SearchFooter( modifier: Modifier = Modifier, themeColorState: ThemeColorState, title: String, labelText: String, enabled: Boolean = true, isError: Boolean = false, showDivider: Boolean = true, textChanged: (String) -&gt; Unit, search: (String) -&gt; Unit, )</ID>
     <ID>LongMethod:Comix.kt$Comix$@SuppressLint("SetJavaScriptEnabled") private fun runInWebView( document: org.jsoup.nodes.Document, initializationScript: String? = null, buildScript: (interfaceName: String) -&gt; String, ): String</ID>
-    <ID>LongMethod:Comix.kt$Comix$override suspend fun fetchChapters( mangaUrl: String, ): Result&lt;List&lt;SChapterStatusPair&gt;, ResultError&gt;</ID>
-    <ID>LongMethod:Comix.kt$Comix$private suspend fun fetchMangaListFromBrowse( request: Request, expectedKeyword: String = "", ): List&lt;SManga&gt;</ID>
-    <ID>LongMethod:ComixWafSolver.kt$ComixWafSolver$fun estimateRotationAngle(original: Bitmap, rotatedCrop: Bitmap): Int</ID>
     <ID>LongMethod:ComposePagerViewer.kt$@Composable fun ComposePagerViewer( items: List&lt;ReaderUiItem&gt;, config: PagerViewerConfigUiModel, onActiveItemChanged: (Int) -&gt; Unit, onPageSelected: (ReaderPage, Boolean) -&gt; Unit, onTransitionSelected: (ChapterTransition) -&gt; Unit, modifier: Modifier = Modifier, navCommands: Flow&lt;ReaderNavCommand&gt;? = null, isNavigating: Boolean = false, )</ID>
     <ID>LongMethod:ComposePagerViewer.kt$@Composable private fun PagerItemContent( item: ReaderUiItem, config: PagerViewerConfigUiModel, isActive: Boolean, modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:ComposePagerViewer.kt$internal suspend fun executeNavCommand( command: ReaderNavCommand, pagerState: PagerState, items: List&lt;ReaderUiItem&gt;, config: PagerViewerConfigUiModel, panDelegate: PagerPanDelegate? = null, ): Boolean</ID>
@@ -574,7 +567,6 @@
     <ID>LongParameterList:CombineHelpers.kt$( flow: Flow&lt;T1&gt;, flow2: Flow&lt;T2&gt;, flow3: Flow&lt;T3&gt;, flow4: Flow&lt;T4&gt;, flow5: Flow&lt;T5&gt;, flow6: Flow&lt;T6&gt;, flow7: Flow&lt;T7&gt;, flow8: Flow&lt;T8&gt;, transform: suspend (T1, T2, T3, T4, T5, T6, T7, T8) -&gt; R, )</ID>
     <ID>LongParameterList:CombineHelpers.kt$( flow: Flow&lt;T1&gt;, flow2: Flow&lt;T2&gt;, flow3: Flow&lt;T3&gt;, flow4: Flow&lt;T4&gt;, flow5: Flow&lt;T5&gt;, flow6: Flow&lt;T6&gt;, flow7: Flow&lt;T7&gt;, transform: suspend (T1, T2, T3, T4, T5, T6, T7) -&gt; R, )</ID>
     <ID>LongParameterList:CombineHelpers.kt$( flow: Flow&lt;T1&gt;, flow2: Flow&lt;T2&gt;, flow3: Flow&lt;T3&gt;, flow4: Flow&lt;T4&gt;, flow5: Flow&lt;T5&gt;, flow6: Flow&lt;T6&gt;, transform: suspend (T1, T2, T3, T4, T5, T6) -&gt; R, )</ID>
-    <ID>LongParameterList:ComixDto.kt$Chapter$( private val id: Int, val group: Group? = null, val url: String = "", val number: Double, private val name: String = "", val createdAtFormatted: String = "", val isOfficial: Boolean = false, )</ID>
     <ID>LongParameterList:ComposeWebtoonViewer.kt$( command: ReaderNavCommand, lazyListState: LazyListState, items: List&lt;ReaderUiItem&gt;, config: WebtoonViewerConfigUiModel, scrollAnchorState: ScrollAnchorState, zoomScale: Float = 1f, )</ID>
     <ID>LongParameterList:DataStorageSettingsScreen.kt$DataStorageSettingsScreen$( incognitoMode: Boolean, val storagePreferences: StoragePreferences, val cacheData: CacheData, val storageUsage: List&lt;StorageUsageUiModel&gt;, val lastAutoBackupText: String?, val isBackupRunning: Boolean, val isRestoreRunning: Boolean, val getBackupFilename: () -&gt; String, val createBackup: (Uri, Int) -&gt; Unit, val restoreBackup: (Uri) -&gt; Unit, val clearCache: (CacheType) -&gt; Unit, val toastEvent: SharedFlow&lt;UiText.StringResource&gt;, onNavigationIconClick: (() -&gt; Unit)?, )</ID>
     <ID>LongParameterList:DataStorageSettingsViewModel.kt$DataStorageSettingsViewModel$( val libraryPreferences: LibraryPreferences = Injekt.get(), val storagePreferences: StoragePreferences = Injekt.get(), val applicationContext: Application = Injekt.get(), val chapterCache: ChapterCache = Injekt.get(), val coverCache: CoverCache = Injekt.get(), val network: NetworkHelper = Injekt.get(), private val getDateFormatUseCase: GetDateFormatUseCase = Injekt.get(), private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO, private val startBackupCreator: (Uri, Int) -&gt; Unit = { uri, flags -&gt; BackupCreatorJob.startNow(applicationContext, uri, flags) }, private val startBackupRestore: (Uri) -&gt; Unit = { uri -&gt; BackupRestoreJob.start(applicationContext, uri) }, private val loadStorageUsageAction: () -&gt; List&lt;StorageUsageUiModel&gt; = { DiskUtil.getExternalStorages(applicationContext).mapNotNull { file -&gt; val total = DiskUtil.getTotalStorageSpace(file) val available = DiskUtil.getAvailableStorageSpace(file) if (total &lt;= 0L || available &lt; 0L) { return@mapNotNull null } val clampedAvailable = available.coerceAtMost(total) val usedRatio = (1f - (clampedAvailable / total.toFloat())).coerceIn(0f, 1f) StorageUsageUiModel( path = file.absolutePath, availableSpaceText = DiskUtil.readableDiskSize(applicationContext, clampedAvailable), totalSpaceText = DiskUtil.readableDiskSize(applicationContext, total), usedRatio = usedRatio, ) } }, )</ID>
@@ -652,7 +644,6 @@
     <ID>LongParameterList:WebtoonTapNavigationModifier.kt$( navigator: ViewerNavigation, zoomState: WebtoonZoomState, enableDoubleTapZoom: Boolean = true, doubleTapAnimDuration: Int = 300, menuVisible: Boolean = false, coroutineScope: CoroutineScope? = null, tapClaim: TapNavigationClaim? = null, onToggleMenu: () -&gt; Unit, onNavigateAdjacent: (forward: Boolean) -&gt; Unit, )</ID>
     <ID>LongParameterList:ZoomablePanDelegate.kt$ZoomablePanDelegate$( private val zoomableState: ZoomableState, private val viewportWidthPx: Float, private val viewportHeightPx: Float, private val scope: CoroutineScope, private val animated: Boolean = true, private val animationDurationMillis: Int = 250, private val panEpsilonPx: Float = 5f, private val contentBoundsProvider: () -&gt; Rect = { @OptIn(ExperimentalTelephotoApi::class) with(zoomableState.coordinateSystem) { contentBounds(clipToViewport = false).rectIn(CoordinateSpace.Viewport) } }, )</ID>
     <ID>LoopWithTooManyJumpStatements:ChapterUtil.kt$ChapterUtil.Companion$for</ID>
-    <ID>LoopWithTooManyJumpStatements:ComixWafSolver.kt$ComixWafSolver$for</ID>
     <ID>LoopWithTooManyJumpStatements:DownloadStore.kt$DownloadStore$for</ID>
     <ID>LoopWithTooManyJumpStatements:PagerTapNavigationModifier.kt$while</ID>
     <ID>LoopWithTooManyJumpStatements:PreviewScreenshotRunnerTest.kt$PreviewScreenshotRunnerTest$for</ID>
@@ -832,7 +823,6 @@
     <ID>NestedBlockDepth:AppUpdateBroadcast.kt$AppUpdateBroadcast$override fun onReceive(context: Context, intent: Intent)</ID>
     <ID>NestedBlockDepth:BuildPagerItemsUseCase.kt$BuildPagerItemsUseCase$fun joinItems( items: List&lt;ReaderUiItem&gt;, doublePages: Boolean, splitPages: Boolean, shiftDoublePage: Boolean, isRtl: Boolean, pageToShift: ReaderPage? = null, ): List&lt;ReaderUiItem&gt;</ID>
     <ID>NestedBlockDepth:ChapterSourceSync.kt$suspend fun syncChaptersWithSource( appDatabase: AppDatabase, chapterRepository: ChapterRepository, mangaRepository: MangaRepository, rawSourceChapters: List&lt;SChapter&gt;, manga: Manga, preserveMissingMergedChapters: Boolean = false, readFromMerged: Set&lt;String&gt; = emptySet(), ): Pair&lt;List&lt;Chapter&gt;, List&lt;Chapter&gt;&gt;</ID>
-    <ID>NestedBlockDepth:Comix.kt$Comix$private suspend fun trySolveWafChallenge(): String?</ID>
     <ID>NestedBlockDepth:ComposePagerViewer.kt$internal suspend fun executeNavCommand( command: ReaderNavCommand, pagerState: PagerState, items: List&lt;ReaderUiItem&gt;, config: PagerViewerConfigUiModel, panDelegate: PagerPanDelegate? = null, ): Boolean</ID>
     <ID>NestedBlockDepth:ComposeWebtoonViewer.kt$@Composable fun ComposeWebtoonViewer( items: List&lt;ReaderUiItem&gt;, config: WebtoonViewerConfigUiModel, navCommands: Flow&lt;ReaderNavCommand&gt;, onActiveItemChanged: (Int) -&gt; Unit, onPageSelected: (ReaderPage) -&gt; Unit, onTransitionSelected: (ChapterTransition) -&gt; Unit, onPageLongTap: (ReaderPage) -&gt; Unit, onNavigateAdjacent: (forward: Boolean) -&gt; Unit, modifier: Modifier = Modifier, )</ID>
     <ID>NestedBlockDepth:ContextExtensions.kt$fun Context.openInBrowser(uri: Uri, forceDefaultBrowser: Boolean = false)</ID>
@@ -884,9 +874,6 @@
     <ID>ReturnCount:CheckTallPageUseCase.kt$CheckTallPageUseCase$fun computeSplits( page: ReaderPage, outWidth: Int, outHeight: Int, screenHeight: Int, maxTextureSize: Int = GLUtil.maxCanvasTextureSize, bytesPerPixel: Long = 4L, // Assuming ARGB_8888, adjust if other configs are possible ): List&lt;ReaderPageSplit&gt;?</ID>
     <ID>ReturnCount:CheckTallPageUseCase.kt$CheckTallPageUseCase$operator fun invoke( page: ReaderPage, screenHeight: Int, maxTextureSize: Int = GLUtil.maxCanvasTextureSize, bytesPerPixel: Long = 4L, ): List&lt;ReaderPageSplit&gt;?</ID>
     <ID>ReturnCount:ComikeyHandler.kt$ComikeyHandler.&lt;no name provided&gt;$override fun shouldInterceptRequest( view: WebView?, request: WebResourceRequest?, ): WebResourceResponse?</ID>
-    <ID>ReturnCount:Comix.kt$Comix$private fun extractBrowseResponse(document: org.jsoup.nodes.Document): SearchResponse?</ID>
-    <ID>ReturnCount:Comix.kt$Comix$private suspend fun getNativePageList(chapter: SChapter): List&lt;Page&gt;?</ID>
-    <ID>ReturnCount:Comix.kt$Comix.&lt;no name provided&gt;$override fun shouldInterceptRequest( view: WebView, request: WebResourceRequest, ): WebResourceResponse?</ID>
     <ID>ReturnCount:ComposePagerViewer.kt$PagerLayoutSyncAnchor$fun pagerKeepsScroll(currentPage: Int, isScrollInProgress: Boolean): Boolean</ID>
     <ID>ReturnCount:ComposePagerViewer.kt$internal fun calculateDefaultPagerIndex( items: List&lt;ReaderUiItem&gt;, currentChapterId: Long?, requestedPage: Int?, ): Int</ID>
     <ID>ReturnCount:ComposePagerViewer.kt$internal fun resolveItemIndexForPage( items: List&lt;ReaderUiItem&gt;, targetChapterId: Long?, pageIndex: Int, ): Int?</ID>
@@ -1058,7 +1045,6 @@
     <ID>TooGenericExceptionThrown:Comix.kt$Comix$throw Exception("Failed to start WebView (url=$lastUrl)", it)</ID>
     <ID>TooGenericExceptionThrown:Comix.kt$Comix$throw Exception("HTTP error ${response.code}")</ID>
     <ID>TooGenericExceptionThrown:Comix.kt$Comix$throw Exception("Timed out starting WebView (url=$lastUrl)")</ID>
-    <ID>TooGenericExceptionThrown:Comix.kt$Comix$throw Exception("WAF challenge could not be solved")</ID>
     <ID>TooGenericExceptionThrown:DownloadManager.kt$DownloadManager$throw Exception(context.getString(R.string.no_pages_found))</ID>
     <ID>TooGenericExceptionThrown:DownloadProvider.kt$DownloadProvider$throw Exception( context.getString( R.string.invalid_download_location, downloadsDir?.displayablePath ?: "", ), )</ID>
     <ID>TooGenericExceptionThrown:Downloader.kt$Downloader$throw Exception(context.getString(R.string.no_pages_found))</ID>
@@ -1132,7 +1118,6 @@
     <ID>TooManyFunctions:ChapterRepository.kt$ChapterRepository</ID>
     <ID>TooManyFunctions:ChapterRepositoryImpl.kt$ChapterRepositoryImpl : ChapterRepository</ID>
     <ID>TooManyFunctions:ChapterUtil.kt$ChapterUtil$Companion</ID>
-    <ID>TooManyFunctions:Comix.kt$Comix : ReducedHttpSource</ID>
     <ID>TooManyFunctions:ComposeWebtoonViewer.kt$org.nekomanga.presentation.screens.reader.viewer.ComposeWebtoonViewer.kt</ID>
     <ID>TooManyFunctions:ContextExtensions.kt$eu.kanade.tachiyomi.util.system.ContextExtensions.kt</ID>
     <ID>TooManyFunctions:CoverCache.kt$CoverCache</ID>
@@ -1241,8 +1226,6 @@
     <ID>UnusedPrivateProperty:AtsumaruDto.kt$MangaDto$private val type: String? = null</ID>
     <ID>UnusedPrivateProperty:BuildWebtoonItemsUseCase.kt$BuildWebtoonItemsUseCase$val prevHasMissingChapters = hasMissingChapters(chapters.currChapter, chapters.prevChapter)</ID>
     <ID>UnusedPrivateProperty:ChapterRepositoryImpl.kt$ChapterRepositoryImpl$private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO</ID>
-    <ID>UnusedPrivateProperty:Comix.kt$Comix.Companion$private const val HEX = "0123456789ABCDEF"</ID>
-    <ID>UnusedPrivateProperty:Comix.kt$Comix.Companion$private const val URI_COMPONENT_SAFE_CHARS = "-_.!~*'()"</ID>
     <ID>UnusedPrivateProperty:ContextExtensions.kt$private const val TABLET_UI_MIN_SCREEN_WIDTH_DP = 720</ID>
     <ID>UnusedPrivateProperty:DownloadCache.kt$DownloadCache$private val sourceManager: SourceManager</ID>
     <ID>UnusedPrivateProperty:ExpressivePicker.kt$val leadingSpacersCount = visibleItemsCount / 2</ID>
