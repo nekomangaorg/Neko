@@ -227,7 +227,7 @@ class LibraryUpdateJobQueueTest {
             refreshSection(row)
 
             val written = slot<Manga>()
-            coVerify(timeout = WAIT_MILLIS) { mangaRepository.updateManga(capture(written)) }
+            coVerify(timeout = WAIT_MILLIS) { mangaRepository.updateMangaDetails(capture(written)) }
             assertEquals(MANGADEX_SOURCE, written.captured.source)
             assertEquals(1_790_013_813_030L, written.captured.date_added)
             assertEquals(1, written.captured.viewer_flags)
@@ -248,7 +248,9 @@ class LibraryUpdateJobQueueTest {
 
             refreshSection(inSection)
 
-            coVerify(timeout = WAIT_MILLIS) { mangaRepository.updateManga(match { it.id == 2L }) }
+            coVerify(timeout = WAIT_MILLIS) {
+                mangaRepository.updateMangaDetails(match { it.id == 2L })
+            }
             coVerify(exactly = 0) {
                 mangaDex.fetchMangaAndChapterDetails(match { it.url == outside.url }, any())
             }
@@ -264,7 +266,9 @@ class LibraryUpdateJobQueueTest {
 
             refreshSection(completed, ongoing)
 
-            coVerify(timeout = WAIT_MILLIS) { mangaRepository.updateManga(match { it.id == 2L }) }
+            coVerify(timeout = WAIT_MILLIS) {
+                mangaRepository.updateMangaDetails(match { it.id == 2L })
+            }
             coVerify(exactly = 0) {
                 mangaDex.fetchMangaAndChapterDetails(match { it.url == completed.url }, any())
             }
@@ -293,7 +297,9 @@ class LibraryUpdateJobQueueTest {
 
         LibraryUpdateJob.startNow(context, mangaIdsToUse = listOf(2L))
 
-        coVerify(timeout = WAIT_MILLIS) { mangaRepository.updateManga(match { it.id == 2L }) }
+        coVerify(timeout = WAIT_MILLIS) {
+            mangaRepository.updateMangaDetails(match { it.id == 2L })
+        }
     }
 
     @Test
@@ -322,7 +328,7 @@ class LibraryUpdateJobQueueTest {
             val result = LibraryUpdateJob(context, workerParams).doWork()
 
             assertEquals(ListenableWorker.Result.success(), result)
-            coVerify(exactly = 0) { mangaRepository.updateManga(any()) }
+            coVerify(exactly = 0) { mangaRepository.updateMangaDetails(any()) }
         }
 
     @Test

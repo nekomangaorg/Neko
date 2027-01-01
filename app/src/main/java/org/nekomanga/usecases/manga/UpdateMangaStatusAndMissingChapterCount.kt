@@ -18,19 +18,22 @@ class UpdateMangaStatusAndMissingChapterCount(
     private val chapterRepository: ChapterRepository,
     private val downloadManager: DownloadManager,
 ) {
+    /**
+     * Saves the two values alone, because [manga] can be older than the stored row by the time its
+     * chapters are counted.
+     */
     suspend operator fun invoke(manga: Manga) {
+        val mangaId = manga.id ?: return
         // This can fail due to a race condition
         val allChaps =
             try {
-                chapterRepository.getChaptersForManga(manga.id!!)
+                chapterRepository.getChaptersForManga(mangaId)
             } catch (e: Exception) {
                 TimberKt.d { "Failed to get chapters: $e" }
                 listOf()
             }
         val missingChapters =
             allChaps.map { it.toSimpleChapter()!!.toChapterItem() }.getMissingChapters().count
-
-        var updated = false
 
         // Only check/update status if no chapters are marked as missing (equivalent to
         // missingChapters == null in your context)
@@ -39,18 +42,16 @@ class UpdateMangaStatusAndMissingChapterCount(
 
             if (shouldBeCompleted && manga.status != SManga.COMPLETED) {
                 manga.status = SManga.COMPLETED
-                updated = true
+                mangaRepository.updateStatus(mangaId, manga.status)
             }
         }
 
-        // Update missing chapter count if it has changed
-        if (missingChapters != manga.missing_chapters) {
+        // Update missing chapter count if it has changed. Null and empty both mean none are
+        // missing.
+        if (missingChapters != manga.missing_chapters.orEmpty()) {
             manga.missing_chapters = missingChapters
-            updated = true
+            mangaRepository.updateMissingChapters(mangaId, missingChapters)
         }
-
-        // Persist changes
-        if (updated) mangaRepository.updateManga(manga)
     }
 
     private fun isMangaStatusCompleted(chapters: List<DbChapter>, manga: Manga): Boolean {

@@ -56,6 +56,9 @@ interface MangaRepository {
 
     suspend fun updateManga(manga: Manga)
 
+    /** Saves the details that a refresh fetched and leaves the rest of the row alone. */
+    suspend fun updateMangaDetails(manga: Manga)
+
     suspend fun updateMangaList(mangas: List<Manga>)
 
     suspend fun deleteManga(manga: Manga)
@@ -93,6 +96,10 @@ interface MangaRepository {
         status: Int,
         description: String?,
     )
+
+    suspend fun updateStatus(mangaId: Long, status: Int)
+
+    suspend fun updateMissingChapters(mangaId: Long, missingChapters: String)
 
     suspend fun updateLastUpdated(mangaId: Long, lastUpdate: Long)
 

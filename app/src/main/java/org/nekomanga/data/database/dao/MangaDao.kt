@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 import org.nekomanga.data.database.entity.MangaEntity
@@ -46,6 +47,44 @@ interface MangaDao {
     @Update suspend fun updateManga(manga: MangaEntity)
 
     @Update suspend fun updateMangaList(mangaList: List<MangaEntity>)
+
+    /**
+     * Saves the details that a refresh fetched. The rest of the row keeps what is stored now,
+     * because [manga] is a copy from before the request and the user can change the title while the
+     * request runs.
+     */
+    @Transaction
+    suspend fun updateMangaDetails(manga: MangaEntity) {
+        val stored = getMangaById(manga.id) ?: return
+        updateManga(
+            stored.copy(
+                title = manga.title,
+                artist = manga.artist,
+                author = manga.author,
+                description = manga.description,
+                genre = manga.genre,
+                status = manga.status,
+                thumbnailUrl = manga.thumbnailUrl,
+                initialized = manga.initialized,
+                langFlag = manga.langFlag,
+                anilistId = manga.anilistId,
+                kitsuId = manga.kitsuId,
+                myAnimeListId = manga.myAnimeListId,
+                mangaUpdatesId = manga.mangaUpdatesId,
+                animePlanetId = manga.animePlanetId,
+                otherUrls = manga.otherUrls,
+                missingChapters = manga.missingChapters,
+                rating = manga.rating,
+                users = manga.users,
+                threadId = manga.threadId,
+                repliesCount = manga.repliesCount,
+                lastVolumeNumber = manga.lastVolumeNumber,
+                lastChapterNumber = manga.lastChapterNumber,
+                year = manga.year,
+                altTitles = manga.altTitles,
+            ),
+        )
+    }
 
     @Delete suspend fun deleteManga(manga: MangaEntity)
 
@@ -143,6 +182,12 @@ interface MangaDao {
         status: Int,
         description: String?,
     )
+
+    @Query("UPDATE manga SET status = :status WHERE id = :mangaId")
+    suspend fun updateStatus(mangaId: Long, status: Int)
+
+    @Query("UPDATE manga SET missing_chapters = :missingChapters WHERE id = :mangaId")
+    suspend fun updateMissingChapters(mangaId: Long, missingChapters: String)
 
     @Query("UPDATE manga SET last_update = :lastUpdate WHERE id = :mangaId")
     suspend fun updateLastUpdated(mangaId: Long, lastUpdate: Long)
