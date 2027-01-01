@@ -41,6 +41,10 @@ data class DisplayScreenState(
     /** The screen shows a loading indicator in place of the list. */
     val initialLoading: Boolean
         get() = needsNextPage && visibleItemCount == 0
+
+    /** The screen shows rows in place of a cover grid. Found authors and groups are always rows. */
+    val showsRows: Boolean
+        get() = isDisplayResult || isList
 }
 
 sealed interface DisplayNavigationEvent {

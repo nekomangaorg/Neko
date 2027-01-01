@@ -9,3 +9,7 @@
 ## 2026-07-23 - Propagating WindowSizeClass to Recommendations & Detail Screens
 **Learning:** Top-level screens with content lists/grids (like SimilarScreen and DisplayScreen) that don't receive WindowSizeClass by default will stretch uncomfortably on Expanded devices. Consistently passing WindowSizeClass down from MainActivity through MainScreen, and wrapping these lists/grids in a top-centered Box constrained to a maximum width of 800.dp, ensures a polished, premium, and unified adaptive styling across all views.
 **Action:** When creating new screen-level composables containing feeds, lists, or grids, always accept WindowSizeClass and apply a centered maximum width constraint of 800.dp on WindowWidthSizeClass.Expanded.
+
+## 2027-01-02 - Cover Grids Use the Full Width
+**Learning:** `numberOfColumns` counts the columns from the width of the screen. A cover grid inside an 800.dp container keeps that count, so on a 1472.dp tablet each title of DisplayScreen was 63.dp wide in place of 130.dp, and both sides of the screen stayed empty.
+**Action:** On `WindowWidthSizeClass.Expanded`, limit a list to 800.dp and give a cover grid the full width. For grids this replaces the entries of 2026-07-01 and 2026-07-23. Put `fillMaxSize()` after `widthIn`, because a page without titles otherwise has no height and its text goes behind the top bar.
