@@ -59,7 +59,7 @@ fun reorderChapters(sourceChapters: List<Chapter>): List<Chapter> {
                         // and at least one is a dot chapter
                         ((first % 1f == 0f && second % 1f == 0f) || floor(first) != floor(second)))
             }
-    if (hasVolumeChange) {
+    if (hasVolumeChange || hasFirstSeasonWithoutVolume(nullVolume, withVolume, chapterNum)) {
         val (firstVolume, withVolume) = withVolume.partition { getVolumeNum(it) == 1 }
         return buildList {
             addAll(specials)
@@ -74,6 +74,21 @@ fun reorderChapters(sourceChapters: List<Chapter>): List<Chapter> {
         addAll(listOf(nullVolume, withVolume).mergeSorted(comp))
         addAll(zeroVolume)
     }
+}
+
+/**
+ * Weeb Central gives "S2 - Episode 1" volume 2 and "Episode 1" no volume. Returns true for such
+ * seasons. Both lists have a chapter 1 of the same scanlator then. Chapter 1 of another scanlator
+ * can be the same chapter.
+ */
+private fun hasFirstSeasonWithoutVolume(
+    nullVolume: List<Chapter>,
+    withVolume: List<Chapter>,
+    chapterNum: (SChapter) -> Float?,
+): Boolean {
+    val firstSeason = nullVolume.filter { chapterNum(it) == 1f }.map { it.scanlator }
+    return withVolume.none { getVolumeNum(it) == 1 } &&
+        withVolume.any { chapterNum(it) == 1f && it.scanlator in firstSeason }
 }
 
 // Adapted from https://stackoverflow.com/a/69041133
