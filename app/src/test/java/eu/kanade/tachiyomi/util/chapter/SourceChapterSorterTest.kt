@@ -262,6 +262,73 @@ class SourceChapterSorterTest {
         reorderChapters(chapters.reversed()).map { it.name } shouldBe chapters.map { it.name }
     }
 
+    /** Chapters with these names, for example "Vol.2 Ch.1" or "Ch.1" */
+    private fun chapters(scanlator: String, vararg names: String) = names.map { name ->
+        createChapter(
+            name = name,
+            vol = name.substringAfter("Vol.", "").substringBefore(" "),
+            chapterTxt = "Ch." + name.substringAfter("Ch."),
+            scanlator = scanlator,
+        )
+    }
+
+    @Test
+    fun `reorderChapters puts a chapter without a volume in volume 1 when volume 2 starts again`() {
+        val newestFirst =
+            chapters("Team", "Vol.2 Ch.2", "Vol.2 Ch.1", "Ch.3", "Vol.1 Ch.2", "Vol.1 Ch.1")
+
+        reorderChapters(newestFirst.reversed()).map { it.name } shouldBe newestFirst.map { it.name }
+    }
+
+    @Test
+    fun `reorderChapters puts season 2 above a season 1 without a volume`() {
+        val newestFirst =
+            chapters("Weeb Central", "Vol.2 Ch.2", "Vol.2 Ch.1", "Ch.3", "Ch.2", "Ch.1")
+
+        reorderChapters(newestFirst.reversed()).map { it.name } shouldBe newestFirst.map { it.name }
+    }
+
+    @Test
+    fun `reorderChapters puts all volumes of a second part above a first part without one`() {
+        val newestFirst =
+            chapters("Team", "Vol.3 Ch.4", "Vol.3 Ch.3", "Vol.2 Ch.2", "Vol.2 Ch.1", "Ch.2", "Ch.1")
+
+        reorderChapters(newestFirst.reversed()).map { it.name } shouldBe newestFirst.map { it.name }
+    }
+
+    @Test
+    fun `reorderChapters keeps the newest chapters on top while they have no volume`() {
+        val newestFirst = chapters("Team", "Ch.4", "Ch.3", "Vol.2 Ch.2", "Vol.2 Ch.1")
+
+        reorderChapters(newestFirst.reversed()).map { it.name } shouldBe newestFirst.map { it.name }
+    }
+
+    @Test
+    fun `reorderChapters keeps the same chapter of two sources together`() {
+        // The volumes of a sequel can start at 2
+        val sequel = chapters("Team", "Vol.2 Ch.2", "Vol.2 Ch.1")
+        val otherSource = chapters("Weeb Central", "Ch.3", "Ch.2", "Ch.1")
+
+        reorderChapters(sequel + otherSource).map { getChapterNum(it) } shouldBe
+            listOf(3f, 2f, 2f, 1f, 1f)
+    }
+
+    @Test
+    fun `reorderChapters keeps a later chapter with a volume next to the same one without it`() {
+        val newestFirst = chapters("Team", "Ch.4", "Vol.2 Ch.3", "Ch.3", "Ch.2", "Ch.1")
+
+        reorderChapters(newestFirst.reversed()).map { it.name } shouldBe newestFirst.map { it.name }
+    }
+
+    @Test
+    fun `reorderChapters keeps the same chapter together when a source has volume 1`() {
+        val withVolumes = chapters("Team", "Vol.2 Ch.2", "Vol.1 Ch.1")
+        val withoutVolumes = chapters("Team", "Ch.3", "Ch.2", "Ch.1")
+
+        reorderChapters(withVolumes + withoutVolumes).map { getChapterNum(it) } shouldBe
+            listOf(3f, 2f, 2f, 1f, 1f)
+    }
+
     @Test
     fun `getChapterNum for local manga title parses chapter number correctly`() {
         val chapter =
