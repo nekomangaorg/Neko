@@ -21,6 +21,7 @@ import eu.kanade.tachiyomi.util.chapter.syncChaptersWithSource
 import eu.kanade.tachiyomi.util.manga.MangaShortcutManager
 import eu.kanade.tachiyomi.util.manga.shouldDownloadNewChapters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.ProducerScope
@@ -28,6 +29,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.nekomanga.R
 import org.nekomanga.constants.Constants
 import org.nekomanga.data.database.AppDatabase
@@ -102,6 +104,9 @@ class MangaUpdateCoordinator {
             return@channelFlow
         }
 
+        // Last, because the chapter update looks for the downloads under the picked title
+        resetDroppedTitle(mangaItem.id)
+
         send(MangaResult.Success)
     }
         .flowOn(Dispatchers.IO)
@@ -121,15 +126,7 @@ class MangaUpdateCoordinator {
                 currentManga.copyFrom(networkManga)
                 currentManga.initialized = true
 
-                var updatedMangaItem = currentManga.toMangaItem()
-
-                if (
-                    updatedMangaItem.userTitle.isNotEmpty() &&
-                        updatedMangaItem.userTitle != updatedMangaItem.title &&
-                        updatedMangaItem.userTitle !in updatedMangaItem.altTitles
-                ) {
-                    updatedMangaItem = updatedMangaItem.copy(userTitle = "")
-                }
+                val updatedMangaItem = currentManga.toMangaItem()
 
                 if (
                     networkManga.thumbnail_url != null &&
@@ -147,7 +144,7 @@ class MangaUpdateCoordinator {
                 )
 
                 appDatabase.withTransaction {
-                    mangaRepository.updateManga(mangaForDb)
+                    mangaRepository.updateMangaDetails(mangaForDb)
                     send(MangaResult.UpdatedManga)
 
                     if (sourceArtwork.isNotEmpty()) {
@@ -160,6 +157,22 @@ class MangaUpdateCoordinator {
                     }
                 }
             }
+    }
+
+    /**
+     * Goes back to the original title when the title that the user picked is no longer one of the
+     * alternative titles. This renames the download folder, which has the picked title as its name.
+     */
+    private suspend fun resetDroppedTitle(mangaId: Long) {
+        val manga = mangaRepository.getMangaById(mangaId)?.toMangaItem() ?: return
+        if (
+            manga.userTitle.isNotEmpty() &&
+                manga.userTitle != manga.title &&
+                manga.userTitle !in manga.altTitles
+        ) {
+            // The row and the folder have to change together
+            withContext(NonCancellable) { mangaUseCases.modifyManga.setAltTitle(mangaId, null) }
+        }
     }
 
     private suspend fun ProducerScope<MangaResult>.updateChapters(

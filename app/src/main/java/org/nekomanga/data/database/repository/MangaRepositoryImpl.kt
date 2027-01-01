@@ -150,6 +150,9 @@ class MangaRepositoryImpl(
 
     override suspend fun updateManga(manga: Manga) = mangaDao.updateManga(manga.toEntity())
 
+    override suspend fun updateMangaDetails(manga: Manga) =
+        mangaDao.updateMangaDetails(manga.toEntity())
+
     override suspend fun updateMangaList(mangas: List<Manga>) =
         mangaDao.updateMangaList(mangas.map { it.toEntity() })
 
@@ -200,6 +203,12 @@ class MangaRepositoryImpl(
     ) {
         mangaDao.updateMangaInfo(mangaId, title, genre, author, artist, status, description)
     }
+
+    override suspend fun updateStatus(mangaId: Long, status: Int) =
+        mangaDao.updateStatus(mangaId, status)
+
+    override suspend fun updateMissingChapters(mangaId: Long, missingChapters: String) =
+        mangaDao.updateMissingChapters(mangaId, missingChapters)
 
     override suspend fun updateLastUpdated(mangaId: Long, lastUpdate: Long) =
         mangaDao.updateLastUpdated(mangaId, lastUpdate)

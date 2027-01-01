@@ -467,7 +467,7 @@ class LibraryUpdateJob(private val context: Context, workerParameters: WorkerPar
                                 context.imageLoader.execute(request)
                             }
                         }
-                        mangaRepository.updateManga(manga)
+                        mangaRepository.updateMangaDetails(manga)
 
                         if (holder.sourceArtwork.isNotEmpty()) {
                             holder.sourceArtwork
