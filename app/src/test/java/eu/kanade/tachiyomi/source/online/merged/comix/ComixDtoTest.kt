@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 class ComixDtoTest {
 
     private fun chapter(number: Double) =
-        Chapter(id = 1, number = number, name = "Title").toSChapter("slug")
+        Chapter(url = "/title/slug/1-chapter-1", number = number, name = "Title").toSChapter()
 
     private fun <T> withLocale(tag: String, block: () -> T): T {
         val previous = Locale.getDefault()
