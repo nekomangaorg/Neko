@@ -492,7 +492,7 @@ class LibraryUpdateJob(private val context: Context, workerParameters: WorkerPar
                                 val track = trackManager.mdList.createInitialTracker(manga)
                                 trackRepository.insertTrack(track)
                                 if (mangaDexLoginHelper.isLoggedIn()) {
-                                    trackManager.mdList.bind(track)
+                                    bindMdListTrack(track)
                                 }
                             }
                         }
@@ -654,6 +654,21 @@ class LibraryUpdateJob(private val context: Context, workerParameters: WorkerPar
                     return@coroutineScope false
                 }
         }
+
+    /**
+     * Gets the status and the score of a new MDList track from MangaDex. A failed request is only
+     * logged, so the title still gets its new chapters. [updateReadingStatus] stores the status
+     * later.
+     */
+    private suspend fun bindMdListTrack(track: Track) {
+        try {
+            trackManager.mdList.bind(track)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            TimberKt.e(e) { "Failed to get the MDList status of: ${track.title}" }
+        }
+    }
 
     private suspend fun updateMissingChapterCount(manga: LibraryManga) {
         mangaUseCases.updateMangaStatusAndMissingCount(manga)

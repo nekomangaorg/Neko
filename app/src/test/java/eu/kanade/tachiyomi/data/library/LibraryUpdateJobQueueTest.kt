@@ -12,21 +12,26 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.google.common.util.concurrent.ListenableFuture
 import eu.kanade.tachiyomi.data.database.models.Category
+import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.LibraryManga
 import eu.kanade.tachiyomi.data.database.models.Manga
 import eu.kanade.tachiyomi.data.database.models.MergeMangaImpl
 import eu.kanade.tachiyomi.data.database.models.MergeType
+import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.preference.PreferencesHelper
 import eu.kanade.tachiyomi.data.track.TrackManager
 import eu.kanade.tachiyomi.jobs.library.LibraryRepairGate
 import eu.kanade.tachiyomi.source.MangaDetailChapterInformation
 import eu.kanade.tachiyomi.source.SourceManager
+import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.MangaDex
 import eu.kanade.tachiyomi.source.online.MangaDexLoginHelper
+import eu.kanade.tachiyomi.source.online.handlers.StatusHandler
 import eu.kanade.tachiyomi.source.online.merged.projectsuki.ProjectSuki
 import eu.kanade.tachiyomi.source.online.utils.FollowStatus
+import eu.kanade.tachiyomi.util.chapter.syncChaptersWithSource
 import eu.kanade.tachiyomi.util.system.tryToSetForeground
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -59,6 +64,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.extension.RegisterExtension
+import org.nekomanga.data.database.AppDatabase
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
@@ -99,6 +105,8 @@ class LibraryUpdateJobQueueTest {
     private val mergeMangaRepository = mockk<MergeMangaRepository>()
     private val mangaDex = mockk<MangaDex>()
     private val sourceManager = mockk<SourceManager>()
+    private val trackManager = mockk<TrackManager>(relaxed = true)
+    private val loginHelper = mockk<MangaDexLoginHelper>(relaxed = true)
     private val libraryPreferences = mockk<LibraryPreferences>(relaxed = true)
     private val gate = LibraryRepairGate(context, showToast = {})
 
@@ -182,8 +190,8 @@ class LibraryUpdateJobQueueTest {
         val preferences =
             mockk<PreferencesHelper>(relaxed = true) {
                 every { downloadNewChapters().get() } returns false
+                every { deleteRemovedChapters().get() } returns 0
             }
-        val trackManager = mockk<TrackManager>(relaxed = true)
 
         Injekt.addSingleton(mangaRepository)
         Injekt.addSingleton(trackRepository)
@@ -196,7 +204,7 @@ class LibraryUpdateJobQueueTest {
         Injekt.addSingleton(mockk<CategoryRepository>(relaxed = true))
         Injekt.addSingleton(mockk<ChapterRepository>())
         Injekt.addSingleton(mockk<MangaUseCases>(relaxed = true))
-        Injekt.addSingleton(mockk<MangaDexLoginHelper>(relaxed = true))
+        Injekt.addSingleton(loginHelper)
         Injekt.addSingleton(ShouldUpdateMangaUseCase(trackManager))
         Injekt.addSingleton(gate)
     }
@@ -357,6 +365,64 @@ class LibraryUpdateJobQueueTest {
             withTimeout(WAIT_MILLIS) { update.cancelAndJoin() }
 
             // Then
+            verify(exactly = 0) {
+                anyConstructed<LibraryUpdateNotifier>().showUpdateErrorNotification(any(), any())
+            }
+        }
+
+    @Test
+    fun `a title gets its new chapters although the request for its MDList status fails`() =
+        runBlocking<Unit> {
+            // Given
+            coEvery { mangaRepository.getLibraryList() } returns listOf(libraryRow(2))
+            val chapter =
+                SChapter.create().apply {
+                    url = "/chapter/1"
+                    name = "Ch.1"
+                }
+            coEvery { mangaDex.fetchMangaAndChapterDetails(any(), any()) } returns
+                Ok(
+                    MangaDetailChapterInformation(
+                        SManga.create().apply { title = "" },
+                        sChapters = listOf(chapter),
+                    ),
+                )
+            every { loginHelper.isLoggedIn() } returns true
+            val track = Track.create(TrackManager.MDLIST)
+            every { trackManager.mdList.createInitialTracker(any()) } returns track
+            coEvery { trackManager.mdList.bind(track) } throws
+                Exception("error trying to get tracking info")
+            Injekt.addSingleton(mockk<AppDatabase>())
+            Injekt.addSingleton(
+                mockk<StatusHandler> {
+                    coEvery { fetchReadingStatusForAllManga() } returns Ok(emptyMap())
+                },
+            )
+            every { Notifications.isNotificationChannelEnabled(any(), any()) } returns true
+            every {
+                anyConstructed<LibraryUpdateNotifier>().showUpdateErrorNotification(any(), any())
+            } just runs
+            val synced = mutableListOf<List<SChapter>>()
+
+            // When
+            mockkStatic(::syncChaptersWithSource) {
+                coEvery {
+                    syncChaptersWithSource(
+                        any(),
+                        any(),
+                        any(),
+                        capture(synced),
+                        any(),
+                        any(),
+                        any(),
+                    )
+                } returns (emptyList<Chapter>() to emptyList())
+                LibraryUpdateJob(context, workerParams).doWork()
+            }
+
+            // Then
+            assertEquals(listOf(listOf(chapter)), synced)
+            coVerify { trackRepository.insertTrack(track) }
             verify(exactly = 0) {
                 anyConstructed<LibraryUpdateNotifier>().showUpdateErrorNotification(any(), any())
             }
