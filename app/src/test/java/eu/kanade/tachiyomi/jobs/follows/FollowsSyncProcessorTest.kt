@@ -16,6 +16,10 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -30,6 +34,7 @@ import org.nekomanga.data.database.dao.MangaDao
 import org.nekomanga.data.database.entity.MangaEntity
 import org.nekomanga.data.database.mapper.toEntity
 import org.nekomanga.data.database.repository.CategoryRepository
+import org.nekomanga.data.database.repository.ChapterRepository
 import org.nekomanga.data.database.repository.MangaRepository
 import org.nekomanga.data.database.repository.MangaRepositoryImpl
 import org.nekomanga.data.database.repository.TrackRepository
@@ -108,6 +113,14 @@ class FollowsSyncProcessorTest {
 
     private val followsHandler: FollowsHandler = mockk()
 
+    private val chapterRepository: ChapterRepository = mockk()
+
+    private val mangaDexPreferences: MangaDexPreferences = mockk {
+        every { mangaDexPullToLibraryIndices().get() } returns
+            setOf(FollowStatus.READING.int.toString())
+        every { readingSync().get() } returns false
+    }
+
     @BeforeEach
     fun setup() {
         coEvery { categoryRepository.getCategories() } returns
@@ -120,13 +133,8 @@ class FollowsSyncProcessorTest {
             },
         )
         Injekt.addSingleton(categoryRepository)
-        Injekt.addSingleton(
-            mockk<MangaDexPreferences> {
-                every { mangaDexPullToLibraryIndices().get() } returns
-                    setOf(FollowStatus.READING.int.toString())
-                every { readingSync().get() } returns false
-            },
-        )
+        Injekt.addSingleton(mangaDexPreferences)
+        Injekt.addSingleton(chapterRepository)
         Injekt.addSingleton(trackRepository)
         Injekt.addSingleton(mockk<TrackManager> { every { mdList } returns mdListService })
         Injekt.addSingleton(followsHandler)
@@ -363,6 +371,36 @@ class FollowsSyncProcessorTest {
             trackTable,
         )
     }
+
+    @Test
+    fun `push stopped while it reads the chapters of a title does not go on to the next one`() =
+        runTest {
+            table += row(id = 1, source = MANGADEX_SOURCE, favorite = true)
+            table += row(id = 2, source = MANGADEX_SOURCE, favorite = true, url = OTHER_URL)
+            trackTable[1] = FollowStatus.READING.int
+            trackTable[2] = FollowStatus.READING.int
+            every { mangaDexPreferences.readingSync().get() } returns true
+            val reading = CompletableDeferred<Unit>()
+            coEvery { chapterRepository.getChaptersForManga(any()) } coAnswers
+                {
+                    reading.complete(Unit)
+                    awaitCancellation()
+                }
+            var titles = 0
+
+            val push = launch {
+                FollowsSyncProcessor()
+                    .toMangaDex(
+                        updateNotification = { _, _, _ -> titles++ },
+                        completeNotification = {},
+                        ids = "1,2",
+                    )
+            }
+            reading.await()
+            push.cancelAndJoin()
+
+            assertEquals(1, titles)
+        }
 
     private fun follow(url: String) =
         SourceManga(

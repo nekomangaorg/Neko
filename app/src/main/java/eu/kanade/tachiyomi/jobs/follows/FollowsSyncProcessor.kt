@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.nekomanga.data.database.repository.CategoryRepository
 import org.nekomanga.data.database.repository.ChapterRepository
@@ -240,6 +241,8 @@ class FollowsSyncProcessor {
                                 )
                             }
                         } catch (e: Exception) {
+                            // A stopped push ends here, or it tries every title that is left
+                            ensureActive()
                             TimberKt.e(e) { "Failed to sync read chapters for '${manga.title}'" }
                         }
                     }
