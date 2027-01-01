@@ -32,6 +32,9 @@ class MangaHandlerFetchChapterListTest {
     /** The number of chapters the title has. A page has only its first chapter in it. */
     private var total = 1
 
+    /** The page size that the server answers with. */
+    private var pageSize = PAGE_SIZE
+
     /** The offsets of the pages that fail. */
     private var failedPages = emptySet<Int>()
 
@@ -102,6 +105,14 @@ class MangaHandlerFetchChapterListTest {
         chapterOffsets() shouldBe (0 until 10_000 step PAGE_SIZE).toList()
     }
 
+    @Test
+    fun `an answer without a page size fails the list`() = runTest {
+        total = 1200
+        pageSize = 0
+
+        fetchChapterList().getError() shouldBe ResultError.Generic("Invalid page size: 0")
+    }
+
     private suspend fun fetchChapterList() =
         MangaHandler()
             .fetchChapterList(
@@ -121,7 +132,7 @@ class MangaHandlerFetchChapterListTest {
             offset in failedPages -> 503 to ERROR
             else ->
                 200 to
-                    """{"result":"ok","limit":$PAGE_SIZE,"offset":$offset,"total":$total,"data":[${chapter(offset)}]}"""
+                    """{"result":"ok","limit":$pageSize,"offset":$offset,"total":$total,"data":[${chapter(offset)}]}"""
         }
     }
 

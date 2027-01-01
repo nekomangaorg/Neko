@@ -212,6 +212,9 @@ class MangaHandler {
         limit: Int,
         total: Int,
     ): Result<List<ChapterDataDto>, ResultError> = coroutineBinding {
+        // Without a page size, the offsets of the next pages are unknown
+        if (limit <= 0) Err(ResultError.Generic("Invalid page size: $limit")).bind()
+
         (limit until minOf(total, MdConstants.Limits.maxResults) step limit)
             .map { offset -> async { fetchOffset(mangaUUID, langs, includeUnavailable, offset) } }
             .awaitAll()
