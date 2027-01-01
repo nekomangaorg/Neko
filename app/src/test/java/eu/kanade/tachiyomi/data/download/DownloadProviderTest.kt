@@ -12,6 +12,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import java.io.File
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -20,6 +21,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.nekomanga.constants.Constants.TMP_DIR_SUFFIX
 import org.nekomanga.domain.storage.StorageManager
 import org.nekomanga.testing.InjektResetExtension
@@ -47,6 +50,13 @@ class DownloadProviderTest {
             name = "Ch.5 - Coffee"
             scanlator = "Toonily"
             url = "/manga/coffee/chapter-5"
+        }
+
+    private val numberTitleChapter =
+        Chapter.create().apply {
+            name = "Ch.5 - 12"
+            scanlator = "Toonily"
+            url = "/manga/coffee/chapter-12"
         }
 
     @BeforeEach
@@ -251,6 +261,79 @@ class DownloadProviderTest {
         )
     }
 
+    @ParameterizedTest
+    @ValueSource(
+        strings =
+            [
+                CHAPTER_DIR,
+                "$CHAPTER_DIR.cbz",
+                // The chapter got a new name after the download
+                "Old name - $CHAPTER_UUID",
+                "Old name - $CHAPTER_UUID.cbz",
+                // The names that J2K gives its downloads
+                "Ch.3 - Sisters",
+                "Group_Ch.3 - Sisters",
+                "Group_Ch.3 - Sisters.cbz",
+                // The group got a new name after the download
+                "Old group_Ch.3 - Sisters",
+                // The number is the title of the chapter, not an id
+                "Toonily_Ch.5 - 12",
+                "Toonily_Ch.5 - 12.cbz",
+            ],
+    )
+    fun `a download of a chapter is found by its deletion and kept by a cleanup`(name: String) {
+        val chapters = listOf(chapter.apply { scanlator = "Group" }, numberTitleChapter)
+        File(mangaDir, name).run { if (extension == "cbz") writeBytes(PAGE) else mkdir() }
+
+        val found = provider.findChapterDirs(chapters, manga)
+        val unmatched = provider.findUnmatchedChapterDirs(chapters, manga) { emptyList() }
+
+        assertAll(
+            { assertEquals(listOf(name), found.map { it.name }, "found for a deletion") },
+            {
+                assertEquals(emptyList<String>(), unmatched.map { it.name }, "deleted by a cleanup")
+            },
+        )
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings =
+            [
+                OTHER_CHAPTER_DIR,
+                "$OTHER_CHAPTER_DIR.cbz",
+                "Group_Ch.4 - Rivals.cbz",
+                "Toonily_Ch.6 - 12",
+                "Toonily_Ch.6 - 12.cbz",
+                // A merged chapter has no id, and this name has no text after the dash
+                "Toonily_Ch.6 - .cbz",
+            ],
+    )
+    fun `a download of no chapter is deleted by a cleanup only`(name: String) {
+        val chapters = listOf(chapter.apply { scanlator = "Group" }, numberTitleChapter)
+        File(mangaDir, name).run { if (extension == "cbz") writeBytes(PAGE) else mkdir() }
+
+        val found = provider.findChapterDirs(chapters, manga)
+        val unmatched = provider.findUnmatchedChapterDirs(chapters, manga) { emptyList() }
+
+        assertAll(
+            { assertEquals(emptyList<String>(), found.map { it.name }, "found for a deletion") },
+            { assertEquals(listOf(name), unmatched.map { it.name }, "deleted by a cleanup") },
+        )
+    }
+
+    @Test
+    fun `a download with a legacy id is deleted with its chapter and by a cleanup`() {
+        val chapters = listOf(chapter.apply { old_mangadex_id = "123456" })
+        File(mangaDir, "Ch.3 - Sisters - 123456").mkdir()
+
+        val found = provider.findChapterDirs(chapters, manga)
+        val unmatched = provider.findUnmatchedChapterDirs(chapters, manga) { emptyList() }
+
+        assertEquals(listOf("Ch.3 - Sisters - 123456"), found.map { it.name })
+        assertEquals(listOf("Ch.3 - Sisters - 123456"), unmatched.map { it.name })
+    }
+
     private fun mangaDirFiles(): List<UniFile> = UniFile.fromFile(mangaDir)!!.listFiles()!!.toList()
 
     companion object {
@@ -258,5 +341,6 @@ class DownloadProviderTest {
         private const val CHAPTER_DIR = "Ch.3 - Sisters - $CHAPTER_UUID"
         private const val OTHER_CHAPTER_UUID = "5b1c2f1e-7d0a-4c55-9f43-2a8e6d3b9c10"
         private const val OTHER_CHAPTER_DIR = "Ch.4 - Rivals - $OTHER_CHAPTER_UUID"
+        private val PAGE = byteArrayOf(0)
     }
 }

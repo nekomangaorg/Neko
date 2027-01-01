@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.data.download
 
 import android.content.Context
-import androidx.core.text.isDigitsOnly
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.database.models.Chapter
 import eu.kanade.tachiyomi.data.database.models.Manga
@@ -9,7 +8,6 @@ import eu.kanade.tachiyomi.data.database.models.uuid
 import eu.kanade.tachiyomi.source.SourceManager
 import eu.kanade.tachiyomi.source.model.isLocalSource
 import eu.kanade.tachiyomi.source.model.isMergedChapter
-import eu.kanade.tachiyomi.util.lang.isUUID
 import org.nekomanga.R
 import org.nekomanga.constants.Constants
 import org.nekomanga.constants.Constants.TMP_DIR_SUFFIX
@@ -137,35 +135,29 @@ class DownloadProvider(
      */
     fun findChapterDirs(chapters: List<Chapter>, manga: Manga): List<UniFile> {
         val mangaDir = findMangaDir(manga) ?: return emptyList()
-
-        val idHashSet = chapters.map { it.mangadex_chapter_id }.toHashSet()
-        val oldIdHashSet = chapters.mapNotNull { it.old_mangadex_id }.toHashSet()
-        val chapterNameHashSet = chapters.map { it.name }.toHashSet()
-        val scanalatorNameHashSet = chapters.map { getJ2kChapterName(it) }.toHashSet()
-        val scanalatorCbzNameHashSet = chapters.map { "${getChapterDirName(it)}.cbz" }.toHashSet()
+        val legacyIds = chapters.mapNotNull { it.old_mangadex_id }
+        val isDownload =
+            downloadCheck(chapters, chapters.map { it.mangadex_chapter_id } + legacyIds)
 
         val files = mangaDir.listFiles() ?: return emptyList()
-        return files.filter { file ->
-            file.name?.let { fileName ->
-                val mangadexId = fileName.substringAfterLast(" - ", "")
-                // legacy dex id
-                if (mangadexId.isNotEmpty() && mangadexId.isUUID()) {
-                    return@filter idHashSet.contains(mangadexId)
-                } else if (mangadexId.isNotEmpty() && mangadexId.isDigitsOnly()) {
-                    return@filter oldIdHashSet.contains(mangadexId)
-                } else {
-                    if (scanalatorNameHashSet.contains(fileName)) {
-                        return@filter true
-                    }
-                    if (scanalatorCbzNameHashSet.contains(fileName)) {
-                        return@filter true
-                    }
-                    val afterScanlatorCheck = fileName.substringAfter("_")
-                    return@filter chapterNameHashSet.contains(fileName) ||
-                        chapterNameHashSet.contains(afterScanlatorCheck)
-                }
-            }
-            return@filter false
+        return files.filter { file -> file.name?.let(isDownload) == true }
+    }
+
+    /**
+     * Returns a check for the file names in the manga directory. It is true for a download of one
+     * of the [chapters]. A chapter can get a new name after the download, so one of the [ids] at
+     * the end of the file name is enough.
+     */
+    private fun downloadCheck(chapters: List<Chapter>, ids: List<String>): (String) -> Boolean {
+        val idHashSet = ids.filter { it.isNotEmpty() }.toHashSet()
+        val fileNameHashSet = chapters.flatMap { getValidChapterDirOrFileNames(it) }.toHashSet()
+        val chapterNameHashSet = chapters.map { it.name }.toHashSet()
+
+        return { fileName ->
+            fileName.removeSuffix(".cbz").substringAfterLast("- ") in idHashSet ||
+                fileName in fileNameHashSet ||
+                fileName in chapterNameHashSet ||
+                fileName.substringAfter("_") in chapterNameHashSet
         }
     }
 
@@ -185,10 +177,8 @@ class DownloadProvider(
         queuedChapters: () -> List<Chapter>,
     ): List<UniFile> {
         val mangaDir = findMangaDir(manga) ?: return emptyList()
-        val idHashSet = chapters.map { it.mangadex_chapter_id }.toHashSet()
-        val chapterNameHashSet = chapters.map { it.name }.toHashSet()
-        val scanalatorNameHashSet = chapters.map { getJ2kChapterName(it) }.toHashSet()
-        val scanalatorCbzNameHashSet = chapters.map { "${getChapterDirName(it)}.cbz" }.toHashSet()
+        // A download with a legacy id matches no chapter here, because Neko cannot open it
+        val isDownload = downloadCheck(chapters, chapters.map { it.mangadex_chapter_id })
 
         val files = mangaDir.listFiles()?.asList() ?: return emptyList()
         val queuedTempNames =
@@ -205,22 +195,7 @@ class DownloadProvider(
                 if (fileName.startsWith("${Constants.LOCAL_SOURCE}_")) {
                     return@filter false
                 }
-
-                val mangadexId = fileName.substringAfterLast("- ", "")
-                if (mangadexId.isNotEmpty() && (mangadexId.isDigitsOnly() || mangadexId.isUUID())) {
-                    return@filter !idHashSet.contains(mangadexId)
-                } else {
-                    if (scanalatorNameHashSet.contains(fileName)) {
-                        return@filter false
-                    }
-                    if (scanalatorCbzNameHashSet.contains(fileName)) {
-                        return@filter false
-                    }
-
-                    val afterScanlatorCheck = fileName.substringAfter("_")
-                    return@filter !chapterNameHashSet.contains(fileName) &&
-                        !chapterNameHashSet.contains(afterScanlatorCheck)
-                }
+                return@filter !isDownload(fileName)
             }
             // everything else is considered true
             return@filter true

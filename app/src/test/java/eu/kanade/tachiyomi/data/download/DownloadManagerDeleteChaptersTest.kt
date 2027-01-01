@@ -50,14 +50,9 @@ class DownloadManagerDeleteChaptersTest {
 
     @BeforeEach
     fun setup() {
-        // UniFile's RawFile and the chapter folder lookup call TextUtils, which the android.jar
-        // stub does not run.
+        // UniFile's RawFile checks names with TextUtils, which the android.jar stub does not run.
         mockkStatic(TextUtils::class)
         every { TextUtils.isEmpty(any()) } answers { firstArg<CharSequence?>().isNullOrEmpty() }
-        every { TextUtils.isDigitsOnly(any()) } answers
-            {
-                firstArg<CharSequence>().all { it.isDigit() }
-            }
 
         val downloadsDir = folder.resolve("downloads").apply { mkdirs() }
         mangaDir = File(downloadsDir, "MangaDex (EN)/Manga").apply { mkdirs() }
