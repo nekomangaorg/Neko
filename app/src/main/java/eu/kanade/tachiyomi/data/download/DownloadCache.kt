@@ -133,8 +133,13 @@ class DownloadCache(
     /** Applies [change] to the names of the downloaded chapters of a manga, without ".cbz". */
     @Synchronized
     private fun changeFiles(mangaId: Long, change: (Set<String>) -> Set<String>) {
-        val applyTo = { cache: MutableMap<Long, MangaFiles> ->
-            cache[mangaId] = mangaFilesOf(change(cache[mangaId]?.files.orEmpty()))
+        val applyTo: (MutableMap<Long, MangaFiles>) -> Unit = { cache ->
+            val fileNames = change(cache[mangaId]?.files.orEmpty())
+            if (fileNames.isEmpty()) {
+                cache.remove(mangaId)
+            } else {
+                cache[mangaId] = mangaFilesOf(fileNames)
+            }
         }
         applyTo(mangaFiles)
         changesDuringScan?.add(applyTo)
