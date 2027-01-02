@@ -54,7 +54,7 @@ class FollowsHandler {
                 coroutineBinding {
                     val readingStatuses = async { statusHandler.fetchReadingStatusForAllManga() }
                     val firstPage = fetchOffset(0).bind()
-                    val resultCount = minOf(firstPage.total, MAX_RESULTS)
+                    val resultCount = minOf(firstPage.total, MdConstants.Limits.maxResults)
                     val otherPages =
                         (firstPage.limit until resultCount step firstPage.limit)
                             .map { offset -> async { fetchOffset(offset) } }
@@ -209,10 +209,5 @@ class FollowsHandler {
                 }
             return@withContext track
         }
-    }
-
-    private companion object {
-        /** MangaDex rejects a request if its offset plus its limit is more than this. */
-        const val MAX_RESULTS = 10_000
     }
 }

@@ -4,7 +4,9 @@ import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
 import com.github.michaelbull.result.Result
 import com.github.michaelbull.result.andThen
+import com.github.michaelbull.result.coroutines.coroutineBinding
 import com.github.michaelbull.result.getOrElse
+import com.github.michaelbull.result.map
 import com.github.michaelbull.result.mapBoth
 import com.github.michaelbull.result.orElse
 import com.github.michaelbull.result.zip
@@ -27,7 +29,6 @@ import eu.kanade.tachiyomi.util.getOrResultError
 import eu.kanade.tachiyomi.util.log
 import eu.kanade.tachiyomi.util.system.toInt
 import eu.kanade.tachiyomi.util.throws
-import kotlin.math.ceil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -176,21 +177,14 @@ class MangaHandler {
 
             fetchOffset(mangaUUID, langs, includeUnavailable, 0)
                 .andThen { chapterListDto ->
-                    Ok(
-                        when (chapterListDto.total > chapterListDto.limit) {
-                            true ->
-                                chapterListDto.data +
-                                    fetchRestOfChapters(
-                                        mangaUUID,
-                                        langs,
-                                        includeUnavailable,
-                                        chapterListDto.limit,
-                                        chapterListDto.total,
-                                    )
-
-                            false -> chapterListDto.data
-                        },
-                    )
+                    fetchRestOfChapters(
+                            mangaUUID,
+                            langs,
+                            includeUnavailable,
+                            chapterListDto.limit,
+                            chapterListDto.total,
+                        )
+                        .map { chapterListDto.data + it }
                 }
                 .andThen { results ->
                     val groupMap = getGroupMap(results)
@@ -207,29 +201,24 @@ class MangaHandler {
         }
     }
 
+    /**
+     * Fetches the pages after the first one. One failed page fails the whole list, because the sync
+     * deletes every stored chapter that is missing from the list.
+     */
     private suspend fun fetchRestOfChapters(
         mangaUUID: String,
         langs: List<String>,
         includeUnavailable: Boolean,
         limit: Int,
         total: Int,
-    ): List<ChapterDataDto> {
-        return withContext(Dispatchers.IO) {
-            val itemsRemaining = total - limit
-            if (itemsRemaining <= 0) {
-                return@withContext emptyList()
-            }
+    ): Result<List<ChapterDataDto>, ResultError> = coroutineBinding {
+        // Without a page size, the offsets of the next pages are unknown
+        if (limit <= 0) Err(ResultError.Generic("Invalid page size: $limit")).bind()
 
-            val pagesToFetch = ceil(itemsRemaining.toDouble() / limit.toDouble()).toInt()
-
-            (1..pagesToFetch)
-                .map { pos ->
-                    async { fetchOffset(mangaUUID, langs, includeUnavailable, pos * limit) }
-                }
-                .awaitAll()
-                .mapNotNull { it.getOrElse { null }?.data }
-                .flatten()
-        }
+        (limit until minOf(total, MdConstants.Limits.maxResults) step limit)
+            .map { offset -> async { fetchOffset(mangaUUID, langs, includeUnavailable, offset) } }
+            .awaitAll()
+            .flatMap { it.data }
     }
 
     suspend fun fetchChapterCommentId(chapterUUID: String): Result<String?, ResultError> {
