@@ -95,6 +95,11 @@ fun SearchOutlineTopAppBar(
         }
     }
 
+    LaunchedEffect(Unit) {
+        // Android restores the text when it ended Neko in the background, but not the search
+        if (initialSearch.isEmpty() && searchText.isNotEmpty()) onSearch(searchText)
+    }
+
     val focusManager = LocalFocusManager.current
     FlexibleTopBar(
         scrollBehavior = scrollBehavior,

@@ -105,6 +105,29 @@ class MainBackStackTest {
     }
 
     @Test
+    fun `given open screens when a tag is searched then the library replaces them`() {
+        val backStack = mutableListOf<NavKey>(Screens.Feed, manga)
+
+        openLibrarySearch(backStack, "Romance")
+
+        assertEquals("Romance", (backStack.single() as Screens.Library).initialSearch)
+    }
+
+    @Test
+    fun `given a library search when a manga in it searches the same tag then it gets a new key`() {
+        val backStack = mutableListOf<NavKey>(Screens.Feed, manga)
+        openLibrarySearch(backStack, "Romance")
+        val first = backStack.single()
+        openScreen(backStack, first, manga)
+
+        openLibrarySearch(backStack, "Romance")
+
+        // Equal keys share their state, so the library would keep the search the user changed to
+        assertNotEquals(first, backStack.single())
+        assertEquals("Romance", (backStack.single() as Screens.Library).initialSearch)
+    }
+
+    @Test
     fun `given open screens when a settings link opens then Back returns to them`() {
         val backStack = mutableListOf<NavKey>(Screens.Feed, manga)
 
